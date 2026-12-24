@@ -32,6 +32,19 @@ function doorPath(a,pass,o){
  const span=o.kind==='sponge'?o.radius*7:o.radius*2.2;
  const edge={x:lip.x+span*Math.cos(theta),z:lip.z+span*Math.sin(theta),y:lip.y};
  const foot={...edge,y:floor(geo,edge)+pass.h*.5};
+ // A belly crawler needs continuous support through the aperture.
+ // Project its route onto the bed only where the actual bore admits it.
+ // It can shelter under a low lip but cannot climb a vertical shaft.
+ if(a.worm){
+  if(Math.abs(o.dy)>.5||!pass.fit(foot.x,foot.z))return;
+  const route=[foot];
+  for(const point of [lip,o,seat]){
+   const onBed={x:point.x,z:point.z,y:floor(geo,point)+pass.h*.5};
+   if(Math.abs(onBed.y-point.y)+cross>o.radius||!clear(geo,route.at(-1),onBed,pass.core,pass.parts))return;
+   route.push(onBed);
+  }
+  return {...route.at(-1),kind:o.kind,key:o.key,index:o.index,gap:o.radius*2,insert,door:o,bearing:theta,route};
+ }
  if(edge.y<foot.y||edge.y-foot.y>(o.kind==='shell'?.27:.34))return;
  const r=pass.core;
  if(!pass.fit(foot.x,foot.z)||!clear(geo,foot,edge,r,pass.parts)||
@@ -58,13 +71,13 @@ function setPosition(a,p,pass){
  a.vx=a.vy=a.vz=a.speed=0;
  a.onPerch=a.underTimber=false;
 }
-export function settleInside(a,p,pass,time){
- setPosition(a,p,pass);
+export function settleInside(a,p,pass,time,drive=null){
+ if(!drive){setPosition(a,p,pass);a.yaw=p.bearing;}
  a.refuge=p;a.coverGoal=a.coverRun=null;
  a.state='sheltering';a.stateLabel=p.kind==='shell'?'inside an empty shell':'in a sponge canal';
- a.yaw=p.bearing;a.seekingAfter=time+12+(a.rank??.4)*20;
+ a.seekingAfter=time+12+(a.rank??.4)*20;
 }
-export function interiorStep(a,pass,time,dt,fleeing,hungry,run){
+export function interiorStep(a,pass,time,dt,fleeing,hungry,run,drive=null){
  const p=a.refuge?.door?a.refuge:a.coverGoal;
  const match=b=>b.interior&&same(p,b);
  // A fast hand can carry the whole case farther than one search radius.
@@ -82,9 +95,13 @@ export function interiorStep(a,pass,time,dt,fleeing,hungry,run){
   const wanted=fleeing?o.depth-.54*pass.l:restingDepth(o,pass.l);
   const stride=profile(a).run*dt*(fleeing?1:.23);
   const insert=p.insert+Math.max(-stride,Math.min(stride,wanted-p.insert));
-  if(insert!==p.insert&&clear(pass.geo,along(o,p.insert),along(o,insert),pass.core,pass.parts))p.insert=insert;
+  if(!drive&&insert!==p.insert&&clear(pass.geo,along(o,p.insert),along(o,insert),pass.core,pass.parts))p.insert=insert;
   const seat=along(o,p.insert);
-  setPosition(a,seat,pass);
+  if(drive){
+   // A displaced case leaves the tenant on its support.
+   if(moved||dist(seat,a)>o.radius){run(a,p,time);return false;}
+   seat.y=pass.floor(seat.x,seat.z)+pass.h*.5;
+  }else setPosition(a,seat,pass);
   const water=suitable(a,pass,o,seat);
   const leave=moved||p.leaving||!water||(!fleeing&&(hungry||a.kind)&&time>=a.seekingAfter);
   Object.assign(p,seat,{door:o,leaving:leave});
@@ -96,7 +113,7 @@ export function interiorStep(a,pass,time,dt,fleeing,hungry,run){
    a.state=a.stateLabel='sheltered behind blocked opening';
    return true;
   }
-  const lip=along(o,-Math.max(.6*pass.l,o.radius));
+  const lip=drive&&path?path.route[1]:along(o,-Math.max(.6*pass.l,o.radius));
   if(!clear(pass.geo,seat,lip,pass.core,pass.parts)){
    a.state=a.stateLabel='trapped';a.fear=1;return true;
   }
@@ -132,17 +149,22 @@ export function interiorStep(a,pass,time,dt,fleeing,hungry,run){
   }
   a.speed=0;a.state=a.stateLabel='cornered';return true;
  }
- a.yaw=Math.atan2(target.z-a.z,target.x-a.x);
- setPosition(a,next,pass);
- a.speed=speed;a.gait=(a.gait??0)+f*d*3.8/pass.l;
+ if(drive){
+  drive.heading=Math.atan2(target.z-a.z,target.x-a.x);
+  drive.speed=Math.min(speed,9*d);
+ }else{
+  a.yaw=Math.atan2(target.z-a.z,target.x-a.x);
+  setPosition(a,next,pass);
+  a.speed=speed;a.gait=(a.gait??0)+f*d*3.8/pass.l;
+ }
  a.state=a.stateLabel=goal.leaving?'climbing out':'entering shelter';
- if(f===1||d<1e-6){
+ if(drive?d<=drive.tolerance:f===1||d<1e-6){
   goal.cursor=(goal.cursor??0)+1;
   if(goal.cursor===goal.route.length){
    if(goal.leaving)run(a,goal,time);
    else{
     delete goal.cursor;
-    settleInside(a,goal,pass,time);
+    settleInside(a,goal,pass,time,drive);
    }
   }
  }

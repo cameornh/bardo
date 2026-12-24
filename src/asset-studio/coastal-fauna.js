@@ -24,6 +24,7 @@ import {poseLag} from './wildlife-follow.js';
 import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {bedPrey} from './coastal-bed-stocks.js';
+import {backshoreExtension} from './coastal-morphology.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
@@ -79,6 +80,9 @@ import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
+import {startWorm,wormPlans} from './vermiform.js';
+import {stepAxial} from './axial-motion.js';
+import {drawWorm} from './worm-skin.js';
 import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
@@ -319,12 +323,16 @@ function gnatMargin(land,x,z,level,phase){
  return best;
 }
 
-function findSectorSwaleBasins(land, aStart, aEnd) {
+function findSectorSwaleBasins(land, aStart, aEnd, profile=null) {
+ // The swale lies behind the stretched terrace. In this band the
+ // inverse of duneCoordinate is exactly an alongshore-dependent offset.
+ const origin=alongFromWorld(land.x??0,land.z??0);
  const seaLevel = land.climate?.seaLevelOffset ?? 0;
  const flooded = [];
  const fallback = [];
- for (let d = 38; d <= 74; d += 3.5) {
+ for (let band = 38; band <= 74; band += 3.5) {
   for (let a = aStart + 2; a <= aEnd - 2; a += 4.0) {
+   const d=band+(profile?backshoreExtension(profile,origin+a):0);
    const [x, z] = worldAtShore(land, d, a);
    const h = land.height(x, z);
    const env = land.environment ? land.environment(x, z, h) : {moisture: 0.7};
@@ -551,6 +559,10 @@ export class CoastalFaunaSim {
   }
   if(agent.decomposer){
    if(!agent.sessile&&agent.emerged){agent.stride=null;if(agent.axial)agent.spine=null;driveWalker(agent,0,{land});}
+   return;
+  }
+  if(this.articulatedWorms&&wormPlans[sp]){
+   startWorm(agent,land);
    return;
   }
   if(this.smallBedWildlife)setCrabStage(agent);
@@ -1278,7 +1290,7 @@ export class CoastalFaunaSim {
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay',this.smallBedWildlife);
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
-    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh);
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh,band==='gulf'&&this.articulatedWorms);
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
@@ -1442,7 +1454,7 @@ export class CoastalFaunaSim {
   }
 
   // ---------------- GULF SHORELINE & NEARSHORE SECTOR ----------------
-  const swales = findSectorSwaleBasins(land, aStart, aEnd);
+  const swales = findSectorSwaleBasins(land, aStart, aEnd, this.articulatedWorms&&land.coastProfile);
   const seagrass = findSectorSeagrass(land, aStart, aEnd, -22, -7, seaLevel);
   const bermRoost = findSectorBermRoost(land, aMid, 4.5, 10.5, seaLevel);
   const nestRoost = findSectorBermRoost(land, aMid + lerp(-6, 6, rng()), 11.5, 19.5, seaLevel);
@@ -2581,7 +2593,13 @@ export class CoastalFaunaSim {
     }
     a.visibility = Math.min(1, a.visibility + dt * 2.5);
     a.phase += dt * (2.5 + 4.0 * (a.activity ?? 1));
-    if(a.carried)continue;
+    if(a.carried){
+     if(a.worm){
+      const effort=a.spine.body.pin?.drive??0;
+      stepAxial(a,dt,ctx,{heading:Math.atan2(a.escapeZ??0,a.escapeX??1),speed:a.len*effort});
+     }
+     continue;
+    }
     const fromX=a.x,fromY=a.y,fromZ=a.z;
     if(a.targetAge!==undefined&&a.plumageAge!==a.targetAge){
      const gap=a.targetAge-a.plumageAge;
@@ -2985,7 +3003,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  if(a.vault){
+  if(a.worm){
+   const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
+   if(pixels<.65)continue;
+   drawWorm(a,out,pushEllipsoid,pixels,vis*fade,sim.land,displayBed);
+  }else if(a.vault){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
    drawVault(a,out,pushEllipsoid,pushSegment,vis*fade,a.y<(sim.swaleLevel??0)?1:0,
     pixels>340?3:pixels>116?2:pixels>45?1:0);
@@ -2998,7 +3020,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if(pixels<.65)continue;
    drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
-  if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
+  if(a.refuge?.door&&!a.carried&&!a.worm)orientTenant(out,first,a,props);
   let position=a;
   if(lag&&!rawA.axial&&!articulatedStride(rawA)){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -3011,7 +3033,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if((a.vault||a.decomposer&&a.sessile)&&groundContact?.land){
    // Rooted patches already follow the ground at each stem.
    for(let i=first;i<out.length;i++)out[i].bedAligned=true;
-  }else if(!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
+  }else if(!a.worm&&!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
@@ -3632,6 +3654,7 @@ export class CoastalFaunaView {
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
   this.sim.smallBedWildlife=!!view.islandShore;
+  this.sim.articulatedWorms=!!view.islandShore;
   this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
@@ -4345,7 +4368,7 @@ export class CoastalFaunaView {
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
-   drawMicroLife({land,eco:ecology,eye:pos,camera,bed:this.groundContact,time:this.sim.time,
+   drawMicroLife({land,eco:ecology,eye:pos,camera,bed:this.groundContact,time:this.sim.time,liveSwales:this.sim.articulatedWorms,
     level:sea?.seaLevel??land.climate.seaLevelOffset,
     pixels:focalPixels},this.ellipsoids,pushEllipsoid,this.hover.record);
   }

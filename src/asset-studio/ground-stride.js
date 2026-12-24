@@ -287,6 +287,7 @@ export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
   a.speed=hypot(a.vx,a.vz);
   return;
  }
+ if(a.worm)return stepAxial(a,dt,ctx,order);
  if(!a.decomposer)return driveReptile(a,dt,ctx,order);
  if(a.axial){
   if(!a.spine)a.y=a.bed=ctx.land.height(a.x,a.z);
@@ -294,7 +295,6 @@ export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
   const {nodes}=a.spine.body;
   a.bedY=a.bed;
   a.speed=hypot(nodes[0].vx,nodes[0].vz);
-  a.contacts=nodes.some(q=>q.iy<0);
   return;
  }
  a.bed=ctx.land.height(a.x,a.z);

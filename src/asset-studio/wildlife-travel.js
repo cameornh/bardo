@@ -177,6 +177,13 @@ function restoreLimbs(limbs,keys,saved){
 }
 
 export function restoreCheckpointPose(sim,a,pose){
+ if(a.worm){
+  // The live muscle solver and shelter planner mutate their state in
+  // place. A replay must never advance the saved joint or route arrays.
+  Object.assign(a,structuredClone(pose));
+  if(!pose.spine?.body)sim._initAgentRig(a,sim.land);
+  return a;
+ }
  if(!a.crabRig)return Object.assign(a,pose);
  const {stance,...body}=pose;
  Object.assign(a,body);
@@ -203,9 +210,9 @@ export function checkpointPose(a){
   Object.assign(pose,{pitch,roll,phase,speed,stance:{gaitClock,comHeave,pelagicSwim,supportCount,
    legs:saveLimbs(legs,legKeys),claws:saveLimbs(claws,clawKeys)}});
  }
- if(a.decomposer){
-  if(a.axial)Object.assign(pose,structuredClone({spine:a.spine,phase:a.phase,attention:a.attention,
+ if(a.axial)Object.assign(pose,structuredClone({spine:a.spine,phase:a.phase,attention:a.attention,
    gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight,bed:a.bed}));
+ if(a.decomposer){
   const {nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass}=a;
   Object.assign(pose,{nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass});
  }

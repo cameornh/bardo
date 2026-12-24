@@ -665,7 +665,7 @@ const inventory=[
   "id": "pink-thread",
   "name": "Driftwood worm",
   "latin": "Imagined species",
-  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "A soft nap covers the clay-colored segments. Watch them thicken and grip the sand in turn as the worm pulls itself under driftwood or a low stone rim. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "swale-larvae",
   "name": "Swale insect larvae",
   "latin": "",
-  "note": "A red midge larva flexes on the flooded pond bed."
+  "note": "This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Aggregate",
@@ -1264,7 +1264,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. A crevice can shield a sand amphipod from a strike. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1282,7 +1282,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Paired bristled paddles press against the bottom and fan through the water. Watch the wave of strokes along the sides as the head turns to probe the sediment. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",

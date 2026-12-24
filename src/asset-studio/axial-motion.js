@@ -1,3 +1,4 @@
+import {wormPlans,wormSense,wormMuscle,wormResistance} from './vermiform.js';
 import {constrain} from './passive-chain.js';
 import {anchor,contactSpace,footing,follow,reaction,supportPlane} from './animal-support.js';
 import {hits} from './wildlife-barriers.js';
@@ -64,8 +65,8 @@ function flex(n,start,end,gain){
  }
 }
 
-function contract(body,phase,h){
- const {nodes:n,turn,length}=body;
+function contract(n,body,phase,h){
+ const {turn,length}=body;
  let u=n[0].u=0,v=n[0].v=0;
  for(let i=1;i<n.length;i++){
   const q=n[i],t=(i-.5)/(n.length-1);
@@ -74,9 +75,13 @@ function contract(body,phase,h){
   const dy=q.y-n[i-1].y,d=sqrt(max(0,length*length-dy*dy));
   q.u=u-=cos(angle)*d;q.v=v-=sin(angle)*d;
  }
+ fitBends(n,h,8);
+}
+
+function fitBends(n,h,width){
  const gain=-Math.expm1(-95*h);
- for(let i=0;i+8<n.length;i+=4)flex(n,i,i+8,gain);
- for(let i=n.length-9;i>=0;i-=4)flex(n,i,i+8,gain);
+ for(let i=0;i+width<n.length;i+=width/2)flex(n,i,i+width,gain);
+ for(let i=n.length-width-1;i>=0;i-=width/2)flex(n,i,i+width,gain);
 }
 
 // Coulomb-limited slip relative to the material under each scale. Resisting
@@ -141,51 +146,140 @@ function separate(c){
  c.impulse+=j;
 }
 
+// Simultaneous distance projection for a restrained, finely divided body.
+// The two runs either side of the pin each have a tridiagonal J M⁻¹ Jᵀ.
+// Solve along the actual link tangents so tension can reach a free end
+// within a substep. The hand receives the opposite endpoint impulse.
+function tension(nodes,pin,dir,work,scale){
+ let count=0;
+ for(let i=pin.i+dir;i>=0&&i<nodes.length;i+=dir){
+  const p=nodes[i-dir],q=nodes[i],w=work[count],prev=work[count-1];
+  const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,d=hypot(x,y,z);
+  if(d<1e-10)break;
+  w.x=x/d;w.y=y/d;w.z=z/d;
+  const b=prev?-(prev.x*w.x+prev.y*w.y+prev.z*w.z)/p.m:0;
+  w.diagonal=1/q.m+(prev?1/p.m-b*b/prev.diagonal:0);
+  w.rhs=d-(dir>0?q:p).span-(prev?b*prev.rhs/prev.diagonal:0);
+  w.b=b;
+  count++;
+ }
+ let lambda=0;
+ while(count){
+  const i=pin.i+dir*count,p=nodes[i-dir],q=nodes[i],w=work[--count];
+  lambda=(w.rhs-lambda)/w.diagonal;
+  const x=lambda*w.x,y=lambda*w.y,z=lambda*w.z;
+  q.x-=x/q.m;q.y-=y/q.m;q.z-=z/q.m;
+  if(count){
+   p.x+=x/p.m;p.y+=y/p.m;p.z+=z/p.m;
+  }else{
+   pin.fx+=x*scale;pin.fy+=y*scale;pin.fz+=z*scale;
+  }
+  lambda*=w.b;
+ }
+}
+
+// Keep the mutable solve buffers local. Sending trial positions, material
+// tangents and intermediate impulses to the renderer on every worker tick
+// costs considerably more than publishing the converged body alone.
+const workspaces=new WeakMap();
+function muscleNodes(body){
+ let nodes=workspaces.get(body);
+ if(!nodes){
+  nodes=body.nodes.map(()=>({
+   x:0,y:0,z:0,m:0,r:0,rest:0,vx:0,vy:0,vz:0,base:null,
+   sx:0,sz:0,mu:0,ix:0,iy:0,iz:0,ox:0,oy:0,oz:0,wet:0,u:0,v:0,
+   grip:0,pad:0,stroke:0,extension:0,span:0,normal:0,share:0,chord:0,ground:0
+  }));
+  workspaces.set(body,nodes);
+ }
+ for(let i=0;i<nodes.length;i++){
+  const q=nodes[i],p=body.nodes[i];
+  q.x=p.x;q.y=p.y;q.z=p.z;q.r=p.r;q.m=p.m;q.rest=p.rest??p.r;
+  q.span=body.length;
+  if(i)q.share=q.m/(q.m+nodes[i-1].m);
+  q.vx=p.vx;q.vy=p.vy;q.vz=p.vz;q.normal=p.normal??0;q.base=p.base;
+ }
+ return nodes;
+}
+
+// Assemble each bend bound once per change of muscle length. Use one
+// local layout for all axial bodies, including after worker deserialization.
+// A sweep over the links then only needs current endpoints and mass ratios.
+function projectSpans(n,reverse){
+ const count=n.length-1;
+ for(let j=0;j<count;j++){
+  const i=reverse?count-1-j:j,p=n[i],q=n[i+1];
+  if(i+1<count){
+   const b=n[i+2];
+   const dx=p.x-b.x,dy=p.y-b.y,dz=p.z-b.z;
+   if(dx*dx+dy*dy+dz*dz<q.chord*q.chord)constrain(p,b,q.chord);
+  }
+  constrain(p,q,q.span,q.share);
+ }
+}
+
 export function stepAxial(a,dt,ctx,drive){
  const body=axialBody(a,ctx.land);
  if(!(dt>0))return;
  rememberSpine(a);
- const {nodes:n,length}=body,s=a.spine,L=links*length;
- const space=contactSpace(ctx,a,L+.08),head=n[0],tail=n[links];
+ const plan=a.worm&&wormPlans[a.speciesId],water=plan?wormSense(a,dt,ctx):-Infinity;
+ const n=muscleNodes(body),length=body.length,s=a.spine,last=n.length-1,L=last*length;
+ const space=contactSpace(ctx,a,L+.08),head=n[0],tail=n[last];
  const floors=n.map(q=>support(space,q,dt));
  const pin=a.carried&&body.pin;
+ const work=pin&&plan?n.map(()=>({})):null;
  const hanging=!!pin||n.some((q,i)=>q.y>floors[i].y+q.r+.008);
  const steps=max(1,Math.ceil(dt*(hanging?240:120))),h=dt/steps;
  const passes=hanging?16:6;
  if(pin)pin.fx=pin.fy=pin.fz=0;
  const speed=drive?.speed??0,heading=drive?.heading??s.course;
- const drag=exp(-.26*h),chord=2*length*cos(.46);
+ const drag=exp(-.26*h),bendCos=cos(.46);
  s.held=!!pin;
  for(let k=0;k<steps;k++){
   const course=atan2(head.z-tail.z,head.x-tail.x);
   body.effort+=(speed-body.effort)*(-Math.expm1(-13*h));
   const turn=clamp(2.1*wrap(heading-course),2.8)*min(1,abs(body.effort)*5/L);
   body.turn+=(turn-body.turn)*(-Math.expm1(-5*h));
-  a.phase=(a.phase??0)+h*body.effort*16/L;
+  if(!plan)a.phase=(a.phase??0)+h*body.effort*16/L;
   const contacts=space.parts.length?linkContacts(space,n,floors,length):null;
   for(const q of n){
    q.ox=q.x;q.oy=q.y;q.oz=q.z;
-   q.x+=h*drag*q.vx;q.z+=h*drag*q.vz;q.y+=h*(drag*q.vy-9.81*h);
+   let gravity=9.81;
+   if(plan){
+    q.wet=min(1,max(0,.5+(water-q.y)/(2*q.r)));
+    gravity*=1-q.wet*(1-plan.gravity);
+   }
+   q.x+=h*drag*q.vx;q.z+=h*drag*q.vz;q.y+=h*(drag*q.vy-gravity*h);
   }
-  contract(body,a.phase,h);
-  for(const q of n)q.normal=0;
+  if(plan){
+   wormMuscle(body,n,plan,h,L);
+   fitBends(n,h,4);
+  }else contract(n,body,a.phase,h);
+  for(let i=0;i<=last;i++){
+   const q=n[i];
+   q.normal=0;q.ground=floors[i].y+q.r;
+   if(i<last)q.chord=(q.span+n[i+1].span)*bendCos;
+  }
   const iterations=contacts?.length?max(12,passes):passes;
   for(let pass=0;pass<iterations;pass++){
-   for(let j=0;j<links;j++){
-    const i=pass%2?links-j-1:j,p=n[i],q=n[i+1],b=n[i+2];
-    if(b&&(p.x-b.x)**2+(p.y-b.y)**2+(p.z-b.z)**2<chord*chord)constrain(p,b,chord);
-    constrain(p,q,length);
-   }
+   projectSpans(n,pass%2);
    if(pin){
     const q=n[pin.i],x=pin.x-q.x,y=pin.y-q.y,z=pin.z-q.z;
-    const gain=min(.34,h*6/(passes*(hypot(x,y,z)||1)));
+    // Limit a single solve to a fraction of the local link length.
+    // A centimetre-scale hand motion can cross many larval segments.
+    const delta=work?min(h*6/passes,.09*length):h*6/passes;
+    const gain=min(.34,delta/(hypot(x,y,z)||1));
     const force=q.m*gain/(h*dt);
     pin.fx-=x*force;pin.fy-=y*force;pin.fz-=z*force;
     q.x+=x*gain;q.y+=y*gain;q.z+=z*gain;
+    if(work){
+     tension(n,pin,1,work,1/(h*dt));
+     tension(n,pin,-1,work,1/(h*dt));
+    }
    }
    if(contacts)for(const contact of contacts)separate(contact);
    for(let i=0;i<n.length;i++){
-    const q=n[i],dy=max(0,floors[i].y+q.r-q.y);
+    const q=n[i],dy=max(0,q.ground-q.y);
     q.y+=dy;q.normal+=dy/h;
    }
   }
@@ -197,19 +291,42 @@ export function stepAxial(a,dt,ctx,drive){
    const q=n[i],normal=q.normal;
    q.iy-=normal*q.m;
    q.vx=(q.x-q.ox)/h;q.vy=(q.y-q.oy)/h;q.vz=(q.z-q.oz)/h;
-   traction(q,n[max(0,i-1)],n[min(links,i+1)],normal);
+   if(plan)wormResistance(body,plan,q,n[max(0,i-1)],n[min(last,i+1)],h,normal);
+   else traction(q,n[max(0,i-1)],n[min(last,i+1)],normal);
   }
  }
  for(let i=0;i<n.length;i++){
   const q=n[i],f=floors[i];
   q.base=q.iy<0?anchor(f.part,q):null;
   if(q.iy<0)reaction(space,f.part,q,q.ix,q.iy,q.iz);
+  const p=body.nodes[i];
+  p.x=q.x;p.y=q.y;p.z=q.z;
+  p.vx=q.vx;p.vy=q.vy;p.vz=q.vz;p.base=q.base;p.normal=q.normal;
+  if(plan){
+   p.r=s.radii[i]=q.r;p.span=q.span;
+   if(s.paddles){
+    s.paddles[i]=L*plan.stroke*q.stroke;
+    s.reach[i]=q.extension;
+   }
+  }
   s.joints[2*i]=q.x;s.joints[2*i+1]=q.z;s.elevations[i]=q.y;
  }
+ // Contact belongs to the entire tick. A segment can leave its support
+ // in the last substep after transferring a load earlier in the stride.
+ a.contacts=n.some(p=>p.iy<0);
  space.finish();
  a.x=s.x=head.x;a.z=s.z=head.z;a.y=head.y-head.r;a.bed=floors[0].y;
  s.course=atan2(head.z-tail.z,head.x-tail.x);
  const tangent=atan2(head.z-n[1].z,head.x-n[1].x);
+ if(plan){
+  const q=n[s.root];
+  a.x=s.x=q.x;a.z=s.z=q.z;a.y=q.y;a.bed=a.bedY=floors[s.root].y;
+  a.vx=q.vx;a.vy=q.vy;a.vz=q.vz;a.speed=hypot(q.vx,q.vz);
+  a.falling=!a.contacts&&q.y>water;
+  a.ashore=q.y>water;
+  a.yaw+=clamp(wrap(tangent-a.yaw),12*dt);
+  return;
+ }
  const yaw=a.yaw;
  a.yaw=tangent;
  advanceGaze(a,dt,ctx.time??0);

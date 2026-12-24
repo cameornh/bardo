@@ -33,7 +33,10 @@ export const antlerCoral={
  id:'white-coral',name:'White antler coral',zone:'Nearshore',sessile:true,animal:true,
  note:'A pale stem curves up from the seabed or out of a submerged wall. It forks where the water brightens. The rounded tips often stand above the waves while lower polyps feed underwater.'
 };
-export const bedById=new Map([...bedAnimals,crownCoral,antlerCoral].map(s=>[s.id,s]));
+// Swales have their own nutrient, oxygen and recruitment pools.
+export const swaleLarva={id:'swale-larvae',name:'Swale insect larvae',form:'Midge larva',pool:'swaleLarvae',
+ half:.65,span:.012,bed:true,swale:true,width:.088,height:.073,speed:.007,cohort:4};
+export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
 export function bedPlots(s,sand,level){

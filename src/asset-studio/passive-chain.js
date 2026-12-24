@@ -34,11 +34,14 @@ export function resizeChain(chain,span,radius,mass,profile){
 // Mass-weighted distance constraints. A one-way forward pass can amplify
 // a millimetre of noise into a whip at the tip even after the animal stops.
 // Solve from both ends and apply the opposite projection to the parent.
-export function constrain(p,q,length){
- const rx=q.x-p.x,ry=q.y-p.y,rz=q.z-p.z,d=hypot(rx,ry,rz);
+export function constrain(p,q,length,share){
+ const rx=q.x-p.x,ry=q.y-p.y,rz=q.z-p.z;
+ // Preassembled links have finite metre-scale separations and store the
+ // mass ratio across sweeps. General callers retain scaled hypot.
+ const d=share===undefined?hypot(rx,ry,rz):Math.sqrt(rx*rx+ry*ry+rz*rz);
  if(d<1e-10)return;
  const error=(d-length)/d;
- const share=q.m/(q.m+p.m);
+ share??=q.m/(q.m+p.m);
  p.x+=rx*error*share;p.y+=ry*error*share;p.z+=rz*error*share;
  q.x-=rx*error*(1-share);q.y-=ry*error*(1-share);q.z-=rz*error*(1-share);
 }

@@ -4,6 +4,10 @@
 
 ## 2026-12-23
 
+- [Nemertean body plan and morphology](https://books.byui.edu/Invertebrate_Life/axigkdcodx) · Chat · Item 16. The ribbon worm uses ciliary slip along its belly and a muscular turn at the probing end.
+- [Parapodial setae on two substrates](https://www.sciencedirect.com/science/article/pii/S0022098106001638) · Chat · Item 16. The clam worm uses a moving bristle contact with separate power and recovery phases. Stroke lengths and traction limits are model assumptions.
+- [Midge locomotory modes](https://www.sciencedirect.com/science/article/pii/S0022191000000792) and [swimming kinematics](https://www.cambridge.org/core/journals/journal-of-zoology/article/abs/swimming-kinematics-and-wake-elements-in-a-worm-like-insect-the-larva-of-the-midge-chironomus-plumosus-diptera/6CA7C52B547341AB4D7803DDB9E8C1C9) · Chat · Item 16. Alternating prolegs and bending on the bed motivate a separate drive from the imagined driftwood worm’s shortening segments. Suspended motion approximates lateral strokes. The local drag model cannot resolve the wake.
+
 - [Hu, Nirody, Scott and Shelley, The mechanics of slithering locomotion](https://pubmed.ncbi.nlm.nih.gov/19506255/) · Chat · Item 16. The friction measurements motivate separate longitudinal and transverse slip limits and a frictionless control. Coefficients in the [axial solver](../../src/asset-studio/axial-motion.js) are tunable approximations for the beach.
 
 ## 2026-12-21

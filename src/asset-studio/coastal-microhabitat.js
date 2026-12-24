@@ -1,5 +1,5 @@
 // Representative forms for existing, local stocks. Samples are read-only. A site belongs to a world cell even when no viewer is there.
-import {smallBed} from './coastal-bed-stocks.js';
+import {smallBed,swaleLarva} from './coastal-bed-stocks.js';
 import {Vector3} from 'three';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
@@ -11,7 +11,7 @@ export const microLife=[
  {id:'zooplankton',name:'Zooplankton',form:'Calanoid copepod',pool:'plankton',half:.29,span:.0045},
  {id:'marine-bacteria',name:'Marine snow',form:'Bacterial film on suspended debris',pool:'microbes',aggregate:true,half:.13,span:.009},
  {id:'meiofauna',name:'Reworked sediment',form:'Meiofaunal activity',pool:'meiofauna',aggregate:true,half:.12,span:.045,bed:true},
- {id:'swale-larvae',name:'Swale insect larvae',form:'Midge larva',pool:'swaleLarvae',half:.65,span:.012,bed:true,swale:true},
+ swaleLarva,
 ];
 export const microSurvey=[...microLife,...smallBed];
 export {hash as siteHash};
@@ -27,7 +27,7 @@ function cover(eco,s,key){
  return amount/(s.half+amount);
 }
 const cell=.24;
-export function waterSites(land,eco,eye,time,visit,only,level=land.climate.seaLevelOffset){
+export function waterSites(land,eco,eye,time,visit,only,level=land.climate.seaLevelOffset,liveSwales=false){
  if(!eco?.foodAt || eye.y>level+.35 || eye.y<level-5)return;
  const i0=Math.floor(eye.x/cell),j0=Math.floor(eye.z/cell);
  for(let i=i0-2;i<=i0+2;i++)for(let j=j0-2;j<=j0+2;j++){
@@ -38,7 +38,7 @@ export function waterSites(land,eco,eye,time,visit,only,level=land.climate.seaLe
   const shore=land.shoreDistance(x,z),bay=shore>225;
   const d=land.coastProfile?duneCoordinate(shore,backshoreExtension(land.coastProfile,along(x+land.x,z+land.z))):shore;
   const swale=d>38&&d<80;
-  if(shore>0&&!bay&&!swale)continue;
+  if(swale&&liveSwales||shore>0&&!bay&&!swale)continue;
   const y=land.height(x,z),depth=level-y;
   if(depth<.055||depth>5)continue;
   const key=sector(x,z,bay);

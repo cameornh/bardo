@@ -148,7 +148,7 @@ export class Shelters extends ShelterGeometry{
     const range=a.bedAnimal?4.5:a.speciesId==='beach-hopper'?29:14;
     const pass=new Passage(this,a,this.nearby(a.x,a.z,range,cache));
     const p=room(a,pass,this.occupants,range,true);
-    if(p){a.homeX=p.x;a.homeZ=p.z;settleInside(a,p,pass,sim.time);continue;}
+    if(p){a.homeX=p.x;a.homeZ=p.z;settleInside(a,p,pass,sim.time);if(a.worm)sim._initAgentRig(a,land);continue;}
    }
    if(!established.has(a.speciesId))continue;
    // Keep established foragers on bark, at wrack and on open sand too.
@@ -159,6 +159,7 @@ export class Shelters extends ShelterGeometry{
    if(!p)continue;
    a.x=p.x;a.z=p.z;a.yaw=p.bearing;
    hide(a,p,sim.time,pass);
+   if(a.worm)sim._initAgentRig(a,land);
   }
  }
  step(a,dt,time,fleeing,hungry,drive=null){
@@ -184,7 +185,7 @@ export class Shelters extends ShelterGeometry{
    return true;
   }
   if(a.refuge?.door||a.coverGoal?.door){
-   if(interiorStep(a,pass,time,dt,fleeing,hungry,run))return true;
+   if(interiorStep(a,pass,time,dt,fleeing,hungry,run,a.worm?drive:null))return true;
   }
   if(inCover(a)){
    const roof=pass.fit(a.x,a.z,true);
@@ -237,7 +238,7 @@ export class Shelters extends ShelterGeometry{
    if(!a.coverGoal)return false;
    if(a.speciesId==='racerunner'&&a.refuge){a.duneRefuge=a.refuge;a.refuge=null;}
    if(a.kind==='marsh-conehead'&&a.y>a.bed+pass.h)return true;
-   if(a.coverGoal.door)return interiorStep(a,pass,time,dt,fleeing,hungry,run);
+   if(a.coverGoal.door)return interiorStep(a,pass,time,dt,fleeing,hungry,run,a.worm?drive:null);
   }
   const goal=a.coverGoal;
   if(!goal)return false;

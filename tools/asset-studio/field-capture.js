@@ -307,6 +307,7 @@ export async function openField(){
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(a.worm)for(let i=1;i<=12;i++)stepAxial(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},{heading:a.yaw,speed:.016});
     if(id===lantern.id){
      const player={x:x+5.7,y:bed+1.62,z:z+.8};
      for(let i=1;i<=33;i++)stepLantern(a,1/30,{land,stimuli:{player},seaLevel:sea.seaLevel,time:i/30},wildlife);
@@ -635,9 +636,14 @@ function microField(view,draw,errors){
   const bloom=id==='phytoplankton',floc=id==='marine-bacteria'||id==='protozoa';
   if(floc)ecology.resources.microbes=high;
   const s=microLife.find(s=>s.id===(bloom?'zooplankton':floc?'marine-bacteria':id));
-  const vp=s.animal?smallWildlifeView(fauna.sim,land,id,camera.position,fauna.groundContact)
+  const vp=s.animal||s.swale&&fauna.sim.articulatedWorms?smallWildlifeView(fauna.sim,land,id,camera.position,fauna.groundContact)
    :sampleView(s,land,ecology,views,view.activePhysics,view.sand,time,sea.seaLevel);
   if(!vp)throw Error('No occupied site for '+id);
+  if(vp.subject?.worm){
+   const a=vp.subject,heading=a.yaw+.4;
+   for(let i=1;i<=13;i++)stepAxial(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},{heading,speed:a.len*.31});
+   vp.target[0]=a.x;vp.target[2]=a.z;
+  }
   if(id==='marine-bacteria')ecology.resources.microbes=low;
   controls.target.fromArray(vp.target);
   camera.position.fromArray(vp.position);

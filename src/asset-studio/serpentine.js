@@ -84,6 +84,7 @@ export function crawl(a,distance,bearing,land,minHeight){
 export function spinePose(a,i,land){
  const s=a.spine,t=i/links;
  const x=a.x+(s.joints[i*2]-s.x),z=a.z+(s.joints[i*2+1]-s.z);
+ if(s.radii)return [x,s.elevations[i],z,s.radii[i]];
  const radius=a.axial?.5*a.width*(1-.58*t*t):.018*spineLength(a)/1.1*(1-.91*t*t);
  if(s.elevations)return [x,s.elevations[i],z,radius];
  const ground=land?.height(x,z)??a.bed??a.y;
@@ -98,16 +99,22 @@ export function rememberSpine(a){
  const p=s.previous??={joints:[]};
  for(let i=0;i<s.joints.length;i++)p.joints[i]=s.joints[i];
  if(s.elevations)p.elevations=s.elevations.slice();
+ if(s.radii)p.radii=s.radii.slice();
+ if(s.paddles)p.paddles=s.paddles.slice();
+ if(s.reach)p.reach=s.reach.slice();
  p.yaw=a.yaw;p.y=a.y;p.bed=a.bed;
 }
 
 export function sampleSpine(a,lag){
- const s=a.spine,p=s?.previous;
- if(!p||!(lag>0)||a.carried||s.held||Math.hypot(a.x-p.joints[0],a.z-p.joints[1])>.25*spineLength(a))return a;
+ const s=a.spine,p=s?.previous,root=2*(s?.root??0);
+ if(!p||!(lag>0)||a.carried||s.held||Math.hypot(a.x-p.joints[root],a.z-p.joints[root+1])>.25*spineLength(a))return a;
  lag=Math.min(1,lag);
  const joints=s.joints.map((v,i)=>v+lag*(p.joints[i]-v));
- const x=joints[0],z=joints[1];
+ const x=joints[root],z=joints[root+1];
+ const reach=s.reach?.map((v,i)=>v+lag*((p.reach?.[i]??v)-v));
+ const paddles=s.paddles?.map((v,i)=>v+lag*((p.paddles?.[i]??v)-v));
+ const radii=s.radii?.map((v,i)=>v+lag*((p.radii?.[i]??v)-v));
  const elevations=s.elevations?.map((v,i)=>v+lag*((p.elevations?.[i]??v)-v));
  return {...a,x,z,y:a.y+(p.y-a.y)*lag,bed:a.bed+(p.bed-a.bed)*lag,
-  yaw:a.yaw+wrap(p.yaw-a.yaw)*lag,spine:{x,z,joints,elevations}};
+  yaw:a.yaw+wrap(p.yaw-a.yaw)*lag,spine:{x,z,joints,elevations,radii,paddles,reach,root:s.root}};
 }

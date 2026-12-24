@@ -1,3 +1,4 @@
+import {stepAxial} from '../axial-motion.js';
 import {withinStrike} from '../shelter-traits.js';
 import {gatherTarget} from './shingle.js';
 import {sketchById} from './residents.js';
@@ -139,6 +140,7 @@ function eat(a,s,ctx,prey,consume){
  }
  // Grazing pays for a small bite from an existing resource. Animal
  // prey can only be caught via the visible contact transaction above.
+ if(a.worm&&!a.spine.body.nodes[0].normal)return;
  const submerged=ctx.seaLevel>a.bedY;
  let source,weight=0;
  for(const key in s.food){
@@ -161,7 +163,7 @@ function eat(a,s,ctx,prey,consume){
 
 // Follow the principal axis of a real driftwood segment and sample its
 // curved top. A carried animal released elsewhere must crawl back first.
-export function timberWalk(a,dt,land,seaLevel,fleeing){
+export function timberWalk(a,dt,land,seaLevel,fleeing,drive){
  const p=a.perch?.read?.();
  a.underTimber=false;
  if(!p?.shape||p.y<seaLevel+.009||dt&&a.speciesId!=='pink-thread'&&!a.onPerch&&Math.hypot(p.x-a.x,p.z-a.z)>.038){
@@ -200,6 +202,14 @@ export function timberWalk(a,dt,land,seaLevel,fleeing){
   if(dt&&(gap>.038||p.y-bed>.06+3.2*width)){
    a.onPerch=false;
    return false;
+  }
+  if(drive){
+   if(fleeing)return false;
+   a.underTimber=true;a.onPerch=false;
+   a.homeX=x;a.homeZ=z;
+   a.state='sheltering';a.stateLabel='beneath driftwood';
+   drive.heading=angle(x-a.x,z-a.z);drive.speed=Math.min(speed,gap*6);
+   return true;
   }
   const fraction=dt?Math.min(1,speed*dt/Math.max(.00001,gap)):1;
   a.vx=dt?(x-a.x)*fraction/dt:0;a.vz=dt?(z-a.z)*fraction/dt:0;
@@ -303,9 +313,14 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
- if(ctx.shelters?.step(a,dt,time,fleeing,hungry))return;
+ const drive=a.worm?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
+ if(ctx.shelters?.step(a,dt,time,fleeing,hungry,drive)){
+  if(drive)stepAxial(a,dt,ctx,drive);
+  return;
+ }
  const timber=s.id==='petal-mite'||s.id==='pink-thread';
- if(timber&&timberWalk(a,dt,land,seaLevel,fleeing)){
+ if(timber&&timberWalk(a,dt,land,seaLevel,fleeing,drive)){
+  if(drive)stepAxial(a,dt,ctx,drive);
   if(forage)eat(a,s,ctx,null,consume);
   return;
  }
@@ -330,6 +345,13 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const dx=(target?.x??a.homeX+range*Math.sin(.23*time+a.id))-a.x;
  const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*a.id))-a.z;
  const heading=fleeing&&!(s.amphibious&&a.grounded&&trip)?a.fleeHeading:angle(dx,dz);
+ if(drive){
+  const speed=Math.min(s.pace*(fleeing?2.65:1),fleeing?Infinity:Math.hypot(dx,dz)*6);
+  stepAxial(a,dt,ctx,{heading,speed});
+  a.state=a.stateLabel=fleeing?'escaping':'foraging';
+  if(forage)eat(a,s,ctx,null,consume);
+  return;
+ }
  const retreat=shell&&fleeing&&a.fleeUntil-time>2;
  const hopSpeed=shell?skip(a,dt,fleeing,retreat):1;
  if(watch)stepTurn(a,heading,dt,fleeing?9:6.6);

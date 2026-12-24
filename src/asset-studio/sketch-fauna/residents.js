@@ -16,7 +16,7 @@ export const sketches=[
  {id:'blue-veilfin',name:'Blue veilfin',guild:'blueVeilfins',length:.57,width:.68,height:.36,pace:.41,swims:true,
   food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'Look for round pupils, a blunt snout and long feeding arms. The translucent fin edges and flecks over the paired mantle markings catch a faint blue sheen as it turns. Jets away from sudden movement.'},
  {id:'pink-thread',name:'Driftwood worm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
-  food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves.'},
+  food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers the clay-colored segments. Watch them thicken and grip the sand in turn as the worm pulls itself under driftwood or a low stone rim.'},
  {id:'milk-star',name:'Milk star',guild:'milkStars',length:.032,width:.92,height:.42,pace:.044,
   food:{phytoplankton:1},color:[.796,.736,.611],zone:'Shallows',note:'A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts.'}
 ];

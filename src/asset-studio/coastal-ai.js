@@ -41,7 +41,7 @@ const lifespanDays = {
  'atlantic-stingray': 3650, 'bonnethead-shark': 4380,
 };
 
-import {driveReptile} from './ground-stride.js';
+import {driveReptile,driveWalker} from './ground-stride.js';
 import {mouthContact} from './reptile-anatomy.js';
 import {advanceGaze,findMeal,notice,obscured,perceivePlayer,rememberMeal} from './animal-attention.js';
 import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
@@ -4039,10 +4039,10 @@ export function updateAgentAI(a,dt,ctx,isPlaced=false){
   respondToCue(a,a.attention,ctx.time);
  }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(!escaping&&!a.stride?.reptile&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&!a.worm&&!a.stride?.reptile&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
- if(!a.stride?.reptile)advanceGaze(a,dt,ctx.time);
+ if(!a.worm&&!a.stride?.reptile)advanceGaze(a,dt,ctx.time);
 }
 
 function runAgentAI(a, dt, ctx, isPlaced) {
@@ -4061,10 +4061,10 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
- const drive=a.stride?.reptile?{heading:a.yaw,speed:0,tolerance:a.stride.length*.062}:null;
+ const drive=a.worm?{heading:a.yaw,speed:0,tolerance:a.len*.12}:a.stride?.reptile?{heading:a.yaw,speed:0,tolerance:a.stride.length*.062}:null;
  if(!sketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
    a.feedTimer<=0&&a.satiation<.55,drive)){
-  if(drive)driveReptile(a,dt,ctx,drive);
+  if(drive)driveWalker(a,dt,ctx,drive);
   if(a.hermit){
    a.retracted=!!a.refuge&&!a.coverRun;
    stepCrabIK(a,dt,land,a.vx??0,a.vz??0,a.speed??0,false,0,ctx.time);

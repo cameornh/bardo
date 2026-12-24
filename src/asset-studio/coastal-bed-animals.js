@@ -1,8 +1,9 @@
 import {surveyBrood,spawningIntent} from './horseshoe-life.js';
 import {withinStrike} from './shelter-traits.js';
-import {notice} from './animal-attention.js';
+import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
-import {bedAnimals,bedById,bedPrey,bedPlots} from './coastal-bed-stocks.js';
+import {stepAxial} from './axial-motion.js';
+import {swaleLarva,bedAnimals,bedById,bedPrey,bedPlots} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {bedPassable} from './coastal-bed-travel.js';
@@ -13,13 +14,13 @@ const tau=2*Math.PI,stillWater={x:0,z:0};
 
 // Reuse the sector's surveyed bottom. Keep mobile settlers out of the
 // camera's microscopic sample grid, including when looking through a lens.
-export function seedBedAnimals(land,rec,random,create,ecology,key,fresh){
+export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false){
  const level=land.climate?.seaLevelOffset??0;
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  const blades=sand.filter(p=>p.patch>=.36);
  let amphipod;
- for(const s of bedAnimals){
-  const plots=s.meadow?blades:bedPlots(s,sand,level);
+ for(const s of liveSwales?[...bedAnimals,swaleLarva]:bedAnimals){
+  const plots=s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?blades:bedPlots(s,sand,level);
   if(!plots.length)continue;
   const site=plots[Math.floor(random()*plots.length)];
   // Some patches have a hunter near an amphipod. Keep separate refuges
@@ -28,10 +29,10 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh){
   const angle=tau*random(),offset=pair?.085:.09+.34*random();
   const x=(pair||site).x+offset*cos(angle),z=(pair||site).z+offset*sin(angle);
   const bed=land.height(x,z);
-  if(bed>level-.09)continue;
+  if(bed>level-(s.swale?.055:.09))continue;
   const len=s.span*(.86+.26*random()),height=len*s.height;
   const spec={speciesId:s.id,commonName:s.name,scientific:s.scientific,guild:s.pool,
-   bedAnimal:true,skipNursery:true,lifeStage:'adult',rank:0,len,width:len*s.width,height,wingSpan:0,
+   bedAnimal:true,skipNursery:true,lifeStage:s.swale?'larva':'adult',rank:0,len,width:len*s.width,height,wingSpan:0,
    x,y:bed+.5*height,z,homeX:x,homeZ:z,homeAlong:(pair||site).homeAlong??site.a,bedY:bed,
    gait:tau*random(),state:'foraging',stateLabel:s.form};
   if(s.pool==='sandAmphipods')amphipod=spec;
@@ -43,7 +44,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh){
 
 export function canSettle(s,e,key,site){
  return (e?.foodAt?.(s.pool,key)??1)>.02001 &&
-  (e?.foodAt?.('marineOxygen',key)??1)>.075 &&
+  (s.swale?(e?.cycles?.swaleDO??1):(e?.foodAt?.('marineOxygen',key)??1))>.075 &&
   (!s.meadow||(e?.canopyAt?.(key,site?.bed??site?.bedY,site?.a??site?.homeAlong)??1)>.15);
 }
 
@@ -58,23 +59,25 @@ function transfer(e,key,source,target,want,efficiency){
  return kept+residue;
 }
 export function recycleBedAnimal(e,a){
- if(e?.marineBudget)transfer(e,a.foodSector??a.sectorKey,a.guild,'sedimentFood',mealMass(a),1);
+ if(e?.marineBudget)transfer(e,a.foodSector??a.sectorKey,a.guild,bedById.get(a.speciesId)?.swale?'swaleNutrients':'sedimentFood',mealMass(a),1);
 }
 const mealMass=a=>(1e-7+min(3e-6,a.len*a.width*a.height*.065))*(a.sizeScale??1)**3;
 function feed(a,s,ctx,prey){
  const e=ctx.ecology,key=a.foodSector??a.sectorKey;
- if(!e?.marineBudget)return;
+ if(!e?.marineBudget||s.swale)return;
  // Hidden prey filtered out of the pursuit list must not turn
  // into a credit against the regional stock at the end of the stride.
  if(s.walker&&a.lifeStage==='larva')return;
  // A sweep samples sediment in proportion to area. The same microscopic
  // food is worth less per unit body mass as the animal gets larger.
  const sifting=s.walker&&!prey&&a.energy<1.18-.55*a.sizeScale;
- if(!sifting&&(ctx.shelters||s.walker)&&bedPrey.has(s.food)&&!prey)return;
+ if(!sifting&&(ctx.shelters||s.walker||a.worm)&&bedPrey.has(s.food)&&!prey)return;
  if(prey){
-  const p=s.walker?walkerPoint(a,...horseshoe.mouth):a;
+  const p=s.walker?walkerPoint(a,...horseshoe.mouth):a.worm?a.spine.body.nodes[0]:a;
   const strike=s.walker?hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=.092*a.len*a.sizeScale:
+   a.worm?hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=p.r+.5*prey.width+.065*a.len:
    hypot(p.x-prey.x,p.z-prey.z)<=.52*a.len;
+  if(a.worm&&(!strike||obscured(ctx.land,p,prey.x,prey.y,prey.z)))return;
   if((s.walker&&!strike)||!withinStrike(a,prey,ctx,strike))return;
  }
  const bite=sifting?mealMass(a)*.12/a.sizeScale:mealMass(prey||a);
@@ -101,7 +104,7 @@ export function stepBedAnimal(a,dt,ctx){
  if(s.walker)a.walk??=createWalker(a);
  let alarm=a.releaseAlarm;
  if(!alarm)a.fear=max(0,a.fear-dt*.45);
- if(a.y>floor+clearance+.0003){
+ if(!a.worm&&a.y>floor+clearance+.0003){
   // A hand can release a bottom dweller metres above its substrate.
   const wet=a.y<water;
   a.vy=max(wet?-.13:-9,a.vy-dt*(wet?1.1:9.81));
@@ -112,7 +115,7 @@ export function stepBedAnimal(a,dt,ctx){
   return;
  }
  // Even a long descent leaves a short escape response on landing.
- a.falling=false;a.vy=0;
+ if(!a.worm){a.falling=false;a.vy=0;}
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel);
  if(ctx.habitatTravel&&sense?.threat>.24){
   respondToCue(a,a.attention,time,.24);
@@ -121,6 +124,7 @@ export function stepBedAnimal(a,dt,ctx){
  if(alarm)advanceAlarm(a,dt);
  const startled=alarm||(sense?.threat??0)>.24;
  let heading=a.yaw,prey;
+ const sensory=a.worm?a.spine.body.nodes[0]:a;
  const spawning=!startled&&s.walker&&a.lifeStage==='adult'&&spawningIntent(a,dt,ctx,floor,water);
  if(startled){
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
@@ -129,7 +133,7 @@ export function stepBedAnimal(a,dt,ctx){
  else if(a.lifeStage!=='larva'&&bedPrey.has(s.food)&&a.satiation<.72){
   // Eyes fixed into the front shield. Closing the distance requires
   // stepping and steering the helmet until the mouth is above the prey.
-  const eye=s.walker?walkerPoint(a,horseshoe.eye[0],horseshoe.eye[1],0):a;
+  const eye=s.walker?walkerPoint(a,horseshoe.eye[0],horseshoe.eye[1],0):sensory;
   let range=s.walker?1.6*a.len*a.sizeScale:.19;
   for(const p of ctx.nearList?.('bedPrey',a)??[]){
    const preference=s.prey?s.prey[p.guild]:Number(p.guild===s.food);
@@ -137,11 +141,11 @@ export function stepBedAnimal(a,dt,ctx){
    // Only an animal small enough for the leg bases to manipulate will fit.
    if(s.walker&&max(p.width,p.height)*(p.sizeScale??1)>.132*a.len*a.sizeScale)continue;
    const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/preference;
-   if(d<range){prey=p;range=d;}
+   if(d<range&&(!a.worm||!obscured(land,eye,p.x,p.y,p.z))){prey=p;range=d;}
   }
   if(prey){
    heading=atan2(prey.z-a.z,prey.x-a.x);
-   if(s.walker)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.7,time,.85);
+   if(s.walker||a.worm)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.7,time,.85);
   }
  }
  // Persistent turns and a phased gait on the simulation clock. Probe
@@ -160,14 +164,15 @@ export function stepBedAnimal(a,dt,ctx){
   }
  }
  if(!prey&&!startled&&!spawning)heading=(a.bearing??a.yaw)+.22*sin(time*2+a.phase);
- if(s.walker&&!spawning&&!prey&&!startled&&a.attention?.until>time&&a.attention.kind==='prey')
+ if((s.walker||a.worm)&&!spawning&&!prey&&!startled&&a.attention?.until>time&&a.attention.kind==='prey')
   heading=atan2(a.attention.z-a.z,a.attention.x-a.x);
  const pulse=.5+.5*sin(time*2.7+a.phase);
  const burst=s.pool==='sandAmphipods'||s.pool==='grassIsopods';
  const pace=spawning?spawning.pace:startled?3.6:prey?2.4:burst?.13+2.6*pulse**4:.45+.55*pulse;
  const speed=s.speed*pace*(s.walker?a.sizeScale**.8:1)*(alarm?power(a):1)*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
- if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow);
+ if(a.worm)stepAxial(a,dt,ctx,{heading,speed});
+ else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow);
  else{
   const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
   a.yaw+=max(-dt*5,min(dt*5,delta));
@@ -182,7 +187,7 @@ export function stepBedAnimal(a,dt,ctx){
   a.y=a.bedY+clearance;
  }
  a.state=a.stateLabel=spawning?spawning.state:startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
- if(!spawning&&!startled&&!a.ashore&&a.feedTimer<=0&&a.satiation<=.72){
+ if(!spawning&&!startled&&!a.ashore&&(!a.worm||sensory.normal>0||prey)&&a.feedTimer<=0&&a.satiation<=.72){
   const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;
   if(canopy&&(ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.075)feed(a,s,ctx,prey);
  }

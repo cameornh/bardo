@@ -52,7 +52,7 @@ function anatomy(p,t,stroke){
  }
 }
 
-export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera},rows,ellipsoid,record){
+export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera,liveSwales},rows,ellipsoid,record){
  if(!eco?.foodAt||!eye)return;
  const patches=[];
  let frustum,bounds;
@@ -98,6 +98,6 @@ export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera},rows,e
   else anatomy(p,time,stroke);
   record({speciesId:s.id,commonName:s.name,state:s.form},start,rows.length);
  }
- waterSites(land,eco,eye,time,emit,null,level);
+ waterSites(land,eco,eye,time,emit,null,level,liveSwales);
  if(patches.length)drawAggregates(patches,bed,time,rows,ellipsoid,record);
 }

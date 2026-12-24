@@ -40,6 +40,29 @@ In the [flat-ground comparison](../../tests/studio-axial-motion.test.js), a 1.1 
 
 The model approximates muscle action with preferred curvature and finite compliance. It has no separate muscle energy budget, lateral skin deformation, self-contact or concertina gait. The local support frame stays fixed within a decision tick. The [friction experiment](SOURCES.md#2026-12-23) motivates the directional difference, without calibrating travel speed on loose beach sand.
 
+## Worms and swale larvae
+
+In this [fixed camera turn and stop](worm-turn.mp4), the clam worm receives a change of heading of about 85° at 1.45 s and stops driving at 4.95 s. The camera stays put for all 5.5 seconds. Watch the sensory end turn first and the bend travel to the tail.
+
+The [four gaits](../../src/asset-studio/vermiform.js) use the same [body solver](../../src/asset-studio/axial-motion.js) as the coachwhip. Steering and attention change preferred joint angles. Shortening a segment increases its cross section at constant volume. Friction limits the impulse each contact can transmit. Immersed links resist motion relative to the current more strongly across the body than along it. A hand loads the grasped segment and both sides can hang from it. The live swale population now supplies individual larvae to that solver, the transect and the hand.
+
+| Animal | Source of purchase | Forward travel in four seconds at nominal effort |
+| --- | --- | ---: |
+| Driftwood worm | Short segments swell and grip while neighbours extend | 1.93 body lengths |
+| Hunting ribbon worm | Cilia sweep against the supporting surface | 1.29 |
+| Clam worm | Paired paddles press and lift in sequence | 0.89 |
+| Swale insect larvae | End hooks alternate as the body curls, with faster undulation in suspension | 0.44 |
+
+The flat bed has friction 0.74 and still water covers all but the driftwood worm. The [contact and replay tests](../../tests/studio-worm-motion.test.js) compare centre of mass travel at 15 and 60 wildlife ticks per second. The difference stays below 0.035 body lengths. On a dry surface with zero friction, all four displace less than a millionth of a body length. A sudden 27 cm lift at the middle keeps peak link length error below 5.5%. Other checks reverse the current, block the trunk, move attention, obstruct a strike and compare the active pose after restore.
+
+A separate comparison uses the normal stranded animal controller at 30 Hz for four seconds. Before this change the ribbon worm moved 6.44 mm and the clam worm 10.01 mm on both ordinary and frictionless ground. With the new bodies the corresponding distances are 7.82 and 2.74 mm on ordinary ground and below 0.00001 mm without grip.
+
+These are [biologically inspired](SOURCES.md#2026-12-23) approximations. Each CPU body has 12 links, or 16 for the clam worm, stepping at least 120 Hz and 240 Hz when hanging. Active bending is horizontal. Support and water samples are held over one wildlife tick. The water column absorbs momentum without a resolved wake. Muscle energy use is uncalibrated. Ground approaches to cavities work where support continues. Vertical climbing inside shafts, self-contact and deliberate concertina motion remain open.
+
+For a CPU cost comparison, run two copies of the 19 active worms at seed 2187 on the same terrain, alternating which copy steps first. At 15 wildlife ticks per second, after 60 warmup ticks, median time over 160 ticks fell from 3.32 to 2.23 ms for the whole group. Precomputing mass ratios and bend bounds and using one layout for the local joint buffers kept the maximum horizontal joint coordinate difference below 6 × 10⁻¹² m across the run. Neither the number of links nor the solver rate changed.
+
+The [sustained beach route](../../tests/studio-sustained-beach.html) at seed 2187 used 200% detail, 85% resolution, a Radeon Pro 560X, an 807 × 498 buffer and the WebGPU wildlife worker. Body dynamics ran on the CPU. Three passes over four views included rigid enclosures in the second pass. Across the twelve samples the final median was 15.0 FPS and 0.67× physics, with a low of 0.38× in the initial wildlife view. The unchanged be1c27a beach measured 14.9 FPS and 0.97× earlier and 14.6 FPS and 0.63× in the repeat control. This much variation prevents attributing the full difference to the movement change. The new beach also simulates extra swale residents. It did not sustain real time on this machine.
+
 ## Work in order
 
 1. **Sight and reach.** Start with a stationary mouse. Choose a target from sensed cues, confidence, competing needs and memory. Bound eye rotation, neck bend and turning speed by anatomy. Let the trunk turn or the animal take a step when it needs more reach. Share the resulting eye and mouth positions with vision, [feeding](../../src/asset-studio/feeding-path.js) and contact. Move a target behind cover, change its hidden path and check that the observer searches the last plausible location until it senses new evidence. A blind or headless animal should use its own senses.
@@ -55,7 +78,7 @@ These 70 animal entries occur in the field guide at both the original audit and 
 | --- | --- |
 | Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | All three now use planted contacts and trailing links. Check opposing grasps, steep eroding slopes and a terrapin straddling two ledges. Keep the racerunner’s trunk flexion and the terrapin’s walking and paddling tests as controls. |
 | Eastern coachwhip | Keep the [contact tests](../../tests/studio-axial-motion.test.js) as controls for grip, a blocked bend and a middle grasp. Check tight reversals and concertina motion between two walls. |
-| Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | Keep the [coachwhip turn](../ecology/coachwhip-turn.mp4) as a control. A bend must travel down the body. Obstruct the middle in a narrow gap, vary substrate grip and check whether the animal can advance, concertina or reverse. Use the appropriate segment drive for each form. |
+| Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | The [four gaits](#worms-and-swale-larvae) respond to grip, flow, restraint and obstructions. Keep the narrow gap and slipping controls. Check self-contact in tight turns and climbing where ground support ends. |
 | Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Two small waders now probe exposed spawn at the visible bill tip. Extend reach checks to other foods. Preserve planted feet, head motion and wing reach. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
 | Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |
 | Atlantic Ghost Crab, Sand Fiddler Crab, Atlantic Blue Crab, Speckled Swimming Crab, Thin-Striped Hermit Crab, Fork crab | Preserve sideways walking. Check eye or stalk tracking separately from travel. Vary claw and shell loads, pull one foot off moving wood, and compare wading with paddle thrust. Include the fork crab’s long arms. |

@@ -117,7 +117,7 @@ group('Beach','Animals','Water column',[
  ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton.']
 ]);
 group('Beach','Animals','Marsh & swale',[
- ['swale-larvae','Swale insect larvae','','A red midge larva flexes on the flooded pond bed.']
+ ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate.']
 ]);
 group('Aggregate','Other organisms','Water column',[
  ['marine-bacteria','Marine bacteria','','With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa.'],
@@ -157,9 +157,9 @@ const bedNotes={
  sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them.',
  grassCeriths:'A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds.',
  brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film.',
- ribbonWorms:'Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance.',
+ ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. A crevice can shield a sand amphipod from a strike.',
  ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool.',
- clamWorms:'Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water.',
+ clamWorms:'Paired bristled paddles press against the bottom and fan through the water. Watch the wave of strokes along the sides as the head turns to probe the sediment.',
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
  variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
  seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',

@@ -96,6 +96,16 @@ export function envelope(a,{l,w,h},land,mouth){
   drawVault(a,out,ellipsoid,span,1,0,1,true);
   return out;
  }
+ if(a.worm){
+  const s=a.spine;
+  let prev;
+  for(let i=0;i<s.radii.length;i++){
+   const p=new V(s.joints[2*i],s.elevations[i],s.joints[2*i+1]);
+   if(prev)segment(out,prev,p,(s.radii[i-1]+s.radii[i])*.5);
+   prev=p;
+  }
+  return out;
+ }
  if(a.decomposer&&(a.stride||a.spine)){
   const v=p=>new V(p.x,p.y,p.z);
   nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0)=>{
