@@ -43,6 +43,7 @@ export function raiseStela(sites,begin,append,item,rows){
   const pigment=.84+.29*rand(),blue=.45+.24*rand();
   const count=Math.max(3,Math.round((h-1.48)/(w*1.18)));
   const design=programme(s,(rank+sites[0].seed%5)%5,count,bearing(sites,s));
+  const stock=[];
   function course(low,high,radius,type,k=0){
    const r=radius*w,t=(high-low)*.5;
    const joint=g.indices.length;
@@ -59,7 +60,7 @@ export function raiseStela(sites,begin,append,item,rows){
    e.bedding=[r,t,-1,rand()];e.shoreStone=true;
    e.carving=design(type,joint,k);
    e.joint=joint;
-   g.mass+=2350*solidVolume(e);
+   stock.push(e);
   }
   course(-.63,.45,.73,'base');
   course(.45,.70,.625,'neck');
@@ -72,6 +73,14 @@ export function raiseStela(sites,begin,append,item,rows){
   course(h-.78,h-.59,.561,'collar');
   course(h-.59,h-.23,.59,'crown');
   course(h-.23,h,.486,'neck');
+  // An anchored stack needs its weight only under load. Capture the
+  // original course frames so replaying cuts cannot debit a chip twice.
+  let mass;
+  const originals=stock.map(e=>({...e,planes:e.planes.slice()}));
+  Object.defineProperty(g,'mass',{enumerable:true,configurable:true,
+   get(){return mass??=2350*originals.reduce((sum,e)=>sum+solidVolume(e),0);},
+   set(value){mass=value;}
+  });
   item({x,y:y+.5*h,z,r:.53*h,materialId:'limestone-ledge',label:'Carved turquoise stele'});
  }
 }

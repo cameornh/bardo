@@ -72,7 +72,7 @@ export function ventLiquid(s,cell){
   else cell.heat+=surplus;
  }
  else s.h=liquidH+surplus/(mass-kg);
- if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent,s.position,m);
+ if(s.pocket)s.pocket.boil(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent,s);
  conditionLiquid(s,s.pocket?.pressure??s.pressurePa);
  return kg;
 }
@@ -105,7 +105,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
   // Wall-film exchange is on the pressure clock. A sealed fuel must
   // never see the outdoor oxygen, wind, humidity or tracer reservoir.
   s.spectrum=null;s.flameW=s.glowW=s.smokeRate=0;
-  if(s.position.y<=chamber.level||s.immersed)fire.quench(s);
+  if(s.position.y<=chamber.surfaceAt(s.position)||s.immersed)fire.quench(s);
   else if(s.water||s.sparkJ||s.fuel>0){
    const local={water:0,heat:0},port=chamber.reactionSite(s);
    const boiling=waterSaturationK(chamber.pressure);

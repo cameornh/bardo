@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shoreline wake measurements</title>
+<style>
+body{margin:3vh auto;width:min(94vw,880px);color:#253444;background:#fafbfc;font:15px/1.45 system-ui}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}h1{font-size:23px} h2{font-size:17px}
+td,th{border-bottom:1px solid #d6dde0;text-align:right;padding:5px}
+td:first-child,th:first-child{text-align:left} canvas{width:100%;display:block;margin:10px auto}
+select{font:inherit}
+</style>
+<h1>Steady flow through a shallow channel</h1>
+<p id="status">Starting the beach solver…</p>
+<label>Velocity field <select></select></label>
+<canvas width="1312" height="672"></canvas>
+<table><thead><tr><th>CPU · 60 s</th><th>Lee m/s</th><th>Peak cross mm/s</th><th>Lee foam s</th><th>Exposed s</th></tr></thead><tbody></tbody></table>
+<p id="pool"></p>
+<h2>Suspended mineral · 63 g in the forward run</h2>
+<table><thead><tr><th>Grain</th><th>Bed g</th><th>Lower g</th><th>Upper g</th><th>Export g</th><th>Balance mg</th></tr></thead><tbody></tbody></table>
+<p id="device"></p>
+<script type="module">
+import {nx,nz} from '../tools/asset-studio/shore-wake.js';
+import {sediment,cpuTransport,gpuTransport,ledger} from '../tools/asset-studio/wake-sediment.js';
+const $=id=>document.querySelector(id);
+const ctx=$('canvas').getContext('2d'),fields=[],select=$('select'),results={};
+function show(){
+ const {water:w,track}=fields[select.selectedIndex];
+ for(let k=0;k<nx*nz;k++){
+  const x=k%nx*32,y=(nz-1-Math.floor(k/nx))*32,h=w[k*4];
+  const u=h?w[k*4+1]/h:0,v=h?w[k*4+2]/h:0;
+  ctx.fillStyle=!h?'#c5baa5':u<0?'hsl(23,60%,'+(76+90*u)+'%)':'hsl(197,46%,'+(87-53*u)+'%)';
+  ctx.fillRect(x,y,32,32);
+  if(!h)continue;
+  ctx.save();ctx.translate(x+16,y+16);ctx.rotate(Math.atan2(-v,u));
+  const r=Math.min(14,22*Math.sqrt(Math.hypot(u,v)));
+  if(r>1){
+   ctx.lineWidth=2;ctx.strokeStyle=u>.68?'white':'#142c3e';ctx.beginPath();
+   ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.lineTo(.5*r,-.32*r);ctx.moveTo(r,0);ctx.lineTo(.5*r,.32*r);ctx.stroke();
+  }
+  ctx.restore();
+ }
+ ctx.beginPath();ctx.strokeStyle='#a30f55';ctx.lineWidth=4;
+ for(const [x,z] of track)ctx.lineTo(656+x*256,336-z*256);
+ ctx.stroke();
+}
+select.onchange=show;
+const cases={'Rock →':{},'Rock ←':{sign:-1},'Open →':{shape:'clear'},'Viscous →':{nu:.012},
+ 'Centered →':{centered:true},'Centered ←':{centered:true,sign:-1},'Basin →':{shape:'basin'}};
+const worker=new Worker(new URL('../tools/asset-studio/shore-runner.js',import.meta.url),{type:'module'});
+const row=(n,vals)=>{
+ const tr=document.querySelectorAll('tbody')[n].insertRow();
+ for(const v of vals)tr.insertCell().textContent=v;
+};
+for(const [name,opt] of Object.entries(cases)){
+ $('#status').textContent='Measuring '+name+' …';
+ const trial=await new Promise((resolve,reject)=>{
+  worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage({...opt,seconds:60});
+ });
+ fields.push(trial);select.add(new Option(name));
+ const s=results[name]=trial.stats;
+ if(fields.length===1)show();
+ if(opt.shape!=='basin')row(0,[name,s.back.toFixed(3),(s.peak*1000).toFixed(3),...s.residence.map(x=>x.toFixed(2))]);
+ else $('#pool').textContent='Basin kinetic energy after 60 s with equal heads fell to '+(100*s.remainingFraction).toFixed(1)+'%. The magenta line follows a passive tracer during the driven interval.';
+}
+worker.terminate();
+$('#status').textContent='12.5 cm cells · 28 cm depth · 3.4 cm head difference. Orange marks leftward flow. Statistics cover the final 30 seconds.';
+const device=await navigator.gpu?.requestAdapter().then(a=>a?.requestDevice()).catch(()=>null);
+let worst=0;
+for(const size of [50,550]){
+ const spec=sediment(fields[0].water,size*1e-6);
+ const ref=cpuTransport(spec),state=device?await gpuTransport(device,spec):ref;
+ const s=results[size]=ledger(spec,state);
+ for(let i=0;i<ref.length;i++)worst=Math.max(worst,Math.abs(ref[i]-state[i]));
+ row(1,[size+' µm',...[s.bed,s.lower,s.upper,s.exported].map(x=>(1000*x).toFixed(3)),(s.residual*1e6).toFixed(3)]);
+}
+results.backend=device?'WebGPU':'CPU';results.maxError=worst;
+$('#device').textContent=results.backend+' · 12 seconds on fixed discharges.'+(device?' Maximum difference from CPU '+(worst*1e9).toFixed(3)+' µg per cell.':'');
+device?.destroy();window.results=results;
+</script>

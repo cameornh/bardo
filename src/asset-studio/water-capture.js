@@ -299,7 +299,7 @@ export class WaterCapture{
   }
   if(view.garden)this.gardenBase.setSize(w,h);
   r.setRenderTarget(view.garden?this.gardenBase:output);r.autoClear=true;r.render(this.copyScene,camera);r.autoClear=false;
-  if(sea&&ocean.parcels.mesh.count){
+  if(sea&&(ocean.parcels.mesh.count||ocean.parcels.vessels.surfaces.size)){
    ocean.mesh.visible=false;r.render(view.waterScene,camera);ocean.mesh.visible=true;
   }
   // Composite near-side reeds and optics in true per-pixel depth order:

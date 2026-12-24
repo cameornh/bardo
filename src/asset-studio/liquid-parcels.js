@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {VesselWaterView} from './vessel-water-view.js';
 import {MAX_PARCELS} from './ocean.js';
 import {medium,interfaceOptics} from './water-optics.js';
 
@@ -81,12 +82,14 @@ export class LiquidParcels{
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`}),MAX_PARCELS);
+  this.vessels=new VesselWaterView(this.mesh,shared,wave+lighting+medium+interfaceOptics);
   this.mesh.name='Studio connected water parcels';this.mesh.count=0;this.mesh.frustumCulled=false;
   this.mesh.renderOrder=1;scene.add(this.mesh);this.matrix=new THREE.Matrix4();
   this.near=[];this.bounds=new Float32Array(MAX_PARCELS*3);
  }
  update(sea,camera){
-  const drops=sea.drops.filter(p=>!p.crest),data=this.data;
+  this.vessels.update(sea.cavities);
+  const drops=sea.drops.filter(p=>!p.crest&&!this.vessels.immersed.has(p)),data=this.data;
   let instances=0;
   for(let i=0;i<drops.length;i++){
    const d=drops[i],v=Math.hypot(d.vx,d.vy,d.vz),stretch=d.crest?1.85:d.held?1.15:1+Math.min(1.05,v*.16);
@@ -123,6 +126,7 @@ export class LiquidParcels{
  // Only visit rendered parcel batches and use the same ellipsoid axes as the
  // shader. An opaque surface closer than the entry point wins the hover.
  intersectsRay(ray,limit){
+  if(this.vessels.hit(ray,limit))return true;
   const {origin,direction}=ray,data=this.data;
   for(let batch=0;batch<this.mesh.count;batch++){
    const first=this.ids.getX(batch),count=data[4*(2*MAX_PARCELS+first)+1];
@@ -141,5 +145,5 @@ export class LiquidParcels{
   }
   return false;
  }
- dispose(){this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();this.mesh.dispose();this.texture.dispose();}
+ dispose(){this.vessels.update(null);this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();this.mesh.dispose();this.texture.dispose();}
 }

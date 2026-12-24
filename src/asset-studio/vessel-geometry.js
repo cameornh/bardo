@@ -258,10 +258,11 @@ function surfaces(grid){
     const key=id*6+2*i+Number(sign>0);
     let patch=patches.get(key);
     if(!patch){
-     patch={record,sites,normal,bounds:solid[j].bounds,point:new Vector3(),area:0};
+     patch={record,sites,normal,panels:[],bounds:solid[j].bounds,point:new Vector3(),area:0};
      patches.set(key,patch);g.faces.push(patch);
     }
     patch.point.addScaledVector(point,area);patch.area+=area;
+    patch.panels.push({point,area,spans:widths.map((d,a)=>a===i?0:d)});
     // Consecutive porous layers act in series. Never terminate the search
     // inside a wall or let a permeable liner bypass an impermeable backing.
     while(solid[j]){
@@ -456,13 +457,22 @@ export function overlaps(g,grid){
  const result=new Map(),{cuts,stride,n,label,regions}=grid;
  if(g.grid.cuts===cuts&&g.grid.label===label)return new Map([[regions[g.id],g.volume]]);
  const same=g.grid.anchor.handle===grid.anchor.handle;
+ const aligned=same||grid.axes.every(a=>g.grid.axes.some(b=>Math.abs(a.dot(b))>1-1e-9));
  for(const cell of g.cells){
-  if(!same){
+  if(!aligned){
    const other=grid.at(cell.center);
    if(other)result.set(other,(result.get(other)??0)+cell.volume);
    continue;
   }
-  const {lo,hi}=cell;
+  let {lo,hi}=cell;
+  if(!same){
+   // Two opposite corners still span the box when the new frame is
+   // translated, reflected along an axis or permuted by a quarter turn.
+   const map=v=>grid.local(g.grid.world(new Vector3(...v))).toArray();
+   const a=map(lo),b=map(hi);
+   lo=xyz.map(i=>Math.min(a[i],b[i]));
+   hi=xyz.map(i=>Math.max(a[i],b[i]));
+  }
   const start=xyz.map(i=>Math.max(0,index(cuts[i],lo[i])));
   const length=(i,j)=>Math.min(hi[i],cuts[i][j+1])-Math.max(lo[i],cuts[i][j]);
   for(let z=start[2];z<n[2]&&cuts[2][z]<hi[2];z++)

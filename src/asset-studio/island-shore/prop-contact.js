@@ -96,7 +96,7 @@ export function overlapsLobe(e,p,r,size=1,nearest){
   for(const [nx,ny,nz,d] of e.planes){
    if(nx*u/a+ny*v/b+nz*w/c>d+r*Math.sqrt(nx*nx/a+ny*ny/b+nz*nz/c))return false;
   }
-  if(e.carving&&!e.carving.blank&&Math.abs(w)<c&&radialContact(e.carving,u/a,v/b,w/c,r/Math.sqrt(a),r/Math.sqrt(c))<0)return false;
+  if(e.carving&&!e.carving.blank&&Math.abs(w)<c&&radialContact(e.carving,u/a,v/b,w/c,r/Math.sqrt(a),r/Math.sqrt(c),null,e.planes)<0)return false;
   if(!nearest)return true;
  }
  const norm=t=>(u/(t+a))**2+(v/(t+b))**2+(w/(t+c))**2;

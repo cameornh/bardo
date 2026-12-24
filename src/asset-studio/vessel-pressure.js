@@ -1,10 +1,13 @@
+import {reactingGas} from './combustion-front.js';
+import {nucleate,entrained,storedHeat,moveBubbles} from './boiling-bubbles.js';
+import {sectionAt,advanceSurface,levelAt,meanHead} from './vessel-surface.js';
 import {tags,combust,oxygenShare,vapourTags,sootOpacity} from './gas-combustion.js';
 import {AIR_OXYGEN} from './material-air.js';
 import {bathFlow} from './bath-flow.js';
 import {recordLoad} from './fracture.js';
 import {activeMass,conditionLiquid,heat} from './material-reactions.js';
 import {waterSaturationK} from './boiling.js';
-import {candidates,changed,overlaps,voids,waterline} from './vessel-geometry.js';
+import {candidates,changed,overlaps,voids} from './vessel-geometry.js';
 import {wetFraction,moveWater} from './vessel-water.js';
 import {airR,steamR,gasCapacity,chamberFlow} from './chamber-flow.js';
 
@@ -21,24 +24,34 @@ export function discharge(area,up,down,T,R){
 
 class Pocket{
  constructor(g,pa,T){
+  this.bubbles=[];this.nuclei=0;this.voidVolume=0;
   this.g=g;this.ambient=pa;this.T=T;this.members=[];
   this.steam=this.other=this.otherRT=this.waterRef=this.otherRef=0;
   this.fuel=this.chemical=this.onset=this.soot=0;this.oxygen=null;
   this.air=null;this.pressure=pa;
  }
- get energy(){return this.capacity()*this.T+this.waterRef+this.otherRef;}
+ surfaceAt(point){return levelAt(this,point);}
+ boil(...args){nucleate(this,...args);}
+ get energy(){return storedHeat(this.bubbles)+this.capacity()*this.T+this.waterRef+this.otherRef;}
  get mass(){return this.air+this.steam+this.other;}
  get gasConstant(){return this.air*airR+this.steam*steamR+this.otherRT;}
  capacity(){return gasCapacity(this.air,this.steam,this.other);}
  update(){
   const volume=this.members.reduce((sum,s)=>sum+displacement(s),0);
-  this.V=Math.max(.02*this.g.volume,this.g.volume-volume);
-  this.air??=this.ambient*this.V/(airR*this.T);
+  const free=Math.max(.02*this.g.volume,this.g.volume-volume);
+  this.air??=this.ambient*free/(airR*this.T);
   this.oxygen??=this.air*oxygenShare;
-  this.pressure=this.gasConstant*this.T/this.V;
-  if(this.fill!==volume||this.container!==this.g){
+  // The same pressure acts on entrained vapour and the free gas.
+  // Only gas above the liquid is available for orifice flow.
+  const rt=entrained(this.bubbles);
+  this.pressure=(this.gasConstant*this.T+rt)/free;
+  const displaced=rt/this.pressure;
+  this.V=free-displaced;
+  if(this.fill!==volume||this.container!==this.g||displaced!==this.voidVolume){
+   if(this.container!==this.g&&this.surface)this.surface.changed=true;
+   this.voidVolume=displaced;
    this.container=this.g;this.fill=volume;
-   this.level=waterline(this.g,volume);
+   sectionAt(this,volume+displaced);
   }
  }
  resize(previous,budget){
@@ -49,7 +62,7 @@ class Pocket{
   this.T*=Math.pow(previous/this.V,this.gasConstant/C);
   budget.workJ+=C*(before-this.T);
   budget.ambientWorkJ+=this.ambient*(this.V-previous);
-  this.pressure=this.gasConstant*this.T/this.V;
+  this.update();
  }
  // Limit a flash by the saturation pressure reached during the same heat
  // step. Unspent energy stays in the liquid, ready to flash on release.
@@ -57,13 +70,13 @@ class Pocket{
   const m=s.material,mass=activeMass(s),wet=m.waterContent>.5;
   const gasR=wet?steamR:8.314*latent/((m.vaporEntropy??88)*m.boilingPoint);
   const C=this.capacity(),cv=wet?1450:900;
-  const inventory=this.pressure*this.V/this.T;
+  const inventory=this.gasConstant,free=this.V+this.voidVolume,rt=entrained(this.bubbles);
   const initial=wet?waterSaturationK(this.pressure):0;
   let lo=0,hi=kg;
   for(let i=0;i<18;i++){
    const x=.5*(lo+hi);
    const mixT=(C*this.T+x*cv*s.t)/(C+x*cv);
-   const pressure=(inventory+x*gasR)*mixT/(this.V+x/m.density);
+   const pressure=((inventory+x*gasR)*mixT+rt)/(free+x/m.density);
    const extra=wet?waterSaturationK(pressure)-initial:
     s.boilK*8.314/(m.vaporEntropy??88)*Math.log(pressure/this.pressure);
    if(mass*(s.h-m.latentHeat-m.heatCapacity*(s.boilK+extra))>=x*latent)lo=x;
@@ -132,7 +145,7 @@ class Pocket{
   }};
  }
  exchange(dt,budget,gravity){
-  if(!this.flow&&!this.steam&&!this.other&&!this.g.ports.length&&!this.loose?.length&&
+  if(!this.bubbles.length&&!this.flow&&!this.steam&&!this.other&&!this.g.ports.length&&!this.loose?.length&&
      this.members.every(s=>Math.abs(s.t-this.T)<1e-9)&&
      this.g.faces.every(f=>!(f.sites??f.record.field?.sites)?.some(s=>Math.abs(s.t-this.T)>1e-9)))return;
   const flow=chamberFlow(this),bath=bathFlow(this);
@@ -174,17 +187,20 @@ class Pocket{
   }
   // Loose heat sites displace no resolved gas cells, so no collider
   // face above could exchange with them. Sample the gas at their centre.
-  for(const s of this.loose??[])if(s.position.y>this.level&&this.g.grid.at(s.position)===this.g)
+  for(const s of this.loose??[])if(s.position.y>this.surfaceAt(s.position)&&this.g.grid.at(s.position)===this.g)
    wall(s,s.area,flow?.nearest(s.position));
   this.T=sensible/this.capacity();
-  combust(this,flow,dt,budget);
+  combust(this,reactingGas(this,flow),dt,budget);
+  flow?.front?.gather();
   this.update();
   flow?.advance(this,dt,gravity);
  }
  load(dt,gravity){
   const density=this.fill?this.members.reduce((m,s)=>m+s.mass*(1-s.lost),0)/this.fill:0;
-  for(const {record,normal,area,point} of this.g.faces){
-   const gauge=this.pressure-this.ambient+density*gravity*Math.max(0,this.level-point.y);
+  for(const {record,normal,area,point,panels} of this.g.faces){
+   let wet=0;
+   if(density)for(const f of panels)wet+=f.area*meanHead(this,f);
+   const gauge=this.pressure-this.ambient+density*gravity*wet/area;
    if(Math.abs(gauge)<.01)continue;
    const force=normal.clone().multiplyScalar(gauge*area);
    recordLoad(record,force,point);
@@ -340,6 +356,14 @@ export class VesselPressure{
    if(grids.some(g=>g.at(point)))return;
    const entries=candidates(sim,liquids.vessels,point);
    if(!entries.length)return;
+   // Adding a fixed divider to a moving assembly can change the preferred
+   // wall, and even cover the old centroid. Keep the material frame while
+   // that collider survives, independently of the new partition.
+   const previous=old.find(g=>entries.some(e=>e.c===g.anchor));
+   if(previous){
+    const i=entries.findIndex(e=>e.c===previous.anchor);
+    if(i>0)entries.unshift(...entries.splice(i,1));
+   }
    const key=entries.map(e=>e.c.handle).join('/');
    if(seen.has(key))return;
    seen.add(key);
@@ -370,20 +394,31 @@ export class VesselPressure{
   this.surfaces=new Map();
   const air=sim.materialWorld.air,thermal=thermalWall(air);
   const active=new Set(),incoming=new Map(),members=new Map();
-  const prior=this.pockets;
+  const prior=this.pockets,entrainedByRegion=new Map();
   for(const p of prior){
    const previousMembers=p.members;
    for(const s of previousMembers)s.pocket=null;
    p.members=[];
    const g=p.g;
    const next=grids.find(grid=>grid===g.grid)??grids.find(grid=>grid.anchor.handle===g.grid.anchor.handle)
-    ??grids.find(grid=>grid.at(g.center));
+    ??grids.find(grid=>grid.at(g.center))
+    ??grids.find(grid=>[...g.grid.bodies.keys()].some(b=>grid.bodies.has(b)));
    const parts=next===g.grid?new Map([[g,g.volume]]):next?overlaps(g,next):new Map();
    if(!parts.size){
+    for(const b of p.bubbles.splice(0))p.receive(b.water,b.other,b.R,b.T,b.h,undefined,b.material);
     const open=g.faces.find(f=>f.record.body.isValid()&&f.record.body.isDynamic());
     if(open){g.outlet=open.point;g.jet=open.normal;}
     exhaust(sim,liquids,p,p,.125,null,this.budget,p.energy);
     continue;
+   }
+   // A partition redirects each intact bubble exactly once, by its
+   // position, independently of the partition of the free gas.
+   for(const b of p.bubbles){
+    if(next.anchor.handle!==g.grid.anchor.handle)b.local=next.local(g.grid.world(b.local));
+    const region=next.at(next.world(b.local.clone()));
+    const target=parts.has(region)?region:parts.keys().next().value;
+    if(!entrainedByRegion.has(target))entrainedByRegion.set(target,[]);
+    entrainedByRegion.get(target).push(b);
    }
    // Snapshot before reusing objects. Splitting a moving volume must
    // neither inject another atmosphere nor duplicate any vapour.
@@ -444,6 +479,7 @@ export class VesselPressure{
    const ambient=liquids.pressure(sim,{position:g.center},true);
    const p=contributions.find(c=>!this.pockets.has(c.p))?.p??new Pocket(g,ambient,air.temperature);
    this.pockets.add(p);
+   p.bubbles=entrainedByRegion.get(g)??[];
    p.g=g;g.pocket=p;p.ambient=ambient;p.members=sites;p.loose=[];
    for(const s of sites)s.pocket=p;
    let previous=0;
@@ -479,7 +515,12 @@ export class VesselPressure{
    for(const s of sites)liquids.condition(sim,s);
   }else if(sites.some(s=>this.at(s.position)!==s.pocket))this.transfer(sim,liquids,sites);
   const gravity=Math.abs(sim.world.gravity?.y??9.81);
-  for(const p of this.pockets)p.exchange(dt,this.budget,gravity);
+  for(const p of this.pockets){
+   p.gravity=gravity;
+   advanceSurface(p,dt,gravity);
+   moveBubbles(p,dt,gravity);
+   p.exchange(dt,this.budget,gravity);
+  }
   for(const p of this.pockets)for(const port of p.g.ports){
    const {wet,exposed,backPressure}=wetFraction(port,sim,gravity);
    if(wet>0)moveWater(sim,liquids,port,wet,dt,gravity,this.budget);

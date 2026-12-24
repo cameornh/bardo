@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vessel motion and combustion</title>
+<style>
+:root{background:#101c24;color:#edf6f8;font:15px/1.45 system-ui;color-scheme:dark}
+body{margin:4vh auto;max-width:920px;padding:0 16px}
+h1{font-size:21px;flex:auto;margin:0}header,nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header{margin-bottom:22px}main{display:grid;grid-template-columns: minmax(270px,1fr) 268px;gap:24px}
+canvas{width:100%}p,dt{color:#adbec8}dl{display:grid;grid-template-columns:1fr auto;gap:8px}
+dd{margin:0;font-variant-numeric:tabular-nums}button,select{background:#233540;color:inherit;border:1px solid #4e6674;padding:8px;border-radius:4px;font:inherit;cursor:pointer}
+button:hover{background:#365466}#controls{padding-bottom:10px;border-bottom:1px solid #334851}
+[hidden]{display:none}
+@media(max-width:690px){main{display:block}header{margin-bottom:10px}h1{flex-basis:100%}}
+</style>
+<header>
+<h1>Sealed vessel · 16 cm section</h1>
+<select id="case" aria-label="Experiment"><option value="water">Boiling water</option><option value="gas">Vapour ignition</option><option value="spent">Oxygen removed</option></select>
+<button id="play">Pause</button><button id="reset">Restart</button></header>
+<main>
+<canvas id="view" width="720" height="720"></canvas>
+<aside>
+<section id="controls">
+<nav id="liquid"><button id="left">Move left</button><button id="right">Move right</button>
+<label><input type="checkbox" id="heat" checked> 1.2 kW heater</label></nav>
+<label id="grid" hidden>Reaction cells <select id="resolution"><option value="2">10 mm</option><option value="3">6.7 mm</option><option value="4">5 mm</option></select></label>
+<p id="help"></p>
+</section>
+<dl id="values"></dl>
+<p>CPU · 120 Hz physics<br>One step per displayed frame<br>Camera follows the chamber</p>
+</aside>
+</main>
+<script type="module">
+import {heat} from '../src/asset-studio/material-reactions.js';
+import {tank} from './studio-vessel-motion.js';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+$('case').value=params.get('mode')??'water';$('resolution').value=params.get('size')??'2';
+const gas=$('case').value!=='water';
+$('liquid').hidden=gas;$('grid').hidden=!gas;
+$('help').textContent=gas?'The left wall starts hot. Orange marks local heat release through the centre slice. Blue marks remaining vapour.':'The sealed bath starts at boiling. Circles show bubble positions and radii projected across the depth. Move the tank to set the surface oscillating.';
+function restart(){
+ params.set('mode',$('case').value);params.set('size',$('resolution').value);
+ location.search=params;
+}
+$('case').onchange=$('resolution').onchange=$('reset').onclick=restart;
+const r=await tank({gas,starved:$('case').value==='spent',refinement:Number($('resolution').value)});
+const {p}=r,ctx=$('view').getContext('2d');
+let paused=false,speed=0,brake=0,steps=0,peak=0;
+$('play').onclick=()=>{paused=!paused;$('play').textContent=paused?'Resume':'Pause';};
+$('left').onclick=()=>{speed=-.115;brake=15;};
+$('right').onclick=()=>{speed=.115;brake=15;};
+if(!gas){
+ // Begin with the walls and air in thermal equilibrium with the bath.
+ const temp=r.s.boilK,f=p.T/temp;
+ p.air*=f;p.oxygen*=f;p.T=temp;p.update();
+ for(const wall of r.walls)for(const a of wall)heat(a,a.mass*a.material.heatCapacity*(temp-a.t));
+ r.boil(0);
+}
+const scale=700/.16;
+function water(){
+ const center=p.g.center;
+ const y=x=>360-(p.surfaceAt({x:center.x+x,z:center.z})-center.y)*scale;
+ const a=y(-.08),b=y(.08);
+ const gradient=ctx.createLinearGradient(0,310,0,710);
+ gradient.addColorStop(0,'#268daa');gradient.addColorStop(1,'#0b4a6d');
+ ctx.fillStyle=gradient;
+ ctx.beginPath();ctx.moveTo(10,a);ctx.lineTo(710,b);ctx.lineTo(710,710);ctx.lineTo(10,710);ctx.fill();
+ ctx.strokeStyle='#bbf8ff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(10,a);ctx.lineTo(710,b);ctx.stroke();
+ for(const bubble of p.bubbles){
+  const v=p.g.grid.world(bubble.local.clone()).sub(center);
+  const x=360+v.x*scale,y=360-v.y*scale,r=bubble.radius*scale;
+  ctx.lineWidth=1.8;ctx.strokeStyle='#acdeef';ctx.fillStyle='#102e4299';
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();ctx.stroke();
+ }
+}
+function front(){
+ const f=p.flow.front??p.flow,q=f.grid,[nx,ny,nz]=q.shape;
+ const w=700/nx,h=700/ny;
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+  const k=q.index(x,y,Math.floor(nz/2));
+  if(!q.fluid[k])continue;
+  const burn=(f.released?.[k]??0)*120/q.h**3;
+  const a=Math.min(1,Math.log1p(burn/1e5)/6),v=Math.min(1,f.fuel[k]/(q.h**3*.056));
+  ctx.fillStyle='rgb('+(17+235*a)+' '+(38+60*v*(1-a)+144*a*a)+' '+(49+124*v*(1-a)+49*a**4)+')';
+  ctx.fillRect(10+x*w,710-(y+1)*h,w+.4,h+.4);
+ }
+}
+function draw(){
+ ctx.fillStyle='#8b857b';ctx.fillRect(0,0,720,720);
+ ctx.fillStyle='#162c3c';ctx.fillRect(10,10,700,700);
+ ctx.save();ctx.beginPath();ctx.rect(10,10,700,700);ctx.clip();
+ if(!gas)water();else if(p.flow)front();
+ ctx.restore();
+ peak=Math.max(peak,p.power??0);
+ const metrics={
+ 'Time':(steps/120).toFixed(3)+' s','Pressure':(p.pressure/1000).toFixed(3)+' kPa',
+ 'Gas temperature':(p.T-273.15).toFixed(1)+' °C',
+ ...gas?{'Fuel':(p.fuel*1e6).toFixed(2)+' mg','Oxygen':(p.oxygen*1e6).toFixed(2)+' mg',
+ 'Heat release':(p.power??0).toFixed(1)+' W','Peak power':peak.toFixed(1)+' W'}:
+ {'Liquid':(r.s.mass*1000).toFixed(3)+' g','Bubble count':p.bubbles.length,
+ 'Entrained vapour':(p.bubbles.reduce((a,b)=>a+b.water,0)*1e9).toFixed(2)+' µg',
+ 'Free steam':(p.steam*1e9).toFixed(2)+' µg','Surface tilt':(Math.atan(p.surface?.x??0)*180/Math.PI).toFixed(2)+'°'}};
+ $('values').innerHTML=Object.entries(metrics).map(([name,v])=>'<dt>'+name+'</dt><dd>'+v+'</dd>').join('');
+ if(steps>=10)window.results=metrics;
+}
+let last=-Infinity;
+function loop(t){
+ if(!paused&&t-last>=1000/60-.1){
+  if(!gas)r.boil($('heat').checked?1200/120:0,false);
+  if(gas)r.advance();else if(brake>0||speed){
+   r.drive(brake>0?speed:0);
+   if(!brake)speed=0;else brake--;
+  }else r.advance();
+  steps++;draw();last=t;
+ }
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</html>

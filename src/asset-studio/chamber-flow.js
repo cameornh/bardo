@@ -42,7 +42,8 @@ export class ChamberDomain{
  configure(p){
   if(this.region?.grid.cuts!==p.g.grid.cuts)this.fit(p.g);
   const {g,level}=p,{grid:q,centres}=this;
-  this.region=g;this.level=level;
+  this.region=g;this.level=level;this.pocket=p;
+  this.sx=p.surface?.x??0;this.sz=p.surface?.z??0;
   // Reuse the state on rigid motion. A moving liquid interface displaces
   // inventory from covered cells. Each phase reconciles its own totals.
   const before=q.fluid.slice();
@@ -51,7 +52,7 @@ export class ChamberDomain{
   const ids=new Int32Array(q.p.length).fill(-1);
   for(let k=0;k<centres.length;k++)if(centres[k]){
    const pos=topology.world(world.copy(centres[k]));
-   if((pos.y<=level)===this.liquid){
+   if((pos.y<=p.surfaceAt(pos))===this.liquid){
     const id=topology.indexOf(pos);
     if(topology.label[id]===g.id)ids[k]=id;
    }
@@ -68,6 +69,7 @@ export class ChamberDomain{
    return false;
   });
   this.walls=[];
+  if(this.front&&this.front.mask.some((x,k)=>x!==q.fluid[k]))this.front=null;
   if(!q.cells.length)return;
   this.initialize(p,before);
   // Uniform pressure needs just one resultant per wall. Thermal contact
@@ -85,7 +87,7 @@ export class ChamberDomain{
     if(f.bounds&&axes.some(j=>j!==a&&(v.getComponent(j)<f.bounds[j][0]||v.getComponent(j)>f.bounds[j][1])))continue;
     strip.push(k);
    }
-   if(!strip.length&&((f.point.y<=level)===this.liquid))strip.push(this.nearest(f.point));
+   if(!strip.length&&((f.point.y<=p.surfaceAt(f.point))===this.liquid))strip.push(this.nearest(f.point));
    if(!strip.length)continue;
    const area=Math.min(q.h*q.h,f.area/strip.length);
    for(const k of strip){
@@ -94,6 +96,10 @@ export class ChamberDomain{
     this.walls.push({k,s,area,face:f});
    }
   }
+ }
+ moved(p){
+  return this.region!==p.g||Math.abs(this.level-p.level)>1e-5||
+   Math.abs(this.sx-(p.surface?.x??0))+Math.abs(this.sz-(p.surface?.z??0))>1e-4;
  }
  nearest(point){
   const v=this.region.grid.local(point);
@@ -106,7 +112,7 @@ export class ChamberDomain{
  }
  sample(point){
   const {grid:q,region:g}=this;
-  if(g.grid.at(point)!==g||((point.y<=this.level)!==this.liquid)||!q.cells.length)return;
+  if(g.grid.at(point)!==g||((point.y<=this.pocket.surfaceAt(point))!==this.liquid)||!q.cells.length)return;
   const k=this.nearest(point),velocity=new Vector3();
   for(const a of axes)velocity.addScaledVector(g.grid.axes[a],.5*(q.v[a][k]+q.v[a][k-q.stride[a]]));
   return {velocity,temperature:this.temperature(k),...this.composition?.(k)};
@@ -115,6 +121,7 @@ export class ChamberDomain{
 
 export class ChamberFlow extends ChamberDomain{
  allocate(grid,field){
+  this.front=null;
   this.air=field();this.steam=field();this.other=field();
   for(const name of tags)this[name]=field();
   this.transport=new GasTransport(grid,[this.air,this.steam,this.other,this.energy,...tags.map(n=>this[n])]);
@@ -156,7 +163,7 @@ export class ChamberFlow extends ChamberDomain{
   this.air[k]+=air;this.steam[k]+=steam;this.other[k]+=other;this.energy[k]+=sensible;
  }
  advance(p,dt,gravity){
-  if(!this.grid.order.length)return;
+  if(!this.grid.order.length&&!this.front)return;
   const {grid:q}=this,otherR=p.other?p.otherRT/p.other:0,reference=p.gasConstant*p.T/p.mass;
   const vertical=p.g.grid.axes;
   for(const k of q.cells){
@@ -165,7 +172,10 @@ export class ChamberFlow extends ChamberDomain{
    const lift=buoyancy(R*this.temperature(k),reference,gravity);
    for(let a=0;a<3;a++)q.accel[a][k]=lift*vertical[a].y;
   }
-  this.transport.advance(dt,12);
+  if(this.front){
+   q.advance(dt,12,this.front.transfer);
+   this.front.gather();
+  }else this.transport.advance(dt,12);
  }
  composition(k){
   const m=this.air[k]+this.steam[k]+this.other[k];
@@ -179,7 +189,7 @@ export function chamberFlow(p){
  if(!field||field.region.grid.label!==p.g.grid.label||field.region.id!==p.g.id||
     field.region.grid.anchor.handle!==p.g.grid.anchor.handle){
   field=p.flow=new ChamberFlow(p);
- }else if(field.region!==p.g||Math.abs(field.level-p.level)>1e-5){
+ }else if(field.moved(p)){
   field.configure(p);
  }else field.sync(p);
  return field.grid.cells.length?field:null;

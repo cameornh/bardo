@@ -1,9 +1,10 @@
 import {conditionLiquid,surfaceState} from './material-reactions.js';
 import {mixInventory,withdraw} from './material-transfer.js';
+import {levelAt} from './vessel-surface.js';
 import {filled} from './vessel-geometry.js';
 
 const sphere=4*Math.PI/3;
-const level=(p,sea,point)=>p?p.fill?p.level:-Infinity:sea?.height?.(point.x,point.z)??-Infinity;
+const level=(p,sea,point)=>p?p.fill?levelAt(p,point):-Infinity:sea?.height?.(point.x,point.z)??-Infinity;
 const submerged=(h,rise)=>rise>1e-8?Math.min(1,Math.max(0,h/rise+.5)):Number(h>0);
 
 // The same aperture can carry water along its bottom and gas above it.
@@ -37,7 +38,7 @@ function receive(sim,liquids,p,port,source,volume,pooled){
   if(p){
    // Place the parcel in free space on the receiving side of the neck.
    const cells=p.g.cells;
-   const score=c=>c.center.distanceToSquared(point)+Math.max(0,c.bottom-p.level)**2;
+   const score=c=>c.center.distanceToSquared(point)+Math.max(0,c.bottom-levelAt(p,c.center))**2;
    pos=cells.reduce((a,b)=>score(a)<score(b)?a:b).center;
   }else pos=point.clone().addScaledVector(port.normal,Math.cbrt(volume/sphere)+1e-5);
   const drop={x:pos.x,y:pos.y,z:pos.z,r:Math.cbrt(volume/sphere),vx:0,vy:0,vz:0,flow:true};
@@ -69,7 +70,11 @@ export function moveWater(sim,liquids,port,wet,dt,gravity,budget){
  // Gas springs on either side limit the step before head reversal.
  const stiffness=p=>p?(1+p.gasConstant/p.capacity())*p.pressure/p.V:0;
  let v=Math.min(flow*dt,dp/(stiffness(a)+stiffness(b)));
- if(src)v=Math.min(v,donor.mass/rho,src.fill-filled(src.g,sill));
+ if(src){
+  const point=src===a?port.point:port.far;
+  const offset=levelAt(src,point)-src.level;
+  v=Math.min(v,donor.mass/rho,src.fill+(src.voidVolume??0)-filled(src.section,sill-offset));
+ }
  if(dst)v=Math.min(v,dst.V-.02*dst.g.volume);
  if(!src)v=Math.min(v,sea.pools.availableAt(port.far));
  if(!(v>1e-12))return;

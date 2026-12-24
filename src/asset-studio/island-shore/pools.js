@@ -81,8 +81,8 @@ function cell(x,z,k,bed,datum,weight,d){
 // pressure gradient can turn a flow but cannot represent its curl alone.
 // Use wet neighbours only. A blocked or missing upstream face absorbs
 // its incident momentum instead of coupling across the barrier.
-function transportDischarge(c,dt){
- const links=c[adjacent],t=dt/CELL;
+function transportDischarge(c,dt,viscosity,links){
+ const t=dt/CELL;
  c.tx=c.tz=0;
  if(!links||c.d<=.0003)return;
  const [e,w,n,s]=links;
@@ -90,7 +90,7 @@ function transportDischarge(c,dt){
  const u=c.vx-c.du,v=c.vz-c.dw;
  const strain=.5/CELL*strainRate((e?.vx??u)-(w?.vx??u),0,(n?.vz??v)-(s?.vz??v),
   0,0,(n?.vx??u)-(s?.vx??u)+(e?.vz??v)-(w?.vz??v));
- const nu=.000001+eddyViscosity(CELL,strain);
+ const nu=viscosity+eddyViscosity(CELL,strain);
  const mix=Math.min(.12,nu*t/CELL);
  const advect=t*(Math.abs(u)+Math.abs(v));
  const scale=Math.min(1,(1-4*mix)/(advect||1));
@@ -148,7 +148,7 @@ export class Pools{
  // layer or the outdoor surface occupies the very same horizontal cell.
  surfaceAt(point){
   const p=this.sea.cavities?.at(point);
-  return p?p.fill?p.level:-Infinity:this.sea.height(point.x,point.z);
+  return p?p.fill?p.surfaceAt(point):-Infinity:this.sea.height(point.x,point.z);
  }
  snapshot(){
   if(this.cells.size){
@@ -488,7 +488,8 @@ export class Pools{
    this.transit-=f.depth*AREA;
   }
   falls.length=live;
-  for(const c of cells.values())transportDischarge(c,dt);
+  const transport=this.faceTransport??transportDischarge,nu=this.viscosity??.000001;
+  for(const c of cells.values())transport(c,dt,nu,c[adjacent],adjacent);
   for(const c of cells.values()){
    const links=c[adjacent];
    for(let f=0;f<4;f++){

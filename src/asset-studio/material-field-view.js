@@ -87,7 +87,26 @@ function drawChambers(pockets,thermal,put){
    for(const k of f.grid.cells){
     const opacity=thermal ? .16 : sootOpacity(f.soot[k],h);
     if(opacity<.006)continue;
-    const T=f.temperature(k),{x,y,z}=f.region.grid.world(point.copy(f.centres[k]));
+    point.copy(f.centres[k]);
+    let T=f.temperature(k);
+    // Preserve the resolved hot sheet in the shared draw budget. One
+    // Gaussian per parent, located at the heat-release centroid.
+    const front=f.front;
+    if(front&&!thermal){
+     let E=0,sum=0,dx=0,dy=0,dz=0;
+     const F=front.fraction,mid=.5+.5/front.n;
+     for(const j of front.byIndex[k]){
+      const J=front.released[j];
+      if(!J)continue;
+      E+=J;sum+=J*front.temperature(j);
+      dx+=J*(F[0][j]-mid);dy+=J*(F[1][j]-mid);dz+=J*(F[2][j]-mid);
+     }
+     if(E>0){
+      point.x+=h*dx/E;point.y+=h*dy/E;point.z+=h*dz/E;
+      T=sum/E;
+     }
+    }
+    const {x,y,z}=f.region.grid.world(point);
     if(thermal)put(x,y,z,h*.48,h*.48,thermal(T),opacity);
     else{
      const light=clamp((T-750)/620,0,1);
@@ -152,7 +171,8 @@ export class MaterialFieldView {
   const fieldChanged=world!==this.world||mode!==this.mode||world.version!==this.version;
   const visiblePlume=mode==='natural'||mode==='reaction';
   const boiling=world.liquids?.emissions.length;
-  if(fieldChanged||(visiblePlume&&(world.plume.version!==this.plumeVersion||boiling))){
+  const pockets=world.liquids?.pressureSolver?.pockets;
+  if(fieldChanged||(visiblePlume&&(world.plume.version!==this.plumeVersion||boiling||pockets?.size))){
    const debug=mode!=='natural';m.depthTest=!debug;m.uniforms.debug.value=Number(debug);
    let n=fieldChanged?0:this.fieldCount;
    const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0,phase=0,spectrum=null)=>{
@@ -247,7 +267,6 @@ export class MaterialFieldView {
     }
     if(world.fire)drawFireDetails(world,put);
    }
-   const pockets=world.liquids?.pressureSolver?.pockets;
    if(pockets?.size&&(visiblePlume||mode==='temperature'))drawChambers(pockets,mode==='temperature'&&fromTemperature,put);
    const first=fieldChanged?0:this.fieldCount;
    for(const a of ['center','sigma','majorAxis','tint','phase','tip','bodyColor']){

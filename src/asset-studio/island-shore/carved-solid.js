@@ -1,10 +1,18 @@
 import {Vector3,BufferAttribute,BufferGeometry} from 'three';
 import {boundaryVolume,trimBoundary} from './section-boundary.js';
-import {carve} from './procession.js';
+import {BoundaryQueries,lineOpenings,piercings} from './stone-openings.js';
+import {carve,stockSize} from './procession.js';
 
 // The procedural description is small enough for a saved stone. Hold the
 // sampled sections only while the tile or a surviving fragment owns them.
-const solids=new WeakMap();
+const solids=new WeakMap(),queries=new WeakMap();
+export function rememberSections(desc,loft){solids.set(desc,loft);}
+export function cachedSections(desc){return solids.get(desc);}
+function boundary(desc,planes){
+ const key=planes??desc;
+ if(!queries.has(key))queries.set(key,new BoundaryQueries(loftGeometry(desc,1,planes??[])));
+ return queries.get(key);
+}
 export function sections(desc){
  desc=desc.blank??desc;
  let loft=solids.get(desc);
@@ -23,6 +31,7 @@ export function loftVolume(desc,planes){
  }
  const loft=sections(desc);
  if(loft.volume)return loft.volume;
+ if(piercings(desc).length)return loft.volume=boundaryVolume(loftGeometry(desc));
  const {around:n,rows:m,radii:r}=loft;
  let sum=0;
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){
@@ -46,7 +55,8 @@ export function radiusAt(desc,x,y,z){
 // Narrow phase for contacts in a course's unit covariance frame. Intersect
 // only the cells crossed by the ray in the annulus. Each cell has two real
 // triangles. A tangent can cross a ridge and leave the solid in one cell.
-export function hitLoft(desc,ray,lo,hi,out){
+export function hitLoft(desc,ray,lo,hi,out,planes){
+ if(piercings(desc.blank??desc).length)return boundary(desc,planes).hit(ray,out);
  if(desc.blank){
   const local=ray.clone();
   local.origin.multiply(desc.scale).add(desc.offset);
@@ -104,7 +114,8 @@ export function hitLoft(desc,ray,lo,hi,out){
 // Resolve a contact patch on a turned course. The outer hull supplies
 // the broad phase. Probe the local portion of the ellipsoid, so a broad
 // object bridges grooves that a smaller one can reach into.
-export function radialContact(desc,x,y,z,rx,rz){
+export function radialContact(desc,x,y,z,rx,rz,direction,planes,aspect=1){
+ if(piercings(desc.blank??desc).length)return boundary(desc,planes).depth(new Vector3(x,y,z),Math.max(rx,1e-7),Math.max(rz,1e-7),direction,aspect);
  const loft=sections(desc),d=Math.hypot(x,y);
  if(Math.abs(z)>=1||d+rx<.6)return 1+rx-d;
  const f=Math.atan2(y,x)*loft.around/tau,j=(z+1)*loft.rows*.5;
@@ -123,12 +134,24 @@ export function radialContact(desc,x,y,z,rx,rz){
 
 // Build the clipping surface, including both end faces, in the unit frame
 // of the Gaussian. Coarser displays reuse a subset of those same sections.
-export function loftGeometry(desc,stride=1,planes=[]){
- const {around:w,rows:h,radii:r}=sections(desc);
+// A transient far outline keeps the piercings open during the worker
+// pass. Physics always calls sections(), including before its reply.
+const blanks=new Map();
+function outline(type){
+ if(!blanks.has(type)){
+  const [around,rows]=stockSize(type),radii=new Float32Array(around*(rows+1));
+  radii.fill(type==='story'?.826:.947);
+  radii.fill(.991,0,around);radii.fill(.991,around*rows);
+  blanks.set(type,{around,rows,radii});
+ }
+ return blanks.get(type);
+}
+export function loftGeometry(desc,stride=1,planes=[],draft=false){
+ const {around:w,rows:h,radii:r}=draft?outline(desc.type):sections(desc);
  const n=w/stride,m=h/stride,size=n*(m+1),cap=size+2*n;
- const pos=new Float32Array(3*(cap+2)),normal=new Float32Array(pos.length);
- const light=new Float32Array(cap+2);
- const index=new (cap+2<65536?Uint16Array:Uint32Array)(6*size);
+ let pos=new Float32Array(3*(cap+2)),normal=new Float32Array(pos.length);
+ let light=new Float32Array(cap+2);
+ let index=new (cap+2<65536?Uint16Array:Uint32Array)(6*size);
  const spacing=tau/w;
  let k=0;
  for(let i=0;i<n;i++){
@@ -163,6 +186,9 @@ export function loftGeometry(desc,stride=1,planes=[]){
    light[a]=light[cap+side]=1;
    index[k++]=cap+side;index[k++]=side?a:b;index[k++]=side?b:a;
   }
+ }
+ if(piercings(desc.blank??desc).length){
+  ({pos,normal,access:light,index}=lineOpenings(desc.blank??desc,w,h,stride,pos,normal,light,index));
  }
  if(desc.blank){
   const {scale:s,offset:o}=desc;

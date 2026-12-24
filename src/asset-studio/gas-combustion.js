@@ -47,6 +47,7 @@ export function combust(p,flow,dt,budget){
   p.soot+=mass*sootYield;
   if(flow){
    const k=cell.k;
+   if(flow.released)flow.released[k]+=J;
    flow.oxygen[k]=Math.max(0,oxygen-used);flow.fuel[k]*=1-fraction;flow.chemical[k]*=1-fraction;
    flow.onset[k]*=1-fraction;flow.soot[k]+=mass*sootYield;flow.energy[k]+=J;
   }

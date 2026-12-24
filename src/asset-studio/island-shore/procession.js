@@ -588,11 +588,14 @@ export function programme(site,rank,count,front){
  });
 }
 const friezes={march,coil,armour,greaves};
+export function stockSize(type){
+ return type==='story'?[768,240]:[384,type==='base'?104:type==='crown'?48:24];
+}
 export function carve(desc){
  const {type,seed,angle,role}=desc;
  const rand=randomSequence(seed);
  const tall=type==='story';
- const loft=new StoneLoft(tall?768:384,tall?240:type==='base'?104:type==='crown'?48:24);
+ const loft=new StoneLoft(...stockSize(type));
  if(!tall)band(loft,type,angle,rand);
  else if(desc.register)friezes[desc.register](loft,angle,rand);
  else{

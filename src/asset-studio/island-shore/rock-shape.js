@@ -262,7 +262,7 @@ export function hitCell(ray,planes,point,carving){
   if(dir>0)hi=Math.min(hi,side/dir);else lo=Math.max(lo,side/dir);
   if(lo>hi||hi<0)return null;
  }
- return carving?hitLoft(carving,ray,lo,hi,point):ray.at(lo<0?hi:lo,point);
+ return carving?hitLoft(carving,ray,lo,hi,point,planes):ray.at(lo<0?hi:lo,point);
 }
 
 // Clip in the current (possibly sheared) covariance frame. The contact

@@ -47,7 +47,8 @@ class BathFlow extends ChamberDomain{
   if(this.contacts?.gas===gas&&this.contacts.level===gas.level)return this.contacts;
   const faces=[];
   for(const k of this.grid.cells)for(let a=0;a<3;a++){
-   const y=this.region.grid.axes[a].y,j=k+Math.sign(y)*this.grid.stride[a];
+   const axis=this.region.grid.axes[a];
+   const y=axis.y-this.sx*axis.x-this.sz*axis.z,j=k+Math.sign(y)*this.grid.stride[a];
    if(y&&gas.grid.fluid[j])faces.push({k,j,area:Math.abs(y)*this.grid.h**2});
   }
   return this.contacts={gas,level:gas.level,faces};
@@ -132,6 +133,6 @@ export function bathFlow(p){
  let bath=p.bath;
  if(!bath||bath.region.grid.label!==p.g.grid.label||bath.region.id!==p.g.id||
    bath.region.grid.anchor.handle!==p.g.grid.anchor.handle)bath=p.bath=new BathFlow(p,true);
- else if(bath.region!==p.g||Math.abs(bath.level-p.level)>1e-5)bath.configure(p);
+ else if(bath.moved(p))bath.configure(p);
  return bath.grid.cells.length?bath:null;
 }
