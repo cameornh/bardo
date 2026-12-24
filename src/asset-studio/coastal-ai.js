@@ -5,6 +5,7 @@ import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
+import {feedingContact} from './sketch-fauna/posture.js';
 import {observeDanger,respondToCue} from './wildlife-defence.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
@@ -972,7 +973,10 @@ export function consumePrey(predator, prey, energyGain, ctx) {
    return false;
   }
  }
- if(!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
+ if(predator.stride?.biped==='skipper'){
+  const lip=feedingContact(predator,prey);
+  if(!lip||obscured(ctx.land,lip,prey.x,prey.y,prey.z))return false;
+ }else if(!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
  if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){
   if((predator.activity??1)<racerunnerActivityFloor || predator.state==='sheltered' ||
@@ -4062,10 +4066,10 @@ export function updateAgentAI(a,dt,ctx,isPlaced=false){
   respondToCue(a,a.attention,ctx.time);
  }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(!escaping&&!a.worm&&!a.stride?.reptile&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&!a.worm&&!a.stride?.reptile&&!a.stride?.biped&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
- if(!a.worm&&!a.stride?.reptile)advanceGaze(a,dt,ctx.time);
+ if(!a.worm&&!a.stride?.reptile&&!a.stride?.biped)advanceGaze(a,dt,ctx.time);
 }
 
 function runAgentAI(a, dt, ctx, isPlaced) {

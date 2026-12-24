@@ -1,5 +1,5 @@
 import {contactForces,solveLimb} from './ground-stride.js';
-import {contactSpace,footing,reaction,supportPlane} from './animal-support.js';
+import {contactSpace,footing,reaction,resolveTrunk} from './animal-support.js';
 import {localWater} from './limb-water.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {billLandmarks} from './beach-birds.js';
@@ -230,15 +230,7 @@ export function stepBird(a,dt,ctx,order){
   a.yaw=turn(a.yaw+s.rate*h);
   a.x+=a.vx*h;a.y+=a.vy*h;a.z+=a.vz*h;
   const r=.44*frame.depth;
-  for(const part of space.parts){
-   if(abs(a.x-part.x)>part.hx+r||abs(a.z-part.z)>part.hz+r||abs(a.y-part.y)>part.hy+r)continue;
-   const {gap,nx,ny,nz}=supportPlane(part,a.x,a.y,a.z,r);
-   if(gap>=0)continue;
-   const j=-min(0,nx*a.vx+ny*a.vy+nz*a.vz);
-   a.x-=gap*nx;a.y-=gap*ny;a.z-=gap*nz;
-   a.vx+=j*nx;a.vy+=j*ny;a.vz+=j*nz;
-   reaction(space,part,a,-j*s.mass*nx,-j*s.mass*ny,-j*s.mass*nz);
-  }
+  resolveTrunk(space,a,r,s.mass);
   const ground=footing(space,a.x,a.z,a.y+r);
   a.bed=ground.y;
   // A compliant bent stance can compress under landing loads.

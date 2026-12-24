@@ -179,6 +179,11 @@ function restoreLimbs(limbs,keys,saved){
 
 export function restoreCheckpointPose(sim,a,pose){
  if(pose.mantle)return Object.assign(a,structuredClone(pose));
+ if(a.stride?.biped||pose.stride?.biped){
+  Object.assign(a,structuredClone(pose));
+  if(!pose.stride?.biped)sim._initAgentRig(a,sim.land);
+  return a;
+ }
  if(a.bipedRig?.motion){
   Object.assign(a,structuredClone(pose));
   if(!pose.bipedRig)sim._initAgentRig(a,sim.land);
@@ -240,6 +245,12 @@ export function checkpointPose(a){
  if(articulatedStride(a)){
   const {stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}=a;
   Object.assign(pose,structuredClone({stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}));
+ }
+ if(a.stride?.biped){
+  const {gait,state,stateLabel,fear,alertStage,fleeUntil,fleeHeading,jumping,onPerch,nextPerch,restYaw,
+   retracted,shellRoll,footExtension,hopHeight,burstTime,probe,gatherAfter,gatherUntil,fetchIndex,dropX,dropZ,haulId}=a;
+  Object.assign(pose,structuredClone({gait,state,stateLabel,fear,alertStage,fleeUntil,fleeHeading,jumping,onPerch,nextPerch,restYaw,
+   retracted,shellRoll,footExtension,hopHeight,burstTime,probe,gatherAfter,gatherUntil,fetchIndex,dropX,dropZ,haulId}));
  }
  if(a.releaseAlarm){
   const {escapeX,escapeZ,alertStage,fear,alertTimer,panicTimer,state,stateLabel}=a;

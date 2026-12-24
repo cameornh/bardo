@@ -629,7 +629,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away."
+  "note": "Watch the spiny shell rock from side to side as the little plum feet take turns pushing off. Between bursts the shell settles onto the sand and the feet tuck out of sight. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away."
  },
  {
   "status": "Beach",
@@ -638,7 +638,7 @@ const inventory=[
   "id": "violet-lookout",
   "name": "Shingle skipper",
   "latin": "Imagined species",
-  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. Its flexible nose can dip beneath an edge, provided the thick tip still fits."
+  "note": "On a branch, watch the eye stalks turn before the feet follow. On the sand, it bends and curls its nose around loose pebbles to repair a crescent. A heavy stone can slip free. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. Its flexible nose can dip beneath an edge, provided the thick tip still fits."
  },
  {
   "status": "Beach",

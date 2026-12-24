@@ -69,6 +69,20 @@ export function follow(parts,key){
   z:p.z+u*m[2]+v*m[5]+w*m[8],part:p};
 }
 
+// Resolve only the incoming normal speed. Tangential motion survives
+// a glancing impact and the collider receives the opposite impulse.
+export function resolveTrunk(space,a,r,mass){
+ for(const part of space.parts){
+  if(Math.abs(a.x-part.x)>part.hx+r||Math.abs(a.z-part.z)>part.hz+r||Math.abs(a.y-part.y)>part.hy+r)continue;
+  const {gap,nx,ny,nz}=supportPlane(part,a.x,a.y,a.z,r);
+  if(gap>=0)continue;
+  const j=-Math.min(0,nx*a.vx+ny*a.vy+nz*a.vz);
+  a.x-=gap*nx;a.y-=gap*ny;a.z-=gap*nz;
+  a.vx+=j*nx;a.vy+=j*ny;a.vz+=j*nz;
+  reaction(space,part,a,-j*mass*nx,-j*mass*ny,-j*mass*nz);
+ }
+}
+
 // Nearest separating plane in a collider's own coordinates, with a
 // spherical margin. Use the same half spaces and capsule as hits().
 // A positive gap can close during a link solve, so keep near misses too.

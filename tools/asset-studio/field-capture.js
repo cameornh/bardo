@@ -308,6 +308,11 @@ export async function openField(){
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(id==='violet-lookout'){
+     notice(a,'shore','prey',x-.11,y+.018,z+.062,.82,0,1);
+     a.restYaw=a.yaw;
+     for(let i=1;i<=12;i++)stepSketch(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},true);
+    }
     if(a.worm)for(let i=1;i<=12;i++)stepAxial(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},{heading:a.yaw,speed:.016});
     if(id===lantern.id){
      const player={x:x+5.7,y:bed+1.62,z:z+.8};
@@ -393,8 +398,9 @@ export async function openField(){
       const px=x+.365*(j%2-.5)+.05*(j<2?1:-1),pz=z+(j<2?-.188:.188);
       const p=shellForms.get(form),floor=land.height(px,pz);
       const subject={...p,x:px,z:pz,y:floor+.5*p.height,bedY:floor,yaw:[-.72,.32,-.37,.79][j],visibility:1,emerged:true};
-      subject.burstTime=j===1?.1:2;
-      stepSketch(subject,.025,{land,time:1,seaLevel:sea.seaLevel},false);
+      wildlife._initAgentRig(subject,land);
+      subject.burstTime=j===1?0:2;
+      for(let i=1;i<=10;i++)stepSketch(subject,1/60,{land,time:i/60,seaLevel:sea.seaLevel},false);
       return subject;
      });
     }

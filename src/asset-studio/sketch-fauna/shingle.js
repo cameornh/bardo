@@ -1,3 +1,5 @@
+import {skipperPose,bodyPoint,worldPoint} from './posture.js';
+
 // A pair gathers loose grains from its own perch tile. Keep only immutable
 // references to the original finds in the wildlife graph, never a copy of
 // their changing positions, velocities or ownership.
@@ -64,29 +66,74 @@ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 // Centre of the pebble in forward/up/side body lengths. The renderer wraps
 // the nose around this point and the physics clock moves the original grain.
 export function noseGrip(a){
+ const tip=a.stride?.tip;
+ return tip?bodyPoint(a,tip.x,tip.y,tip.z):reachGoal(a);
+}
+function reachGoal(a){
  const probe=a.probe,bow=probe?.bow??0;
  const walk=Math.min(1,(a.speed??0)/.26);
- const y=-.054+.021*walk*(1-Math.cos(2*a.gait))+.024*(a.turnStep??0);
+ const y=-.054+.021*walk*(1-Math.cos(2*a.gait));
  if(!bow)return [.322,y,0];
  const scale=a.len*a.sizeScale,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
  const x=(probe.x-a.x)/scale,z=(probe.z-a.z)/scale;
  return [.322+bow*(x*c+z*s-.322),y+bow*((probe.y-a.y)/scale-y),bow*(z*c-x*s)];
 }
 
+// A bow closes around a real contact. A time programme requests muscle
+// activation only. Force scales with the cross section of the curled tip.
+export function advanceGrip(a,s,h,time,space,inertia){
+ const f=a.pebbleSite?.finds[a.fetchIndex],p=a.probe;
+ if(!f||(!p&&!a.haulId)||a.carried){s.tip=null;s.payload=0;return;}
+ const L=s.length,r=.5*f.grain.thickness;
+ const socket=worldPoint(a,skipperPose(a).root(.195,.29,0));
+ const goal=worldPoint(a,reachGoal(a));
+ const tip=s.tip??={...worldPoint(a,[.322,-.054,0]),vx:0,vy:0,vz:0};
+ const m=s.payload;
+ const capacity=38000*Math.PI*(.046*L)**2*(p?.curl??1);
+ // A damped muscle pulls toward the commanded grasp. The ground can
+ // carry the pebble while the tip closes or uncoils beneath it.
+ const floor=space.land.height(tip.x,tip.z)+r;
+ const loaded=!!a.haulId;
+ // For equal tissue strain the axial stiffness scales as area / length.
+ const omega=loaded?Math.min(68,Math.sqrt(1620*L/m)):45;
+ const ax=(goal.x-tip.x)*omega*omega-1.84*omega*(tip.vx-a.vx);
+ const ay=(goal.y-tip.y)*omega*omega-1.84*omega*(tip.vy-a.vy);
+ const az=(goal.z-tip.z)*omega*omega-1.84*omega*(tip.vz-a.vz);
+ const force=m*Math.hypot(ax,ay,az);
+ const k=loaded?Math.min(1,capacity/(force||1)):1;
+ if(loaded){
+  // The tip and stone transfer the opposite impulse to the torso.
+  // The planted legs have to supply any missing support and yaw moment.
+  const u=m*k*h/s.mass;
+  a.vx-=u*ax;a.vy-=u*ay;a.vz-=u*az;
+  s.rate+=u*((tip.z-a.z)*ax-(tip.x-a.x)*az)/inertia;
+ }
+ tip.vx+=h*ax*k;tip.vz+=h*az*k;tip.vy+=h*(ay*k-(loaded?9.81:0));
+ tip.x+=h*tip.vx;tip.y+=h*tip.vy;tip.z+=h*tip.vz;
+ if(tip.y<=floor){tip.y=floor;tip.vy=Math.max(tip.vy,0);}
+ const span=Math.hypot(tip.x-socket.x,tip.y-socket.y,tip.z-socket.z);
+ if(loaded){
+  // Limited force permits slip. The tip can lose its purchase mid-stroke.
+  const error=Math.hypot(tip.x-goal.x,tip.y-goal.y,tip.z-goal.z);
+  if(span>.55*L||error>.21*L||capacity<m*9.81){
+   a.haulId=null;
+   if(!p?.setting)stopGathering(a,time);
+  }
+ }else if(p&&!p.setting&&p.curl>.68&&capacity>=9.81*m&&span<.55*L&&
+   Math.hypot(tip.x-p.x,tip.y-p.y,tip.z-p.z)<.045*L){
+  a.haulId=f.stoneId;
+ }
+}
+
 // Keep the feet planted for the bow. Close only on contact, then reverse
 // the motion at the destination before walking off empty.
-function handlePebble(a,f,time){
+function handlePebble(a,time){
  const p=a.probe,t=time-p.start;
  p.bow=ease(t/.45)*ease((1.25-t)/.45);
  const close=ease((t-.45)/.35);
  p.curl=p.setting?1-close:close;
- if(p.setting&&t>=.48){
-  a.placedStone=f.stoneId;a.haulId=null;
- }else if(!p.setting&&t>=.76){
-  a.haulId=f.stoneId;a.placedStone=null;
- }
  if(t>=1.25){
-  if(p.setting)stopGathering(a,time);
+  if(p.setting||!a.haulId)stopGathering(a,time);
   else a.probe=null;
  }
  return {paused:true,action:p.setting?'setting down a pebble':'scooping up a pebble'};
@@ -100,7 +147,7 @@ export function gatherTarget(a,p,ctx,busy){
   return;
  }
  if(a.fetchIndex==null){
-  a.gatherAfter??=time+3+(a.id%5);
+  a.gatherAfter??=time+3+(a.stride.rhythm%5);
   if(!a.onPerch||time<a.gatherAfter)return;
   // Share a half circle, starting beside the branch and building out.
   // Recheck each slot so a wave or a hand can undo the work.
@@ -129,6 +176,7 @@ export function gatherTarget(a,p,ctx,busy){
  if(!f||a.haulId&&a.haulId!==f.stoneId){stopGathering(a,time);return;}
  const s=stones.local.get(f.stoneId);
  const x=s?.px??f.x,z=s?.pz??f.z;
+ a.stride.payload=s?.invMass>0?1/s.invMass:f.mass;
  if(time>a.gatherUntil||s?.held||s?.skipper&&s.skipper!==a.id||
     (!a.haulId&&(s?.speed>.08||land.height(x,z)<seaLevel))){
   stopGathering(a,time);return;
@@ -137,17 +185,17 @@ export function gatherTarget(a,p,ctx,busy){
   if(!a.probe.setting&&!a.haulId&&Math.hypot(x-a.probe.x,z-a.probe.z)>.006){
    stopGathering(a,time);return;
   }
-  return handlePebble(a,f,time);
+  return handlePebble(a,time);
  }
  const tx=a.haulId?a.dropX:x,tz=a.haulId?a.dropZ:z;
  const dx=tx-a.x,dz=tz-a.z,d=Math.hypot(dx,dz),scale=a.len*a.sizeScale;
  const reach=.57*scale;
- if(!a.onPerch&&!a.jumping&&!a.turnLeft&&Math.abs(d-reach)<.035*scale&&
+ if(!a.onPerch&&!a.jumping&&!a.speed&&Math.abs(d-reach)<.035*scale&&
     dx*Math.cos(a.yaw)+dz*Math.sin(a.yaw)>.994*d){
   const y=land.height(tx,tz)+.5*f.grain.thickness;
   if(a.y-y>.93*scale){stopGathering(a,time);return;}
   a.probe={x:tx,y,z:tz,start:time,setting:!!a.haulId};
-  return handlePebble(a,f,time);
+  return handlePebble(a,time);
  }
  return {x:tx,z:tz,reach};
 }
@@ -162,8 +210,6 @@ export function moveGatheredStones(sim,stones){
      !body.held&&sim.agents.includes(animal))continue;
   delete body.skipper;
   if(!body.held){
-   if(animal.placedStone===id&&Math.hypot(body.px-animal.dropX,body.pz-animal.dropZ)<.09)
-    place(body,animal.dropX,animal.dropZ,stones,0);
    body.dropped=true;body.i=undefined;
   }
   claims.delete(id);
@@ -173,12 +219,22 @@ export function moveGatheredStones(sim,stones){
   const site=a.pebbleSite,f=site?.finds[a.fetchIndex];
   if(!f||a.haulId!==f.stoneId)continue;
   const s=stones.track(f,site.key);
-  if(s.held||s.skipper&&s.skipper!==a.id||Math.hypot(s.px-a.x,s.pz-a.z)>.21)continue;
+  if(s.held||s.skipper&&s.skipper!==a.id)continue;
   if(!s.skipper){
+   // A wave can displace a stone between the last sensory sample and
+   // publication of the grasp. Recheck the current 3-D gap at closure.
+   const touch=a.probe&&!a.probe.setting?a.probe:a.stride?.tip;
+   const cy=(s.floor??stones.bed(s.px,s.pz))+s.lift+.5*s.thickness;
+   if(!touch||Math.hypot(s.px-touch.x,cy-touch.y,s.pz-touch.z)>.075*a.len*a.sizeScale){
+    stopGathering(a,sim.time??a.stride?.time??0);
+    continue;
+   }
    claims.set(f.stoneId,{body:s,animal:a});s.skipper=a.id;
   }
   const [x,y,z]=noseGrip(a),scale=a.len*a.sizeScale,c=Math.cos(a.yaw),sn=Math.sin(a.yaw);
   place(s,a.x+scale*(c*x-sn*z),a.z+scale*(sn*x+c*z),stones,a.y+scale*y-.5*s.thickness);
+  const tip=a.stride?.tip;
+  if(tip){s.vx=tip.vx;s.vy=tip.vy;s.vz=tip.vz;s.speed=Math.hypot(s.vx,s.vz);}
  }
 }
 function place(s,x,z,stones,y){
@@ -189,4 +245,23 @@ function place(s,x,z,stones,y){
   s.indexX=s.px;s.indexZ=s.pz;stones.motion.revision++;
  }
  s.revision++;s.i=undefined;stones.cues=null;
+}
+
+export function nosePath(a,pose=skipperPose(a)){
+ const {root}=pose,grain=(a.probe||a.haulId)&&a.pebbleSite?.finds[a.fetchIndex]?.grain;
+ if(!grain)return [root(.195,.29,0),root(.237,.223,0),root(.253,.111,0)];
+ const bow=a.probe?.bow??0,curl=a.probe?.curl??1;
+ const [x,y,z]=noseGrip(a);
+ const length=a.len*a.sizeScale,r=Math.min(.153,.45*grain.length/length),h=.5*grain.thickness/length;
+ const reach=Math.max(bow,curl);
+ const blend=(p,q)=>p.map((v,i)=>v+(q[i]-v)*reach);
+ // On contact, cup the far edge. Tuck the tip under the stone only
+ // once there is room between its underside and the sand.
+ const wrap=curl*(1-bow);
+ return [root(.178,.297,0),root(.206,.278,0),
+  blend(root(.237,.223,0),[x+.012,y+h+.105,z*.55]),
+  blend(root(.247,.169,0),[x+r+.021,y+h+.034,z]),
+  blend(root(.253,.132,0),[x+r+.069-.035*curl,y+h+.018-curl*h,z]),
+  blend(root(.253,.109,0),[x+r+.082-.07*curl,y+h+.01-curl*h-wrap*(h+.024),z]),
+  blend(root(.253,.089,0),[x+r+.086-curl*(.079+r*(.38+.72*wrap)),y+h+.008-curl*(h-.016)-wrap*(h+.058),z])];
 }

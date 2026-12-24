@@ -69,7 +69,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   }
   const mouth=containingMouth(parts,a);
   let hit,dist=ray?limit:radius+1e-9;
-  const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):a;
+  const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):a;
   for(const e of envelope(pose,size,land,mouth)){
    let q,d;
    if(ray){

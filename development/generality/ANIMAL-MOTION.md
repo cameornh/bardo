@@ -97,6 +97,37 @@ The [full beach route](../../tests/studio-sustained-beach.html) used the same se
 
 The final build ranged from 0.58× in the first wildlife view to 0.99× in the final swale. The pass with rigid enclosures reached 0.94–0.98×. The variation between control runs exceeds the difference between builds. Sustained real time remains unresolved. Detail and simulation rates stayed fixed for the comparison.
 
+## Hobbleshell and shingle skipper
+
+[Watch two fixed-camera checks](paired-legs.mp4). At 0.25 s the hobbleshell gets a walking order, at 1.13 s the heading changes by 93°, and at 2.09 s the effort stops. At 2.75 s the camera cuts to a skipper on driftwood. A simulated observer moves around the branch and approaches at 5.27 s. Each frame spans three 1/60 s steps at 20 frames per second. Both checks use the live solver on isolated guide specimens.
+
+Both animals use the [shared foot contacts and inverse kinematics](../../src/asset-studio/stance-foot.js). Their [leg forces](../../src/asset-studio/sketch-fauna/biped.js) depend on support, cross section and stance geometry. Ground friction limits translation and turning together. A moving rigid support receives the reaction at the sole. Without purchase the legs slip. Without contact the animal follows its existing momentum and gravity. The shell rocks under unequal loads and settles onto its rim after the feet withdraw. A resting shell still checks its support each tick.
+
+[Controlled checks](../../tests/studio-paired-legs.test.js) against revision `2942993` used the same flat ground and food supply. The pebble masses are test loads on the same 26 × 16 mm shape. The density sweep changes only the load on the legs.
+
+| Peak rise | Before | With load-dependent contact |
+| --- | ---: | ---: |
+| 285 mm hobbleshell, 1,000 kg/m³, 1.2 s at 40 Hz | 56.0 mm | 56.9 mm |
+| Same burst, 6,000 kg/m³ | 56.0 mm | 5.1 mm |
+| 40 g pebble, 1.3 s at 60 Hz | 52.5 mm | 49.3 mm |
+| 550 g pebble | 52.5 mm | 0 mm |
+
+With a constant 0.14 m/s forward request the animal alternated push-off sides and travelled 132 mm in 1.2 s at both 40 and 80 Hz. With friction zero neither animal made progress or turned from rest. A 2 mm support shift carried the stance with it. The net horizontal and vertical impulse errors on the subsequent launch were below 10⁻⁸ N·s after gravity. Removing the perch before takeoff caused a fall. Deep water changed the choice of foothold without cancelling a jump already in progress. In a glancing collision the [shared contact calculation](../../src/asset-studio/animal-support.js) transferred the normal impulse to the wall and preserved velocity along it. The tests also cover eye direction, reaching a mite, interrupted grips, delayed publication of a moved pebble, handling during a turn, both detail settings, and continuing one tick past a population reload against the uninterrupted worker.
+
+These are reduced models. The CPU integrates the body in steps no longer than 1/144 s. Two rigid links locate each knee. The [nose](../../src/asset-studio/sketch-fauna/shingle.js) uses a compliant tip, a limited pull and a reaction on the trunk. It can lose purchase through weight, extension or tracking error. The grip follows the stone centre and omits independent rolling within a curl. The model treats muscles as active force sources and dissipates energy in slip, damping and impact. It does not measure metabolic work.
+
+The [sustained beach route](../../tests/studio-sustained-beach.html) used seed 2187, 200% detail, 85% resolution, the 60 FPS cap and a Radeon Pro 560X. The worker used WebGPU for its existing parallel work. These are medians over three passes through four views, including one pass with enclosures.
+
+| Run in order | FPS | Physics speed | Wildlife solve |
+| --- | ---: | ---: | ---: |
+| Unchanged beach | 14.98 | 0.548× | 109.2 ms |
+| New stance and grip | 14.92 | 0.543× | 109.7 ms |
+| Contact feeding and saved cadence | 14.93 | 0.544× | 110.9 ms |
+| Final build including wall impacts | 14.89 | 0.487× | 124.1 ms |
+| Unchanged beach repeated | 14.81 | 0.492× | 123.0 ms |
+
+The final build and the adjacent control were closer than the two controls were to each other. Sustained real-time physics remains unresolved. In isolation the additional work is measurable. One hobbleshell running its normal burst and rest cycle on level ground plus one skipper on a stationary perch took 65.8 µs per pair per tick against 0.73 µs before. This CPU measurement used 1/15 s steps, one warm-up and seven alternating runs of 15,000 steps per revision. It excludes beach sensing, terrain generation and rendering.
+
 ## Work in order
 
 1. **Sight and reach.** Start with a stationary mouse. Choose a target from sensed cues, confidence, competing needs and memory. Bound eye rotation, neck bend and turning speed by anatomy. Let the trunk turn or the animal take a step when it needs more reach. Share the resulting eye and mouth positions with vision, [feeding](../../src/asset-studio/feeding-path.js) and contact. Move a target behind cover, change its hidden path and check that the observer searches the last plausible location until it senses new evidence. A blind or headless animal should use its own senses.
@@ -114,7 +145,7 @@ These 70 animal entries occur in the field guide at both the original audit and 
 | Eastern coachwhip | Keep the [contact tests](../../tests/studio-axial-motion.test.js) as controls for grip, a blocked bend and a middle grasp. Check tight reversals and concertina motion between two walls. |
 | Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | The [four gaits](#worms-and-swale-larvae) respond to grip, flow, restraint and obstructions. Keep the narrow gap and slipping controls. Keep the [fold and canal controls](#wet-walls-self-contact-and-water). |
 | Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | [Five birds](#shorebirds) use leg loading, head motion, bill reach, wing clearance, growth and paddling. Keep the support removal and roof checks. Check fine feather contact and crosswinds during landing. |
-| Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |
+| Hobbleshell, Shingle skipper | [Shared stance and reach](#hobbleshell-and-shingle-skipper) cover alternating loads, retraction, slipping, gaze before takeoff, support loss, and successful and failed lifts. |
 | Atlantic Ghost Crab, Sand Fiddler Crab, Atlantic Blue Crab, Speckled Swimming Crab, Thin-Striped Hermit Crab, Fork crab | Preserve sideways walking. Check eye or stalk tracking separately from travel. Vary claw and shell loads, pull one foot off moving wood, and compare wading with paddle thrust. Include the fork crab’s long arms. |
 | Eastern Beach Tiger Beetle, Dune wolf spider, Petal mite, Sand field cricket, Marsh conehead, Atlantic Beach Hopper | Pin stance contacts to bark or sand. Compare turning in place, liftoff and landing with and without purchase. Test losing a rear contact during a jump and striking an antenna against a stem. |
 | Leafcutter bee, Saltmarsh Sand Gnat, Wrack Kelp Fly, Seaside Dragonlet | Follow a moving flower or landing site. Test hovering and banking in a gust, then transfer weight from wings to legs. A missed landing should change the flight path. |

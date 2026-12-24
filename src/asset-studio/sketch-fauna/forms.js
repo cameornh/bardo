@@ -1,8 +1,9 @@
 import {hasChelae} from '../crab-form.js';
 import {pupil,arm} from './nautilus.js';
 import {skipperSkin,starSkin,proboscisSkin} from './skin.js';
-import {noseGrip} from './shingle.js';
-import {nautilusSkin,shellSurface,shellFit} from './shell.js';
+import {nosePath} from './shingle.js';
+import {footPath,shellPose,skipperPose} from './posture.js';
+import {nautilusSkin,shellSurface} from './shell.js';
 import {sketchById} from './residents.js';
 
 const flatBend=[0,0,0,0];
@@ -58,36 +59,18 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
  }
  const shape={oval,line,eye,ribbon,C,t,move,detail,mid,surface,close,down};
  if(id==='hobbleshell'){
-  const fold=!struggling&&(a.retracted||a.state==='resting');
-  const extension=fold?0:struggling?1:a.footExtension??1;
-  const roll=fold?0:struggling?.21*sin(t):a.shellRoll??0;
-  const form=a.shellForm??0,seed=a.shellSeed??a.id;
-  const {sole,pivot:[px,py,pz,r]}=shellFit(form,seed);
-  const c=cos(roll),s=sin(roll),height=-spec.height*.5+.134*extension-sole;
-  const rot=([f,h,b])=>[f,h*c-b*s,h*s+b*c];
-  const base=[0,height+sole*(1-c)+pz*s,pz*(1-c)-sole*s];
+  const {form,seed,rot,base}=shellPose(a);
   surface(shellSurface(form,seed,detail?2:mid?1:0),rot,base,.72);
-  if(extension>.04)for(const side of [-1,1]){
-   const cycle=struggling?t:a.stepPhase??0,k=side*sin(cycle);
-   const run=Math.min(1,move);
-   const root=rot([px,py-.48*r,pz+side*.42*r]).map((v,i)=>v+base[i]);
-   const x=px+.057*k*extension,h=-.44+.067*Math.max(0,-side*cos(cycle))*run*extension;
-   const ankle=[x,h,pz+side*.064];
-   ribbon([root,[px+.026*k*extension,-.44+.074*extension,pz+.055*side],ankle,[x+.039*extension,h-.005,pz+.066*side]],.016,deepPlum,.74);
+  if(a.footExtension>.01)for(const f of a.stride?.feet??[]){
+   ribbon(footPath(a,f,.039*a.footExtension),.016,deepPlum,.74);
   }
   return;
  }
  if(id==='blue-veilfin'){veil(shape,layered?a:null);return;}
  if(id==='checker-curl'){curl(shape,a);return;}
  if(id==='violet-lookout'){
-  const jump=a.jumping||struggling;
-  const grain=!jump&&(a.probe||a.haulId)&&a.pebbleSite?.finds[a.fetchIndex]?.grain;
-  const bow=grain?a.probe?.bow??0:0,curl=grain?a.probe?.curl??1:0;
-  const lean=jump?.30:move*.18+.94*bow;
-  const body=([x,h,s])=>[x*cos(lean)+h*sin(lean),h*cos(lean)-x*sin(lean),s];
-  const bob=move*.022*(1-cos(2*t))+.024*(a.turnStep??0)-.294*bow;
-  const forward=.186*bow;
-  const root=(f,h,b)=>{const p=body([f,h,b]);p[0]+=forward;p[1]+=bob;return p;};
+  const pose=skipperPose(a),{body,root,lean,bob,forward}=pose;
+  const grain=(a.probe||a.haulId)&&a.pebbleSite?.finds[a.fetchIndex]?.grain;
   if(mid)surface(skipperSkin(detail,!!grain),body,[forward,bob,0]);
   else{
    oval(...root(-.025,-.18,0),.146,.219,.163,C,-lean);
@@ -95,34 +78,18 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
    if(!grain)ribbon([root(.092,.304,0),root(.222,.247,0),root(.253,.092,0)],.063,C,.91);
   }
   if(grain){
-   const [x,y,z]=noseGrip(a);
-   const length=a.len*a.sizeScale,r=Math.min(.153,.45*grain.length/length),h=.5*grain.thickness/length;
-   const reach=Math.max(bow,curl);
-   const blend=(p,q)=>p.map((v,i)=>v+(q[i]-v)*reach);
-   // On contact, cup the far edge. Tuck the tip under the stone only
-   // once there is room between its underside and the sand.
-   const wrap=curl*(1-bow);
-   const path=[root(.178,.297,0),root(.206,.278,0),
-    blend(root(.237,.223,0),[x+.012,y+h+.105,z*.55]),
-    blend(root(.247,.169,0),[x+r+.021,y+h+.034,z]),
-    blend(root(.253,.132,0),[x+r+.069-.035*curl,y+h+.018-curl*h,z]),
-    blend(root(.253,.109,0),[x+r+.082-.07*curl,y+h+.01-curl*h-wrap*(h+.024),z]),
-    blend(root(.253,.089,0),[x+r+.086-curl*(.079+r*(.38+.72*wrap)),y+h+.008-curl*(h-.016)-wrap*(h+.058),z])];
+   const path=nosePath(a,pose);
    if(detail)surface(proboscisSkin(path));
    else ribbon(path,.052,C,.84);
    oval(...path.at(-1),.052,.052,.053,[.095,.074,.102]);
   }
   for(const side of [-1,1]){
    // Start beneath the brow so the stalks stay seated as the head leans.
-   const tip=root(.143,.517,side*.111);
-   ribbon([root(.076,.375,side*.064),root(.107,.45,side*.091),tip],.024,C,.62);
+   const tip=pose.eye(side),base=root(.076,.375,side*.064);
+   ribbon([base,base.map((x,i)=>x+.56*(tip[i]-x)),tip],.024,C,.54);
    eye(...tip,.017);
-   const k=side*(move*sin(t)+(1-move)*(a.turnPose??0)),f=.037+.181*k;
-   const h=-.618+.115*Math.max(0,k)+(jump?.12:0);
-   const hip=root(-.025,-.27,.078*side);
-   const knee=[f*.49+.065+.075*bow,-.447-.071*bow+.074*Math.max(0,k),.132*side];
-   ribbon([hip,knee,[f,h,.143*side],[f+.109,h-.009,.164*side]],.055,C,.57);
   }
+  for(const f of a.stride?.feet??[])ribbon(footPath(a,f,.109),.055,C,.57);
   return;
  }
  if(id==='pink-thread'){

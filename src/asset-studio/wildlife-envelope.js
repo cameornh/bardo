@@ -3,6 +3,8 @@ import {nightShape} from './night-life/forms.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {whorl,radii,hood,hoodRadii,opening,crown,arm} from './sketch-fauna/nautilus.js';
+import {shellPose,skipperPose,footPath} from './sketch-fauna/posture.js';
+import {nosePath} from './sketch-fauna/shingle.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
@@ -204,6 +206,28 @@ export function envelope(a,{l,w,h},land,mouth){
    segment(out,new V(f.hx,f.hy,f.hz),knee,(frame.webArea?.06:.018)*l);
    segment(out,knee,v(f),(frame.webArea?.043:.012)*l);
   }
+  return out;
+ }
+ if(a.stride?.biped){
+  const shell=a.stride.biped==='shell';
+  const position=([f,y,z])=>point(l*f,l*y,l*z);
+  const chain=(path,r)=>{
+   for(let i=1;i<path.length;i++)segment(out,position(path[i-1]),position(path[i]),l*r);
+  };
+  if(shell){
+   const {fit,local}=shellPose(a);
+   for(const tube of fit.tubes)for(const p of tube){
+    const r=p[3]*l;
+    out.push(oval(position(local(p)),forward,vertical,side,r,r,r));
+   }
+   if(a.footExtension<=.01)return out;
+  }else{
+   const pose=skipperPose(a),{root,eye}=pose;
+   chain([root(-.025,-.24,0),root(0,.04,0),root(.03,.34,0)],.163);
+   chain(nosePath(a,pose),.054);
+   for(const sign of [-1,1])chain([root(.076,.375,sign*.064),eye(sign)],.021);
+  }
+  for(const f of a.stride.feet)chain(footPath(a,f,shell?.039*a.footExtension:.109),shell?.016:.048);
   return out;
  }
  if(a.stride?.feet){

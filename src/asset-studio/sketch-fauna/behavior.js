@@ -1,9 +1,11 @@
 import {waterline,surfaceRest,settleMantle,swimMantle} from '../mantle-motion.js';
-import {surfaceThreat} from '../animal-attention.js';
+import {driveWalker,initPair} from '../ground-stride.js';
+import {notice,surfaceThreat} from '../animal-attention.js';
 import {eyePoint} from './nautilus.js';
 import {stepAxial} from '../axial-motion.js';
 import {withinStrike} from '../shelter-traits.js';
 import {gatherTarget} from './shingle.js';
+import {feedingContact} from './posture.js';
 import {sketchById} from './residents.js';
 
 const {sin,cos}=Math;
@@ -37,90 +39,7 @@ export function mountLookout(a,p,land){
  a.vx=a.vy=a.vz=a.speed=0;
 }
 
-// Pause between weight transfers, then turn over a planted foot. The
-// free foot steps round even if the animal is watching from a fixed perch.
-function stepTurn(a,target,dt,pace){
- const delta=Math.atan2(sin(target-a.yaw),cos(target-a.yaw));
- if(!a.turnLeft&&Math.abs(delta)>.085){
-  a.turnLeft=1;a.turnAmount=clamp(delta,-.88,.88);
-  a.turnSide=-(a.turnSide||1);
- }
- if(!a.turnLeft){a.turnStep=0;return;}
- const old=a.turnLeft;
- a.turnLeft=Math.max(0,old-dt*pace);
- const weight=t=>t*t*(3-2*t);
- a.yaw+=a.turnAmount*(weight(old)-weight(a.turnLeft));
- a.turnStep=Math.sin(Math.PI*a.turnLeft);
- a.turnPose=a.turnSide*a.turnStep;
-}
-
-// Use the projected footprint of each physical timber lobe, including
-// inclined forks. Sample a swept disk so a fast step cannot cross a thin
-// branch in a single tick. The underside can clear a walking animal.
-export function timberFloor(a,x,z,floor){
- const parts=a.perch?.readWood?.();
- if(!parts?.length)return floor;
- const r=.19*a.len*a.sizeScale,h=a.height*a.sizeScale;
- const n=Math.max(1,Math.min(10,Math.ceil(Math.hypot(x-a.x,z-a.z)/r)));
- let top=floor;
- for(const [cx,cy,cz,xx,zz,xz,det,sx,sz,b] of parts){
-  if(Math.abs(cx-x)>1.32*Math.sqrt(xx)+r+Math.abs(x-a.x)||
-     Math.abs(cz-z)>1.32*Math.sqrt(zz)+r+Math.abs(z-a.z))continue;
-  for(let j=1;j<=n;j++){
-   const dx=a.x+(x-a.x)*j/n-cx,dz=a.z+(z-a.z)*j/n-cz;
-   const gx=zz*dx-xz*dz,gz=xx*dz-xz*dx;
-   const t=Math.min(Math.hypot(dx,dz),r)/(Math.hypot(gx,gz)||1);
-   const u=dx-gx*t,v=dz-gz*t;
-   const cap=1.71-(zz*u*u-2*xz*u*v+xx*v*v)/det;
-   if(cap<=0)continue;
-   const y=cy+sx*u+sz*v,dy=b*Math.sqrt(cap);
-   if(y-dy<Math.max(a.y+.5*h,floor+h))top=Math.max(top,y+dy);
-  }
- }
- return top;
-}
-
-function hop(a,p,dt,ctx,away,watching,forage){
- const {land,seaLevel,time}=ctx;
- const feet=.5*a.height*a.sizeScale;
- const seat=p&&p.y>Math.max(seaLevel+.025,land.height(p.x,p.z)+.012);
- const range=seat?Math.hypot(a.x-p.x,a.z-p.z):Infinity;
- if(a.onPerch){
-  if(seat&&range<.32&&away==null&&!forage){
-   mountLookout(a,p,land);
-   if(watching!=null){stepTurn(a,watching,dt,5.3);a.stateLabel='watching you';}
-   else stepTurn(a,a.restYaw+.39*sin(.26*time+a.id),dt,4.4);
-   return true;
-  }
-  a.onPerch=false;a.vy=.43;a.jumping=true;
-  a.turnStep=a.turnLeft=a.turnPose=0;
-  const heading=away??(forage&&typeof forage==='object'?angle(forage.x-a.x,forage.z-a.z):angle(a.homeX-a.x,a.homeZ-a.z));
-  a.vx=1.05*Math.cos(heading);a.vz=1.05*Math.sin(heading);
-  a.nextPerch=time+(away!=null?5:2.4);
- }
- if(!a.jumping&&!forage&&seat&&range<.29&&away==null&&time>=(a.nextPerch??0)&&p.y-a.y<.64){
-  a.jumping=true;a.vy=(p.y+feet-a.y)/.29+4.905*.29;
-  a.vx=(p.x-a.x)/.29;a.vz=(p.z-a.z)/.29;
-  a.landAt=time+.29;
- }
- if(!a.jumping)return false;
- const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
- const floor=timberFloor(a,x,z,land.height(x,z));
- a.x=x;a.z=z;
- a.y+=dt*(a.vy-4.905*dt);a.vy-=9.81*dt;
- turn(a,angle(a.vx,a.vz),dt*14);a.bedY=land.height(a.x,a.z);
- a.state=a.landAt?'hopping up':'jumping down';a.stateLabel=a.state;
- if(a.landAt&&time>=a.landAt){
-  a.landAt=0;
-  if(seat&&range<.16&&away==null){a.jumping=false;mountLookout(a,p,land);return true;}
- }
- if(a.y<floor+feet)a.y=floor+feet;
- if(a.y<=floor+feet&&a.vy<0&&!a.landAt){
-  a.jumping=false;a.landAt=0;a.y=floor+feet;a.vy=0;
-  if(seaLevel>a.bedY)ctx.sea?.ripple?.(a.x,a.z,.04,.16);
- }
- return true;
-}
+export {timberFloor} from './footing.js';
 
 function closestMeal(a,s,ctx){
  let best,limit=Math.min(2,5*a.len+.12)**2;
@@ -138,7 +57,8 @@ function eat(a,s,ctx,prey,consume){
  const sector=a.foodSector??a.sectorKey,eco=ctx.ecology;
  if(prey){
   const d=Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z);
-  if((prey.refuge?.gap!=null||d<.64*a.len+.014)&&consume(a,prey,.115,ctx))a.lastMeal=prey.guild;
+  const reach=a.stride?.biped?feedingContact(a,prey):d<.64*a.len+.014;
+  if((prey.refuge?.gap!=null||reach)&&consume(a,prey,.115,ctx))a.lastMeal=prey.guild;
   return;
  }
  // Grazing pays for a small bite from an existing resource. Animal
@@ -240,35 +160,6 @@ export function timberWalk(a,dt,land,seaLevel,fleeing,drive){
  return true;
 }
 
-// Short, staggered runs of alternating takeoffs with a planted pause.
-// Some individuals also shuffle, particularly just after pausing.
-function skip(a,dt,fleeing,retreat){
- if(retreat){
-  a.stepPhase=a.shellRoll=a.hopHeight=a.burstTime=0;
-  return 0;
- }
- const seconds=.254+.024*sin(a.id);
- const steps=fleeing?6:3+(a.id%3);
- const duration=steps*seconds;
- const rest=fleeing?.25:7.9+3.2*cos(a.id);
- a.burstTime=((a.burstTime??((a.shellSeed??a.id)*.719%10)) +dt*(fleeing?1.19:1))%(duration+rest);
- const u=a.burstTime/seconds;
- if(u>=steps){
-  a.stepPhase=a.shellRoll=a.hopHeight=0;
-  return 0;
- }
- const shuffle=!fleeing&&(a.shellSeed??a.id)%5===2;
- // Extend during the first push off and tuck in during the last landing.
- const extension=clamp(Math.min(u,steps-u)*3,0,1);
- a.footExtension=extension*extension*(3-2*extension);
- const q=u%1,air=clamp((q-.09)/.78,0,1);
- const flight=seconds*.78/(fleeing?1.19:1);
- a.stepPhase=u*Math.PI;
- a.shellRoll=(shuffle?.09:.229)*cos(a.stepPhase)*a.footExtension;
- a.hopHeight=shuffle?.004*sin(Math.PI*q):4.905*flight*flight*air*(1-air);
- return (shuffle?.8:1.94)*(.26+1.24*sin(Math.PI*q));
-}
-
 // A foray ends at the local waterline even if tide or sculpting moves it.
 // Time above water is bounded, and a startled crawler heads back to sea.
 function tideTrip(a,ctx,fleeing,prey,level){
@@ -294,10 +185,82 @@ function tideTrip(a,ctx,fleeing,prey,level){
  return target;
 }
 
+// Burst duration sets effort, never the airborne path or a foot position.
+function graze(a,s,dt,ctx,heading,fleeing){
+ const retreat=fleeing&&a.fleeUntil-ctx.time>2;
+ const rhythm=a.stride.rhythm;
+ const interval=.254+.024*sin(rhythm),steps=fleeing?6:3+rhythm%3;
+ const rest=fleeing?.25:7.9+3.2*cos(rhythm);
+ const seed=a.shellSeed??rhythm;
+ a.burstTime=retreat?0:((a.burstTime??seed*.719%10)+dt*(fleeing?1.19:1))%(interval*steps+rest);
+ const active=!retreat&&a.burstTime<interval*steps;
+ const bound=active&&(fleeing||seed%5!==2);
+ const speed=active?s.pace*(fleeing?2.9:bound?1.82:.8):0;
+ driveWalker(a,dt,ctx,{heading,speed,bound});
+ a.state=a.stateLabel=retreat?'shell-retracted':fleeing?'scurrying away':active?bound?'skipping':'hobbling':'resting';
+}
+
+function lookout(a,s,dt,ctx,p,looking,fleeing,forage,prey,gravel){
+ const {time,land,seaLevel}=ctx,L=a.len*a.sizeScale;
+ const seat=p&&p.y>Math.max(seaLevel+.025,land.height(p.x,p.z)+.012);
+ const range=seat?Math.hypot(a.x-p.x,a.z-p.z):Infinity;
+ const leaving=!!(fleeing||forage||gravel);
+ const watching=a.onPerch&&seat&&!leaving;
+ const homing=seat&&!leaving&&time>=(a.nextPerch??0);
+ const target=gravel&&!gravel.paused?gravel:prey??(homing?p:null);
+ const dx=(target?.x??a.homeX+.82*sin(.23*time+a.stride.rhythm))-a.x;
+ const dz=(target?.z??a.homeZ+.82*cos(.31*time+2*a.stride.rhythm))-a.z;
+ const d=Math.hypot(dx,dz),heading=fleeing?a.fleeHeading:angle(dx,dz);
+ const order={heading,speed:fleeing?4.6*s.pace:Math.min(s.pace,d*6)};
+ const focus=gravel&&!gravel.paused?gravel:prey??(homing&&!watching?p:null);
+ if(focus)notice(a,focus.id??a.fetchIndex,gravel?'pebble':prey?'prey':'perch',
+  focus.x,focus.y??land.height(focus.x,focus.z),focus.z,.66,time,.38);
+ if(gravel?.paused){
+  order.speed=0;order.heading=a.yaw;
+ }else if(gravel){
+  const gap=d-gravel.reach;
+  order.speed=Math.abs(gap)<.018*L?0:clamp(gap*11,-.5*s.pace,s.pace);
+ }
+ if(prey&&!gravel&&!fleeing&&!a.jumping&&d<.78*L){
+  const low=clamp((a.y-prey.y)/(.53*L),0,1);
+  const aligned=Math.max(0,cos(heading-a.yaw));
+  order.stoop=1.14*low*aligned;
+  const reach=L*(.18+.245*low);
+  order.speed=clamp((d-reach)*9,-.4*s.pace,.56*s.pace);
+ }
+ if(watching){
+  // A newly noticed object can be inspected on the stalks before
+  // committing to the slower turn on the branch.
+  const attending=a.attention?.kind==='player'&&(a.gazeWeight??0)<.28;
+  order.heading=attending?a.yaw:looking??(a.restYaw??a.yaw)+.39*sin(.26*time+a.stride.rhythm);
+  order.speed=0;
+ }else if(!a.jumping){
+  if(a.onPerch&&leaving){
+   const reach=fleeing?.38:Math.min(.26,d);
+   const x=a.x+reach*cos(heading),z=a.z+reach*sin(heading);
+   order.jump={x,z,y:land.height(x,z)};
+   a.nextPerch=time+(fleeing?5:2.4);
+  }else if(homing&&range<2.05*L&&range>.22*L&&p.y>a.y-.5*a.height*a.sizeScale+.05*L){
+   order.jump=p;
+  }
+ }
+ driveWalker(a,dt,ctx,order);
+ // Acquisition requires actual support at the branch, including when
+ // a moving or removed perch passes beneath a falling animal.
+ const landed=seat&&!a.jumping&&Math.hypot(a.x-p.x,a.z-p.z)<.51*L&&
+  Math.abs(a.y-.5*a.height*a.sizeScale-p.y)<.18*L&&a.stepFloor>a.bedY+.002;
+ if(landed&&!a.onPerch)a.restYaw=a.yaw;
+ a.onPerch=!!landed;
+ a.state=a.onPerch?'perched':a.jumping?'jumping':gravel?.action??(fleeing?'scurrying away':
+  gravel?a.haulId?'carrying a pebble':'collecting pebbles':homing?'returning to perch':prey?'stalking':'foraging');
+ a.stateLabel=a.onPerch?looking!=null?'watching you':'watching from '+a.perch.material:a.state;
+}
+
 export function stepSketch(a,dt,ctx,placed,consume){
  if(!dt)return;
  const s=sketchById.get(a.speciesId),{time,land,seaLevel,stimuli}=ctx;
  const watch=s.id==='violet-lookout',shell=s.id==='hobbleshell';
+ if((watch||shell)&&!a.stride?.biped)initPair(a,land);
  const level=s.mantle?waterline(a,ctx):seaLevel;
  let sense=stimuli?.senseThreat?.(a,null,seaLevel);
  if(s.mantle&&level>a.bedY&&a.refuge?.gap==null){
@@ -324,41 +287,47 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
- const drive=a.worm?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
+ const drive=a.worm||watch||shell?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
  // Let the jet clear the surface before choosing a route along the bottom.
  const sounding=s.mantle&&fleeing&&a.y>a.bedY+a.height*a.sizeScale&&!a.coverGoal;
  if(!sounding&&ctx.shelters?.step(a,dt,time,fleeing,hungry,drive)){
   if(s.mantle)settleMantle(a);
-  if(drive)stepAxial(a,dt,ctx,drive);
+  if(drive)driveWalker(a,dt,ctx,drive);
   return;
  }
  const timber=s.id==='petal-mite'||s.id==='pink-thread';
  if(timber&&timberWalk(a,dt,land,seaLevel,fleeing,drive)){
-  if(drive)stepAxial(a,dt,ctx,drive);
+  if(drive)driveWalker(a,dt,ctx,drive);
   if(forage)eat(a,s,ctx,null,consume);
   return;
  }
  const prey=forage&&hunter?closestMeal(a,s,ctx):null;
  // Take a reachable mite before leaving a log. Once on the sand a
  // grazer high up the timber is no longer within the skipper's reach.
- if(watch&&prey&&withinStrike(a,prey,ctx,Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z)<.64*a.len+.014)){
-  eat(a,s,ctx,prey,consume);return;
- }
- const gravel=watch?gatherTarget(a,perch,ctx,placed||forage||fleeing):null;
- if(gravel?.paused){
-  a.speed=a.vx=a.vz=a.turnStep=a.turnPose=0;
-  a.state=a.stateLabel=gravel.action;
+ if(watch&&prey&&feedingContact(a,prey)&&withinStrike(a,prey,ctx,true)){
+  eat(a,s,ctx,prey,consume);
+  driveWalker(a,dt,ctx);
   return;
  }
- if(watch&&hop(a,perch,dt,ctx,fleeing?a.fleeHeading:null,looking,forage||gravel))return;
- const returnHome=watch&&perch&&time>=(a.nextPerch??0)&&!prey&&!forage;
- const range=s.swims?1.8:watch?.82:shell?1.14:.24;
+ const gravel=watch?gatherTarget(a,perch,ctx,placed||forage||fleeing):null;
+ if(watch){
+  lookout(a,s,dt,ctx,perch,looking,fleeing,forage,prey,gravel);
+  if(forage&&!a.onPerch&&!a.jumping)eat(a,s,ctx,prey,consume);
+  return;
+ }
+ const range=s.swims?1.8:shell?1.14:.24;
  const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey,level):null;
- const target=gravel??trip??prey??(returnHome?perch:timber&&!fleeing?
+ const target=trip??prey??(timber&&!fleeing?
   s.id==='pink-thread'&&a.shelterX!=null?{x:a.shelterX,z:a.shelterZ}:a.perch?.read?.():null);
- const dx=(target?.x??a.homeX+range*Math.sin(.23*time+a.id))-a.x;
- const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*a.id))-a.z;
+ const rhythm=a.stride?.rhythm??a.id;
+ const dx=(target?.x??a.homeX+range*Math.sin(.23*time+rhythm))-a.x;
+ const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*rhythm))-a.z;
  const heading=fleeing&&!(s.amphibious&&a.grounded&&trip)?a.fleeHeading:angle(dx,dz);
+ if(shell){
+  graze(a,s,dt,ctx,heading,fleeing);
+  if(forage&&!a.jumping)eat(a,s,ctx,null,consume);
+  return;
+ }
  if(drive){
   const speed=Math.min(s.pace*(fleeing?2.65:1),fleeing?Infinity:Math.hypot(dx,dz)*6);
   stepAxial(a,dt,ctx,{heading,speed});
@@ -380,13 +349,9 @@ export function stepSketch(a,dt,ctx,placed,consume){
   }
   settleMantle(a);
  }
- const retreat=shell&&fleeing&&a.fleeUntil-time>2;
- const hopSpeed=shell?skip(a,dt,fleeing,retreat):1;
- if(watch)stepTurn(a,heading,dt,fleeing?9:6.6);
- else if(a.footPace!==0&&hopSpeed>0)turn(a,heading,dt*(shell?hopSpeed*1.76:fleeing?18:7));
- const stride=fleeing?(shell?1.38:s.swims?3.4:watch?4.6:2.65):1;
+ if(a.footPace!==0)turn(a,heading,dt*(fleeing?18:7));
+ const stride=fleeing?(s.swims?3.4:2.65):1;
  let speed=Math.min(s.pace*stride,fleeing?Infinity:Math.hypot(dx,dz)/dt);
- if(gravel)speed=clamp((Math.hypot(dx,dz)-gravel.reach)/dt,-.5*s.pace,s.pace);
  if(s.amphibious)speed*=a.footPace;
  a.gait+=dt*stride*(a.grounded?(a.footPace?9:.24):s.swims?4.8:12);
  if(s.id==='milk-star'){
@@ -394,26 +359,19 @@ export function stepSketch(a,dt,ctx,placed,consume){
   a.yaw+=dt*9*Math.sin(3.8*a.gait);
  }
  if(s.id==='pink-thread')speed*=.92+.78*Math.cos(a.gait);
- if(shell)speed*=hopSpeed;
- if(watch)speed*=Math.max(0,cos(heading-a.yaw));
  a.speed=speed;
  a.vx=speed*Math.cos(a.yaw);a.vz=speed*Math.sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
  const bed=land.height(x,z),depth=level-bed;
  const h=.5*a.height*a.sizeScale;
- const wetLimit=s.id==='milk-star'?.36:watch?.11:.08;
+ const wetLimit=s.id==='milk-star'?.36:.08;
  const unsuitable=s.amphibious?depth<-.088:s.swims?depth<2.3*h:depth>wetLimit;
  if(unsuitable&&bed*(s.swims?1:-1)>=(a.bedY??bed)*(s.swims?1:-1)){
-  a.vx=a.vz=a.speed=0;if(!shell&&!watch)turn(a,angle(a.homeX-a.x,a.homeZ-a.z),dt*6);
+  a.vx=a.vz=a.speed=0;turn(a,angle(a.homeX-a.x,a.homeZ-a.z),dt*6);
  }else{
-  if(watch)a.stepFloor=timberFloor(a,x,z,bed);
   a.x=x;a.z=z;a.bedY=bed;
  }
- if(shell){
-  a.retracted=!a.speed;
-  if(a.retracted)a.footExtension=a.hopHeight=a.shellRoll=0;
- }
- a.y=(watch?Math.max(a.bedY,a.stepFloor??-Infinity):a.bedY)+h+(shell?a.hopHeight:0);
+ a.y=a.bedY+h;
  if(s.amphibious){
   a.ashore=level<=a.bedY;
   if(a.grounded)a.swimY=a.y;
@@ -424,10 +382,9 @@ export function stepSketch(a,dt,ctx,placed,consume){
   a.y=clamp((a.swimY??cruise)+(cruise-(a.swimY??cruise))*Math.min(1,dt*3),a.y,Math.max(a.y,top));
   a.swimY=a.y;
  }
- a.state=retreat?'shell-retracted':fleeing?s.swims&&!a.grounded?'jetting away':'scurrying away':
-  gravel?a.haulId?'carrying a pebble':'collecting pebbles':
+ a.state=fleeing?s.swims&&!a.grounded?'jetting away':'scurrying away':
   a.grounded?!a.footPace?'resting':a.ashore?'crawling on shore':'walking on the seabed':
-  prey?'stalking':returnHome?'returning to perch':shell?a.retracted?'resting':(a.shellSeed??a.id)%5===2?'hobbling':'skipping':
+  prey?'stalking':
   s.swims?'swimming':'foraging';
  a.stateLabel=a.state;
  if(forage&&(!s.swims||level>a.y))eat(a,s,ctx,prey,consume);

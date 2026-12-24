@@ -3,7 +3,7 @@ import {seedNight,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
 import {drawVault} from './lantern-form.js';
-import {articulatedStride,driveWalker} from './ground-stride.js';
+import {articulatedStride,driveWalker,initPair} from './ground-stride.js';
 import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
@@ -561,6 +561,10 @@ export class CoastalFaunaSim {
   }
   if(agent.decomposer){
    if(!agent.sessile&&agent.emerged){agent.stride=null;if(agent.axial)agent.spine=null;driveWalker(agent,0,{land});}
+   return;
+  }
+  if(this.sketchWildlife&&(sp==='hobbleshell'||sp==='violet-lookout')){
+   initPair(agent,land);
    return;
   }
   if(this.articulatedWorms&&wormPlans[sp]){
@@ -2467,8 +2471,8 @@ export class CoastalFaunaSim {
      child.y=Math.max(child.bedY+.5*child.height*child.sizeScale,child.y);
      child.handMemory=child.attention=child.releaseAlarm=child.perch=null;
      child.mantle=null;
-     child.onPerch=child.jumping=false;child.landAt=child.fleeUntil=0;
-     child.pebbleSite=child.haulId=child.fetchIndex=child.placedStone=child.probe=null;
+     child.onPerch=child.jumping=false;child.fleeUntil=0;
+     child.pebbleSite=child.haulId=child.fetchIndex=child.probe=null;
      if(parent.perch){
       child.perch={...parent.perch};child.seatSide=-parent.seatSide;
       child.pebbleSite=parent.pebbleSite;

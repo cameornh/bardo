@@ -1,3 +1,4 @@
+import {skipperPose,worldPoint} from './sketch-fauna/posture.js';
 import {billLandmarks} from './beach-birds.js';
 import {posture} from './night-life/anatomy.js';
 import {reptileHead} from './reptile-anatomy.js';
@@ -94,7 +95,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- const source=a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
+ const source=a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
  if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){
