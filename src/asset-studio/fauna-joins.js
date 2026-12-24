@@ -1,7 +1,7 @@
 // These carriers reconstruct the visible surface inside the covariance.
 // Neither ellipsoid clustering nor limb blending can replace that surface.
 export function carriesSurface(e){
- return e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.barnacle||e.porcelain||e.aggregate;
+ return e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.barnacle||e.cowl||e.porcelain||e.aggregate;
 }
 
 // Apply the same skin to each resolved pose, including site animals,

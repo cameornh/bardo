@@ -4,6 +4,7 @@ import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {worldAtShore,CoastalFaunaSim,collectFaunaEllipsoids,CoastalFaunaView} from '../src/asset-studio/coastal-fauna.js';
 import {stepNight,lightResponse,localActivity} from '../src/asset-studio/night-life/forage.js';
 import {nightById,seedNight,darkness,excitation,microhabitat} from '../src/asset-studio/night-life/residents.js';
+import {collar} from '../src/asset-studio/night-life/cowl.js';
 import {nightShape} from '../src/asset-studio/night-life/forms.js';
 import {posture} from '../src/asset-studio/night-life/anatomy.js';
 import {driveWalker} from '../src/asset-studio/ground-stride.js';
@@ -541,6 +542,35 @@ test('porcelain caps keep their individual lean, spread, round eyes and slit thr
  for(const values of [skew,pitch,offset])assert.ok(Math.min(...values)<-.115&&Math.max(...values)>.115);
  assert.ok(Math.max(...ratios)>2.5*Math.min(...ratios));
  assert.ok(Math.min(...leans)<-.23&&Math.max(...leans)>.23);
+});
+
+test('one continuous cowl follows the contact arc through bends and changes of detail',()=>{
+ const a=make(nightById.get('cowl-slug'));
+ driveWalker(a,0,ctx);
+ const world=Object.assign(new CoastalFaunaSim(2187),{agents:[a],land:ctx.land,joinAnimals:true});
+ const render=d=>collectFaunaEllipsoids(world,{x:0,y:.05,z:d},30,[],null,null,1,800);
+ for(const [stoop,gazePitch] of [[0,.68],[.47,0],[1.02,-.62]]){
+  Object.assign(a,{stoop,gazePitch,gazeYaw:-.46,gazeWeight:1});
+  const close=render(.45),shells=close.filter(e=>e.cowl);
+  assert.equal(shells.length,1);
+  const [e]=shells,[half,radius,H]=e.cowl;
+  assert.ok(!e.mate&&!close.some(row=>row.mate===e));
+  assert.deepEqual(render(7).filter(q=>q.cowl),shells);
+  const axis=new Vector3(e.ax,e.ay,e.az),side=new Vector3(e.sx,e.sy,e.sz);
+  const inward=new Vector3().crossVectors(axis,side).normalize();
+  const centre=new Vector3(e.cx,e.cy,e.cz);
+  const contacts=[];
+  nightShape(a,(p,x,y,z,color)=>{if(color===a.color)contacts.push(p);},()=>{});
+  const {section}=posture(a);
+  assert.equal(contacts.length,12);
+  for(let i=0;i<=10;i++){
+   const t=i/10,angle=(2*t-1)*half;
+   const point=centre.clone().addScaledVector(axis,H*radius*Math.sin(angle)/axis.length())
+    .addScaledVector(inward,H*radius*(1-Math.cos(angle)));
+   near(point.distanceTo(section(collar+(1-collar)*t)),0);
+   near(point.distanceTo(contacts[i]),0);
+  }
+ }
 });
 
 test('paired cowl eyes stay on one cheek with white pupils and the foot rises from its loaded sole',()=>{

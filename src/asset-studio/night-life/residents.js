@@ -36,7 +36,7 @@ export const decomposers=[
   note:'A silver eye nearly fills the round head. Short forked hands hang below a narrow waist.'},
  {id:'cowl-slug',name:'Cowl slug',form:'cowl',cohort:2,length:.098,width:.034,height:.095,
   color:[.87,.847,.826],pace:.026,pedal:true,
-  note:'A tall black foot carries a pleated ivory hood. Both black eyes sit wide apart on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head.'}
+  note:'A tall black foot carries a smooth ivory shell. Shallow folds follow the curve of the shell as the slug bends to feed. Two black eyes sit wide apart on one cheek, each with a white pupil.'}
 ];
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
 export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));

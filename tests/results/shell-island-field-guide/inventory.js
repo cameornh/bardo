@@ -815,7 +815,7 @@ const inventory=[
   "id": "cowl-slug",
   "name": "Cowl slug",
   "latin": "Imagined species",
-  "note": "A tall black foot carries a pleated ivory hood. Both black eyes sit wide apart on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
+  "note": "A tall black foot carries a smooth ivory shell. Shallow folds follow the curve of the shell as the slug bends to feed. Two black eyes sit wide apart on one cheek, each with a white pupil. Glides over litter at night on ripples of muscular contraction.",
   "group": "Night decomposers",
   "animal": true
  },

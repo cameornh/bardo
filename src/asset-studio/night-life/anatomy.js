@@ -25,7 +25,7 @@ function hood(a){
   return {x:head.x+x*cos(yaw)-w*H*sin(yaw),y:head.y+H*(y*cos(pitch)+f*sin(pitch)),
    z:head.z+x*sin(yaw)+w*H*cos(yaw)};
  };
- return {face,yaw,pitch,head,mouth:face(.131,-.11),section};
+ return {face,yaw,pitch,head,mouth:face(.131,-.11),section,radius};
 }
 
 // Coordinates in standing heights. A flexing trunk carries both shoulders.

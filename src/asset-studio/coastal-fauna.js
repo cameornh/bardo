@@ -4,6 +4,7 @@ import {lightResponse,localActivity,failing,stepNight} from './night-life/forage
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
 import {drawVault} from './lantern-form.js';
 import {articulatedStride,driveWalker} from './ground-stride.js';
+import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
 import {meadowSite} from './submerged-cover.js';
@@ -3570,6 +3571,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
+ if(e.cowl)core.set(e.cowl,i4);
  if(e.porcelain){
   core.set(e.porcelain.shape,i4);
   buffers.mate.set(e.porcelain.slit,i4);
@@ -3818,7 +3820,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3907,7 +3909,8 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
+      if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
+      else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);

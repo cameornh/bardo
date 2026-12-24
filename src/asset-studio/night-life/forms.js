@@ -1,3 +1,4 @@
+import {collar,cowlShell} from './cowl.js';
 import {capProfile} from './porcelain.js';
 import {spinePose,links} from '../serpentine.js';
 import {axisPoint} from '../reptile-anatomy.js';
@@ -13,7 +14,7 @@ const between=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t})
 
 // The same pose supplies the material axes for the renderer and the
 // contact ellipsoids for picking. Distances in this file are in metres.
-export function nightShape(a,oval,link,detail=true){
+export function nightShape(a,oval,link,detail=true,surface=false){
  const s=nightById.get(a.speciesId),c=a.color,H=a.height;
  if(a.axial){
   let last;
@@ -26,7 +27,7 @@ export function nightShape(a,oval,link,detail=true){
   }
   return;
  }
- const {trunk,face,yaw,pitch,section}=posture(a,s);
+ const pose=posture(a,s),{trunk,face,yaw,pitch,section}=pose;
  const rig=a.stride,frame=nightFrame(a);
  const ball=(p,r,k=c)=>oval(p,r,r,r,k,0,0);
  if(s.pedal){
@@ -50,19 +51,9 @@ export function nightShape(a,oval,link,detail=true){
   }
   // The foot wraps the base of the same arc that positions the
   // feeding mouth. Its upper collar goes with the hood as it bends.
-  const collar=.188;
   const neck=section(.5*collar);
   oval(neck,.165*H,.146*H,.144*H,soot,yaw,neck.tilt);
-  // Pleats wrap around the bent hood and turn with the growing arc.
-  const bands=detail?11:7;
-  for(let i=0;i<bands;i++){
-   const t=i/bands,p=section(collar+(1-collar)*t);
-   const r=H*(.168-.024*t+.021*sin(t*PI));
-   oval(p,H*.81/bands,r,.968*r,mix(c,silver,.057+.09*t),yaw,p.tilt);
-   if(detail)oval(p,.034*H,r*1.045,r*1.04,c,yaw,p.tilt);
-  }
-  const top=face(0,0);
-  oval(top,.161*H,.17*H,.192*H,c,yaw,pitch);
+  cowlShell(pose,H,c,oval,surface);
   // Two eyes share one cheek. Both pupils sit on the same outward
   // pole in hood coordinates, even when the head folds under to feed.
   for(const f of [-.087,.105]){
@@ -337,6 +328,6 @@ export function drawNight(a,out,ell,segment,density,distance,bed){
    a={...a,substrate:(x,z)=>u*x+v*z};
   }
   colony(a,oval,link,detail,distance>17);
- }else if(a.stride||a.spine)nightShape(a,oval,link,detail);
+ }else if(a.stride||a.spine)nightShape(a,oval,link,detail,true);
  for(let i=first;i<out.length;i++)out[i].micro=true;
 }
