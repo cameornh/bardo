@@ -68,7 +68,7 @@ export function ventLiquid(s,cell){
  const surplus=Math.max(0,mass*(s.h-liquidH)-kg*latent);
  if(mass-kg<=1e-9){s.h=liquidH;cell.heat+=surplus;}
  else s.h=liquidH+surplus/(mass-kg);
- if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent);
+ if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent,s.position);
  conditionLiquid(s,s.pocket?.pressure??s.pressurePa);
  return kg;
 }

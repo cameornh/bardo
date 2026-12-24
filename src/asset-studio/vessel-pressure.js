@@ -3,8 +3,9 @@ import {activeMass,conditionLiquid,heat} from './material-reactions.js';
 import {waterSaturationK} from './boiling.js';
 import {candidates,changed,overlaps,voids,waterline} from './vessel-geometry.js';
 import {wetFraction,moveWater} from './vessel-water.js';
+import {airR,steamR,gasCapacity,chamberFlow} from './chamber-flow.js';
 
-const airR=287.05,steamR=461.5;
+const thermalWall=air=>s=>Math.abs(s.t-air.temperature)>1;
 const displacement=s=>Math.max(0,s.mass*(1-s.lost))/s.material.density;
 const fields=['air','steam','other','otherRT','waterRef','otherRef'];
 
@@ -24,7 +25,7 @@ class Pocket{
  get energy(){return this.capacity()*this.T+this.waterRef+this.otherRef;}
  get mass(){return this.air+this.steam+this.other;}
  get gasConstant(){return this.air*airR+this.steam*steamR+this.otherRT;}
- capacity(){return 718*this.air+1450*this.steam+900*this.other;}
+ capacity(){return gasCapacity(this.air,this.steam,this.other);}
  update(){
   const volume=this.members.reduce((sum,s)=>sum+displacement(s),0);
   this.V=Math.max(.02*this.g.volume,this.g.volume-volume);
@@ -69,16 +70,18 @@ class Pocket{
   // Below the boiling plateau, transfer stops at the water partial
   // pressure in the cavity. It is independent of outdoor wind and RH.
   if(!s.melt||s.gas||!s.bulkWater||s.t<273.16)return;
-  const dew=waterSaturationK(this.steam*steamR*this.T/this.V);
+  const local=this.flow?.grid.cells.length?this.flow:null;
+  const dew=waterSaturationK(local?local.partial(local.nearest(s.position),this):this.steam*steamR*this.T/this.V);
   const kg=Math.min(s.bulkWater,activeMass(s)*.05,Math.max(0,s.t-dew)*s.area*dt*32/2.26e6);
   if(!kg)return;
   const h=s.h;
   s.bulkWater-=kg;s.lost+=kg/s.mass;s.evaporated+=kg;
   heat(s,-kg*2.26e6);
-  this.receive(kg,0,airR,s.t,h+2.26e6);
+  this.receive(kg,0,airR,s.t,h+2.26e6,s.position);
   conditionLiquid(s,this.pressure);
  }
- receive(water,other,R,T,h){
+ receive(water,other,R,T,h,position){
+  if(position)chamberFlow(this)?.inject(position,0,water,other,gasCapacity(0,water,other)*T);
   const c=1450*water+900*other;
   this.T+=(T-this.T)*c/(this.capacity()+c);
   // Carry the difference between the liquid enthalpy datum (including
@@ -88,29 +91,40 @@ class Pocket{
   this.steam+=water;this.other+=other;this.otherRT+=other*R;
   this.update();
  }
- exchange(dt,budget){
-  const exchange=(s,area,h)=>{
+ exchange(dt,budget,gravity){
+  if(!this.flow&&!this.steam&&!this.other&&!this.g.ports.length&&
+     this.members.every(s=>Math.abs(s.t-this.T)<1e-9)&&
+     this.g.faces.every(f=>!(f.sites??f.record.field?.sites)?.some(s=>Math.abs(s.t-this.T)>1e-9)))return;
+  const flow=chamberFlow(this);
+  let sensible=this.capacity()*this.T;
+  const exchange=(s,area,h,k)=>{
    if(!s)return;
-   const C=this.capacity();
-   const joules=(s.t-this.T)*Math.min(C,activeMass(s)*s.material.heatCapacity)*(-Math.expm1(-dt*h*area/C));
-   this.T+=joules/C;heat(s,-joules);budget.heatJ+=joules;
+   const C=flow?flow.capacity(k):this.capacity(),T=(flow?flow.energy[k]:sensible)/C;
+   const joules=(s.t-T)*Math.min(C,activeMass(s)*s.material.heatCapacity)*(-Math.expm1(-dt*h*area/C));
+   if(flow)flow.energy[k]+=joules;
+   sensible+=joules;heat(s,-joules);budget.heatJ+=joules;
   };
-  for(const s of this.members)exchange(s,s.area,65);
-  for(const f of this.g.faces){
+  for(const s of this.members)exchange(s,s.area,65,flow?.nearest(s.position));
+  const wall=(s,area,k)=>{
+   exchange(s,area,8,k);
+   if(this.steam<=0)return;
+   const T=flow?flow.temperature(k):sensible/this.capacity();
+   const dew=waterSaturationK(flow?flow.partial(k,this):this.steam*steamR*T/this.V);
+   const kg=Math.min(this.steam,flow?flow.steam[k]:Infinity,Math.max(0,dew-s.t)*90*area*dt/2.26e6);
+   if(!(kg>0))return;
+   const ref=this.waterRef*kg/this.steam,gas=kg*1450*T;
+   if(flow){flow.steam[k]-=kg;flow.energy[k]-=gas;}
+   this.steam-=kg;this.waterRef-=ref;sensible-=gas;
+   s.water+=kg;heat(s,ref+gas);budget.heatJ-=ref+gas;budget.condensedKg+=kg;
+  };
+  if(flow){
+   for(const {s,area,k} of flow.walls)wall(s,area,k);
+  }else for(const f of this.g.faces){
    const sites=f.sites??f.record.field?.sites;
-   if(!sites?.length)continue;
-   const s=sites.reduce((a,b)=>a.position.distanceToSquared(f.point)<b.position.distanceToSquared(f.point)?a:b);
-   exchange(s,f.area,8);
-   if(this.steam>0){
-    const dew=waterSaturationK(this.steam*steamR*this.T/this.V);
-    const kg=Math.min(this.steam,Math.max(0,dew-s.t)*90*f.area*dt/2.26e6);
-    if(!kg)continue;
-    const ref=this.waterRef*kg/this.steam,joules=ref+kg*1450*this.T;
-    this.steam-=kg;this.waterRef-=ref;
-    s.water+=kg;heat(s,joules);budget.heatJ-=joules;budget.condensedKg+=kg;
-   }
+   if(sites?.length)wall(sites.reduce((a,b)=>a.position.distanceToSquared(f.point)<b.position.distanceToSquared(f.point)?a:b),f.area);
   }
-  this.update();
+  this.T=sensible/this.capacity();this.update();
+  flow?.advance(this,dt,gravity);
  }
  load(dt,gravity){
   const density=this.fill?this.members.reduce((m,s)=>m+s.mass*(1-s.lost),0)/this.fill:0;
@@ -124,15 +138,15 @@ class Pocket{
  }
 }
 
-function exhaust(sim,liquids,p,fraction,dt,port,budget,enthalpy){
- const water=p.steam*fraction,other=p.other*fraction;
+function exhaust(sim,liquids,p,packet,dt,port,budget,enthalpy){
+ const {steam:water,other}=packet;
  const point=port?.far??p.g.outlet??p.g.center,air=sim.materialWorld.air;
- budget.exhaustJ+=enthalpy;budget.exhaustAirKg+=p.air*fraction;
+ budget.exhaustJ+=enthalpy;budget.exhaustAirKg+=packet.air;
  // Outdoor cells store sensible excess over the ambient reservoir.
  const cell=air.at(point);
  if(cell){
   cell.water+=water;cell.vapour+=other;
-  cell.heat+=fraction*p.capacity()*(p.T-air.temperature);
+  cell.heat+=gasCapacity(packet.air,water,other)*(packet.T-air.temperature);
  }
  if(!(water+other>0))return;
  liquids.exhaustKg+=water+other;
@@ -151,44 +165,66 @@ function gasFlow(sim,liquids,port,area,dt,budget,backPressure=0){
  const delta=a.pressure-(b?.pressure??a.ambient);
  if(Math.abs(delta)<1e-6||!area)return;
  const src=delta>0?a:b,dst=delta>0?b:a;
- const T=src?.T??sim.materialWorld.air.temperature;
  const up=src?.pressure??a.ambient,down=(dst?.pressure??a.ambient)+backPressure;
  if(up<=down)return;
- const R=src?src.gasConstant/src.mass:airR,cv=src?src.capacity()/src.mass:718;
+ const flow=src?.flow?.grid.cells.length?src.flow:null;
+ const k=flow?.nearest(delta>0?port.point:port.far);
+ const local=flow?flow.air[k]+flow.steam[k]+flow.other[k]:0;
+ const otherR=src?.other?src.otherRT/src.other:0;
+ const localR=local?(flow.air[k]*airR+flow.steam[k]*steamR+flow.other[k]*otherR)/local:airR;
+ const localT=local?flow.temperature(k):sim.materialWorld.air.temperature;
+ const T=local?localT:src?.T??localT,R=local?localR:src?src.gasConstant/src.mass:airR;
  let kg=dt*discharge(area,up,down,T,R);
  if(port.resistance){
   const density=up/(R*T);
   kg=Math.min(kg,dt*area*density*(up-down)/(1.81e-5*port.resistance));
  }
- // Limit a finite step at pressure equalization, including the change in
- // each mixture's heat capacity. Do not overshoot in a very small cavity.
- const h=(cv+R)*T;
+ // Draw from the mouth of the port first. If more than half a
+ // control volume would leave in one step, entrain the balance from
+ // the remaining mixture. Include flow work in the pressure limiter.
+ let f,l,C,B,E,H;
  function difference(m){
-  const from=src?(src.gasConstant-m*R)*(src.capacity()*T-m*h)/((src.capacity()-m*cv)*src.V):up;
-  const to=dst?(dst.gasConstant+m*R)*(dst.capacity()*dst.T+m*h)/((dst.capacity()+m*cv)*dst.V)+backPressure:down;
+  if(src){
+   const first=Math.min(m,local*.5);
+   f=(m-first)/(src.mass-first);l=local?first/local*(1-f):0;
+   C=src.capacity()*f+(l?flow.capacity(k)*l:0);
+   B=src.gasConstant*f+local*localR*l;
+   E=src.capacity()*src.T*f+(l?flow.energy[k]*l:0);
+   H=E+src.gasConstant*src.T*f+local*localR*localT*l;
+  }else{
+   C=718*m;B=airR*m;E=C*T;H=(C+B)*T;
+  }
+  const from=src?(src.gasConstant-B)*(src.capacity()*src.T-H)/((src.capacity()-C)*src.V):up;
+  const to=dst?(dst.gasConstant+B)*(dst.capacity()*dst.T+H)/((dst.capacity()+C)*dst.V)+backPressure:down;
   return from-to;
  }
- if(src)kg=Math.min(kg,src.capacity()*T/h);
+ if(src)kg=Math.min(kg,.99*src.mass);
  if(difference(kg)<0){
   let lo=0;
   for(let i=0;i<30;i++){
    const mid=(lo+kg)/2;
    if(difference(mid)>0)lo=mid;else kg=mid;
   }
-  kg=lo;
+  kg=lo;difference(kg);
  }
  if(!kg)return;
- const f=src?kg/src.mass:0;
+ const air=src?src.air*f+(l?flow.air[k]*l:0):kg;
+ const steam=src?src.steam*f+(l?flow.steam[k]*l:0):0;
+ const other=src?src.other*f+(l?flow.other[k]*l:0):0;
+ const waterRef=src?.steam?src.waterRef*steam/src.steam:0,otherRef=src?.other?src.otherRef*other/src.other:0;
+ const packet={air,steam,other,otherRT:other*otherR,waterRef,otherRef,T:E/C};
  if(dst){
-  const energy=dst.capacity()*dst.T+kg*h;
-  if(src)for(const k of fields)dst[k]+=src[k]*f;
-  else{dst.air+=kg;budget.intakeAirKg+=kg;budget.intakeJ+=kg*h;}
-  dst.T=energy/dst.capacity();dst.update();
- }else exhaust(sim,liquids,src,f,dt,port,budget,kg*h+f*(src.waterRef+src.otherRef));
+  const energy=dst.capacity()*dst.T+H;
+  if(!src){budget.intakeAirKg+=kg;budget.intakeJ+=H;}
+  if(dst.flow?.grid.cells.length)dst.flow.inject(delta>0?port.far:port.point,air,steam,other,E);
+  for(const name of fields)dst[name]+=packet[name];
+  dst.T=energy/dst.capacity();dst.update();dst.flow?.sync(dst);
+ }else exhaust(sim,liquids,src,packet,dt,port,budget,H+waterRef+otherRef);
  if(src){
-  const energy=src.capacity()*T-kg*h;
-  for(const k of fields)src[k]*=1-f;
-  src.T=energy/src.capacity();src.update();
+  const energy=src.capacity()*src.T-H;
+  if(l)for(const q of flow.transport.fields)q[k]*=1-l/(1-f);
+  for(const name of fields)src[name]-=packet[name];
+  src.T=energy/src.capacity();src.update();flow?.sync(src);
  }
 }
 
@@ -244,6 +280,13 @@ export class VesselPressure{
   };
   for(const p of this.pockets)visit(p.g.center);
   for(const s of baths)if(!s.residue)visit(s.position);
+  // A hot (or chilled) wall can drive a dry cavity without a liquid seed.
+  const thermal=thermalWall(sim.materialWorld.air);
+  for(const {body,field} of liquids.vessels.values()){
+   if(!field||!body.isValid()||grids.some(g=>g.bodies.has(body)))continue;
+   const site=field.sites.find(thermal);
+   if(site)visit(site.position);
+  }
   const pools=(sim.pondSea??sim.sea)?.pools;
   if(pools?.cells?.size)for(const {body} of liquids.vessels.values()){
    if(!body.isValid()||grids.some(g=>g.bodies.has(body)))continue;
@@ -254,7 +297,7 @@ export class VesselPressure{
  }
  rebuild(sim,liquids,baths){
   const grids=this.discover(sim,liquids,baths);
-  const air=sim.materialWorld.air;
+  const air=sim.materialWorld.air,thermal=thermalWall(air);
   const active=new Set(),incoming=new Map(),members=new Map();
   const prior=this.pockets;
   for(const p of prior){
@@ -268,7 +311,7 @@ export class VesselPressure{
    if(!parts.size){
     const open=g.faces.find(f=>f.record.body.isValid()&&f.record.body.isDynamic());
     if(open){g.outlet=open.point;g.jet=open.normal;}
-    exhaust(sim,liquids,p,1,.125,null,this.budget,p.energy);
+    exhaust(sim,liquids,p,p,.125,null,this.budget,p.energy);
     continue;
    }
    // Snapshot before reusing objects. Splitting a moving volume must
@@ -307,6 +350,7 @@ export class VesselPressure{
   const adjacent=new Map();
   for(const grid of grids)for(const g of grid.regions)if(g){
    g.pocket=null;
+   if(g.faces.some(f=>(f.sites??f.record.field?.sites)?.some(thermal)))active.add(g);
    const sea=sim.pondSea??sim.sea;
    for(const port of g.ports)if(!port.destination){
     const {x,y,z}=port.far;
@@ -352,7 +396,7 @@ export class VesselPressure{
    for(const s of sites)liquids.condition(sim,s);
   }else if(sites.some(s=>this.at(s.position)!==s.pocket))this.transfer(sim,liquids,sites);
   const gravity=Math.abs(sim.world.gravity?.y??9.81);
-  for(const p of this.pockets)p.exchange(dt,this.budget);
+  for(const p of this.pockets)p.exchange(dt,this.budget,gravity);
   for(const p of this.pockets)for(const port of p.g.ports){
    const {wet,exposed,backPressure}=wetFraction(port,sim,gravity);
    if(wet>0)moveWater(sim,liquids,port,wet,dt,gravity,this.budget);

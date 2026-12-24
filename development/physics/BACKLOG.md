@@ -12,7 +12,9 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 
 [Air and liquid currents](CURRENTS.md) · [Vertical sections](../../tools/asset-studio/wake-section.html) · [Cylinder comparison](../../tools/asset-studio/current-section.html). The local water solver transports the wake itself vertically. Heat and obstacles drive pressure and circulation in small air volumes. Stirring a mobile deposit now transfers momentum in both directions. The cylinder sheds alternating vortices at Reynolds number 100. Increasing viscosity fivefold suppresses sustained shedding.
 
-Next measure how much velocity is lost when an air volume moves across an obstacle. Check the cost of dense overlapping wakes before increasing resolution. The surface model still has one water height at each location and sealed pressure chambers still have one gas state per cavity.
+Next measure how much velocity is lost when an air volume moves across an obstacle. Check the cost of dense overlapping wakes before increasing resolution. The surface model still has one water height at each location.
+
+[Fire and sealed vessels](CURRENTS.md#fire-and-sealed-vessels) · [Run the comparison](../../tests/studio-fire-flow.html). With matched fuel input the closed burner went out and the vented control kept burning. Live chambers resolve gas circulation and local condensation above the waterline. Measure how much stratification is lost when a chamber splits, then compare the isolated burner against the existing beach plume before considering any replacement.
 
 ## Emergent construction
 

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire, smoke and circulation</title>
+<link rel="stylesheet" href="../src/fire-flow/style.css">
+</head>
+<body>
+<main>
+ <header>
+  <h1>Fire, smoke and circulation</h1>
+  <div class="switch">
+   <button id="burner" aria-pressed="true">Burner</button>
+   <button id="vessel" aria-pressed="false">Sealed vessel</button>
+  </div>
+ </header>
+ <div class="layout">
+  <section class="stage">
+   <div class="top"><span id="section"></span><output id="time">0.0 s</output></div>
+   <figure>
+    <canvas id="plume" width="564" height="564" aria-label="Burning vapour and suspended soot"></canvas>
+    <canvas id="overlay" width="900" height="900" aria-label="Solid boundaries and measured currents"></canvas>
+   </figure>
+   <div class="bottom">
+    <span id="legend"></span>
+    <label><input id="vectors" type="checkbox"> Velocity</label>
+   </div>
+  </section>
+  <aside>
+   <div class="actions">
+    <button id="run">Pause</button>
+    <button id="step" disabled>Step</button>
+    <button id="restart">Restart</button>
+   </div>
+   <div id="fireSettings">
+    <label>View <select id="view"><option value="plume">Fire and smoke</option><option value="heat">Temperature</option><option value="air">Oxygen</option></select></label>
+    <label>Obstacle <select id="obstacle"><option value="shelf">Overhead shelf</option><option value="flue">Vertical baffles</option><option value="empty">None</option></select></label>
+    <label for="vent">Vent opening <output id="opening"></output></label>
+    <input type="range" id="vent" min="0" max="12" value="8">
+    <label for="wind">Crosswind <output id="speed"></output></label>
+    <input type="range" id="wind" min="-1.5" max="1.5" step=".05" value=".10">
+    <label for="fuel">Fuel supply <output id="flow"></output></label>
+    <input type="range" id="fuel" min="0" max="5" step=".1" value="3">
+    <button id="ignite">Ignite</button>
+   </div>
+   <div id="sealedSettings" hidden>
+    <label>Heated wall <select id="side"><option value="1">Left</option><option value="3">Right</option><option value="0">Bottom</option><option value="5">Top</option></select></label>
+    <label for="wall">Wall temperature <output id="temp"></output></label>
+    <input type="range" id="wall" min="25" max="220" value="170" step="5">
+   </div>
+   <dl id="readings"></dl>
+   <p id="hint"></p>
+   <label id="compute">Reaction <select id="backend"><option id="gpu" value="gpu" disabled>WebGPU</option><option value="cpu" selected>CPU</option></select></label>
+  </aside>
+ </div>
+ <footer><span id="device" role="status">Checking compute…</span><span id="rate"></span></footer>
+</main>
+<script type="module" src="../src/fire-flow/main.js"></script>
+</body>
+</html>

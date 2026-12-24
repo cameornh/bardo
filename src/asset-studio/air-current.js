@@ -1,9 +1,10 @@
 import {CurrentGrid} from './current-grid.js';
 import {AIR_CAPACITY} from './material-air.js';
+import {dryAir,buoyancy as lift} from './gas-transport.js';
 
 // The material grid owns the heat and gas masses. Only velocity is refined.
 // Grid locations depend on the sources and boundaries, never on the camera.
-const air={density:1.2,viscosity:.000018};
+const air={...dryAir,viscosity:.000018};
 const n=8,ny=12;
 const {abs,max,min,floor,round}=Math;
 class AirVolume{
@@ -44,7 +45,7 @@ class AirVolume{
    const c=gas.cell(x+i,y+j,z+k,false);
    if(!c)continue;
    const dT=c.heat/AIR_CAPACITY;
-   buoyancy[(k*height+j)*l+i]=gravity*dT/max(gas.temperature*.5,gas.temperature+dT);
+   buoyancy[(k*height+j)*l+i]=lift(gas.temperature+dT,gas.temperature,gravity);
   }
   g.configure((i,j,k)=>{
    const X=(i+.5)*h,Y=(j+.5)*h,Z=(k+.5)*h;

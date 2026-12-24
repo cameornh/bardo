@@ -258,7 +258,7 @@ function surfaces(grid){
     const key=id*6+2*i+Number(sign>0);
     let patch=patches.get(key);
     if(!patch){
-     patch={record,sites,normal,point:new Vector3(),area:0};
+     patch={record,sites,normal,bounds:solid[j].bounds,point:new Vector3(),area:0};
      patches.set(key,patch);g.faces.push(patch);
     }
     patch.point.addScaledVector(point,area);patch.area+=area;

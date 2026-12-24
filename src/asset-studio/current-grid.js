@@ -20,9 +20,10 @@ export class CurrentGrid{
   this.configure(()=>false);
  }
  index(i,j,k){return i+1+(j+1)*this.stride[1]+(k+1)*this.stride[2];}
- configure(blocked,wind=this.wind){
+ configure(blocked,wind=this.wind,{translate=true,aperture}={}){
   const [nx,ny,nz]=this.shape;
-  let changed=!this.ready;
+  let changed=!this.ready||aperture!==this.aperture;
+  this.aperture=aperture;
   for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
    const k=this.index(x,y,z),s=blocked(x,y,z)?1:0;
    if(this.solid[k]!==s)changed=true;
@@ -38,7 +39,7 @@ export class CurrentGrid{
   for(let a=0;a<3;a++){
    this.faces[a].length=0;
    const d=wind[a]-this.wind[a],v=this.v[a];
-   if(d)for(let i=0;i<v.length;i++)v[i]+=d;
+   if(d&&translate)for(let i=0;i<v.length;i++)v[i]+=d;
    this.wind[a]=wind[a];
   }
   this.p.fill(0);this.previousDt=0;
@@ -60,11 +61,12 @@ export class CurrentGrid{
      if(f[n]){degree++;continue;}
      if(b[n])continue;
      // Prescribed inflow, ambient pressure on exit, free slip on closed sides.
-     const outlet=this.open[a]&&wind[a]*sign>=0;
+     const open=this.open[a]&&(!aperture||aperture(x,y,z,a,sign));
+     const outlet=open&&wind[a]*sign>=0;
      if(outlet)degree++;
      const face=sign<0?k-d:k;
-     this.v[a][face]=this.open[a]?wind[a]:0;
-     this.sides.push({a,k,n,face,sign,outlet});
+     this.v[a][face]=open?wind[a]:0;
+     this.sides.push({a,k,n,face,sign,outlet,open});
     }
    }
    if(degree){
@@ -108,7 +110,7 @@ export class CurrentGrid{
     const u=this.v[a][face-sign*d];
     this.v[a][face]=sign*u>0?u:this.wind[a];
    }
-   const incoming=this.open[a]&&sign*this.v[a][face]<0;
+   const incoming=sign*this.v[a][face]<0;
    for(let j=0;j<3;j++)if(j!==a){
     // Ghost value for the tangential component.
     const v=this.v[j];
@@ -156,7 +158,7 @@ export class CurrentGrid{
    out[k]=flux/h+.5*(force[k]+force[k+d]);
   }
  }
- advance(duration,sweeps=9){
+ advance(duration,sweeps=9,afterProjection){
   let steps=0;
   while(duration>1e-10){
    this.boundary();
@@ -179,6 +181,7 @@ export class CurrentGrid{
    this.previousDt=dt;
    const prev=this.prev;this.prev=this.rhs;this.rhs=prev;
    this.boundary(true);this.project(sweeps);
+   afterProjection?.(dt);
    duration-=dt;steps++;
   }
   return steps;
