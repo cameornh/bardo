@@ -46,11 +46,10 @@ export class FirePlume{
   const {site,size,height,rise,flicker}=src;
   if(site.record&&(!site.record.body.isValid()||!site.record.field.sites.includes(site)))return;
   const [x,y,z]=sourcePoint(site,()=>this.random(),sim,this.time);
-  const phase=site.puffPhase+this.random()*.8;
   const spread=.76+.45*this.random(),speed=Math.max(.34,rise);
   this.particles.push({x,y,z,kind,prev:[x,y,z],tail:[x,y,z],age:0,
    life:kind?2.2+this.random()*1.3:Math.max(.105,height/speed*spread*1.13),
-   size:size*spread,phase,rise:speed,origin:site,vy:speed*(kind?.45:.92),vx:0,vz:0,
+   size:size*spread,rise:speed,origin:site,vy:speed*(kind?.45:.92),vx:0,vz:0,
    fire:true,spectrum:kind?null:site.spectrum,brightness:flicker,soot:site.smokeRate/Math.max(1e-8,site.burning)});
   if(site.stock)site.fireAnchor=site.position.toArray();
   else if(!site.fireAnchor||site.record||site.group)site.fireAnchor=[site.position.x,y,site.position.z];
@@ -84,23 +83,14 @@ export class FirePlume{
    for(const p of this.particles){
     p.age+=tick;
     if(p.age>=p.life||(!p.kind&&(!p.origin.flameW||p.origin.submerged)))continue;
-    const smoke=p.kind,u=p.age/p.life;
-    const wave=p.phase+u*3.6,eddy=Math.sin(4*p.y-5*t+2*p.z)+.63*Math.cos(p.x*5+3*t+p.y);
-    // The head of each puff rolls outward as the hot column entrains
-    // cooler air. Keep the motion coherent across adjacent tracers.
-    const drift=gust*(smoke?.52:.055+.32*u*u)+p.rise*(.14*Math.cos(wave)+.13*eddy*u);
-    const roll=(smoke?.39:.51)*p.rise*(.65*eddy+.65*Math.sin(wave)+.27*Math.sin(8*p.x+5*p.z-9*t));
-    const response=-Math.expm1(-tick*(smoke?2:8));
-    p.vx+=(wx*drift-wz*roll-p.vx)*response;
-    p.vz+=(wz*drift+wx*roll-p.vz)*response;
-    const vy=smoke?.27+p.rise*(.75-.58*u):p.rise*(.86+.20*Math.sin(wave)+.09*eddy)*Math.sqrt(p.brightness);
-    p.vy+=(vy-p.vy)*response;
-    if(!smoke){
-     // Entrainment folds the reaction sheet. A small lateral wave
-     // travels upwards along each flame instead of stretching its tip.
-     const curl=.31*p.rise*u*Math.sin(17*p.y-13*t+9*p.z+5*p.x);
-     p.vx-=wz*curl*response;p.vz+=wx*curl*response;
-    }
+    // Both tracers leave the unresolved source with its jet velocity,
+    // then relax toward the same carrier. Emission expires with the local
+    // reaction. Smoke remains in the air well after the hot gas cools.
+    const smoke=p.kind,local=sim.materialWorld?.air.currents?.sample(p.x,p.y,p.z,this.velocity??={});
+    const response=-Math.expm1(-tick*(smoke?2:6));
+    p.vx+=((local?.x??wx*gust)-p.vx)*response;
+    p.vz+=((local?.z??wz*gust)-p.vz)*response;
+    p.vy+=((local?.y??0)-p.vy)*response;
     const trail=smoke?.30:.68;
     for(let i=0;i<3;i++){
      p.tail[i]+=(p.prev[i]-p.tail[i])*trail;

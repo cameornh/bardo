@@ -178,14 +178,19 @@ export class FireDynamics{
   }
  }
  transfer(sim,nodes,dt){
-  const t=this.totals,wind=sim.wind,speed=wind.speed,rad=wind.heading*Math.PI/180;
-  const wx=Math.cos(rad),wz=Math.sin(rad);
+  const t=this.totals,wind=sim.wind,rad=wind.heading*Math.PI/180;
+  const currents=this.world.air.currents;
   for(const {site:s,c,radiant,plume} of this.flux){
    const p=s.position,area=s.stock?.activeArea??s.area,profile=flameProfile(s.flameW,area);
-   // Short bursts of plume contact with nearby fine fuel. Independent
-   // of display particles, their RNG and whether a camera sees this fire.
+   // Sample the carrier half way up the reaction zone. The subcell jet
+   // still supplies rise. Resolved motion can deflect or reverse the plume.
+   const flow=currents?.sample(p.x,p.y+.5*profile.height,p.z,this.velocity??={});
+   const speed=flow?Math.hypot(flow.x,flow.z):wind.speed;
+   const wx=flow&&speed?flow.x/speed:Math.cos(rad),wz=flow&&speed?flow.z/speed:Math.sin(rad);
+   const rise=Math.sqrt(Math.max(.05,profile.height)*9.81)+(flow?.y??0);
+   const tilt=Math.min(2.5,.36*speed/Math.max(.05,Math.abs(rise)));
    const phase=2*Math.PI*profile.hz*(sim.time??0)+.7*p.x+.48*p.z;
-   const pulse=1+.45*Math.sin(phase)+.18*Math.sin(1.61*phase);
+   const pulse=flow?1:1+.45*Math.sin(phase)+.18*Math.sin(1.61*phase);
    const reach=Math.min(3,Math.max(.28,profile.height*1.45));
    // Resolve centimetre-scale fuel instead of diluting its radiation
    // over the minimum footprint used for coarse vegetation patches.
@@ -202,10 +207,10 @@ export class FireDynamics{
     if(d2>9||d2<1e-8)continue;
     const across=dx*wz-dz*wx,along=dx*wx+dz*wz;
     const projected=Math.min(.45,b.area/(4*Math.PI*(d2+r0)))*b.material.emissivity;
-    const tilt=Math.min(2.5,.36*speed/Math.sqrt(Math.max(.05,profile.height)*9.81));
-    const center=Math.max(.08,dy+.12)*tilt;
+    const axial=rise<0?-dy:dy;
+    const center=Math.max(.08,axial+.12)*tilt;
     const width=.25*r0+.026*reach*reach;
-    const contact=s.flameW>0&&d2<reach*reach&&dy>-.16&&dy<reach
+    const contact=s.flameW>0&&d2<reach*reach&&axial>-.16&&axial<reach
      ? pulse*Math.exp(-(across*across+(along-center)**2)/width)*Math.min(1,b.area/plumeArea) : 0;
     if(projected+contact<.0001)continue;
     near.push({b,projected,contact});sumR+=projected;sumC+=contact;

@@ -20,6 +20,7 @@ import {bindPatchUnion,patchUnionControls} from './patch-union.js';
 import {bindDepthUnion,depthUnionControls} from './scene-depth-union.js';
 import {bindBeachDetail,beachRenderingControls} from './beach-detail.js';
 import {StudioClock} from './studio-clock.js';
+import {AirCurrents} from './air-current.js';
 import {LightningHeat} from './lightning-heat.js';
 import {phaseOffsetDeg} from './coastal-astronomy.js';
 import {lunarClockHours} from './coastal-irradiance.js';
@@ -1126,6 +1127,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(!current())return next;
    if(live&&next.materialWorld){
+    next.resolveCurrents=true;
+    next.materialWorld.air.currents=new AirCurrents();
     next.materialWorld.fire=new FireDynamics(next.materialWorld,library.world.wetlandSeed??2187);
     next.materialWorld.liquids=new LiquidHeat();
    }

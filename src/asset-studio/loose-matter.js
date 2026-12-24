@@ -1,3 +1,4 @@
+import {kinematic,viscousImpulse} from './flow-stress.js';
 import {gripAcceleration} from './physical-hand.js';
 import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {CapillarySand} from './capillary-sand.js';
@@ -136,20 +137,27 @@ export class LooseMatter{
   }
  }
  liquidColumn(sim,x,z){
-  let depth=0,densityMass=0,largest=0,material;
+  let depth=0,densityMass=0,largest=0,material,layer;
   for(const bed of this.beds.values())if(bed.liquid){
    const h=bed.sample(x,z);depth+=h;densityMass+=h*bed.material.density;
-   if(h>largest){material=bed.material;largest=h;}
+   if(h>largest){material=bed.material;largest=h;layer=bed;}
   }
   if(!sim.pondDensity&&depth<.001)return null;
   const bottom=this.groundHeight(sim,x,z);
   if(sim.pondDensity){
    const water=Math.max(0,(sim.pondSea?.height(x,z)??0)-bottom);
    depth+=water;densityMass+=water*sim.pondDensity;
-   if(water>largest)material=sim.waterMaterial;
+   if(water>largest){material=sim.waterMaterial;layer=null;}
   }
   if(depth<.001)return null;
-  return {top:bottom+depth,bottom,density:densityMass/depth,material};
+  const column={top:bottom+depth,bottom,density:densityMass/depth,material};
+  if(sim.resolveCurrents&&layer){
+   const c=layer.at(Math.round(x/BED_CELL),Math.round(z/BED_CELL));
+   if(c?.h>.002&&(c.thermal?.melt??1)>0){
+    column.current=c;column.currentMass=c.h*BED_CELL**2*material.density;
+   }
+  }
+  return column;
  }
  substrateHeight(sim,x,z){return (sim.sandTerrain?.height(x,z)??sim.sand?.height(x,z)??0)+(sim.cuts?.offset(x,z)||0);}
  groundHeight(sim,x,z){
@@ -228,7 +236,8 @@ export class LooseMatter{
     if(m.phase==='gas'){
      if(g.age>=2.4){world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;}
      const drag=p.body.mass()*Math.min(.1,dt*2);
-     p.body.applyImpulse({x:(wx*wind.speed*.2-v.x)*drag,y:(.45-v.y)*drag,z:(wz*wind.speed*.2-v.z)*drag},true);
+     const flow=sim.materialWorld?.air?.currents?.sample(pos.x,pos.y,pos.z);
+     p.body.applyImpulse({x:((flow?.x??wx*wind.speed*.2)-v.x)*drag,y:((flow?.y??.45)-v.y)*drag,z:((flow?.z??wz*wind.speed*.2)-v.z)*drag},true);
      continue;
     }
     const level=(sea??sim.pondSea)?.height(pos.x,pos.z)??-Infinity;
@@ -280,7 +289,7 @@ export class LooseMatter{
     if(floorContact){
      let bed=this.beds.get(m.id);
      if(!bed){bed=new MaterialBed(m,liquid,sim);this.beds.set(m.id,bed);}
-     if(bed.add(pos.x,pos.z,p.volume,p.owner??(g.groundTool?'ground:'+m.id:g.key),g.thermal)){
+     if(bed.add(pos.x,pos.z,p.volume,p.owner??(g.groundTool?'ground:'+m.id:g.key),g.thermal,v)){
       samples?.clear();
       if(g.thermal){
        if(packets.length===1&&sim.materialWorld.probe===g.thermal)sim.materialWorld.probe=bed.thermalAt(pos.x,pos.z);
@@ -295,7 +304,7 @@ export class LooseMatter{
      const displaced=p.volume*(sim.pondDensity??1000)*p.pores.immersion;
      if(displaced)p.body.applyImpulse({x:0,y:-dt*displaced*world.gravity.y,z:0},true);
     }else if(submerged>0){
-     const flow=(sea??sim.pondSea)?.flow(pos.x,pos.z)??stillWater,displaced=p.volume*(sim.pondDensity??sim.waterDensity)*submerged;
+     const flow=(sea??sim.pondSea)?.flow(pos.x,pos.z,pos.y)??stillWater,displaced=p.volume*(sim.pondDensity??sim.waterDensity)*submerged;
      const drag=Math.min(.4*p.body.mass(),dt*displaced*(2+.45*Math.hypot(flow.x-v.x,flow.y-v.y,flow.z-v.z)));
      p.body.applyImpulse({x:(flow.x-v.x)*drag,y:(flow.y-v.y)*drag-dt*displaced*world.gravity.y,z:(flow.z-v.z)*drag},true);
     }
@@ -304,13 +313,24 @@ export class LooseMatter{
      const impulse=dt*p.body.mass()*load*(1-submerged);
      p.body.applyImpulse({x:wx*impulse,y:impulse*(liquid?.01:.065),z:wz*impulse},true);
     }
-    // Short-range lateral pressure prevents a fluid column retaining a bead stack.
+    // Short-range pressure spreads a compressed group of parcels.
     // Pair impulses are equal and opposite; frictional contacts carry granular loads.
     if(!liquid||!pressure)continue;
     for(let j=0;j<i;j++){
      const other=packets[j],q=other.position,dx=pos.x-q.x,dz=pos.z-q.z,dy=pos.y-q.y;
      const horizontal=dx*dx+dz*dz,d2=horizontal+dy*dy,reach=1.55*(r+other.radius);
-     if(d2>=reach*reach||horizontal<1e-10)continue;
+     if(d2>=reach*reach||d2<1e-10)continue;
+     if(sim.resolveCurrents){
+      const d=Math.sqrt(d2),a=p.body,b=other.body;
+      const va=a.linvel(),vb=b.linvel();
+      const relative=((va.x-vb.x)*dx+(va.y-vb.y)*dy+(va.z-vb.z)*dz)/d;
+      const inverse=1/a.mass()+1/b.mass(),weight=1-d/reach;
+      const impulse=weight*(dt*pressure*2/inverse-viscousImpulse(kinematic(m),d,relative,inverse,dt))/d;
+      a.applyImpulse({x:dx*impulse,y:dy*impulse,z:dz*impulse},true);
+      b.applyImpulse({x:-dx*impulse,y:-dy*impulse,z:-dz*impulse},true);
+      continue;
+     }
+     if(horizontal<1e-10)continue;
      const h=Math.sqrt(horizontal),d=Math.sqrt(d2);
      const amount=dt*p.body.mass()*pressure*(1-d/reach)/h;
      p.body.applyImpulse({x:dx*amount,y:0,z:dz*amount},true);

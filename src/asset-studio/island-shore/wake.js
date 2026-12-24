@@ -1,3 +1,4 @@
+import {eddyViscosity,strainRate} from '../flow-stress.js';
 import {CELL,key,stride} from './hydraulic-grid.js';
 
 // The column solver owns all net discharge and surface height. Each fine
@@ -36,6 +37,7 @@ function unpack(id,lo,hi){
 }
 function face(i,j,l,axis,lo,hi){
  return geometry({i,j,l,axis,id:index(i,j,l,axis),a:0,b:0,c:0,
+  vx:0,vy:0,vz:0,stretch:0,nu:viscosity,lowL:null,lowR:null,highL:null,highR:null,
   left:address(i-(1-axis),j-axis),right:address(i,j),weight:0},lo,hi);
 }
 
@@ -166,6 +168,19 @@ export class WakeStep {
  }
 }
 
+// Rasterize one face into its two neighbours once per quadrature height.
+// This is the transpose of visiting up to eight modes at every sample.
+// The two boxes use the same midpoint except near the bed and surface.
+function split(r,left,right,y){
+ if(y<r.lo||y>r.hi)return;
+ const theta=PI*(y-r.lo)/(r.hi-r.lo),co=cos(theta),si=sin(theta),twice=2*co*co;
+ const a=r.g1*r.a,b=r.g2*r.b,c=r.g3*r.c;
+ const h=.5*(co*a+(twice-1)*b+co*(2*twice-3)*c);
+ const v=r.aspect*si*(a+co*b+(2*twice-1)*c/3);
+ if(r.axis){left.z+=h;right.z+=h;}else{left.x+=h;right.x+=h;}
+ left.y-=v;right.y+=v;
+}
+
 export class WakeField{
  constructor(){this.rows=new Map();}
  receive(data){
@@ -201,11 +216,26 @@ export class WakeField{
  // Conservative donor transport. At Courant number one a roll translates
  // by exactly one box. Subcycle swift currents so a roll cannot jump a bank.
  advance(pool,dt){
-  const {cells,sea}=pool,flow=this.flow??=new Map();
-  const drift=c=>{
-   let v=flow.get(c.k);
-   if(!v){v=sea.flow?.(c.x,c.z)??{x:c.vx,z:c.vz};flow.set(c.k,v);}
-   return v;
+  const {cells,sea}=pool;
+  const samples=this.samples??=new Map(),cache=this.cache??=[],flow=this.flow??=new Map();
+  // Sample the two halves on BOTH sides of a face. Evaluating directly
+  // on the seam would choose just one of the two vertical returns.
+  const box=(i,j,l,c)=>{
+   const id=index(i,j,l,0);
+   let u=samples.get(id);
+   if(!u){
+    let mean=flow.get(c.k);
+    if(!mean){
+     mean=sea.flow?.(c.x,c.z)??{x:c.vx,y:0,z:c.vz};
+     flow.set(c.k,mean);
+    }
+    const n=samples.size;
+    u=cache[n]??={x:0,y:0,z:0,X:0,Y:0,Z:0,mean:null,velocity:null};
+    u.mean=mean;u.x=u.y=u.z=0;
+    u.X=(i+.5)*S;u.Z=(j+.5)*S;u.Y=(l+.5)*S;
+    samples.set(id,u);
+   }
+   return u;
   };
   // Modes travelling more than eight boxes per tick are below the
   // transport time resolution. Mix those out without stalling calmer water.
@@ -215,13 +245,36 @@ export class WakeField{
    for(const r of this.rows.values()){
     const a=cells.get(r.left),b=cells.get(r.right);
     if(!a||!b||a.d<film||b.d<film){this.rows.delete(r.id);continue;}
-    const u=drift(a),v=a===b?u:drift(b);
-    r.vx=.5*(u.x+v.x);r.vz=.5*(u.z+v.z);
-    const s=abs(r.vx)+abs(r.vz);
+    const {i,j,l,axis}=r,m=i-1+axis,n=j-axis;
+    r.lowL=box(m,n,l,a);r.lowR=box(i,j,l,b);
+    r.highL=box(m,n,l+1,a);r.highR=box(i,j,l+1,b);
+    split(r,r.lowL,r.lowR,r.lowL.Y);
+    split(r,r.highL,r.highR,r.highL.Y);
+   }
+   for(let i=0;i<samples.size;i++){
+    const b=cache[i];
+    b.velocity=sea.flow?.(b.X,b.Z,b.Y,b)??b.mean;
+   }
+   for(const r of this.rows.values()){
+    const u=r.lowL.velocity,v=r.lowR.velocity,w=r.highL.velocity,t=r.highR.velocity;
+    const low=(u.y??0)+(v.y??0),high=(w.y??0)+(t.y??0);
+    r.vx=.25*(u.x+v.x+w.x+t.x);r.vz=.25*(u.z+v.z+w.z+t.z);
+    r.vy=.25*(low+high);
+    // Resolved normal and tangential strain. The cross term cancels
+    // the shear from rigid rotation in the plane of this roll.
+    const scale=.5/S;
+    const sx=(w.x+t.x-u.x-v.x)*scale,sz=(w.z+t.z-u.z-v.z)*scale;
+    const cross=((v.y??0)+(t.y??0)-(u.y??0)-(w.y??0))*scale;
+    const normal=r.axis?(v.z+t.z-u.z-w.z)*scale:(v.x+t.x-u.x-w.x)*scale;
+    r.stretch=(high-low)*scale;
+    r.nu=viscosity+eddyViscosity(S,strainRate(normal,r.stretch,0,
+     sx+(r.axis?0:cross),sz+(r.axis?cross:0),0));
+    const s=abs(r.vx)+abs(r.vy)+abs(r.vz);
     if(!(s<=limit)){this.rows.delete(r.id);continue;}
     speed=max(speed,s);
    }
    const step=min(dt,S/speed);
+   samples.clear();
    this.transport(cells,step);
    dt-=step;
   }
@@ -229,35 +282,46 @@ export class WakeField{
  }
  transport(cells,dt){
   const nextCache=this.spare??=new Map(),next=new Map();
-  function send(r,i,j,w){
+  function send(r,i,j,l,w){
    if(!w)return;
-   const id=index(i,j,r.l,r.axis);
+   const id=index(i,j,l,r.axis);
    let p=next.get(id);
    if(!p){
     const a=cells.get(address(i-(1-r.axis),j-r.axis)),b=cells.get(address(i,j));
     if(!a||!b)return;
-    const lo=max(r.l*S,a.bed,b.bed),hi=min((r.l+2)*S,a.bed+a.d,b.bed+b.d);
+    const lo=max(l*S,a.bed,b.bed),hi=min((l+2)*S,a.bed+a.d,b.bed+b.d);
     if(hi-lo<film)return;
     // Reuse faces from the same address two steps ago.
     p=nextCache.get(id);
     if(p){
      p.a=p.b=p.c=p.weight=0;
      if(p.lo!==lo||p.hi!==hi)geometry(p,lo,hi);
-    }else p=face(i,j,r.l,r.axis,lo,hi);
+    }else p=face(i,j,l,r.axis,lo,hi);
     next.set(id,p);
    }
-   const overlap=min(p.hi,r.hi)-max(p.lo,r.lo);
+   // Intersect the translated support, not the original layer.
+   const dy=(l-r.l)*S;
+   const overlap=min(p.hi,r.hi+dy)-max(p.lo,r.lo+dy);
    if(overlap<=0)return;
    const f=w*overlap/max(p.hi-p.lo,r.hi-r.lo);
    p.weight+=w;p.a+=r.a*f;p.b+=r.b*f;p.c+=r.c*f;
   }
   for(const r of this.rows.values()){
-   const x=r.vx*dt/S,z=r.vz*dt/S;
-   const k=PI/(r.hi-r.lo),d=-viscosity*dt,rate=3/(S*S);
+   const x=r.vx*dt/S,y=r.vy*dt/S,z=r.vz*dt/S;
+   // Project -(y-H/2) dv/dy onto the first three cosines. The skew
+   // part couples 1 and 3 by +/-5/4, with 2 decoupled by parity.
+   // Rotate the mass-normalized pair so strain can redistribute energy
+   // across scales without manufacturing it from a prescribed current.
+   if(r.stretch){
+    const a=r.a,c=r.c,angle=1.25*r.stretch*dt,co=cos(angle),si=sin(angle);
+    r.a=co*a-si*c;r.c=si*a+co*c;
+   }
+   const k=PI/(r.hi-r.lo),d=-r.nu*dt,rate=3/(S*S);
    r.a*=exp(d*(rate+k*k));r.b*=exp(d*(rate+4*k*k));r.c*=exp(d*(rate+9*k*k));
-   send(r,r.i,r.j,max(0,1-abs(x)-abs(z)));
-   if(x)send(r,r.i+Math.sign(x),r.j,abs(x));
-   if(z)send(r,r.i,r.j+Math.sign(z),abs(z));
+   send(r,r.i,r.j,r.l,max(0,1-abs(x)-abs(y)-abs(z)));
+   if(x)send(r,r.i+Math.sign(x),r.j,r.l,abs(x));
+   if(y)send(r,r.i,r.j,r.l+Math.sign(y),abs(y));
+   if(z)send(r,r.i,r.j+Math.sign(z),r.l,abs(z));
   }
   for(const p of next.values()){
    // Converging streams can sum to more than unit interpolation weight.

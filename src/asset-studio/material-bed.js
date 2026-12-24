@@ -1,3 +1,4 @@
+import {accelerateLayer,carryMomentum,finishLayer} from './shallow-current.js';
 import {depositState,mixDeposit,takeDeposit} from './deposit-heat.js';
 import {equilibrate} from './material-transfer.js';
 import {SurfaceWork} from './sound-work.js';
@@ -14,14 +15,20 @@ const directions=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[-1,-1,Math
 export class MaterialBed{
  constructor(material,liquid,sim){this.sim=sim;this.material=material;this.liquid=liquid;this.nodes=new Map();this.version=0;this.grains=[];this.grainCredit=0;this.seed=71;this.thermalCells=[];this.thermalCursor=0;}
  at(x,z){return this.nodes.get(bedKey(x,z));}
- add(x,z,volume,owner,thermal=null){
+ add(x,z,volume,owner,thermal=null,velocity=null){
   const u=x/BED_CELL,v=z/BED_CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   const corners=[[i,j,(1-a)*(1-b)],[i+1,j,a*(1-b)],[i,j+1,(1-a)*b],[i+1,j+1,a*b]];
   if(this.nodes.size+corners.filter(([x,z,w])=>w>0&&!this.at(x,z)).length>MAX_BED_NODES)return false;
   const changed=[];
   for(const [x,z,w] of corners)if(w){
    const c=this.node(x,z,owner),dest=mixDeposit(this,c,volume*w,thermal,BED_CELL);
-   c.h+=volume*w/area;
+   const h=volume*w/area;
+   if(this.liquid&&this.sim?.resolveCurrents){
+    const alpha=h/(h+c.h);
+    c.vx=(1-alpha)*(c.vx??0)+alpha*(velocity?.x??0);
+    c.vz=(1-alpha)*(c.vz??0)+alpha*(velocity?.z??0);
+   }
+   c.h+=h;
    if(dest)changed.push(dest);
   }
   if(thermal){takeDeposit(thermal,volume*this.material.density);changed.push(thermal);}
@@ -96,7 +103,8 @@ export class MaterialBed{
   if(!this.liquid)this.saltate(dt,wind,wx,wz,shear,keys,floor);
   // Record the signed transport of the liquid that actually crossed each
   // face. A reaction from immersed solids feeds back on the next discharge.
-  const current=this.liquid&&this.sim?.shore?.grainStrength;
+  const momentum=this.liquid&&this.sim?.resolveCurrents;
+  const current=!momentum&&this.liquid&&this.sim?.shore?.grainStrength;
   if(current)for(const c of keys)c.mx=c.mz=0;
   const support=new Map(),flux=new Float64Array(directions.length);
   const elevation=(x,z)=>{
@@ -104,31 +112,40 @@ export class MaterialBed{
    if(h===undefined){h=obstructed?.(x,z)?Infinity:floor(x*BED_CELL,z*BED_CELL);support.set(k,h);}
    return h;
   };
+  if(momentum)accelerateLayer(this,keys,dt,BED_CELL,film,elevation,wind);
   // Measure successful downhill transfers locally. A distant puddle and a
   // nearby avalanche must retain separate source positions.
   const sound=reportSound?(this.surfaceWork??=new SurfaceWork()):null;
   if(!sound)this.surfaceWork=null;
   let moved=0;
   for(const c of keys){
-   if(c.h<=film+.000004)continue;
+   if(c.h<=film+.000004||momentum&&!c.mobile)continue;
    // Allow a moving obstacle to displace material already inside its footprint.
    const base=floor(c.x*BED_CELL,c.z*BED_CELL);
    let demand=0;
    for(let k=0;k<directions.length;k++){
     const [dx,dz,dist]=directions[k],x=c.x+dx,z=c.z+dz;
-    const level=elevation(x,z)+(this.at(x,z)?.h||0);
-    const diff=(base+c.h-level)/(dist*dist)-threshold*BED_CELL/dist;
-    const drift=Math.max(0,dx*wx+dz*wz)*shear*.00013*dt/dist;
-    const kick=current&&dist===1?((c.du??0)*dx+(c.dw??0)*dz)*dt*c.h/BED_CELL:0;
+    const other=this.at(x,z);
+    const level=elevation(x,z)+(momentum?(other?.height0??0):(other?.h??0));
+    const diff=(base+(momentum?c.height0:c.h)-level)/(dist*dist)-threshold*BED_CELL/dist;
+    const drift=momentum?0:Math.max(0,dx*wx+dz*wz)*shear*.00013*dt/dist;
+    const spill=momentum&&dist===1?Math.min(c.mobile,Math.max(0,base+c.height0-elevation(x,z))):0;
+    let kick=0;
+    if(spill){
+     const u=other?.mobile ? .5*(c.vx+other.vx) : c.vx;
+     const w=other?.mobile ? .5*(c.vz+other.vz) : c.vz;
+     kick=(u*dx+w*dz)*dt*spill/BED_CELL;
+    }else if(current&&dist===1)kick=((c.du??0)*dx+(c.dw??0)*dz)*dt*c.h/BED_CELL;
     const value=level===Infinity?0:Math.max(0,diff)*spread*.55+Math.min(c.h*.03,drift)+kick;
     flux[k]=value>1e-6?value:0;demand+=flux[k];
    }
    if(!demand)continue;
-   const scale=Math.min(1,(c.h-film)/demand)*(this.liquid?(c.thermal?.melt??1):1);
+   const scale=momentum?Math.min(1,c.mobile/demand):Math.min(1,(c.h-film)/demand)*(this.liquid?(c.thermal?.melt??1):1);
    let amount=0;
    for(let k=0;k<directions.length;k++)if(flux[k]){
     const [dx,dz]=directions[k],flow=this.move(c,c.x+dx,c.z+dz,flux[k]*scale);
     amount+=flow;
+    if(momentum&&flow)carryMomentum(c,this.at(c.x+dx,c.z+dz),flow);
     if(current&&flow){
      const b=this.at(c.x+dx,c.z+dz);
      c.mx+=dx*flow;c.mz+=dz*flow;
@@ -139,6 +156,7 @@ export class MaterialBed{
    if(sound&&amount>.00001)sound.record(c.x*BED_CELL,c.z*BED_CELL,area*amount,
     Math.min(BED_CELL,demand/Math.max(.001,spread)),amount/dt);
   }
+  if(momentum)finishLayer(this.nodes.values());
   if(current)for(const c of this.nodes.values()){
    const scale=BED_CELL/(2*dt*Math.max(film,c.h));
    c.vx=c.mx*scale;c.vz=c.mz*scale;c.du=c.dw=0;
@@ -148,6 +166,24 @@ export class MaterialBed{
  }
  push(point,force,dt){
   const size=Math.hypot(force.x,force.z);if(!size)return;
+  if(this.liquid&&this.sim?.resolveCurrents){
+   // Distribute the applied impulse once over the mobile mass in reach.
+   let sum=0;
+   const nearby=[];
+   for(const c of this.nodes.values()){
+    const d2=(c.x*BED_CELL-point.x)**2+(c.z*BED_CELL-point.z)**2;
+    if(d2>.75**2||c.h<=.002)continue;
+    const w=Math.exp(-8*d2)*(c.thermal?.melt??1);
+    if(!w)continue;
+    sum+=w*c.h;nearby.push({c,w});
+   }
+   if(!sum)return 0;
+   const dv=dt/(sum*this.material.density*area);
+   for(const {c,w} of nearby){
+    c.vx=(c.vx??0)+force.x*dv*w;c.vz=(c.vz??0)+force.z*dv*w;
+   }
+   return sum*area;
+  }
   const dx=Math.abs(force.x)>.4*size?Math.sign(force.x):0,dz=Math.abs(force.z)>.4*size?Math.sign(force.z):0;
   let moved=0;
   for(const c of [...this.nodes.values()]){

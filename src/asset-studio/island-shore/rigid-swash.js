@@ -51,7 +51,7 @@ function accelerate(s,dt,sea,props,pores,soil){
   props?.onWaterEntry?.(s.material,{x:s.px,y:level,z:s.pz},s.radius,1/s.invMass,-s.vy);
  }
  if(s.lift>0&&!s.gel&&!s.matKey){
-  s.wet=depth>0?waterPressure(s,depth,sea.flow(s.px,s.pz),dt):0;
+  s.wet=depth>0?waterPressure(s,depth,sea.flow(s.px,s.pz,Math.min(level,s.floor+s.lift+burial+h*.5)),dt):0;
   s.vy-=dt*9.81*(1-s.wet/density);
   s.speed=Math.hypot(s.vx,s.vz);
   return true;
@@ -66,7 +66,7 @@ function accelerate(s,dt,sea,props,pores,soil){
   // excavation, or brisk surf. Tide level alone never sweeps it away.
   if(contact&&!s.speed&&s.vy===0){
    if(!wet)return false;
-   const v=sea.flow(s.px,s.pz);
+   const v=sea.flow(s.px,s.pz,Math.min(level,s.floor+s.lift+burial+h*.5));
    if(wet*Math.hypot(v.x,v.z,v.y||0)<1.24)return false;
   }
   s.peeled=true;
@@ -75,7 +75,7 @@ function accelerate(s,dt,sea,props,pores,soil){
  if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return !!yielding;
  let ux=0,uz=0;
  if(wet){
-  const v=sea.flow(s.px,s.pz);
+  const v=sea.flow(s.px,s.pz,Math.min(level,s.floor+s.lift+burial+h*.5));
   // Run-up head augments the incident orbital flow only outside solved water.
   const native=1-(sea.pools?.get(s.px,s.pz)?.finite??0);
   const bore=native*clamp(level-sea.seaLevel,-.4,.4)*Math.sqrt(9.81/Math.max(.09,depth));

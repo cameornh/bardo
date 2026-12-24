@@ -69,7 +69,8 @@ export function fireControls(view,$,notice,start){
    'Flame '+f.flameKW.toFixed(1)+' kW · glow '+f.glowKW.toFixed(1)+' kW\n'+
    'Smoke '+f.smokeGps.toFixed(2)+' g/s · '+f.brands+' hot embers · '+f.landed+' landed\n'+
    (site?.spectrum?'Estimated gas '+Math.round(site.spectrum.kelvin)+' K · surface '+Math.round(site.t)+' K\n':'')+
-   'CPU combustion · GPU plume rendering':'';
+   'CPU combustion · GPU plume rendering'+
+   (w.air.currents?.volumes.length?'\nCPU air · '+w.air.currents.volumes.map(v=>v.h*100+' cm').join(' + ')+' cells':''):'';
   if(report.textContent!==text)report.textContent=text;
  }};
 }

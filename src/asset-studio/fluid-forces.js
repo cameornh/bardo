@@ -29,8 +29,8 @@ export function flotationSamples(shapes,scale){
  return [...bins.values()];
 }
 
-export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,soundContacts){
- if(!sea&&!column&&!wind.speed&&!record.isPlant){record.wetFraction=0;return;}
+export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,soundContacts,currents){
+ if(!currents&&!sea&&!column&&!wind.speed&&!record.isPlant){record.wetFraction=0;return;}
  const b=record.body;
  if(!b.isDynamic()&&!record.structure&&!record.sawn)return;
  const dynamic=b.isDynamic(),needsSamples=!!record.forceSamples;
@@ -38,7 +38,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
  if(!needsSamples){
   _linvel.copy(b.linvel());
   _angvel.copy(b.angvel());
-  if(!sea&&!column&&wind.speed<1e-4&&_linvel.lengthSq()+_angvel.lengthSq()<1e-8){
+  if(!currents&&!sea&&!column&&wind.speed<1e-4&&_linvel.lengthSq()+_angvel.lengthSq()<1e-8){
    record.wetFraction=0;return;
   }
   _com.copy(b.worldCom());
@@ -47,7 +47,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
  _center.copy(b.translation());_rot.copy(b.rotation());
  _inv.copy(_rot).invert();
  const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
- if(!sea&&!column&&!needsSamples){
+ if(!currents&&!sea&&!column&&!needsSamples){
   record.wetFraction=0;
   const wSpd=wind.speed,invFluidVol=1/record.fluidVolume,windScaleX=wSpd*wx,windScaleZ=wSpd*wz;
   const floats=record.floats;
@@ -87,7 +87,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
   const level=pool?.top??(!column&&sea?sea.height(_pt.x,_pt.z):-Infinity);
   const wet=pool?Math.max(0,Math.min(_pt.y+r,level)-Math.max(_pt.y-r,pool.bottom))/(2*r):
    Math.max(0,Math.min(1,.5+(level-_pt.y)/(2*r)));
-  if(!wet&&!wind.speed&&!record.isPlant)continue;
+  if(!wet&&!wind.speed&&!record.isPlant&&!currents)continue;
   // A fixed mounting has no free-flight velocity to limit. Its reaction
   // still passes through the surviving material above the mount.
   const portion=sample.volume/record.fluidVolume,limit=!dynamic&&record.sawn?Infinity:mass*portion*.38/dt;
@@ -102,13 +102,27 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
     if(displaced>largestWetSample){largestWetSample=displaced;entryMaterial=pool?.material;}
    }
    const wMass=sample.volume*(pool?.density??waterDensity)*wet;
-   if(flow)_dir.copy(flow);else _dir.set(0,0,0);_dir.sub(_vel);
-   _force.copy(_dir).multiplyScalar(Math.min(wMass*(2+.45*_dir.length()),limit));_force.y+=wMass*gravity;
+   const c=pool?.current;
+   if(c)_dir.set(c.vx??0,0,c.vz??0);
+   else if(sea?.pools?.wake?.rows.size)_dir.copy(sea.flow(_pt.x,_pt.z,Math.min(_pt.y,level)));
+   else if(flow)_dir.copy(flow);
+   else _dir.set(0,0,0);
+   _dir.sub(_vel);
+   const drag=Math.min(wMass*(2+.45*_dir.length()),limit);
+   _force.copy(_dir).multiplyScalar(c?drag/(1+drag*dt/pool.currentMass):drag);
+   if(c){
+    // A moving solid can stir a finite liquid, including when the
+    // different samples of a rotating body exert zero net force.
+    c.vx=(c.vx??0)-_force.x*dt/pool.currentMass;
+    c.vz=(c.vz??0)-_force.z*dt/pool.currentMass;
+   }
+   _force.y+=wMass*gravity;
   }
-  if((wind.speed>0||record.isPlant)&&wet<1){
+  if((wind.speed>0||record.isPlant||currents)&&wet<1){
    // Integrate air pressure over exposed faces. Off-centre pressure loads the joint.
    const speed=wind.speed*(.72+.28*Math.min(1,Math.max(0,_pt.y)/2));
-   _dir.set(speed*wx,0,speed*wz).sub(_vel);const relative=_dir.length();
+   if(!currents?.sample(_pt.x,_pt.y,_pt.z,_dir))_dir.set(speed*wx,0,speed*wz);
+   _dir.sub(_vel);const relative=_dir.length();
    if(relative>1e-5){
     _dir.divideScalar(relative).applyQuaternion(_inv);
     const area=4*(Math.abs(_dir.x)*e.y*e.z+Math.abs(_dir.y)*e.x*e.z+Math.abs(_dir.z)*e.x*e.y)*portion/(.55*.55);

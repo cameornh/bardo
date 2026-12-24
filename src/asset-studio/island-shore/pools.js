@@ -5,6 +5,7 @@ import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
 // Untouched sea is the spectral reservoir. Only edited water columns need
 // their own volume. A shared face has one signed flux, in metres per tick.
 import {CELL,AREA,stride,key} from './hydraulic-grid.js';
+import {eddyViscosity,strainRate} from '../flow-stress.js';
 import {WakeField} from './wake.js';
 export {CELL,AREA,key};
 const faces=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -73,7 +74,41 @@ export function project(c){
 function cell(x,z,k,bed,datum,weight,d){
  return {x,z,k,bed,original:bed,d,datum,weight,head:bed+d,surface:datum,offset:0,bias:0,blend:0,stain:0,
   wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0,
-  du:0,dw:0,qx:0,qz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,[adjacent]:null};
+  du:0,dw:0,qx:0,qz:0,tx:0,tz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,[adjacent]:null};
+}
+// Depth-integrated discharge q (m²/s) lives on each positive face.
+// Carry BOTH components across the grid before the pressure update. A
+// pressure gradient can turn a flow but cannot represent its curl alone.
+// Use wet neighbours only. A blocked or missing upstream face absorbs
+// its incident momentum instead of coupling across the barrier.
+function transportDischarge(c,dt){
+ const links=c[adjacent],t=dt/CELL;
+ c.tx=c.tz=0;
+ if(!links||c.d<=.0003)return;
+ const [e,w,n,s]=links;
+ if(!(c.qx||c.qz||e?.qx||e?.qz||w?.qx||w?.qz||n?.qx||n?.qz||s?.qx||s?.qz))return;
+ const u=c.vx-c.du,v=c.vz-c.dw;
+ const strain=.5/CELL*strainRate((e?.vx??u)-(w?.vx??u),0,(n?.vz??v)-(s?.vz??v),
+  0,0,(n?.vx??u)-(s?.vx??u)+(e?.vz??v)-(w?.vz??v));
+ const nu=.000001+eddyViscosity(CELL,strain);
+ const mix=Math.min(.12,nu*t/CELL);
+ const advect=t*(Math.abs(u)+Math.abs(v));
+ const scale=Math.min(1,(1-4*mix)/(advect||1));
+ let x=0,z=0;
+ for(let i=0;i<4;i++){
+  const b=links[i];
+  if(!b||Math.min(c.head,b.head)<=Math.max(c.bed,b.bed))continue;
+  const f=mix+scale*t*Math.max(0,(i<2?u:v)*(i%2?1:-1));
+  x+=f*b.qx;z+=f*b.qz;
+ }
+ // Laminar stress plus quadratic bed resistance. A drying film loses
+ // momentum rapidly. A deep pool can continue turning without forcing.
+ // Open patches also mix with the surrounding column over a grid
+ // spacing. This prevents an unforced, unresolved current living forever.
+ const exchange=(1-c.finite)*.0012/(CELL*CELL);
+ const retain=Math.exp(-dt*(exchange+(3*nu/c.d+.004*Math.sqrt(u*u+v*v))/c.d));
+ const stay=Math.max(0,1-4*mix-advect*scale);
+ c.tx=(c.qx*stay+x)*retain*t;c.tz=(c.qz*stay+z)*retain*t;
 }
 function column(c,open){
  return c?open*(1-c.blend)+c.bias:open;
@@ -419,16 +454,6 @@ export class Pools{
   // A vertical step separates the two free surfaces. Keep falling
   // discharge in transit for its ballistic flight, including any tracer.
   const falls=this.falls??=[];
-  let live=0;
-  for(const f of falls){
-   f.t+=dt;
-   if(f.t<f.flight){falls[live++]=f;continue;}
-   const c=f.into;
-   c.d+=f.depth;c.carried+=f.tracer;c.incoming--;
-   c.foam=Math.min(1,c.foam+f.depth*Math.sqrt(2*9.81*f.drop)*6);
-   this.transit-=f.depth*AREA;
-  }
-  falls.length=live;
   const runoff=new Map(),decay=Math.exp(-1.7*dt);
   let exchanged=0,lost=0;
   for(const c of cells.values()){
@@ -450,15 +475,33 @@ export class Pools{
    c.diff=c.d-Math.max(0,level-c.bed);
    if(Math.abs(c.diff)<1e-10)c.diff=0;
   }
+  // The receiving level can rise into the sheet or recede beneath it.
+  // Test the current surface, including arrivals earlier in this step.
+  let live=0;
+  for(const f of falls){
+   f.t+=dt;
+   const c=f.into,fall=.5*9.81*f.t*f.t;
+   if(f.top-fall>c.head){falls[live++]=f;continue;}
+   c.d+=f.depth;c.head+=f.depth;c.diff+=f.depth;
+   c.carried+=f.tracer;c.incoming--;
+   c.foam=Math.min(1,c.foam+f.depth*9.81*f.t*6);
+   this.transit-=f.depth*AREA;
+  }
+  falls.length=live;
+  for(const c of cells.values())transportDischarge(c,dt);
   for(const c of cells.values()){
    const links=c[adjacent];
    for(let f=0;f<4;f++){
     const k=c.k+steps[f],b=links?links[f]:cells.get(k);
     // Negative interior faces belong to the neighbouring cell.
     if(b&&(f%2||!c.d&&!b.d&&!c.qx&&!c.qz))continue;
+    if(!b){
+     if(f===0)c.qx=0;
+     if(f===2)c.qz=0;
+    }
     const finite=!!(c.finite||b?.finite);
     const kick=c.du||c.dw||b?.du||b?.dw;
-    if(!finite&&!c.diff&&!b?.diff&&!kick&&!c.pressure&&!b?.pressure)continue;
+    if(!finite&&!c.diff&&!b?.diff&&!kick&&!c.pressure&&!b?.pressure&&!c.tx&&!c.tz&&!c.qx&&!c.qz)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
@@ -468,7 +511,7 @@ export class Pools{
      level=this.level(x,z);depth=Math.max(0,level-bed);head=bed+depth;
     }
     if(!depth&&!c.d){
-     if(finite){if(dx)c.qx=0;else c.qz=0;}
+     if(dx>0)c.qx=0;else if(dz>0)c.qz=0;
      continue;
     }
     // Hydrostatic reconstruction of the *difference* from native flow.
@@ -486,11 +529,12 @@ export class Pools{
      const velocity=dx?dx*((c.du??0)+(b?.du??0)):dz*((c.dw??0)+(b?.dw??0));
      flux+=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);
     }
-    if(finite&&b){
-     // Each +x/+z face owns one damped discharge. Limit by the donor's
-     // available depth above the sill even when momentum reverses.
-     flux=clamp(flux+.76*((dx?c.qx:c.qz)??0),-.239*right,.239*left);
-     if(dx)c.qx=flux;else c.qz=flux;
+    if(b&&(finite||c.fluid||b.fluid||kick||c.tx||c.tz||c.qx||c.qz)){
+     const q=dx?c.tx:c.tz;
+     const above=Math.max(0,c.head-sill),other=Math.max(0,head-sill);
+     flux=clamp(flux+q,-.239*other,.239*above);
+     const discharge=Math.abs(flux)<1e-12?0:flux*CELL/dt;
+     if(dx)c.qx=discharge;else c.qz=discharge;
     }else flux=clamp(flux,-.239*depth,.239*c.d);
     if(!b&&c.lee&&flux<0||Math.abs(flux)<1e-12)continue;
     const donor=flux>0?c:b;
@@ -552,7 +596,8 @@ export class Pools{
    // Hand back quiet ocean and dry cells. Do not evict perched water
    // or a hole waiting for the next wave just because the camera moved.
    const retained=trapped&&(c.d>0||c.bed<c.original-.002);
-   if(!c.finite&&!c.incoming&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
+   if(!c.finite&&!c.incoming&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065&&
+    Math.abs(c.vx)+Math.abs(c.vz)<.002){
     exchanged-=c.d;retire(this,c);
    }
   }

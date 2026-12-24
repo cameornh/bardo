@@ -63,7 +63,7 @@ export class TimberSwash{
       Math.max(bottom,this.shore.sim.sandTerrain.height(x,z)):bottom;
      const w=a*clamp((Math.min(y+r,seaY)-base)/(2*r),0,1);
      if(!w)continue;
-     const flow=sea.flow(x,z);
+     const flow=sea.flow(x,z,.5*(base+Math.min(y+r,seaY)));
      wet+=w;fx+=w*flow.x;fz+=w*flow.z;
      spin+=w*((z-log.z)*flow.x-(x-log.x)*flow.z);
     }

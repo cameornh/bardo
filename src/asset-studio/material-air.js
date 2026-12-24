@@ -24,7 +24,10 @@ export class MaterialAir {
   const water=Math.max(0,this.humidity*saturation(this.temperature)+(c?.water||0));
   return {temperature:t,water,humidity:water/saturation(t),oxygen:clamp(AIR_OXYGEN-(c?.oxygenUsed||0),0,AIR_OXYGEN)};
  }
- advance(dt,wind){
+ advance(dt,wind,sim){
+  const currents=this.currents;
+  currents?.advance(dt,this,wind,sim);
+  const v={};
   // Conservative upwind flux with an open far boundary. Never spawn an expanding
   // shell of empty cells from a single sub-pixel smoke trace.
   const flow=wind.heading*Math.PI/180,dx=wind.speed*Math.cos(flow),dz=wind.speed*Math.sin(flow);
@@ -35,6 +38,15 @@ export class MaterialAir {
    if(visible<.015)continue;
    const rise=clamp(c.heat/AIR_CAPACITY*.018,-.35,2.8);
    const mix=.038,weights=[mix+Math.max(0,dx),mix+Math.max(0,-dx),mix+Math.max(0,rise),mix+Math.max(0,-rise),mix+Math.max(0,dz),mix+Math.max(0,-dz)];
+   if(currents?.volumes.length){
+    // Sample each shared face once from either side with the same sign
+    // convention. Tracers share both the carrier and the outflow limiter.
+    for(let i=0;i<6;i++){
+     const j=i>>1,sign=i%2?-1:1;
+     const local=currents.sample(c.x+.5+(j===0?.5*sign:0),c.y+.5+(j===1?.5*sign:0),c.z+.5+(j===2?.5*sign:0),v);
+     if(local)weights[i]=mix+Math.max(0,sign*(j===0?v.x:j===1?v.y:v.z));
+    }
+   }
    const norm=weights.reduce((a,b)=>a+b,0),transfer=-Math.expm1(-dt*norm)/norm;
    for(let i=0;i<6;i++){
     const w=weights[i]*transfer;

@@ -461,7 +461,7 @@ export class MaterialWorld {
   }
   this.fire?.transfer(sim,nodes,INTERVAL);
   checkTimber(sim);
-  this.air.advance(INTERVAL,sim.wind);
+  this.air.advance(INTERVAL,sim.wind,sim);
   let changedBodies=false;
   for(const r of bodies){
    for(const s of r.field.sites)if(s.core)conductInterior(s,INTERVAL);

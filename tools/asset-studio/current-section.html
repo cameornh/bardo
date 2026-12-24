@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow past a cylinder · Bardo</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:960px;margin:0 auto;padding:24px;font:15px/1.45 system-ui;color:#203444;background:#fafaf8}
+h1{font-size:23px;margin:0} p{margin:.4em 0 1.2em}
+.controls,.legend{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:15px 0}
+button,select{font:inherit;padding:4px 10px;color:inherit;border:1px solid #bbc6ca;border-radius:4px;background:white}
+canvas{width:100%;display:block;background:#131f2d}
+.legend{font-size:13px;justify-content:space-between;color:#465965;margin-top:6px}
+#scale{display:inline-block;background:linear-gradient(90deg,#4bd0ee,#182230,#ffc272);width:118px;height:9px;margin:0 8px}
+output{font-variant-numeric:tabular-nums;font-weight:550}
+small{color:#536773}
+</style>
+<h1>Flow past a cylinder</h1>
+<p>Water or air enters from the left at a steady speed. A brief disturbance starts the test. Watch for alternating rotation downstream of the cylinder.</p>
+<div class="controls">
+<label>Reynolds number <select id="re"><option>100</option><option>20</option></select></label>
+<label><input type="checkbox" id="block" checked> Cylinder</label>
+<button id="pause">Pause</button><button id="reset">Restart</button>
+</div>
+<canvas id="field" width="128" height="56" aria-label="Rotation of the simulated flow around a cylinder"></canvas>
+<div class="legend"><span>Clockwise <span id="scale"></span> Counterclockwise</span><output id="time"></output></div>
+<div class="legend"><b>Cross-stream velocity at the white marker</b><output id="frequency"></output></div>
+<canvas id="history" width="1000" height="100" aria-label="Cross-stream velocity over the last 30 flow times"></canvas>
+<p><small>CPU · 128 × 56 cells · Speed relative to the inlet · Time in cylinder diameters traveled by the incoming flow. Frequency is measured after 48 time units and three upward zero crossings.</small></p>
+<script type="module">
+import {cylinder} from './current-section.js';
+const byId=id=>document.getElementById(id);
+const ctx=byId('field').getContext('2d'),trace=byId('history').getContext('2d');
+const img=ctx.createImageData(128,56),points=[];
+let run,paused=false,last=-Infinity;
+function reset(){
+ run=cylinder(8,Number(byId('re').value),byId('block').checked);
+ points.length=0;draw();
+}
+function draw(){
+ const {g,N,M,D,t}=run,[u,,w]=g.v,s=g.stride[2];
+ for(let j=0;j<M;j++)for(let i=0;i<N;i++){
+  const k=g.index(i,0,j),idx=4*((M-1-j)*N+i);
+  const curl=.25*(w[k+1]+w[k+1-s]-w[k-1]-w[k-1-s]-u[k+s]-u[k+s-1]+u[k-s]+u[k-s-1]);
+  const f=Math.tanh(Math.abs(curl)*D*.9);
+  const color=g.solid[k]?[174,187,189]:curl>0?[255,194,114]:[75,208,238];
+  for(let c=0;c<3;c++)img.data[idx+c]=g.solid[k]?color[c]:[24,34,48][c]*(1-f)+color[c]*f;
+  img.data[idx+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ ctx.fillStyle='white';ctx.fillRect(6*D,M/2-.5,1,1);
+ trace.fillStyle='#182230';trace.fillRect(0,0,1000,100);
+ trace.fillStyle='#536472';trace.fillRect(0,50,1000,1);
+ trace.strokeStyle='#daeaf3';trace.lineWidth=2;trace.beginPath();
+ for(const p of points)trace.lineTo(999-1000*(t-p[0])/30,50-53*p[1]);
+ trace.stroke();
+ const {st,rms}=run.stats();
+ byId('time').textContent='Time '+t.toFixed(1);
+ byId('frequency').textContent=t<48?'Measuring transient':st?'Strouhal number '+st.toFixed(3):rms<.001?'Below 0.1% of inlet speed':'Measuring frequency';
+}
+function frame(now){
+ if(!paused&&now-last>=1000/60-.3){
+  last=now;
+  const end=performance.now()+10;
+  do{
+   run.advance();points.push([run.t,run.measured]);
+   while(points.length&&points[0][0]<run.t-30)points.shift();
+  }while(performance.now()<end);
+  draw();
+ }
+ requestAnimationFrame(frame);
+}
+byId('reset').onclick=byId('block').onchange=byId('re').onchange=reset;
+byId('pause').onclick=()=>{paused=!paused;byId('pause').textContent=paused?'Resume':'Pause';};
+reset();requestAnimationFrame(frame);
+</script>
+</html>

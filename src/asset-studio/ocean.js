@@ -173,7 +173,13 @@ export class WindSea {
   const {waveFactor,tideFactor}=this.coastalAttenuation(x,z);
   return this.seaLevel*tideFactor+h*waveFactor;
  }
- flow(x,z,y){
+ flow(x,z,y,box){
+  // The transport quadrature supplies a cached column and the resolved
+  // circulation at this sample. Other callers gather from sparse faces.
+  if(box){
+   box.x+=box.mean.x;box.y+=box.mean.y;box.z+=box.mean.z;
+   return box;
+  }
   const flow={x:0,y:0,z:0};let along=0;
   for(const band of this.bands)along+=band.sample(x,z,flow)*band.orbitalGain;
   const {waveFactor}=this.coastalAttenuation(x,z);
@@ -435,7 +441,7 @@ export class WindSea {
   for(const {drop} of this.held||[]){drop.releaseId=this.releaseSerial;drop.held=false;drop.vx=this.grip.vx;drop.vy=this.grip.vy;drop.vz=this.grip.vz;}
   this.held=null;this.grip=null;
  }
- advance(dt,collide,onHit){
+ advance(dt,collide,onHit,air){
   this.sampleTime(this.time+dt);
   this.advanceBreakers();
   for(let k=this.crests.length-1;k>=0;k--){
@@ -467,8 +473,12 @@ export class WindSea {
     d.x=p.x;d.z=p.z;d.y=this.baseHeight(p.baseX,p.baseZ)+p.y;d.r=Math.min(.055,c.width*.09)*(.6+.65*this.random());
     d.vx=c.dx*c.speed;d.vz=c.dz*c.speed;d.vy=c.speed*1.15;d.foam=.28;d.crest=null;
    }
-   const drag=1-Math.exp(-dt*.009*this.speed/Math.max(.05,d.r));
-   d.vx+=(this.airX*.26-d.vx)*drag;d.vz+=(this.airZ*.26-d.vz)*drag;
+   const local=air?.sample(d.x,d.y,d.z);
+   const speed=local?Math.hypot(local.x,local.y,local.z):this.speed;
+   const drag=1-Math.exp(-dt*.009*speed/Math.max(.05,d.r));
+   d.vx+=((local?.x??this.airX*.26)-d.vx)*drag;
+   d.vz+=((local?.z??this.airZ*.26)-d.vz)*drag;
+   if(local)d.vy+=(local.y-d.vy)*drag;
    const from=collide?{x:d.x,y:d.y,z:d.z}:null;
    d.vy-=9.81*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
    if(from)collide(d,from,onHit);

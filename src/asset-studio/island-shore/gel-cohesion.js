@@ -35,7 +35,11 @@ function tension(edge,dt){
  const m=gels[a.gel].cohesion;
  // Use the surviving cross section after secretion, erosion or boiling.
  const mass=1/(a.invMass+b.invMass),k=m.elastic*mass/scale;
- const damping=2*m.damping*Math.sqrt(k*mass);
+ // Matrix damping and the solvent's extensional stress act on the
+ // same strain. Fold both into the implicit solve. A slack edge cannot
+ // transmit a compressive kick. Gel densities are relative to water.
+ const gel=gels[a.gel],nu=gel.viscosity/(1000*gel.density);
+ const damping=2*m.damping*Math.sqrt(k*mass)+2*mass*nu/Math.max(scale,d)**2;
  const strain=(d-rest)/scale;
  // Delayed recovery in the tacky gels, almost purely elastic in the bell.
  const target=Math.max(0,Math.min(strain*.53,m.rupture*.34));

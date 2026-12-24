@@ -74,9 +74,10 @@ export class AshFall{
    if(g.age>60)continue;
    if(!g.rest){
     const drift=g.up?.51:.095;
-    g.x+=dt*drift*(wx+.34*Math.cos(6*g.age+g.phase));
-    g.z+=dt*drift*(wz+.34*Math.sin(5*g.age+g.phase));
-    g.vy+=(-.38-g.vy)*(1-Math.exp(-dt*(g.up?2.3:7)));
+    const v=sim.materialWorld?.air?.currents?.sample(g.x,g.y,g.z,this.velocity??={});
+    g.x+=dt*drift*(v?.x??wx);
+    g.z+=dt*drift*(v?.z??wz);
+    g.vy+=((v?.y??0)-.38-g.vy)*(1-Math.exp(-dt*(g.up?2.3:7)));
     g.y+=dt*g.vy;
    }
    if(!g.rest||g.refresh<=g.age){

@@ -296,10 +296,12 @@ export class StudioPhysics {
   const pool=!this.sea&&(this.pondDensity||this.matter.beds.size)?(x,z)=>this.matter.liquidColumn(this,x,z):null;
   const bodyAir=this._bodyAir??={speed:0,heading:0,turbulence:0};
   const bodyGust=this.bodyGust??={};
+  const currents=this.materialWorld?.air.currents;
+  const activeAir=currents?.volumes.length?currents:null;
   const hasTurb=!!this.windSettings.turbulence,hasLandExp=!!(this.sand?.landscape?.windExposure&&!this.reference);
   for(const r of this.bodies.values()){
    r.body.resetForces(false);r.body.resetTorques(false);
-   if(!this.sea&&!this.wind.speed&&!pool&&!r.isPlant){this.soundContacts?.wake(r);continue;}
+   if(!this.sea&&!this.wind.speed&&!pool&&!r.isPlant&&!activeAir){this.soundContacts?.wake(r);continue;}
    let air=this.airflow;
    if((hasTurb||hasLandExp)&&air.speed){
     const point=r.body.translation();
@@ -315,7 +317,7 @@ export class StudioPhysics {
      air=bodyAir;
     }
    }
-   applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool,this.soundContacts);
+   applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool,this.soundContacts,activeAir);
    this.soundContacts?.wake(r);
   }
   const links=this.internalLinks.length?this.joints.concat(this.internalLinks):this.joints;
@@ -402,9 +404,9 @@ export class StudioPhysics {
   }
   if(this.fabrics)this.advanceFabrics(dt);
   this.materialWorld?.step(this,dt);
-  (this.sea??this.pondSea)?.advance(dt,this.collideDrop,this.soundContacts?.drop);this.shore?.step(dt);this.lastStepMs=performance.now()-start;
+  (this.sea??this.pondSea)?.advance(dt,this.collideDrop,this.soundContacts?.drop,activeAir);this.shore?.step(dt);this.lastStepMs=performance.now()-start;
  }
  advance(seconds){this.accumulator=Math.min(.1,this.accumulator+Math.max(0,seconds));let n=0;while(this.accumulator>=1/120&&n<12){this.step();this.accumulator-=1/120;n++;}return n/120;}
  dispose(){this.shore?.dispose();this.fabrics=null;this.islandClock?.decisions?.dispose();this.islandClock?.wildlife?.dispose();this.soundContacts?.dispose();this.soundContacts=null;this.stand?.dispose();this.stand=null;this.reedContacts?.events.free();this.reedContacts=null;this.world?.free();this.world=null;this.bodies.clear();this.structures.length=0;this.sections.length=0;this.internalLinks.length=0;this.joints.length=0;this.fractureMotion?.clear();this.matter.parts.clear();this.matter.beds.clear();}
- diagnostics(){return {windBackend:this.stand?.windRunner?.active?'CPU worker':'CPU local',windPendingSteps:this.stand?.windRunner?.queued??0,backend:'CPU · Rapier WASM',materialSamples:this.materialWorld?.nodes.length??0,airCells:this.materialWorld?.air.cells.size??0,bodies:this.bodies.size,interactiveCrowns:this.stand?.active.size??0,joints:this.joints.length,broken:this.broken,brokenBonds:this.structures.reduce((n,s)=>n+s.brokenBonds,0),meltedKg:this.matter.meltedMass,fragments:this.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0),colliders:this.colliderCount,steps:this.steps,seconds:this.time,looseParcels:this.matter.count,stepMs:this.lastStepMs,proxySpacing:this.maxProxySpacing,skipped:this.skipped,poses:[...this.bodies].map(([id,r])=>({id,position:r.body.translation(),rotation:r.body.rotation(),mass:r.body.mass()}))};}
+ diagnostics(){return {windBackend:this.stand?.windRunner?.active?'CPU worker':'CPU local',windPendingSteps:this.stand?.windRunner?.queued??0,backend:'CPU · Rapier WASM',materialSamples:this.materialWorld?.nodes.length??0,airCells:this.materialWorld?.air.cells.size??0,airFlow:this.materialWorld?.air.currents?.diagnostics(),bodies:this.bodies.size,interactiveCrowns:this.stand?.active.size??0,joints:this.joints.length,broken:this.broken,brokenBonds:this.structures.reduce((n,s)=>n+s.brokenBonds,0),meltedKg:this.matter.meltedMass,fragments:this.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0),colliders:this.colliderCount,steps:this.steps,seconds:this.time,looseParcels:this.matter.count,stepMs:this.lastStepMs,proxySpacing:this.maxProxySpacing,skipped:this.skipped,poses:[...this.bodies].map(([id,r])=>({id,position:r.body.translation(),rotation:r.body.rotation(),mass:r.body.mass()}))};}
 }

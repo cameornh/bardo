@@ -109,7 +109,7 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   }
   const level=sim.pondSea?.height(n.p.x,n.p.z);
   if(level>n.p.y){
-   const flow=sim.pondSea.flow(n.p.x,n.p.z);
+   const flow=sim.pondSea.flow(n.p.x,n.p.z,n.p.y);
    n.p.addScaledVector(v,-Math.min(.82,dt*16));
    n.p.y-=sim.world.gravity.y*.89*dt*dt;
    n.p.x+=flow.x*dt*dt*9;n.p.z+=flow.z*dt*dt*9;

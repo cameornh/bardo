@@ -75,14 +75,16 @@ export class Firebrands{
   this.time+=dt;
   if(!this.list.length)return;
   const {air}=sim.materialWorld,wind=sim.wind,az=wind.heading*Math.PI/180;
-  const wx=wind.speed*Math.cos(az),wz=wind.speed*Math.sin(az),stats=this.stats;
+  const dx=wind.speed*Math.cos(az),dz=wind.speed*Math.sin(az),stats=this.stats;
   let n=0;
   for(const b of this.list){
    b.age+=dt;b.prev[0]=b.x;b.prev[1]=b.y;b.prev[2]=b.z;
    const area=b.d*b.length;
    const resting=!!b.rest;
+   const flow=air.currents?.sample(b.x,b.y,b.z,this.velocity??={});
+   const wx=flow?.x??dx,wz=flow?.z??dz;
    if(!resting){
-    const lift=b.lift*Math.exp(-Math.max(0,b.y-b.y0)/Math.max(.1,b.height)-b.age*1.6);
+    const lift=flow?.y??b.lift*Math.exp(-Math.max(0,b.y-b.y0)/Math.max(.1,b.height)-b.age*1.6);
     const rel=Math.hypot(wx-b.vx,lift-b.vy,wz-b.vz);
     const drag=-Math.expm1(-.6*area*rel*dt/b.kg);
     b.vx+=(wx-b.vx)*drag;b.vy+=(lift-b.vy)*drag-9.81*dt;b.vz+=(wz-b.vz)*drag;
@@ -102,7 +104,7 @@ export class Firebrands{
     stats.quenched++;stats.residualKg+=b.kg;continue;
    }
    const c=air.at(b),gas=air.read(c),ambient=air.temperature;
-   const ventilation=Math.sqrt(1+Math.hypot(b.vx-wx,b.vy,b.vz-wz));
+   const ventilation=Math.sqrt(1+Math.hypot(b.vx-wx,b.vy-(flow?.y??0),b.vz-wz));
    const burn=c?Math.min(b.kg*.25,dt*area*.033*ventilation*clamp((b.t-460)/320,0,1)*gas.oxygen/AIR_OXYGEN,
     gas.oxygen*OXYGEN_ENERGY/b.energy):0;
    const release=burn*b.energy;

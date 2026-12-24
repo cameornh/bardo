@@ -8,6 +8,12 @@
 
 Keep the original interaction geometry. Changing the view must preserve world evolution. Verify contact, conservation and wake-up behavior before adopting any shortcut.
 
+## Fluid motion
+
+[Air and liquid currents](CURRENTS.md) · [Vertical sections](../../tools/asset-studio/wake-section.html) · [Cylinder comparison](../../tools/asset-studio/current-section.html). The local water solver transports the wake itself vertically. Heat and obstacles drive pressure and circulation in small air volumes. Stirring a mobile deposit now transfers momentum in both directions. The cylinder sheds alternating vortices at Reynolds number 100. Increasing viscosity fivefold suppresses sustained shedding.
+
+Next measure how much velocity is lost when an air volume moves across an obstacle. Check the cost of dense overlapping wakes before increasing resolution. The surface model still has one water height at each location and sealed pressure chambers still have one gas state per cavity.
+
 ## Emergent construction
 
 [Construction from first principles](CONSTRUCTION.md) owns the dependency order, material transitions, beach resource checks and failure tests. The [isolated experiments](CONSTRUCTION-TESTS.md) compare an overhand knot against a missed and a withdrawn pass, and measure combustion, draft and fresh water phase changes. Next lift a loose body with a stopper, measure creep and undo a tightened knot. Derive ventilation from built walls and test leaks. The [retired winding experiment](CONSTRUCTION-TESTS.md#retired-winding-experiment) prescribed the turns. Revisit the driftwood lift once ordinary grips or constructed tools can twist and wind finite fibers through contact alone. [Boiling and strand treatment](CONSTRUCTION-TESTS.md#open-vessels-and-heated-fibers) now run on the live material clock. [Trapped steam](CONSTRUCTION-TESTS.md#trapped-steam) loads moving and breakable walls. [Connected chambers](CONSTRUCTION-TESTS.md#connected-chambers) have flow and leak checks. Next test valve timing and repeatable pressure cycles. The [repeated wash test](REPEATED-MOTION.md#repeated-rinses) now compares dry shear after washing one fibre, both or neither. Measure sustained load and wet mechanical wear separately. Peeling rooted leaves, separating long fibers, actual twisting and sustained shore fuel remain open.

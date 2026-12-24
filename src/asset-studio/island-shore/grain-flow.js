@@ -31,7 +31,7 @@ function contact(sim,pools,p,beds){
  }
  if(best){
   const {cell:c,bed}=best;
-  best.flow=bed?{x:c.vx??0,z:c.vz??0}:sea.flow(best.x,best.z);
+  best.flow=bed?{x:c.vx??0,z:c.vz??0}:sea.flow(best.x,best.z,Math.min(best.level,y));
   best.sub=unit((best.level-y+r)/(2*r));
  }
  return best;

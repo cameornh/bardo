@@ -253,3 +253,7 @@ These sources informed the chat request for general section failure and burn-rat
 - [Khaldoun et al., Liquefaction of quicksand under stress](https://www.nature.com/articles/437635a) · Chat · Stress-induced loss of support and high withdrawal resistance in salt-lake quicksand. Used as a qualitative comparison only.
 - [USGS, Effects of soil aggregates on debris-flow mobilization](https://www.usgs.gov/publications/effects-soil-aggregates-debris-flow-mobilization-results-ring-shear-experiments) · Chat · Ring shear measurements informed the sign of pore pressure changes under contraction and dilation.
 - [Soil Strength Improvement Ability of Spartina alterniflora Established on Dredged Soils in Louisiana Coastal Area](https://www.mdpi.com/2673-7094/5/3/45) · Chat · Shallow root reinforcement. The beach uses an estimated depth profile and local plant cover.
+
+## 2026-12-24
+
+- [Meneveau and Katz, Scale-Invariance and Turbulence Models for Large-Eddy Simulation](https://courses.washington.edu/mengr544/handouts-10/annurev-katz-00.pdf#page=7) · Chat · Strain-dependent eddy viscosity and what remains unresolved in the [local flow models](CURRENTS.md).

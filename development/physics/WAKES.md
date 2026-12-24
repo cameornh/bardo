@@ -25,9 +25,11 @@ Apply the same construction in z. Horizontal velocity integrates to zero in each
 
 Sampling and spreading use the same coefficients. For 1,000 kg/m³ water, the modal mass is the integral of density times squared unit velocity over the two boxes, multiplied by eight to bound overlap from four faces and two simultaneous windows. The three harmonics within a window are orthogonal. Half the sum of squared mass-normalized coefficients bounds kinetic energy in the added motion. The contact solve uses an upper bound on inverse mass to limit the energy a passive stroke can transfer. Active strokes and the prescribed wave boundary can supply energy.
 
-The current transports the coefficients horizontally at the shoreline update rate. Donor interpolation and clipping to new wet intervals dissipate motion. A converging transfer is scaled if the incoming weights exceed one, bounding the energy after mixing. An effective viscosity of 0.0012 m²/s damps short modes fastest. This is an estimated mixing rate. The solver substeps at one box per crossing and discards unresolved currents faster than eight boxes per tick, motion leaving the active water, and contributions below 0.1 mm/s. At 24 Hz the speed cutoff is 12 m/s in summed horizontal components.
+The [flow](CURRENTS.md) transports the coefficients in x, y and z. Four samples on either side of a face at two heights combine the wave field, column discharge and circulation from the surrounding faces. A change in vertical speed across the window mixes the first and third harmonics. Only the skew part of the transfer is retained so it can rotate the mass-normalized pair without adding energy. Uniform translation preserves the shape up to viscous decay.
 
-These are short local wakes. The approximation leaves out vertical advection of the coefficients, nonlinear vortex stretching, fine turbulence, overturning surfaces and distant wake history. Fractional-cell transport blurs adjacent opposite flows. Forces act at representative contact points. The model cannot recover jets narrower than the sampling scale.
+At most one box is crossed per substep. Incoming windows are clipped to the new wet interval after translation. When incoming weights sum to more than one, scaling by the reciprocal square root of that sum bounds the resulting energy. Viscosity starts at 0.0012 m²/s and increases with local strain. Faster harmonics dissipate sooner. A speed over eight boxes per tick in the sum of the three absolute components (12 m/s at 24 Hz), travel out of the active water, and amplitudes below 0.1 mm/s retire a mode.
+
+The three-mode approximation captures limited stretching and shear. It omits overturning surfaces, fine eddies below the sampling scale and distant wake history. Fractional-cell transport blurs adjacent opposite flows. Forces act at representative contact points.
 
 ## Checks
 
@@ -37,11 +39,14 @@ These are short local wakes. The approximation leaves out vertical advection of 
 | --- | --- |
 | Equal opposite 0.010 N·s strokes, 18.8 cm apart vertically | +9.65 and −9.65 mm/s at the contacts. Depth mean zero. Coincident strokes leave no wake. |
 | Downward 0.015 N·s stroke at 9.7 cm depth | 17.23 mm/s down, balanced by 4.31 mm/s up in each of four neighbouring boxes. The bed receives −0.015 N·s. |
-| Horizontal drift by one or two boxes per update | Translation matches viscous decay alone. A dry step stops the fast case. |
+| Horizontal drift, ascent and descent by one or two boxes per update | Translation matches viscous decay alone. A dry step or a free surface stops the wake. |
+| Strain and self-advection | Reversing vertical strain reverses the third harmonic. The fast four-sample update agrees with direct velocity sampling across a worker snapshot. |
 | Tide nautilus diving in either horizontal direction | The upward return persists into the next update. Reversing propulsion reverses the horizontal velocity difference. |
 | Worker and boundary controls | Signed world coordinates survive publication. A raised bed retires circulation. Pure pressure and a 6 mm film excite no internal modes. Foam follows the surface even when the mean is zero. |
 
-Run `node tools/asset-studio/bench-wakes.mjs` for a deliberately dense case. It samples six moving contacts each on 32 swimmers, with three impulse exchanges per contact. After 60 warmup steps, 140 timed steps include contact, water update and snapshot creation. Two local runs measured 2.87 and 2.91 ms median with circulation and about 0.19 ms for the mean alone. The last snapshot grew from 13,728 to 117,024 bytes. This excludes rendering, transport between threads and AI. In a separate four-sector run with seed 2187 and 918 residents, the median across 60 updates was 201 depth samples taking 0.50 ms and 0.74 ms for the entire pool update and snapshot. Rendering performance requires a separate measurement.
+Run `node tools/asset-studio/bench-wakes.mjs` for a deliberately dense case. It samples six moving contacts each on 32 swimmers, with three impulse exchanges per contact. After 60 warmup steps, 140 timed steps include contact, water update and snapshot creation. On the local Intel i9-8950HK with Node 22.22.2 the two runs measured 9.83 and 8.42 ms median with circulation, compared with 0.77 and 0.61 ms for the mean alone. The earlier horizontal-only transport took about 2.9 ms. The final snapshots were 135,120 and 36,000 bytes respectively. This deliberate stress test prescribes a uniform transporting velocity. It excludes rendering, inter-thread transfer and AI.
+
+In a separate four-sector run with the live wave and wake field, seed 2187 and 918 residents, medians over 60 updates after 30 warmups were 201 depth samples taking 0.81 ms, then 1.44 ms for the entire pool update and snapshot. These measurements do not predict frame rates.
 
 ## Design references
 
