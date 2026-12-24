@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alternating wake · Shell Island water test</title>
+<style>
+ :root{color-scheme:dark;background:#10171d;color:#e1ebf0;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+ body{max-width:855px;margin:1rem auto;padding:0 1rem}
+ header,section,footer{display:flex;flex-wrap:wrap;gap:.55rem 1rem;align-items:center;margin:.6rem 0}
+ h1{font-size:1.2rem;font-weight:580;margin:0 auto 0 0}
+ a{color:#b9deea} select,button{padding:.35rem .6rem;font:inherit;background:#1e2c36;border:1px solid #445965;border-radius:.35rem}
+ button{min-width:5rem} input{flex:1;min-width:80px;accent-color:#a6e4df}
+ canvas{display:block;width:100%;height:auto;background:#18222b}
+ output{color:#becfd5}
+ #clock{min-width:4.6rem;text-align:right}
+ .a{color:#ffa973}.b{color:#6bd8ee} footer{font-size:.86rem;color:#aac2cf}
+</style>
+<header>
+ <h1>Steady current · 5 m channel</h1>
+ <select id="trial" aria-label="Run a comparison">
+  <option value="forward">Rock in current →</option><option value="reverse">Rock in current ←</option>
+  <option value="open">Remove rock</option><option value="viscous">Raise viscosity</option>
+  <option value="still">Remove driving head</option><option value="centered">Earlier centered solver</option>
+  <option value="original">Original beach solver</option>
+ </select>
+ <a href="studio-surf-wake.html">Test in live surf</a>
+</header>
+<output id="sample" aria-live="polite"></output>
+<canvas id="map" width="1640" height="840" aria-label="Top view of flow vectors and local rotation"></canvas>
+<section>
+ <button id="toggle" disabled>Pause</button>
+ <input id="scrub" type="range" min="0" value="0" disabled aria-label="Simulation time">
+ <output id="clock"></output>
+ <span class="a">↺ Positive</span><span class="b">↻ Negative</span>
+</section>
+<canvas id="trace" width="1640" height="205" aria-label="Signed rotation at the two downstream probes"></canvas>
+<footer><span>Rotation at probes A and B · last 48 s</span><output id="backend"></output></footer>
+<script type="module">
+import {checkLags} from '../tools/asset-studio/wake-correlations.js';
+const $=id=>document.getElementById(id);
+const map=$('map').getContext('2d'),trace=$('trace').getContext('2d');
+const toggle=$('toggle'),scrub=$('scrub'),trial=$('trial');
+const cases={forward:{},reverse:{sign:-1},open:{rock:false},viscous:{nu:.012},still:{head:0},
+ centered:{mode:'centered'},original:{mode:'original'}};
+const params=new URLSearchParams(location.search);
+if(Object.hasOwn(cases,params.get('case')))trial.value=params.get('case');
+const worker=new Worker(new URL('../tools/asset-studio/street-runner.js',import.meta.url),{type:'module'});
+let run,sign,playing=true,previous=0,index=0;
+const probe=['#fff8d6','#b9a5ff'],maximum=2;
+function draw(){
+ const {frames,cols,rows,near,far}=run,f=frames[index];
+ const w=map.canvas.width/cols,h=map.canvas.height/rows;
+ const time=78+index/12;
+ $('clock').value=time.toFixed(2)+' s';scrub.value=index;
+ map.beginPath();
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const k=(j*cols+i)*3,x=i*w,y=(rows-1-j)*h,spin=f[k+2],a=Math.min(1,Math.abs(spin)/maximum);
+  map.fillStyle=isNaN(spin)?'#8e928a':spin>0?'rgb('+(24+222*a)+' '+(34+a*96)+' '+(43+a*31)+')':
+   'rgb('+(24+14*a)+' '+(34+a*148)+' '+(43+a*165)+')';
+  map.fillRect(x,y,Math.ceil(w),Math.ceil(h));
+  const u=32*f[k],v=-32*f[k+1];
+  if(u*u+v*v<1)continue;
+  const tx=x+w*.5+u,ty=y+h*.5+v;
+  map.moveTo(tx-2*u,ty-2*v);map.lineTo(tx,ty);
+  map.lineTo(tx-.46*u-.32*v,ty-.46*v+.32*u);map.moveTo(tx,ty);
+  map.lineTo(tx-.46*u+.32*v,ty-.46*v-.32*u);
+ }
+ map.strokeStyle='#f8ffffa8';map.lineWidth=1.7;map.stroke();
+ trace.fillStyle='#18222b';trace.fillRect(0,0,1640,205);
+ trace.fillStyle='#3f545f';trace.fillRect(62,101,1578,2);
+ trace.font=map.font='bold 24px system-ui';map.textAlign='center';
+ for(const [p,list] of [near,far].entries()){
+  const x=(cols/2+sign*(p?12:7))*w,y=map.canvas.height/2;
+  map.lineWidth=4;map.strokeStyle='#122025';map.fillStyle=probe[p];
+  map.beginPath();map.arc(x,y,10,0,7);map.fill();map.stroke();
+  map.strokeText(p?'B':'A',x,y-21);map.fillText(p?'B':'A',x,y-21);
+  trace.fillStyle=trace.strokeStyle=probe[p];trace.fillText(p?'B':'A',20,65+p*94);
+  trace.lineWidth=3;trace.beginPath();
+  list.forEach((v,i)=>trace.lineTo(62+1578*i/list.length,102-sign*v*46));
+  trace.stroke();
+ }
+ trace.fillStyle='#fff';trace.fillRect(62+1578*(time-48)/48,3,2,199);
+}
+function advance(now){
+ if(!playing||!run)return;
+ const elapsed=Math.floor((now-previous)*.012);
+ if(elapsed>0){
+  previous+=elapsed*1000/12;
+  index=(index+elapsed)%run.frames.length;draw();
+ }
+ requestAnimationFrame(advance);
+}
+function play(flag){
+ if(flag===playing)return;
+ playing=flag;toggle.textContent=flag?'Pause':'Play';
+ if(flag){previous=performance.now();requestAnimationFrame(advance);}
+}
+toggle.onclick=()=>play(!playing);
+scrub.oninput=()=>{play(false);index=+scrub.value;draw();};
+function fail(e){window.issue=$('sample').value=e.message||String(e);}
+worker.onerror=fail;
+worker.onmessage=async({data})=>{
+ try{
+  run=data;index=0;
+  const s=data.result,signal=s.late>.001&&s.reversal>.01;
+  const error=await checkLags(data);
+  if(error!==null&&!(error<1e-4))throw Error('WebGPU probe difference '+error);
+  $('backend').value='CPU water · '+(error===null?'CPU probe comparison':'WebGPU probes · max error vs CPU '+error.toExponential(1));
+  $('sample').value='Approach '+s.speed.toFixed(3)+' m/s   ·   Lee '+s.back.toFixed(3)+' m/s   ·   '+
+    (signal&&s.cycles>=2?'Cycle '+s.period.toFixed(2)+' s   ·   A → B delay '+s.lag.toFixed(2)+' s   ·   Correlation '+s.coherence.toFixed(2):
+    'No clear alternating signal');
+  scrub.max=data.frames.length-1;toggle.disabled=scrub.disabled=trial.disabled=false;
+  previous=performance.now();draw();requestAnimationFrame(advance);
+  window.result={...s,error};
+ }catch(e){fail(e);}
+};
+trial.onchange=()=>{location.search='?case='+trial.value;};
+trial.disabled=true;
+$('sample').value='Running 96 seconds of beach water physics…';
+sign=cases[trial.value].sign||1;
+worker.postMessage(cases[trial.value]);
+</script>
+</html>

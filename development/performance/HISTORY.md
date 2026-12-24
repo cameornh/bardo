@@ -2,6 +2,10 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 24 water transport and shelf frame cost
+
+[Live comparison and replay](../physics/SHORE-WAKE.md#live-surf). Packing the neighbouring cells and momentum into dense rows brought the revised transport close to the original water step on the high coquina shelf. The largest sampled display cost came from repeatedly looking up the axes of the algae strokes by constructed names. Reading the same fields directly and updating consecutive strokes of a blade together raised measured frame rate from 7.8 to 13.7 FPS on the shared solver. An independent before and after comparison matched 2,457,600 centre and axis values exactly across 20 timesteps. Physics still ran at about one third of real time there. Keep water time per step separate from frame rate and physics speed.
+
 ## December 22 sustained shoreline load
 
 [Run fourteen edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=14&after=12) · [Run seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large) · [Full timings and settings](shoreline-load-2026-12-22.json)

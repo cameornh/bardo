@@ -37,10 +37,12 @@ function connect(pool,c){
   links[j]=other;
   if(other[adjacent])other[adjacent][j^1]=c;
  }
+ pool.momentum?.add(links,adjacent);
 }
 function retire(pool,c){
  const {cells,blocks}=pool;
  const links=c[adjacent];
+ if(links)pool.momentum?.remove(links);
  if(links&&!--links.wave.count)blocks.delete(links.wave.k);
  if(links)for(let j=0;j<4;j++){
   const back=links[j]?.[adjacent];
@@ -454,6 +456,7 @@ export class Pools{
   // A vertical step separates the two free surfaces. Keep falling
   // discharge in transit for its ballistic flight, including any tracer.
   const falls=this.falls??=[];
+  const momentum=this.momentum,gravity=9.81*(dt/CELL)**2;
   const runoff=new Map(),decay=Math.exp(-1.7*dt);
   let exchanged=0,lost=0;
   for(const c of cells.values()){
@@ -474,6 +477,7 @@ export class Pools{
    c.datum=level;c.head=c.bed+c.d;
    c.diff=c.d-Math.max(0,level-c.bed);
    if(Math.abs(c.diff)<1e-10)c.diff=0;
+   if(momentum)momentum.load(c,c[adjacent].slot);
   }
   // The receiving level can rise into the sheet or recede beneath it.
   // Test the current surface, including arrivals earlier in this step.
@@ -483,15 +487,23 @@ export class Pools{
    const c=f.into,fall=.5*9.81*f.t*f.t;
    if(f.top-fall>c.head){falls[live++]=f;continue;}
    c.d+=f.depth;c.head+=f.depth;c.diff+=f.depth;
+   if(momentum)momentum.load(c,c[adjacent].slot);
    c.carried+=f.tracer;c.incoming--;
    c.foam=Math.min(1,c.foam+f.depth*9.81*f.t*6);
    this.transit-=f.depth*AREA;
   }
   falls.length=live;
   const transport=this.faceTransport??transportDischarge,nu=this.viscosity??.000001;
-  for(const c of cells.values())transport(c,dt,nu,c[adjacent],adjacent);
+  if(momentum)momentum.advance(dt,nu);
+  else for(const c of cells.values()){
+   // The uncached reference path must fetch neighbours for momentum
+   // as well as pressure. Missing links do not imply solid walls.
+   const neighbours=c[adjacent]??steps.map(d=>cells.get(c.k+d));
+   transport(c,dt,nu,neighbours,adjacent);
+  }
   for(const c of cells.values()){
    const links=c[adjacent];
+   if(momentum)momentum.read(c,links.slot);
    for(let f=0;f<4;f++){
     const k=c.k+steps[f],b=links?links[f]:cells.get(k);
     // Negative interior faces belong to the neighbouring cell.
@@ -522,7 +534,12 @@ export class Pools{
     // lip. A pressure gradient alone cannot transfer it through a wall.
     const left=Math.max(0,c.head-sill)-(finite?0:Math.max(0,c.datum-sill));
     const right=Math.max(0,head-sill)-(finite?0:Math.max(0,level-sill));
-    const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
+    const dynamic=b&&(finite||c.fluid||b.fluid||kick||c.tx||c.tz||c.qx||c.qz);
+    // A wet interior face accelerates its existing discharge under
+    // g*h*grad(surface). At an open end or a dry sill there is no
+    // connected inertial column. Use the outgoing wave characteristic.
+    const rate=momentum&&dynamic&&Math.min(c.head,head)>sill?Math.min(.215,gravity*.5*(depth+c.d)):
+     Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
     // External pressure changes head, never stored volume.
     let flux=(left-right+((c.pressure||0)-(b?.pressure||0)))*rate;
     if(c.pressure||b?.pressure)flux=clamp(flux,-.239*Math.max(0,head-sill),.239*Math.max(0,c.head-sill));
@@ -530,7 +547,7 @@ export class Pools{
      const velocity=dx?dx*((c.du??0)+(b?.du??0)):dz*((c.dw??0)+(b?.dw??0));
      flux+=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);
     }
-    if(b&&(finite||c.fluid||b.fluid||kick||c.tx||c.tz||c.qx||c.qz)){
+    if(dynamic){
      const q=dx?c.tx:c.tz;
      const above=Math.max(0,c.head-sill),other=Math.max(0,head-sill);
      flux=clamp(flux+q,-.239*other,.239*above);

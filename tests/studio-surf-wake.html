@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island Beach · Shelf currents</title>
+<style>
+ body{margin:0!important;background:#182027;color:#eff4f7;font:14px/1.5 system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:min(100vw,1000px);height:min(70vh,560px)}
+ #bar{padding:12px;max-width:980px;font-variant-numeric:tabular-nums}
+ #bar a{color:#9ad5ff;margin-right:16px}
+ #bar output{display:block;white-space:pre-wrap;padding:6px 0}
+</style>
+<div id="bar">
+ <a href="?solver=shared">Shared momentum</a><a href="?solver=centered">Earlier centered solver</a><a href="?solver=original">Original beach</a>
+ <output id="sample">Loading Shell Island Beach…</output>
+</div>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {staggered} from '../tools/asset-studio/shore-wake.js';
+import {CELL,key} from '../src/asset-studio/island-shore/pools.js';
+const url=new URL(location.href),params=url.searchParams;
+const mode=params.get('solver')??'shared',duration=Math.max(3,Math.min(90,Number(params.get('seconds'))||10));
+for(const [k,v] of Object.entries({test:'wetland',seed:2187,transect:'coquina-high',solarHour:13,dayOfYear:155}))params.set(k,v);
+history.replaceState(null,'',url);
+const bar=document.querySelector('#bar'),report=document.querySelector('#sample');
+const field=k=>document.getElementById('studio-'+k);
+const frame=()=>new Promise(r=>requestAnimationFrame(r));
+const draw=StudioView.prototype.draw;
+let view,frames=0,done=false;
+const fmt=v=>v.toFixed(2);
+try{
+ StudioView.prototype.draw=function(...args){view=this;frames++;return draw.apply(this,args);};
+ await startStudioApp();document.body.prepend(bar);
+ while(!view)await frame();
+ if(field('sound').checked)throw Error('Beach audio is enabled');
+ for(const [k,v] of [['eco-cycle','manual'],['weather-regime','steady']]){
+  field(k).value=v;field(k).onchange();
+ }
+ for(const [k,v] of [['lod',200],['resolution',85],['wind-speed',6.8],['wind-heading',220]]){
+  field(k).value=v;field(k).oninput();
+ }
+ field('transect').value='coquina-high';field('transect').onchange();
+ const point=view.controls.target.clone();
+ await field('play').onclick();
+ while(!view.activePhysics)await frame();
+ const sim=view.activePhysics,p=sim.shore.pools;
+ if(mode==='shared'&&!p.momentum)throw Error('The live momentum solver was not loaded');
+ if(mode!=='shared')p.momentum=null;
+ if(mode==='centered')p.faceTransport=staggered;
+ // Activate the same physical area that a local interaction would.
+ // After activation the sea, ground, shelf and impact loads all stay live.
+ sim.shore.trackShore(point.x,point.z,3);
+ if(!p.shelves?.size)throw Error('No active coquina shelf');
+ const costs=[],advance=p.advance,stride=key(0,1);
+ let wet=0,peak=0,change=0,water=0,energy=0,sheets=0,rotation=0,samples=0;
+ p.advance=function(dt,changed){
+  const start=performance.now();
+  advance.call(this,dt,changed);
+  const elapsed=performance.now()-start;
+  if(!mark||done)return;
+  costs.push(elapsed);
+  if(costs.length%6)return;
+  let n=0,k=0,spin=0,count=0;
+  for(const c of this.cells.values()){
+   if(!(c.d>=0&&Number.isFinite(c.vx+c.vz+c.d)))throw Error('Invalid water state');
+   if(c.d<.018)continue;
+   n++;
+   const speed=c.vx*c.vx+c.vz*c.vz;
+   peak=Math.max(peak,speed);k+=.5*c.d*speed;
+   const e=this.cells.get(c.k+1),z=this.cells.get(c.k+stride);
+   if(e?.d>.018&&z?.d>.018){spin+=((e.vz-c.vz-z.vx+c.vx)/CELL)**2;count++;}
+  }
+  rotation+=Math.sqrt(spin/Math.max(1,count));samples++;
+  wet+=n;energy+=k*CELL*CELL*1000;sheets+=this.falls.length;
+  change+=Number(changed);
+  water=Math.max(water,Math.abs(this.volume()+this.transit+this.infiltration-this.initial-this.exchange));
+ };
+ let mark;
+ const t0=sim.time;
+ while(sim.time-t0<2)await frame();
+ mark=performance.now();
+ const start=sim.time;frames=0;
+ while(!done){
+  await frame();
+  const now=performance.now(),elapsed=(now-mark)*.001,time=sim.time-start;
+  done=time>=duration;
+  const mean=costs.reduce((s,t)=>s+t,0)/Math.max(1,costs.length);
+  const result={mode,time,fps:frames/elapsed,rate:time/elapsed,steps:costs.length,ms:mean,wet:wet/samples,cells:p.cells.size,
+   peak:Math.sqrt(peak),turn:rotation/samples,energy:energy/samples,water,sheets:sheets/samples,point:point.toArray(),change,hidden:document.hidden};
+  if(done){
+   costs.sort((a,b)=>a-b);result.p95=costs[Math.floor(costs.length*.95)];
+   window.result=result;
+   p.advance=advance;StudioView.prototype.draw=draw;
+  }
+  report.value=mode+' · Seed 2187 · 200% LOD · '+fmt(time)+' s · '+fmt(result.fps)+' FPS · '+fmt(result.rate)+'× physics\n'+
+   result.cells+' water cells · '+fmt(mean)+' ms/step on CPU · '+fmt(result.turn||0)+' /s RMS curl · peak speed '+fmt(result.peak)+' m/s'+
+   (done?' · Sample complete':'');
+ }
+}catch(e){document.body.prepend(bar);window.issue=report.value=e.stack;StudioView.prototype.draw=draw;}
+</script>
+</html>

@@ -5,6 +5,7 @@ import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
 import {restingWater} from './resting-water.js';
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
+import {FaceMomentum} from './face-momentum.js';
 import {ShoreCoupling,refreshStormRoots} from './coupling.js';
 import {SwashHistory} from './swash-history.js';
 import {Vector2,Mesh} from 'three';
@@ -62,6 +63,7 @@ export class IslandShore{
  connect(sim){
   if(!sim.pondSea||!sim.sandTerrain)return;
   sim.shore=new ShoreCoupling(sim);
+  sim.shore.pools.momentum=new FaceMomentum();
   sim.shore.props=this.view.garden?.props;
   const land=sim.sandTerrain.base.landscape;
   if(land){

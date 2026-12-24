@@ -4,7 +4,6 @@ import {drapeWrack} from './wrack-drape.js';
 import {ledgeFringe} from './shell-bed.js';
 
 const down=new Vector3(0,-1,0),force=new Vector3(),rot=new Quaternion(),v=new Vector3();
-const fields=['a','b','n'];
 const label='Intertidal algal turf',materialId='algal-crust';
 
 // Free blades balance submerged weight and flexure against cross-flow
@@ -36,19 +35,21 @@ export function poseFrond(g,sea){
   const e=rows[i],r=g.rest[i],p=r.benthic;
   v.fromArray(p).applyQuaternion(rot);
   e.cx=r.cx-p[0]+v.x;e.cy=r.cy-p[1]+v.y;e.cz=r.cz-p[2]+v.z;
-  for(const k of fields){
-   v.set(r[k+'x'],r[k+'y'],r[k+'z']).applyQuaternion(rot);
-   e[k+'x']=v.x;e[k+'y']=v.y;e[k+'z']=v.z;
-  }
+  // Direct fields keep the three axes on the same numeric path as
+  // the centre, without constructing 18 property names per stroke.
+  v.set(r.ax,r.ay,r.az).applyQuaternion(rot);e.ax=v.x;e.ay=v.y;e.az=v.z;
+  v.set(r.bx,r.by,r.bz).applyQuaternion(rot);e.bx=v.x;e.by=v.y;e.bz=v.z;
+  v.set(r.nx,r.ny,r.nz).applyQuaternion(rot);e.nx=v.x;e.ny=v.y;e.nz=v.z;
  }
 }
 
 export function washFronds(geometry,rows,first,sea,full){
  if(!rows?.length)return;
  const {propCenter:c,propAxisA:a,propAxisB:b,propAxisC:n}=geometry.attributes;
- let i=first;
+ let i=first,last;
  for(const e of rows){
-  poseFrond(e.anchor,sea);
+  // All strokes of a blade share one flow sample and transform.
+  if(e.anchor!==last){last=e.anchor;poseFrond(last,sea);}
   c.setXYZ(i,e.cx,e.cy,e.cz);a.setXYZ(i,e.ax,e.ay,e.az);
   b.setXYZ(i,e.bx,e.by,e.bz);n.setXYZ(i++,e.nx,e.ny,e.nz);
  }

@@ -1,8 +1,46 @@
 # Steady shoreline wake
 
-[Run the comparison](../../tests/studio-shore-wake.html) · [Flume](../../tools/asset-studio/shore-wake.js) · [Mineral transport](../../tools/asset-studio/wake-sediment.js) · [Checks](../../tests/studio-shore-wake.test.js)
+## Alternating wakes
 
-## What the beach solver reproduces
+[Replay a wake and change the controls](../../tests/studio-wake-street.html) · [Run inside Shell Island Beach](../../tests/studio-surf-wake.html) · [Solver](../../src/asset-studio/island-shore/face-momentum.js) · [Numerical checks](../../tests/studio-wake-street.test.js)
+
+The live beach now transports each horizontal momentum component on the volume surrounding its own cell face. Neighbours exchange the same signed quantity using the adjacent water discharges, a slope-limited velocity and shear stress. There is no transverse exchange past a dry corner. Wall shear, bed drag, open water mixing, hydrostatic pressure and impacts change the remaining momentum. A gradient of discharge divergence damps short gravity waves while leaving divergence-free circulation alone. No radius, frequency or alternating force enters the solver. Topology is packed when water columns arrive and repaired on retirement. The previous test scenes keep their original transport.
+
+**Steady forcing.** Use the same dimensions and one initial disturbance as the [older comparison](#previous-comparison-at-30-hz). Sample the last half of the run. Count full periods between rising crossings of transverse speed 1.125 m downstream. Require signed rotation in both directions farther down the channel. Correlate the curl at 0.875 and 1.50 m over offsets of 0–4 s, with an equal window for each offset. Ignore crossing and timing statistics below 1 mm/s late transverse RMS or 0.01 /s in either sign of downstream curl. A high correlation can otherwise describe two decaying signals. The replay compares all 97 offsets on WebGPU when available against a CPU reference. Maximum absolute difference was 1.2 × 10⁻⁷. The water step itself runs on CPU.
+
+| 24 Hz run unless specified | Approach speed, m/s | Transverse RMS in first / last half of sample, m/s | Mean period, s | Delay, s | Peak correlation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 96 s, beach grid | 0.273 | 0.143 / 0.195 | 11.51 | 2.79 | 0.835 |
+| 240 s, beach grid | 0.270 | 0.203 / 0.204 | 11.77 | 2.67 | 0.931 |
+| 96 s, 30 Hz | 0.320 | 0.220 / 0.246 | 9.95 | 2.33 | 0.930 |
+| 96 s, twice the samples per length | 0.270 | 0.297 / 0.312 | 10.24 | 3.27 | 0.869 |
+| 96 s, three times the samples per length | 0.270 | 0.301 / 0.336 | 10.31 | 3.18 | 0.833 |
+
+In the 240 s run the last two minutes contained nine complete cycles. Mirroring the drive or rotating the flume by 90° produced the same 96 s histories within 10⁻⁷ after transforming the signs. Reducing the seed by 100 delayed onset. Removing the rock, equalising the heads or increasing viscosity to 0.012 m²/s put late transverse speed below 0.01 mm/s. Both earlier solvers stayed below 1 mm/s at 24 Hz.
+
+**Resolution limits.** The refinement test scales lengths and depths by *r*, velocities and elapsed time by √*r*, viscosity and discharge per unit width by *r*³ᐟ². It uses *r* steps per original step and reports the equivalent original units. The coarse grid resolves the nominal diameter with six cells. It understates amplitude and lengthens the period. The explicit pressure coefficient is capped at 0.215 for stability, so deep water propagates too slowly and approach speed changes with timestep. Even the finer amplitudes differ. These periods describe this confined channel and forcing, without predicting the frequency for an arbitrary coast.
+
+**Transport checks.** Repeating the 60 s paired foam test at 30 Hz with the live solver gave 2.30 s in the lee and 1.26 s in the exposed lane in both directions. Removing the rock gave 1.73 s in both lanes. The side basin returned water at −0.087 m/s, with +0.152 m/s at its mouth. The tracer turned at x = −0.36 m and the basin retained 44.1% of its kinetic energy after a minute without forcing. The less diffusive solver exchanges foam faster and lets basin circulation persist longer. The water budget includes the end reservoirs. Residuals stayed below 10⁻¹² m³.
+
+Run `node tools/asset-studio/bench-wake-street.mjs` to reproduce the controls and longer run. Add `--refine` for the two enlarged flumes.
+
+## Live surf
+
+[Run on the high coquina shelf](../../tests/studio-surf-wake.html) with the live solver, or choose the [original beach](../../tests/studio-surf-wake.html?solver=original) and the [earlier centered solver](../../tests/studio-surf-wake.html?solver=centered). Use the same window size for each. The test runs the whole Shell Island Beach scene in Chrome with seed 2187, the high coquina transect at (40.08, −106.69) m, 200% LOD, 85% resolution, a 6.8 m/s wind at 220°, solar hour 13 and the normal sea. Activating local water at the shelf starts about 5,850 water columns including dry boundaries. No steady head or imposed disturbance is used here. After two simulated seconds, measure ten more at 24 water steps per second. Every sixth step, check column values, volume balance and the RMS horizontal curl in water deeper than 18 mm. Read the full record at `window.result`.
+
+| Solver | Water CPU mean / 95th percentile, ms per step | RMS curl, /s | Peak speed, m/s | FPS | Physics speed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original beach | 14.77 / 21.3 | 1.42 | 1.43 | 13.3 | 0.30× |
+| Earlier centered | 32.24 / 40.7 | 1.42 | 1.43 | 10.9 | 0.33× |
+| Shared momentum | 14.81 / 20.6 | 1.56 | 1.40 | 13.7 | 0.34× |
+
+Local Intel i9-8950HK Mac, 1000 × 501 CSS pixel viewport in a 1060 × 715 test window. Peak sampled water imbalance was below 10⁻¹² m³. Timings vary. A separate pass before reducing the algae transform overhead measured 12.71, 25.79 and 14.84 ms respectively. The shared solver cost 42–54% less than the previous centered variant in the paired trials. Its cost relative to the original ranged from about even to 17% more. The live beach uses it for its sustained wakes and reversal symmetry. The whole scene remains well below real time on this machine.
+
+**Limits of the live test.** Overtopping, changing bed heights and incident waves all produce rotation. This short surf run checks cost, finite depths and volume accounting. To identify local shedding under waves, measure longer signed histories relative to the incoming wave phase and a matched unobstructed location. The solved horizontal circulation is depth averaged. The three-dimensional [local wake field](WAKES.md) remains separate.
+
+## Previous comparison at 30 Hz
+
+[Run the previous comparison](../../tests/studio-shore-wake.html) · [Flume](../../tools/asset-studio/shore-wake.js) · [Mineral transport](../../tools/asset-studio/wake-sediment.js) · [Checks](../../tests/studio-shore-wake.test.js)
 
 A 41 × 21 flume uses Shell Island’s 12.5 cm finite columns. A rock of radius 37.5 cm intersects the free surface. The bed is 28 cm below mean water level. After each step two end reservoirs maintain a 3.4 cm head difference. The 30 Hz run starts at rest with a single transverse disturbance of 0.001 m²/s five cells upstream. Waves, tide and wind are off. The reservoirs supply the energy. Volume changes at both ends are in the water balance, with residuals below 2 × 10⁻¹⁴ m³ in these runs.
 
@@ -18,11 +56,11 @@ Measure over the second half of each 60 s run. Positive streamwise velocity poin
 
 Release one pair of actual surface foam particles every 0.4 s for 24 s. Both start at rest 5 cells downstream, on the centreline and 7 cells to the side. Each lives 6 s. Measure particle-seconds inside identical 6 × 4 cell windows centred 7 cells downstream. Divide by 60 releases or by window area and 30 s. This measures retention under equal input, without predicting the production rate of breaking surf. Increased viscosity also slows the exposed lane.
 
-**Do not infer alternating shedding.** The current beach stencil uses one cell velocity for both positive faces. Forward and reverse gave zero and five zero crossings at the same downstream probe. The isolated variant centres advection and stress on the transported face and mirrors to roundoff. Its remaining oscillation is tiny and decays. The centered run took about 3 s versus 1.4 s for 60 simulated seconds locally. Keep the live stencil while testing less diffusive transport and finer grids. Require reversal symmetry, a sustained alternating signal above the open and viscous controls and convergence with resolution before trying surf.
+**Earlier result.** The previous beach stencil uses one cell velocity for both positive faces. Forward and reverse gave zero and five zero crossings at the same downstream probe. The isolated variant centres advection and stress on the transported face and mirrors to roundoff. Its remaining oscillation is tiny and decays. The centered run took about 3 s versus 1.4 s for 60 simulated seconds locally. The live beach has since moved to [shared face momentum](#alternating-wakes).
 
 ## Basin and sediment
 
-With the rock replaced by a side basin, water at the mouth moved at +0.164 m/s and returned at −0.054 m/s behind the bank. A tracer released at (0.50, 1.00) m moved upstream to x = −0.067 m, turned, and moved downstream near the mouth. After equalizing both heads for another minute the basin retained 11.9% of its kinetic energy.
+In the earlier 30 Hz experiment with the rock replaced by a side basin, water at the mouth moved at +0.164 m/s and returned at −0.054 m/s behind the bank. A tracer released at (0.50, 1.00) m moved upstream to x = −0.067 m, turned, and moved downstream near the mouth. After equalizing both heads for another minute the basin retained 11.9% of its kinetic energy.
 
 The dilute tracer experiment starts with 63 g in the bed upstream. For 12 s, replay the final forward discharges in two half-depth layers. Shear is estimated from bed resistance. A critical Shields number of 0.045 sets the onset of erosion. Eddy diffusion moves material vertically and drag sets settling speed. Each transport face spends its donor's inventory once. The two end reservoirs collect exported mass.
 

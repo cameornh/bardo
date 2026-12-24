@@ -1,11 +1,12 @@
 import {CELL,AREA,Pools,key} from '../../src/asset-studio/island-shore/pools.js';
+import {FaceMomentum} from '../../src/asset-studio/island-shore/face-momentum.js';
 import {WindSea} from '../../src/asset-studio/ocean.js';
 
 import {eddyViscosity,strainRate} from '../../src/asset-studio/flow-stress.js';
 
 // Control for directional bias. Centre each advecting velocity, stress,
 // wet stencil and resistance on the face carrying that discharge.
-function staggered(c,dt,viscosity,links,adjacent){
+export function staggered(c,dt,viscosity,links,adjacent){
  c.tx=c.tz=0;
  if(c.d<=.0003)return;
  for(const a of [0,2]){
@@ -39,7 +40,7 @@ export const nx=2*L+1,nz=2*W+1;
 // The same signed discharges used for moving the beach free surface.
 // Fixed head at both ends supplies steady power. No injected vorticity
 // except for a single small transverse disturbance at startup.
-export function channel({shape='rock',sign=1,nu=1e-6,head=.017,seconds=32,centered=false}={}){
+export function channel({shape='rock',sign=1,nu=1e-6,head=.017,seconds=32,centered=false,shared=false}={}){
  const sea=new WindSea(0,0);
  sea.seaLevel=h;sea.sampleTime(0);sea.openHeight=()=>h;
  sea.airX=sea.airZ=0;sea.organicLoad=1;
@@ -49,7 +50,9 @@ export function channel({shape='rock',sign=1,nu=1e-6,head=.017,seconds=32,center
   if(shape==='basin')return j>2&&(i< -6||i>6)?1:0;
   return shape==='rock'&&i*i+j*j<=9?1:0;
  }
- const p=sea.pools=new Pools(sea,barrier);p.viscosity=nu;if(centered)p.faceTransport=staggered;
+ const p=sea.pools=new Pools(sea,barrier);p.viscosity=nu;
+ if(shared)p.momentum=new FaceMomentum();
+ else if(centered)p.faceTransport=staggered;
  for(const i of [-14,0,14])p.activate(i*CELL,0,1.15);
  const at=(i,j)=>p.cells.get(key(i,j));
  const ends=[];

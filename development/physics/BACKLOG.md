@@ -18,24 +18,24 @@ Next measure how much velocity is lost when an air volume moves across an obstac
 
 ### Shell Island flow audit
 
-The [steady flow checks](SHORE-WAKE.md) confirmed three effects in the live water solver under controlled conditions. That brings the audit from 2 to **5 of 15** supported, **7** partial or isolated and **3** without a regional model or sustained demonstration. Recheck under waves before extrapolating these measurements to surf.
+The [steady flow checks](SHORE-WAKE.md) now show alternating wakes, lee backflow, pool circulation and foam retention with the live solver. **6 of 15** effects are supported under controlled conditions, **6** are partial or isolated and **3** lack a regional model or sustained demonstration. The [surf comparison](SHORE-WAKE.md#live-surf) measures cost and stability under waves.
 
 | Effect | Evidence on Shell Island | Remaining check or work |
 | --- | --- | --- |
 | Wind shadows | Live. [Upwind relief](../../src/asset-studio/wetland.js) reduces exposure and [fixed obstacles](../../tests/studio-currents.test.js) divert local wind. | Keep removal and wind reversal as controls. |
 | Turbulence behind trees | Partial. Sway and shelter are present. A solid obstruction test leaves canopy wakes unverified. | Compare downstream velocity fluctuations for bare ground, trunk and leafy crown. Check momentum returned by moving foliage. |
 | Gusts through gaps | Partial. Gusts enter the local air volume and solids redirect them. | Measure speed and flux through a narrowing gap against the same upstream gust with one wall removed. |
-| Eddies behind rocks | Live solver. [Steady inflow](SHORE-WAKE.md) produces backflow in the lee in both directions. Removing the rock removes the return flow. | Reduce the difference between forward and reversed magnitudes. |
-| Pool recirculation | Live solver. A tracer in a side basin turns downstream at the mouth. Kinetic energy falls to 11.9% after a minute without a head difference. | Repeat with inundation and drainage on a natural shelf. |
+| Eddies behind rocks | Live solver. [Steady inflow](SHORE-WAKE.md) produces backflow in the lee in both directions. Removing the rock removes the return flow. | Reversal and a 90° turn agree. Check oblique flow past an irregular obstacle. |
+| Pool recirculation | Live solver. A tracer in a side basin turns downstream at the mouth. Kinetic energy falls to 44.1% after a minute without a head difference. | Repeat with inundation and drainage on a natural shelf. |
 | Drifting sediment | Partial. [Two depth layers](SHORE-WAKE.md#basin-and-sediment) account for erosion, settling and export on a recorded current. CPU and WebGPU agree. | Couple suspension to changing flow, [loose grains](../../src/asset-studio/island-shore/grain-flow.js), bed height and [regional turbidity](../../src/asset-studio/coastal-meadow.js). |
-| Foam in sheltered currents | Live solver. Equal inputs gave 4.99 s average residence behind the rock and 1.00 s in exposed flow. Reversing flow preserved the effect. | Check transport against fresh production and decay under breaking waves. |
-| Alternating shoreline wakes | Partial. The [cylinder](CURRENTS.md) sheds in isolation. No reliable sustained signal in the [beach flume](SHORE-WAKE.md). Face centering restores symmetry but damps the wake and costs more. | Compare less diffusive fluxes at several resolutions under reversal, viscosity and obstacle removal controls. |
+| Foam in sheltered currents | Live solver. Equal inputs gave 2.30 s average residence behind the rock and 1.26 s in exposed flow. Reversing flow preserved the effect. | Check transport against fresh production and decay under breaking waves. |
+| Alternating shoreline wakes | Live solver. Nine full cycles in the last two minutes of a [steady four-minute run](SHORE-WAKE.md). The open, unpowered and viscous controls suppress the wake. | Quantify the amplitude lost on the coarse grid. Compare signed curl downstream with incoming wave phase on a natural shelf. |
 | Buoyant fire plumes | Live. [Heated air lifts smoke](CURRENTS.md#shell-island-fire) and obstacles deflect the strongest plume. | Keep the moving front and multiple fire checks above. |
 | Entrainment | Partial. Local pressure redirects air and transports smoke. | Measure inward air flux, dilution and oxygen delivery at successive heights with and without heating. Check exchange with the surrounding air. |
 | Flame oscillation | Partial. The flow varies, but [flicker timing](../../src/asset-studio/fire-plume.js) is still prescribed. | Measure oscillations in heat release and flame height under steady supply without timed modulation. Vary burner width and ventilation. |
 | Fire whirls | Undemonstrated. Local curl alone gives no evidence of a sustained rotating updraft. | Test asymmetric ventilation with steady heat. Mirror the openings and remove heat as controls. Track circulation with height and account for angular momentum entering through the boundaries. |
 
-[Atmospheric circulation](../environment/BACKLOG.md#atmospheric-circulation) owns the other three effects. [Repeat the steady shoreline experiment](../../tests/studio-shore-wake.html) with the same flow for velocity, foam and sediment.
+[Atmospheric circulation](../environment/BACKLOG.md#atmospheric-circulation) owns the other three effects. [Compare the live flume controls](../../tests/studio-wake-street.html) or [replay the earlier sediment experiment](../../tests/studio-shore-wake.html).
 
 ## Emergent construction
 
