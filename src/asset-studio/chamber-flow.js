@@ -1,3 +1,4 @@
+import {tags} from './gas-combustion.js';
 import {Vector3} from 'three';
 import {CurrentGrid} from './current-grid.js';
 import {GasTransport,buoyancy,dryAir} from './gas-transport.js';
@@ -9,9 +10,10 @@ export const gasCapacity=(air,steam,other)=>718*air+1450*steam+900*other;
 
 // The exact wall partition still decides connectivity, pressure, displacement
 // and leak area. Refine *inside* each label, in the moving wall frame, for
-// the slower exchange between the boundary layers and the gas in the middle.
-export class ChamberFlow{
- constructor(p){
+// transport within each fluid on its own side of the liquid surface.
+export class ChamberDomain{
+ constructor(p,liquid=false){
+  this.liquid=liquid;
   this.configure(p);
  }
  fit(g){
@@ -34,22 +36,22 @@ export class ChamberFlow{
   }
   if(reuse)return;
   const field=()=>new Float64Array(grid.p.length);
-  this.air=field();this.steam=field();this.other=field();this.energy=field();
-  this.transport=new GasTransport(grid,[this.air,this.steam,this.other,this.energy]);
+  this.energy=field();
+  this.allocate(grid,field);
  }
  configure(p){
   if(this.region?.grid.cuts!==p.g.grid.cuts)this.fit(p.g);
   const {g,level}=p,{grid:q,centres}=this;
   this.region=g;this.level=level;
   // Reuse the state on rigid motion. A moving liquid interface displaces
-  // inventory from covered cells into the remaining gas at the mean ratios.
+  // inventory from covered cells. Each phase reconciles its own totals.
   const before=q.fluid.slice();
   const world=new Vector3();
   const topology=g.grid;
   const ids=new Int32Array(q.p.length).fill(-1);
   for(let k=0;k<centres.length;k++)if(centres[k]){
    const pos=topology.world(world.copy(centres[k]));
-   if(pos.y>level){
+   if((pos.y<=level)===this.liquid){
     const id=topology.indexOf(pos);
     if(topology.label[id]===g.id)ids[k]=id;
    }
@@ -65,16 +67,11 @@ export class ChamberFlow{
    }
    return false;
   });
-  const count=q.cells.length;
-  if(!count)return;
-  for(const k of q.cells)if(!before[k]){
-   this.air[k]=p.air/count;this.steam[k]=p.steam/count;
-   this.other[k]=p.other/count;this.energy[k]=p.T*p.capacity()/count;
-  }
-  this.sync(p);
+  this.walls=[];
+  if(!q.cells.length)return;
+  this.initialize(p,before);
   // Uniform pressure needs just one resultant per wall. Thermal contact
   // needs area samples along its face so a hot edge can start a roll.
-  this.walls=[];
   for(const f of g.faces){
    const sites=sitesOf(f);
    if(!sites?.length)continue;
@@ -88,13 +85,13 @@ export class ChamberFlow{
     if(f.bounds&&axes.some(j=>j!==a&&(v.getComponent(j)<f.bounds[j][0]||v.getComponent(j)>f.bounds[j][1])))continue;
     strip.push(k);
    }
-   if(!strip.length&&f.point.y>=level)strip.push(this.nearest(f.point));
+   if(!strip.length&&((f.point.y<=level)===this.liquid))strip.push(this.nearest(f.point));
    if(!strip.length)continue;
    const area=Math.min(q.h*q.h,f.area/strip.length);
    for(const k of strip){
     const point=g.grid.world(world.copy(centres[k]).setComponent(a,centre.getComponent(a)));
     const s=sites.reduce((u,v)=>u.position.distanceToSquared(point)<v.position.distanceToSquared(point)?u:v);
-    this.walls.push({k,s,area});
+    this.walls.push({k,s,area,face:f});
    }
   }
  }
@@ -107,12 +104,36 @@ export class ChamberFlow{
   }
   return index;
  }
+ sample(point){
+  const {grid:q,region:g}=this;
+  if(g.grid.at(point)!==g||((point.y<=this.level)!==this.liquid)||!q.cells.length)return;
+  const k=this.nearest(point),velocity=new Vector3();
+  for(const a of axes)velocity.addScaledVector(g.grid.axes[a],.5*(q.v[a][k]+q.v[a][k-q.stride[a]]));
+  return {velocity,temperature:this.temperature(k),...this.composition?.(k)};
+ }
+}
+
+export class ChamberFlow extends ChamberDomain{
+ allocate(grid,field){
+  this.air=field();this.steam=field();this.other=field();
+  for(const name of tags)this[name]=field();
+  this.transport=new GasTransport(grid,[this.air,this.steam,this.other,this.energy,...tags.map(n=>this[n])]);
+ }
+ initialize(p,before){
+  const count=this.grid.cells.length;
+  for(const k of this.grid.cells)if(!before[k]){
+   this.air[k]=p.air/count;this.steam[k]=p.steam/count;
+   this.other[k]=p.other/count;this.energy[k]=p.T*p.capacity()/count;
+   for(const name of tags)this[name][k]=p[name]/count;
+  }
+  this.sync(p);
+ }
  // Reconcile the resolved distribution with the exact lumped inventories
  // after compression, passage through an orifice or a free-volume change.
  sync(p){
   const {cells}=this.grid;
-  const totals=[p.air,p.steam,p.other,p.T*p.capacity()];
-  for(let i=0;i<4;i++){
+  const totals=[p.air,p.steam,p.other,p.T*p.capacity(),...tags.map(n=>p[n])];
+  for(let i=0;i<totals.length;i++){
    const q=this.transport.fields[i],total=totals[i];
    let sum=0;
    for(const k of cells)sum+=q[k];
@@ -129,8 +150,9 @@ export class ChamberFlow{
   const gasR=this.air[k]*airR+this.steam[k]*steamR+this.other[k]*(p.other?p.otherRT/p.other:0);
   return p.pressure*this.steam[k]*steamR/gasR;
  }
- inject(point,air,steam,other,sensible){
+ inject(point,air,steam,other,sensible,packet){
   const k=this.nearest(point);
+  if(packet)for(const name of tags)this[name][k]+=packet[name]??0;
   this.air[k]+=air;this.steam[k]+=steam;this.other[k]+=other;this.energy[k]+=sensible;
  }
  advance(p,dt,gravity){
@@ -145,12 +167,10 @@ export class ChamberFlow{
   }
   this.transport.advance(dt,12);
  }
- sample(point){
-  const {grid:q,region:g}=this;
-  if(g.grid.at(point)!==g||point.y<=this.level||!q.cells.length)return;
-  const k=this.nearest(point),velocity=new Vector3();
-  for(const a of axes)velocity.addScaledVector(g.grid.axes[a],.5*(q.v[a][k]+q.v[a][k-q.stride[a]]));
-  return {velocity,temperature:this.temperature(k),steamFraction:this.steam[k]/(this.air[k]+this.steam[k]+this.other[k])};
+ composition(k){
+  const m=this.air[k]+this.steam[k]+this.other[k];
+  return {oxygenFraction:this.oxygen[k]/m,fuelFraction:this.fuel[k]/m,sootFraction:this.soot[k]/m,
+   steamFraction:this.steam[k]/m};
  }
 }
 

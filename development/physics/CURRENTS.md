@@ -8,8 +8,8 @@ In the cylinder comparison, leave Reynolds number at **100**. A single small tra
 
 | Domain | Momentum and coupling | Resolution and limits |
 | --- | --- | --- |
-| [Air](../../src/asset-studio/air-current.js) | Hot gas rises, colder gas sinks and pressure redirects flow around terrain and fixed solid samples. The carrier moves heat, moisture, smoke, vapour and oxygen deficit. It also affects fire spread, glowing fragments, ash, spray and aerodynamic loads. | Up to two 8 × 12 × 8 volumes chosen from thermal activity and fixed obstructions in wind. Grid spacing is 25, 50 or 100 cm according to wind speed. The gas inventories remain on 1 m cells at 8 Hz. |
-| [Sealed chambers](../../src/asset-studio/chamber-flow.js) | Gas carries heat, air, steam and other vapour around the interior. Temperature and mixture density create buoyancy. The local mixture affects evaporation, wall exchange, condensation and discharge. | Up to 8 cells along the longest dimension, minimum 3 mm spacing. One thermodynamic pressure and one liquid level per compartment. |
+| [Air](../../src/asset-studio/air-current.js) | Hot gas rises, colder gas sinks and pressure redirects flow around terrain and fixed solid samples. The carrier moves heat, moisture, smoke, vapour and oxygen deficit. It also affects fire spread, glowing fragments, ash, spray and aerodynamic loads. | Up to two 8 × 12 × 8 volumes chosen from thermal activity and fixed obstructions in wind. Grid spacing is 25, 50 or 100 cm according to wind speed. The surrounding air updates at 8 Hz on 1 m cells. A burning beach resolves the strongest plume on a 7 × 11 × 7 grid at 40 Hz with adaptive substeps. |
+| [Sealed chambers](../../src/asset-studio/chamber-flow.js) | Gas carries heat, air, steam, fuel, oxygen and combustion products. A separate [liquid roll](../../src/asset-studio/bath-flow.js) exchanges heat with the walls and the adjacent gas. The local mixture controls oxidation, condensation and discharge. | Up to 8 cells along the longest dimension, minimum 3 mm spacing. One thermodynamic pressure and one liquid level per compartment. |
 | [Shore and submerged contacts](WAKES.md) | Both horizontal discharge components persist and move across wet faces. Overlapping divergence-free modes carry vertical circulation and get swept by waves, discharge and each other. Immersed contacts return impulse. Foam, wrack, stones, driftwood and grains sample the changed velocity. | 12.5 cm columns and 6.25 cm wake spacing at shoreline cadence. A single free surface remains. Thin films have no vertical rolls. |
 | [Mobile deposits](../../src/asset-studio/shallow-current.js) | Both horizontal momentum components travel with the same volume transfers that move mass and enthalpy. Falling parcels bring horizontal momentum. Immersed solids can stir neighbouring cells and receive the reaction torque. Gravity, bed drag, air shear and viscosity change the flow. | 20 cm columns at 20 Hz. One mean velocity per material and column. Bound film and frozen material resist flow. At overlapping beds, the locally deepest layer receives the drag impulse. |
 | [Loose parcels](../../src/asset-studio/loose-matter.js) and [gels](../../src/asset-studio/island-shore/gel-cohesion.js) | Central pressure and viscous impulses between nearby liquid parcels conserve pair linear and angular momentum. In a cohesive gel the viscous contribution acts through strain in the surviving elastic links. | Motion depends on parcel spacing, neighbouring parcels in the same group and remaining connections. Intact gels can turn and deform while resisting internal circulation. |
@@ -34,7 +34,7 @@ The two views share face velocities from the pressure projection. Each substep m
 
 The isolated [burner](../../src/fire-flow/model.js) has 26 × 26 × 6 cells at 5 cm spacing. Transparent front and back walls are impermeable. Side vents admit wind and the roof can exhaust or entrain air. Closing the vents shuts the faces without deleting their inventories. Choose the shelf, two baffles or no obstacle before a run. Change the fuel rate or wind during a run. The arrows sample the middle layer. The temperature and oxygen views show the same section. The fire view integrates through the whole depth.
 
-A 450 g reservoir supplies fuel vapour. Ignition adds measured heat to the exposed port cells. The [one-step reaction](../../src/fire-flow/reaction.js) requires fuel, heat and oxygen. The fraction reacting grows through a 475–720 K transition with a 70 ms hot time constant. A 4.3% soot residue leaves the remaining fuel to release 17 MJ/kg, spending oxygen at the existing 13.1 MJ/kg of oxygen. These are experiment parameters. Wall transfer and estimated radiation remove heat. Suspended soot survives a cold reaction zone. The projected Gaussian samples subdivide each cell’s optical weight and follow its velocity. Their count has no effect on combustion. This experiment assumes constant reference heat capacity per volume, ignores combustion expansion and uses ambient cooling surfaces. It does not replace Shell Island's fire or simulate pressure failure in the burner.
+A 450 g reservoir supplies fuel vapour. Ignition adds measured heat to the exposed port cells. The [one-step reaction](../../src/fire-flow/reaction.js) requires fuel, heat and oxygen. The fraction reacting grows through a 475–720 K transition with a 70 ms hot time constant. A 4.3% soot residue leaves the remaining fuel to release 17 MJ/kg, spending oxygen at the existing 13.1 MJ/kg of oxygen. These are experiment parameters. Wall transfer and estimated radiation remove heat. Suspended soot survives a cold reaction zone. The projected Gaussian samples subdivide each cell’s optical weight and follow its velocity. Their count has no effect on combustion. This experiment assumes constant reference heat capacity per volume, ignores combustion expansion and uses ambient cooling surfaces. Shell Island uses the same flow and scalar transport with its own fuel sources. The isolated burner has fixed walls.
 
 In the [numerical checks](../../tests/studio-fire-flow.test.js) at 1.33 s with no wind, 55.7% of the airborne soot was above 60 cm without the shelf and 0.86% with it. A ±0.75 m/s crosswind reversed the horizontal displacement of the smoke. A cold chamber sealed on all sides remained stationary in wind.
 
@@ -53,7 +53,58 @@ The [pressure solver](../../src/asset-studio/vessel-pressure.js) can also discov
 
 In the [chamber checks](../../tests/studio-chamber-flow.test.js), heating one side of a closed 16 cm cube drives a return flow along the opposite wall. A rotated copy circulates too. Removing gravity removes the roll. Other cases check steam travel, condensation, local discharge, a 2 mm fin across a 20 mm grid and conservation at impermeable walls. The interactive view uses this same solver with five walls held at 20 °C and one adjustable thermal reservoir.
 
-Repartitioning or changing the grid dimensions can mix out local gradients and lose eddy history. Unresolved gas slivers fall back to the compartment mean. Pressure remains uniform for wall loads. The model does not resolve narrow gas jets, individual bubbles, liquid convection below the waterline or a combustion front inside a live sealed vessel.
+[Heat the water](../../tests/studio-vessel-section.html) in a 16 cm chamber and switch which wall is held hot. The 2 cm cells share the wall frame. Above and below the level they have separate velocities, with no through-flow. At each wetted wall the bath exchanges heat through half a liquid cell. Adjacent gas and liquid exchange equal and opposite heat across the projected surface area. Thermal expansion drives buoyancy against gravity. The liquid uses an effective thermal diffusivity, expansion and viscosity for one miscible fill. Nearly frozen and highly viscous fills conduct without a resolved roll. Parcels retain their mass, position, enthalpy and phase plateaus. Grid temperatures retain internal deviations around parcel means. A change of partition can mix those deviations. This is heat transport within a flat fill, with no sloshing, immiscible layering or individual bubbles.
+
+[Heat enclosed fuel](../../tests/studio-vessel-section.html?mode=fuel) and repeat with [the initial oxygen spent](../../tests/studio-vessel-section.html?mode=fuel&air=spent). Char takes oxygen from the cells touching the solid. Released vapour can travel before igniting. Fuel energy and ignition threshold come from the source material, including a boiling combustible liquid. [Oxidation](../../src/asset-studio/gas-combustion.js) uses the burner's thermal activation law, oxygen cost and soot fraction. Soot cools radiatively to adjacent walls. Oxygen and fuel are tracked fractions of the existing inventories. Products retain their parent gas constants and heat capacities. Chemical energy remaining on soot and unburned exhaust is accounted separately. Outside the chamber, escaped vapour joins the ambient tracer and cannot reignite as a resolved mixture. A solid site also exposed to outdoor air uses exterior combustion. Heat can still cross that wall.
+
+[Conservation and control tests](../../tests/studio-chamber-reactions.test.js) check side heating after rotation, heat exchange with gravity removed, flammable and inert vapours, boiling oil, enclosed wood with and without oxygen, an outside wall, a hot block and loose grain, split and reunited reacting volumes and reversed flow through a 6 mm square opening. They check heat, fuel, oxygen and mass, including transfers to the walls, residual soot energy and flow through openings.
+
+Repartitioning or changing the grid dimensions can mix out local gradients and lose eddy history. Unresolved slivers fall back to lumped exchange. Pressure remains uniform for wall loads. Local flows, hot boundary films and ignition are coarse approximations. Narrow jets and compressible flame fronts remain unresolved.
+
+### Shell Island fire
+
+[Run the paired dune fire](../../tests/studio-dune-fire.html?fire=flow&hour=17.6&wind=1.35) · [Crosswind](../../tests/studio-dune-fire.html?fire=flow&hour=14&wind=6&heading=90) · [Numerical controls](../../tests/studio-fire-current.test.js)
+
+Start the fire and use the link at the top to repeat it with the other solver. The comparison uses seed 2187, the same sea oat, a 900 kJ/kg pulse, the same camera and 200% LOD. Use **Douse patch** to compare decay. On the live beach the new path is the default. Append `&fire=legacy` to the beach URL to compare the previous plume.
+
+**Decision.** Use the burner's bounded gas transport and pressure projection near the strongest plume. Keep the existing surface reactions, fuel consumption, char, spectral emission, ember transport and ash. The isolated burner costs about 600 ms of CPU time per simulated second at 48 Hz before any beach work. Its fixed reservoir and wall conditions also differ from an outdoor fuel bed.
+
+The [local volume](../../src/asset-studio/fire-current.js) receives the convective heat and smoke already produced by the surface reaction. Buoyancy drives the air, the surrounding wind sets its boundary velocity and pressure redirects motion around solid samples. Air near a cooler surface transfers heat to it. A blocked path cuts off direct radiation. Smoke and luminous tracers follow the local flow, with a residual launch velocity for the unresolved jet. They spend no additional fuel. Exiting heat and smoke pass to the surrounding air, including pending material when the volume moves or retires. The outer air's active-cell limit still applies. Its unallocated outflow leaves the simulated domain.
+
+The CPU steps 7 × 11 × 7 cells at 40 Hz with shorter steps when needed. Spacing follows source area and wind speed with a 5.5 cm minimum. Terrain, water and fixed colliders define the blocked cells. Moving obstacles, thin leaves and gaps smaller than one cell can be missed. Other fires and oxygen availability use the existing coarser air system. The GPU draws the Gaussian samples. The camera cannot choose the fire receiving the volume.
+
+The shelf control blocks the rising heat, cuts off direct sight and keeps a tracer from crossing the slab. A cool probe above the slab receives convective heat only after the slab is removed. Reversing the wind reverses soot drift. Clearing visible particles leaves the physical fuel and heat totals unchanged.
+
+**CPU measurements.** Run `node tools/asset-studio/bench-dune-fire.mjs` for one wood source with surrounding currents and plume particles, without rendering. These are median and 95th percentile milliseconds per 125 ms of simulation after 20 warm-up updates and 80 measured updates on the same Intel machine. At 1.35 m/s an earlier 9 × 13 × 9 volume took 11.81 ms per update. The smaller volume and grouped transfers to the outside air reduced that cost. The table is the final run. At 1.35 and 6 m/s a separate run measured 4.08 and 4.90 ms with the previous fire and 7.36 and 9.73 ms with local flow.
+
+| Wind in m/s | Previous ms, median / p95 | Local flow ms, median / p95 | Mean release in kW, previous / local |
+| ---: | ---: | ---: | ---: |
+| 0 | 3.56 / 6.19 | 7.90 / 9.84 | 27.38 / 27.37 |
+| 1.35 | 4.98 / 6.31 | 8.76 / 11.37 | 27.44 / 27.44 |
+| 6 | 5.87 / 6.99 | 11.44 / 12.92 | 27.52 / 27.52 |
+| 20 | 7.58 / 8.93 | 10.51 / 12.14 | 27.61 / 27.61 |
+
+**Whole scene.** In muted Chrome at 960 × 706, the running average starts after 0.5 simulated seconds and ends just before dousing at about 5.2 seconds. Each row is a fresh pair of beach loads. The second and third crosswind pairs reverse the order of the preceding pair. Gusts continue through each run. Screenshots and scene warm-up affect timings.
+
+| Conditions | First run in pair | Previous FPS / physics | Local flow FPS / physics |
+| --- | --- | ---: | ---: |
+| Dusk, 1.35 m/s | Previous | 13.7 / 0.35× | 13.8 / 0.35× |
+| Dusk, 1.35 m/s | Local flow | 13.9 / 0.36× | 13.9 / 0.35× |
+| Crosswind, 6 m/s | Local flow | 10.8 / 0.26× | 12.2 / 0.30× |
+| Crosswind, 6 m/s | Previous | 11.7 / 0.30× | 11.6 / 0.22× |
+| Crosswind, 6 m/s | Local flow | 10.8 / 0.22× | 12.0 / 0.29× |
+
+Both paths measured about 29.25 kW at dusk and 28.74 kW in crosswind just before dousing. About 1.5 simulated seconds later both were down to 0.02 kW or less within rounding. Run-to-run spread is larger than the apparent whole-scene speed difference. Physics is well below real time in this view. The measured extra CPU cost justifies bounding the refinement to one volume.
+
+**Visual comparison.** Captures include the live readings. Times differ by a few frames and the wind fluctuates during each run.
+
+| Dusk in light wind, previous | Dusk in light wind, local flow |
+| --- | --- |
+| ![A broad flame and diffuse smoke among stems](fire-dusk-previous.png) | ![Separated flame tips and visible leaves behind the smoke](fire-dusk-local.png) |
+| **Afternoon crosswind, previous** | **Afternoon crosswind, local flow** |
+| ![A thick cloud obscures the left side of the grass](fire-wind-previous.png) | ![A thinner tongue and low band of smoke bend to the left](fire-wind-local.png) |
+
+In light wind the bright core stays concentrated at the base and the tips are easier to distinguish. More of the background is visible through the smoke. In crosswind the new flame bends farther downwind with a distinct dark band underneath. The old version has a softer and fuller plume. The new one can look too thin in a gust, and the bright base still loses some detail behind the stems.
 
 ## Reproducing the comparison
 

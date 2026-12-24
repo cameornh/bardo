@@ -99,7 +99,7 @@ export class FireDynamics{
   this.flux.length=0;this.sound.length=0;
  }
  quench(s){disperse(s);}
- react(s,c,dt,wind,airK){
+ react(s,c,dt,wind,airK,port){
   s.spectrum=null;
   s.flameW=s.glowW=s.smokeRate=0;
   const m=s.material;
@@ -112,7 +112,7 @@ export class FireDynamics{
   const temperature=front?.t??s.t;
   if(!front&&temperature<=Math.min(420,m.ignitionTemperature-100))return;
   const dry=1/(1+26*(front?s.bulkWater/mass:wet))**2;
-  const available=Math.max(0,AIR_OXYGEN-c.oxygenUsed),o2=available/AIR_OXYGEN;
+  const available=port?.oxygen??Math.max(0,AIR_OXYGEN-c.oxygenUsed),o2=port?.fraction??available/AIR_OXYGEN;
   const t=this.totals,energy=m.fuelEnergy;
   // Char and unconverted solid are fractions of the *same* inventory.
   // A porous solid leaves a reactive char skeleton. Liquids and wax do not.
@@ -134,7 +134,7 @@ export class FireDynamics{
   const residue=porous?decomposed*(.12+.10*fraction(m.porosity)):0;
   const gas=decomposed-residue;
   const mixing=fraction((o2-.46)/.35)*fraction((temperature-m.ignitionTemperature+14)/45);
-  const flaming=Math.min(gas*mixing,available*OXYGEN_ENERGY/energy);
+  const flaming=port?0:Math.min(gas*mixing,available*OXYGEN_ENERGY/energy);
   const oxidation=fraction((temperature-405)/135)*fraction(o2/.55)*dry;
   const glowing=Math.min(coal,Math.max(0,available*OXYGEN_ENERGY/energy-flaming),
    dt*area*.0029*oxidation*(.78+.11*Math.sqrt(wind))*fraction(coal/(.012*mass)));
@@ -143,7 +143,7 @@ export class FireDynamics{
    return;
   }
   const burned=flaming+glowing,vented=gas-flaming;
-  if(glowing)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,area));
+  if(glowing&&!port)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,area));
   const smoke=Math.min(burned,m.smokeYield*(flaming*(1+1.6*(1-mixing))+glowing*2.3));
   const q=burned*energy,oxygen=q/OXYGEN_ENERGY;
   s.fuel=Math.max(0,s.fuel-(gas+glowing)/mass);
@@ -152,6 +152,22 @@ export class FireDynamics{
    const scar=this.scars.get(s.key)??{x:s.position.x,z:s.position.z};
    scar.blackening=Math.min(1,2.8*(1-s.fuel+s.charFuel));
    this.scars.set(s.key,scar);
+  }
+  if(port){
+   // Route the volatile fraction to the local gas reaction instead of
+   // consuming the oxygen here too. Char oxidises on its own surface.
+   const cost=Math.min(decomposed*160000,front?s.sparkJ:Math.max(0,(s.t-50)*mass*m.heatCapacity));
+   const sensible=Math.min((gas+glowing)*900*temperature,Math.max(0,(s.t-50)*mass*m.heatCapacity-(front?0:cost)));
+   const retained=.27*q;
+   if(front){
+    s.dryKg=Math.max(0,s.dryKg-decomposed);
+    advanceSkin(s,front,c,dt,0,airK,retained-cost);heat(s,-sensible);
+   }else heat(s,retained-cost-sensible);
+   port.supply(gas,glowing,oxygen,sensible+q-retained,0);
+   s.burning=glowing/dt;
+   t.oxygenKg+=oxygen;t.burnedKg+=glowing;t.pyrolysisJ+=cost;
+   t.releasedJ+=q;t.solidJ+=retained;t.airJ+=q-retained;
+   return;
   }
   s.burning=burned/dt;s.smokeRate=(smoke+.14*vented)/dt;
   s.flameW=flaming*energy/dt;s.glowW=glowing*energy/dt;
@@ -174,17 +190,25 @@ export class FireDynamics{
   t.solidJ+=retained;
   if(q>0){
    const radiant=outgoing-returned;
-   this.flux.push({site:s,c,radiant,plume:q-radiant-retained});
+   this.flux.push({site:s,c,radiant,plume:q-radiant-retained,soot:smoke+.14*vented});
   }
  }
  transfer(sim,nodes,dt){
   const t=this.totals,wind=sim.wind,rad=wind.heading*Math.PI/180;
-  const currents=this.world.air.currents;
-  for(const {site:s,c,radiant,plume} of this.flux){
+  const currents=this.world.air.currents,patch=this.plume.patch;
+  const solver=this.world.liquids?.pressureSolver;
+  if(patch?.grid)for(const b of nodes){
+   if(!b.area||b.submerged||b.pocket||b.burning||solver?.chamber?.(b))continue;
+   const J=patch.contact(b,dt);
+   t.airJ-=J;t.transportJ+=J;
+  }
+  patch?.plan(sim,this.flux,dt);
+  for(const {site:s,c,radiant,plume,soot} of this.flux){
    const p=s.position,area=s.stock?.activeArea??s.area,profile=flameProfile(s.flameW,area);
    // Sample the carrier half way up the reaction zone. The subcell jet
    // still supplies rise. Resolved motion can deflect or reverse the plume.
-   const flow=currents?.sample(p.x,p.y+.5*profile.height,p.z,this.velocity??={});
+   const flow=patch?.sample(p.x,p.y+.5*profile.height,p.z,this.local??={})??
+    currents?.sample(p.x,p.y+.5*profile.height,p.z,this.velocity??={});
    const speed=flow?Math.hypot(flow.x,flow.z):wind.speed;
    const wx=flow&&speed?flow.x/speed:Math.cos(rad),wz=flow&&speed?flow.z/speed:Math.sin(rad);
    const rise=Math.sqrt(Math.max(.05,profile.height)*9.81)+(flow?.y??0);
@@ -201,16 +225,18 @@ export class FireDynamics{
    // View factors and intermittent hot gas contact are gathered before
    // distributing energy. Subdivision cannot multiply the transfer budget.
    for(const b of nodes){
-    if(b===s||b.submerged||!b.area)continue;
+    if(b===s||b.submerged||!b.area||b.pocket||solver?.chamber?.(b))continue;
     const q=b.position,dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.y;
     const d2=dx*dx+dy*dy+dz*dz;
     if(d2>9||d2<1e-8)continue;
+    const resolved=patch?.contains(p);
+    if(resolved&&patch.occluded(p,q))continue;
     const across=dx*wz-dz*wx,along=dx*wx+dz*wz;
     const projected=Math.min(.45,b.area/(4*Math.PI*(d2+r0)))*b.material.emissivity;
     const axial=rise<0?-dy:dy;
     const center=Math.max(.08,axial+.12)*tilt;
     const width=.25*r0+.026*reach*reach;
-    const contact=s.flameW>0&&d2<reach*reach&&axial>-.16&&axial<reach
+    const contact=!(resolved&&patch.contains(q))&&s.flameW>0&&d2<reach*reach&&axial>-.16&&axial<reach
      ? pulse*Math.exp(-(across*across+(along-center)**2)/width)*Math.min(1,b.area/plumeArea) : 0;
     if(projected+contact<.0001)continue;
     near.push({b,projected,contact});sumR+=projected;sumC+=contact;
@@ -218,14 +244,16 @@ export class FireDynamics{
    const r=radiant/Math.max(1,sumR),k=.28*plume/Math.max(1,sumC);
    for(const {b,projected,contact} of near)heat(b,r*projected+k*contact);
    const toAir=plume-k*sumC;
-   c.heat+=toAir;t.airJ+=toAir;t.escapedJ+=Math.max(0,radiant-r*sumR);
+   if(patch?.deposit(s,toAir,soot))c.smoke-=soot;
+   else c.heat+=toAir;
+   t.airJ+=toAir;t.escapedJ+=Math.max(0,radiant-r*sumR);
    t.transportJ+=r*sumR+k*sumC;
    this.brands.shed(s,dt,profile,sim);
   }
  }
  snapshot(){
   const p=this.plume,b=this.brands;
-  return {backend:'CPU · thermal cells and firebrands',...this.totals,flameKW:p.totals[0]/1000,
+  return {backend:'CPU · thermal cells and firebrands',plumeSpacing:p.patch?.grid?.h??0,...this.totals,flameKW:p.totals[0]/1000,
    glowKW:p.glowW/1000,smokeGps:p.totals[1]*1000,heightM:p.height,puffHz:p.puffHz,
    sources:p.sources.length,brands:b.list.length,...b.stats};
  }

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sealed vessel cross-section</title>
+<style>
+ :root{color-scheme:dark;font:15px/1.4 system-ui;color:#eff5f8;background:#111b23}
+ body{max-width:930px;margin:3vh auto;padding:0 20px}
+ header,section,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ h1{font-size:20px;flex:auto;margin:0}
+ button,select{padding:7px 10px;border:1px solid #516673;border-radius:4px;font:inherit;background:#20323d}
+ button{cursor:pointer}
+ p,dt,footer{color:#b4c6d0}
+ main{display:grid;grid-template-columns:minmax(260px,1fr) 280px;align-items:start;gap:26px}
+ canvas{width:100%;display:block}
+ aside label{display:block;margin-bottom:14px}
+ [hidden]{display:none}
+ dl{display:grid;grid-template-columns:1fr auto;gap:10px;font-variant-numeric:tabular-nums}
+ dd{text-align:right;margin:0}
+ footer{margin:9px 0 20px;font-size:14px}
+ i{height:7px;flex:1;background:linear-gradient(90deg,#112d49,#0f6a80,#75ae9a,#ec8e47,#ffec97)}
+ @media(max-width:705px){main{display:block}body{margin:14px auto}}
+</style>
+<header><h1>Sealed vessel · 16 cm section</h1>
+<select id="mode" aria-label="Test"><option value="water">Water and air</option><option value="fuel">Wood and air</option></select>
+<button id="pause">Pause</button><button id="restart">Restart</button></header>
+<p id="hint">Loading the pressure solver…</p>
+<main>
+<div><canvas width="640" height="640" id="section"></canvas>
+<footer>20 °C <i></i> Local peak</footer></div>
+<aside>
+<label id="wall">Heated wall <select id="side"><option value="1">Left</option><option value="3">Right</option><option value="0">Floor</option><option value="5">Lid</option></select></label>
+<label id="air" hidden>Initial gas <select id="fill"><option value="fresh">Fresh air</option><option value="spent">No oxygen</option></select></label>
+<dl id="values"></dl>
+<p>Arrows show flow in the centre slice. Colour and arrow length scale separately for each fluid.</p>
+<p>CPU · 120 Hz physics<br>2 cm cells · fixed walls</p>
+</aside>
+</main>
+<script type="module" src="../src/fire-flow/section.js"></script>
+</html>

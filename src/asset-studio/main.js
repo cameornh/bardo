@@ -1,6 +1,7 @@
 import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {standingStock} from './coastal-props.js';
 import {LiquidHeat} from './liquid-heat.js';
+import {FireCurrent} from './fire-current.js';
 import {FireDynamics} from './fire-dynamics.js';
 import {emitters} from './fire-spectrum.js';
 import {fireControls} from './fire-controls.js';
@@ -1130,6 +1131,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     next.resolveCurrents=true;
     next.materialWorld.air.currents=new AirCurrents();
     next.materialWorld.fire=new FireDynamics(next.materialWorld,library.world.wetlandSeed??2187);
+    if(liveBeach&&params.get('fire')!=='legacy')next.materialWorld.plume.patch=new FireCurrent(next.materialWorld.air);
     next.materialWorld.liquids=new LiquidHeat();
    }
    return next;

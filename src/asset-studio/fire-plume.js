@@ -23,6 +23,8 @@ export class FirePlume{
   this.sources.length=0;this.totals.fill(0);this.height=this.puffHz=this.glowW=0;
   for(const site of nodes){
    if(site.submerged||!(site.burning>0||site.smokeRate>0))continue;
+   // A sealed char reaction carries heat into its own gas volume.
+   if(!site.flameW&&!site.glowW&&!site.smokeRate)continue;
    const power=site.flameW||0;
    this.glowW+=site.glowW||0;this.totals[0]+=power;this.totals[1]+=site.smokeRate;
    this.sources.push({site,power,end:[...this.totals]});
@@ -61,6 +63,7 @@ export class FirePlume{
   while(this.clock+1e-9>=tick){
    this.clock-=tick;this.time+=tick;const t=this.time;
    this.brands.step(tick,sim);
+   this.patch?.step(tick,-(sim.world?.gravity?.y??-9.81));
    const gust=wind.speed*Math.max(0,1+(wind.turbulence??0)*(.45*Math.sin(3.3*t)+.2*Math.sin(8.2*t)));
    this.ash.step(tick,sim,wx*gust,wz*gust);
    this.drift[0]+=tick*wx*gust*.51;
@@ -87,16 +90,29 @@ export class FirePlume{
     // then relax toward the same carrier. Emission expires with the local
     // reaction. Smoke remains in the air well after the hot gas cools.
     const smoke=p.kind,local=sim.materialWorld?.air.currents?.sample(p.x,p.y,p.z,this.velocity??={});
-    const response=-Math.expm1(-tick*(smoke?2:6));
-    p.vx+=((local?.x??wx*gust)-p.vx)*response;
-    p.vz+=((local?.z??wz*gust)-p.vz)*response;
-    p.vy+=((local?.y??0)-p.vy)*response;
-    const trail=smoke?.30:.68;
+    const fine=this.patch?.sample(p.x,p.y,p.z,this.fine??={});
+    if(fine?.blocked)continue;
+    let u=local?.x??wx*gust,v=local?.y??0,w=local?.z??wz*gust;
+    let rate=smoke?2:6;
+    if(fine){
+     // Match the coarse carrier smoothly at the edge. Entrain over
+     // the width of the release jet, independent of the grid spacing.
+     const f=fine.weight;
+     u+=f*(fine.x-u);v+=f*(fine.y-v);w+=f*(fine.z-w);
+     rate+=f*(p.rise/Math.max(.035,4*p.size)-rate);
+     p.excess=fine.excess;
+    }
+    const response=-Math.expm1(-tick*rate);
+    p.vx+=(u-p.vx)*response;
+    p.vz+=(w-p.vz)*response;
+    p.vy+=(v-p.vy)*response;
+    const trail=smoke?.30:fine?.47:.68;
     for(let i=0;i<3;i++){
      p.tail[i]+=(p.prev[i]-p.tail[i])*trail;
      p.prev[i]+=((i===0?p.x:i===1?p.y:p.z)-p.prev[i])*trail;
     }
-    p.x+=p.vx*tick;p.y+=p.vy*tick;p.z+=p.vz*tick;
+    if(fine)this.patch.move(p,tick);
+    else{p.x+=p.vx*tick;p.y+=p.vy*tick;p.z+=p.vz*tick;}
     this.particles[n++]=p;
    }
    this.particles.length=n;this.version++;

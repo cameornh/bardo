@@ -1,3 +1,5 @@
+import {sootRGB} from './fire-spectrum.js';
+import {sootOpacity} from './gas-combustion.js';
 import {fireFrontGLSL} from './fire-front.js';
 import {drawFireDetails} from './fire-light.js';
 import * as THREE from 'three';
@@ -72,6 +74,31 @@ void main(){
 const hot=[1,.11,.018],cold=[.02,.18,1],neutral=[.1,.55,.27],gold=[1,.68,.08],mist=[.78,.87,.94];
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 
+// Sample the same chamber cells as the pressure solver. Incandescence
+// and attenuation both depend on the soot actually left in each cell.
+// Normal depth testing keeps a closed opaque lid opaque.
+function drawChambers(pockets,thermal,put){
+ const point=new THREE.Vector3();
+ for(const p of pockets){
+  if(!thermal&&!p.soot)continue;
+  for(const f of thermal?[p.flow,p.bath]:[p.flow]){
+   if(!f)continue;
+   const h=f.grid.h;
+   for(const k of f.grid.cells){
+    const opacity=thermal ? .16 : sootOpacity(f.soot[k],h);
+    if(opacity<.006)continue;
+    const T=f.temperature(k),{x,y,z}=f.region.grid.world(point.copy(f.centres[k]));
+    if(thermal)put(x,y,z,h*.48,h*.48,thermal(T),opacity);
+    else{
+     const light=clamp((T-750)/620,0,1);
+     const col=light?mix([.065,.054,.049],sootRGB(T),light):[.065,.054,.049];
+     put(x,y,z,h*.48,h*.48,col,opacity,0,1,0,light,light?0:-1);
+    }
+   }
+  }
+ }
+}
+
 export class MaterialFieldView {
  constructor(uniforms,lighting){
   this.scene=new THREE.Scene();
@@ -139,8 +166,8 @@ export class MaterialFieldView {
     }
     g.attributes.tint.setXYZW(n,...col,Math.min(.94,alpha));n++;
    };
+   const fromTemperature=t=>t<293?mix(neutral,cold,clamp((293-t)/40,0,1)):mix(neutral,hot,clamp((t-293)/220,0,1));
    if(fieldChanged){
-    const fromTemperature=t=>t<293?mix(neutral,cold,clamp((293-t)/40,0,1)):mix(neutral,hot,clamp((t-293)/220,0,1));
     if(debug)for(const s of world.nodes){
      const p=s.position,r=clamp(s.radius*.47,.04,.55);
      if(mode==='temperature')put(p.x,p.y,p.z,r,r,fromTemperature(s.t),.8);
@@ -195,11 +222,13 @@ export class MaterialFieldView {
      let x=p.x,y=p.y,z=p.z;
      if(p.fire){
       const dx=x-p.tail[0],dy=y-p.tail[1],dz=z-p.tail[2],len=Math.hypot(dx,dy,dz)||1;
-      const width=kind?p.size*(.95+2.48*u):p.size*(.52-.36*u);
-      const height=kind?width+.13*len:Math.min(2*p.size,.92*width+.39*len);
+      const flow=p.excess!=null;
+      const warmth=flow?clamp(p.excess/420,0,1):1;
+      const width=kind?p.size*(flow?.54+1.82*u:.95+2.48*u):p.size*(flow?.365-.26*u:.52-.36*u);
+      const height=kind?width+(flow?.36:.13)*len:Math.min(2*p.size,.92*width+(flow?.56:.39)*len);
       const col=kind?mix([.065,.054,.049],[.34,.36,.39],Math.min(1,u*1.7)):p.spectrum.hot;
-      const opacity=kind?clamp(.51+p.soot,.51,.7):.76*p.brightness;
-      put(x-.41*dx,y-.41*dy,z-.41*dz,width,height,col,opacity*alpha,dx/len,dy/len,dz/len,1-kind,kind?-1:1+u,p.spectrum);
+      const opacity=kind?clamp(.51+p.soot,.51,.7):.76*p.brightness*(.64+.36*warmth);
+      put(x-.41*dx,y-.41*dy,z-.41*dz,width,height,col,opacity*alpha,dx/len,dy/len,dz/len,1-kind,kind?-1:1+u+.17*(1-warmth),p.spectrum);
       continue;
      }
      for(let k=0;k<2;k++){
@@ -218,6 +247,8 @@ export class MaterialFieldView {
     }
     if(world.fire)drawFireDetails(world,put);
    }
+   const pockets=world.liquids?.pressureSolver?.pockets;
+   if(pockets?.size&&(visiblePlume||mode==='temperature'))drawChambers(pockets,mode==='temperature'&&fromTemperature,put);
    const first=fieldChanged?0:this.fieldCount;
    for(const a of ['center','sigma','majorAxis','tint','phase','tip','bodyColor']){
     const attr=g.attributes[a];attr.clearUpdateRanges();

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island dune fire comparison</title>
+<style>
+ body{margin:0!important;background:#182027;color:#eff4f7;font:14px system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:min(100vw,960px);height:min(74vh,550px)}
+ #readout{display:flex;align-items:center;gap:1em;padding:10px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+ #readout a{color:#a4d7f9}
+ #report{white-space:pre-wrap}
+ #comparison{max-width:1480px;margin:auto;padding:16px 20px 30px;line-height:1.5}
+ #comparison h1{font:600 21px/1.3 system-ui;margin:0}
+ #comparison p{margin:7px 0 15px;color:#cad8df}
+ #comparison h2{font:600 16px/1.3 system-ui;margin:18px 0 7px}
+ #comparison a{color:#aadffa}
+ .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .pair a{text-decoration:none;display:block}
+ .pair span{display:block;overflow:hidden;aspect-ratio:960/522;margin-top:5px}
+ .pair img{display:block;width:100%;margin-top:-5.41667%}
+ @media(max-width:720px){.pair{grid-template-columns:1fr}}
+ #readout button{background:#d5ecfa;border:0;border-radius:3px;color:#122633;font:600 14px system-ui;padding:7px 12px;cursor:pointer}
+ #readout button:disabled{opacity:.65;cursor:progress}
+</style></head>
+<body>
+<div id="readout"><button id="start">Start dune fire</button>
+ <a id="other">Switch solver</a>
+ <output id="report">Seed 2187 · 900 kJ/kg pulse on a sea oat</output>
+</div>
+<section id="comparison">
+ <h1>Shell Island Beach · Dune fire</h1>
+ <p>Recorded at 200% LOD. Each pair uses the same sea oat, heat pulse and viewpoint. Select a frame for its original readings.</p>
+ <h2>Dusk · Light wind</h2>
+ <div class="pair">
+  <a href="../development/physics/fire-dusk-previous.png">Previous<span><img src="../development/physics/fire-dusk-previous.png" alt="Broad flame and diffuse smoke at dusk"></span></a>
+  <a href="../development/physics/fire-dusk-local.png">Local flow<span><img src="../development/physics/fire-dusk-local.png" alt="Separate flame tips and visible grass behind the smoke"></span></a>
+ </div>
+ <p>Watch the tips of the flames and the stems behind them. <a href="?hour=17.6&wind=1.35&heading=0">Use dusk settings</a></p>
+ <h2>Afternoon · Crosswind</h2>
+ <div class="pair">
+  <a href="../development/physics/fire-wind-previous.png">Previous<span><img src="../development/physics/fire-wind-previous.png" alt="Smoke billowing up among grass stems"></span></a>
+  <a href="../development/physics/fire-wind-local.png">Local flow<span><img src="../development/physics/fire-wind-local.png" alt="Flame and dark smoke moving left along the sand"></span></a>
+ </div>
+ <p>Compare how far the plume travels along the ground before it rises. <a href="?hour=14&wind=6&heading=90">Use crosswind settings</a></p>
+</section>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+
+const params=new URLSearchParams(location.search);
+const legacy=params.get('fire')==='legacy',mode=legacy?'Previous':'Local flow';
+const wind=Math.max(0,Math.min(20,Number(params.get('wind')??1.35)));
+params.set('test','wetland');params.set('seed','2187');
+history.replaceState(null,'','?'+params);
+params.set('fire',legacy?'flow':'legacy');
+const bar=document.getElementById('readout'),report=document.getElementById('report');
+const other=document.getElementById('other');
+other.href='?'+params;other.textContent=legacy?'Try local flow':'Try previous fire';
+const button=document.getElementById('start');
+button.textContent='Run '+mode.toLowerCase()+' fire';
+report.value='Seed 2187 · '+(params.get('hour')??17.6)+' h · '+wind+' m/s · 900 kJ/kg pulse';
+for(const a of document.querySelectorAll('.pair a'))a.href=a.querySelector('img').src;
+const field=name=>document.getElementById('studio-'+name);
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const set=(id,v)=>{const e=field(id);e.value=v;e.oninput();};
+button.onclick=async()=>{
+ button.disabled=true;
+ document.getElementById('comparison').remove();
+ report.value='Preparing Shell Island Beach…';
+ const draw=StudioView.prototype.draw;
+ let view,sim,start,first,frames=0,last,mark,shown=0;
+ function measure(){
+  const fire=sim.materialWorld.fire,time=sim.time-start,now=performance.now();
+  if(!first&&time>=.5){first=now;mark=time;frames=0;}
+  else frames++;
+  const elapsed=(now-first)/1000,q=fire.snapshot();
+  const fps=elapsed>0?frames/elapsed:0,rate=elapsed>0?(time-mark)/elapsed:0;
+  if(time-shown>.1||!last){
+   const patch=fire.plume.patch;
+   last={mode,time,frames,fps,rate,wind:sim.wind.speed,kw:q.flameKW,smoke:q.smokeGps,
+    fuel:sim.materialWorld.probe?.key,grid:patch?.grid?.h,steps:patch?.steps};
+   report.value=mode+' · '+time.toFixed(2)+' s · '+q.flameKW.toFixed(1)+' kW · '+q.smokeGps.toFixed(2)+' g/s smoke · '+sim.wind.speed.toFixed(2)+' m/s wind\n'+
+    fps.toFixed(1)+' FPS · '+rate.toFixed(2)+'× physics · CPU flow · GPU rendering'+
+    (patch?.grid?' · '+(patch.grid.h*100).toFixed(1)+' cm cells':'');
+   report.dataset.sample=JSON.stringify(last);shown=time;
+  }
+ }
+ try{
+  StudioView.prototype.draw=function(...args){
+   view=this;
+   const result=draw.apply(this,args);
+   if(start!==undefined)measure();
+   return result;
+  };
+  await startStudioApp();document.body.prepend(bar);
+  while(!view)await frame();
+  if(field('sound').checked)throw Error('Beach should start muted');
+  for(const [name,value] of [['eco-cycle','manual'],['weather-regime','steady']]){
+   const e=field(name);e.value=value;e.onchange();
+  }
+  set('lod',200);set('climate-solarHour',Number(params.get('hour')??17.6));set('wind-speed',wind);
+  set('wind-heading',Number(params.get('heading')??0));
+  await field('fire-btn').onclick();
+  while(!view.activePhysics)await frame();
+  sim=view.activePhysics;
+  if(!sim.materialWorld.probe)throw Error('No test fuel');
+  const p=sim.materialWorld.probe.position;
+  view.controls.target.set(p.x,p.y+.26,p.z);
+  view.camera.position.set(p.x+1.05,p.y+.53,p.z+.22);
+  view.controls.update();
+  start=sim.time;
+  button.disabled=false;button.textContent='Douse patch';
+  button.onclick=async()=>{await field('fire-wet').onclick();button.disabled=true;};
+ }catch(e){document.body.prepend(bar);report.value=e.stack;StudioView.prototype.draw=draw;}
+};
+</script></body></html>

@@ -70,6 +70,7 @@ export function fireControls(view,$,notice,start){
    'Smoke '+f.smokeGps.toFixed(2)+' g/s · '+f.brands+' hot embers · '+f.landed+' landed\n'+
    (site?.spectrum?'Estimated gas '+Math.round(site.spectrum.kelvin)+' K · surface '+Math.round(site.t)+' K\n':'')+
    'CPU combustion · GPU plume rendering'+
+   (f.plumeSpacing?'\nLocal flow · '+(100*f.plumeSpacing).toFixed(1)+' cm cells':'')+
    (w.air.currents?.volumes.length?'\nCPU air · '+w.air.currents.volumes.map(v=>v.h*100+' cm').join(' + ')+' cells':''):'';
   if(report.textContent!==text)report.textContent=text;
  }};

@@ -14,7 +14,7 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 
 Next measure how much velocity is lost when an air volume moves across an obstacle. Check the cost of dense overlapping wakes before increasing resolution. The surface model still has one water height at each location.
 
-[Fire and sealed vessels](CURRENTS.md#fire-and-sealed-vessels) · [Run the comparison](../../tests/studio-fire-flow.html). With matched fuel input the closed burner went out and the vented control kept burning. Live chambers resolve gas circulation and local condensation above the waterline. Measure how much stratification is lost when a chamber splits, then compare the isolated burner against the existing beach plume before considering any replacement.
+[Fire and sealed vessels](CURRENTS.md#fire-and-sealed-vessels) · [Beach comparison](../../tests/studio-dune-fire.html) · [Vessel section](../../tests/studio-vessel-section.html). A heated wall drives a submerged roll. The sealed wood test spends trapped oxygen, and the oxygen-free control produces only unburned vapour. The live beach uses a small flow volume around the strongest fire with surface chemistry and the existing ember and ash transport. Measure stratification lost in chamber splits and handoff between moving fire fronts. Check moving solid boundaries and long multi-fire sessions before scaling up.
 
 ## Emergent construction
 

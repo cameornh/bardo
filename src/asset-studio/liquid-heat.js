@@ -217,7 +217,7 @@ export class LiquidHeat{
   for(const s of this.crust)if(!s.deposit.h||s.bulkWater>1e-9)this.crust.delete(s);
   while(this.emissions.length&&this.emissions[0].time<=this.time-1)this.emissions.shift();
   const baths=nodes.filter(liquid),fibres=[];
-  this.pressureSolver.connect(sim,this,baths);
+  this.pressureSolver.connect(sim,this,baths,nodes);
   for(const s of nodes){
    if(!liquid(s)&&(s.treatment||accessibility(s.material))){
     s.immersed=false;

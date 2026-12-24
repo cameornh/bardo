@@ -7,6 +7,27 @@ import {dryAir,buoyancy as lift} from './gas-transport.js';
 const air={...dryAir,viscosity:.000018};
 const n=8,ny=12;
 const {abs,max,min,floor,round}=Math;
+// Rasterise the same impermeable boundaries on any outdoor air grid.
+// Moving bodies already receive drag and cannot also act as fixed walls.
+export function airObstacles(sim,{grid,x,y,z}){
+ const {h,shape:[nx,ny,nz]}=grid,X=nx*h/2,Y=ny*h/2,Z=nz*h/2;
+ const bottom=new Float64Array(nx*nz),sea=sim?.sea??sim?.pondSea,solids=[];
+ sim?.world?.collidersWithAabbIntersectingAabb?.({x:x+X,y:y+Y,z:z+Z},{x:X,y:Y,z:Z},c=>{
+  const b=c.parent();
+  if(b?.isFixed()&&b.handle!==sim.ground?.handle&&!c.isSensor())solids.push(c);
+  return true;
+ });
+ for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){
+  const a=x+(i+.5)*h,b=z+(k+.5)*h;
+  bottom[k*nx+i]=max(sim?.matter?.groundHeight?.(sim,a,b)??-Infinity,sea?.height?.(a,b)??-Infinity);
+ }
+ return (i,k,point)=>{
+  if(point.y<bottom[k*nx+i])return true;
+  for(const c of solids)if(c.containsPoint(point))return true;
+  return false;
+ };
+}
+
 class AirVolume{
  constructor(p,h,wind){
   this.grid=new CurrentGrid(n,ny,n,h,air);
@@ -24,19 +45,7 @@ class AirVolume{
  }
  advance(sim,gas,wind,dt){
   const {grid:g,h,x,y,z}=this,l=n*h,height=ny*h;
-  const bottom=new Float64Array(n*n),sea=sim?.sea??sim?.pondSea;
-  const obstacles=[];
-  // No-slip cells are fixed boundaries. A freely moving body receives
-  // drag but is not also treated as an immovable windbreak.
-  sim?.world?.collidersWithAabbIntersectingAabb?.({x:x+l/2,y:y+height/2,z:z+l/2},{x:l/2,y:height/2,z:l/2},c=>{
-   const b=c.parent();
-   if(b?.isFixed()&&b.handle!==sim.ground?.handle&&!c.isSensor())obstacles.push(c);
-   return true;
-  });
-  for(let k=0;k<n;k++)for(let i=0;i<n;i++){
-   const X=x+(i+.5)*h,Z=z+(k+.5)*h;
-   bottom[k*n+i]=max(sim?.matter?.groundHeight?.(sim,X,Z)??-Infinity,sea?.height(X,Z)??-Infinity);
-  }
+  const blocked=airObstacles(sim,this);
   const gravity=-(sim?.world?.gravity?.y??-9.81);
   // Read a scalar only once per cubic metre. The ideal gas density
   // deficit bounds the buoyancy approximation for very hot cells.
@@ -50,9 +59,7 @@ class AirVolume{
   g.configure((i,j,k)=>{
    const X=(i+.5)*h,Y=(j+.5)*h,Z=(k+.5)*h;
    g.accel[1][g.index(i,j,k)]=buoyancy[(floor(Z)*height+floor(Y))*l+floor(X)];
-   if(y+Y<bottom[k*n+i])return true;
-   for(const c of obstacles)if(c.containsPoint({x:x+X,y:y+Y,z:z+Z}))return true;
-   return false;
+   return blocked(i,k,{x:x+X,y:y+Y,z:z+Z});
   },wind);
   return g.advance(dt);
  }

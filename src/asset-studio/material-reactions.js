@@ -66,9 +66,13 @@ export function ventLiquid(s,cell){
  s.bulkWater=Math.max(0,s.bulkWater-water);
  s.lost=Math.min(1,s.lost+kg/s.mass);
  const surplus=Math.max(0,mass*(s.h-liquidH)-kg*latent);
- if(mass-kg<=1e-9){s.h=liquidH;cell.heat+=surplus;}
+ if(mass-kg<=1e-9){
+  s.h=liquidH;
+  if(s.pocket)s.pocket.T+=surplus/s.pocket.capacity();
+  else cell.heat+=surplus;
+ }
  else s.h=liquidH+surplus/(mass-kg);
- if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent,s.position);
+ if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t,liquidH+latent,s.position,m);
  conditionLiquid(s,s.pocket?.pressure??s.pressurePa);
  return kg;
 }
@@ -95,8 +99,24 @@ export function react(s,air,cell,dt,windSpeed,fire){
   if(s.sparkJ)fire.quench(s);
  }
  // A submerged surface exchanges with the contacting liquid through the graph.
+ const chamber=fire&&!s.pocket&&fire.world?.liquids?.pressureSolver?.chamber?.(s);
  if(s.pocket)s.pocket.evaporate(s,dt);
- else if(!s.submerged&&!s.immersed){
+ else if(chamber){
+  // Wall-film exchange is on the pressure clock. A sealed fuel must
+  // never see the outdoor oxygen, wind, humidity or tracer reservoir.
+  s.spectrum=null;s.flameW=s.glowW=s.smokeRate=0;
+  if(s.position.y<=chamber.level||s.immersed)fire.quench(s);
+  else if(s.water||s.sparkJ||s.fuel>0){
+   const local={water:0,heat:0},port=chamber.reactionSite(s);
+   const boiling=waterSaturationK(chamber.pressure);
+   const steam=Math.min(s.water,Math.max(0,s.t-boiling)*cap/WATER_LATENT);
+   s.water-=steam;heat(s,-steam*WATER_LATENT);
+   local.water=steam;
+   fire.react(s,local,dt,0,chamber.T,port);
+   if(local.water||local.heat)port.supply(0,0,0,local.heat,local.water);
+   vaporized+=local.water;
+  }
+ }else if(!s.submerged&&!s.immersed){
  const absolute=Math.min(1600,s.t),room=Math.min(1600,gas.temperature);
  const exposed=s.area*(1+(s.treatment?.bleach??0));
  const conv=(8+2*Math.sqrt(windSpeed))*exposed;
@@ -174,7 +194,10 @@ export function exchangePair(a,b,area,dt){
  const ca=activeMass(a)*ma.heatCapacity,cb=activeMass(b)*mb.heatCapacity,c=ca*cb/(ca+cb);
  // Circulation shortens the conductive boundary layer in a liquid.
  const length=(a.boilK&&a.melt||b.boilK&&b.melt) ? .0006 : .016;
- const q=(b.t-a.t)*c*(-Math.expm1(-dt*k*area/(length*c)));
+ // Keep wicking and solute contacts, but never count a submerged
+ // wall's conductive area twice once its bath is resolved.
+ const resolved=a.pocket?.bath?.walls.some(w=>w.s===b)||b.pocket?.bath?.walls.some(w=>w.s===a);
+ const q=resolved?0:(b.t-a.t)*c*(-Math.expm1(-dt*k*area/(length*c)));
  heat(a,q,dt);heat(b,-q,dt);
  const wa=a.water/poreMass(a),wb=b.water/poreMass(b);
  const [from,to]=wa>wb?[a,b]:[b,a];

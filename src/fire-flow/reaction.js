@@ -1,16 +1,17 @@
+import {reactionFraction,sootYield,sootOpacity,activationRange as range,reactionTime as tau} from '../asset-studio/gas-combustion.js';
 import {OXYGEN_ENERGY,ROOM} from '../asset-studio/material-air.js';
 
 // Single-step oxidation of metered vapour, with a soot residue. Only
 // oxidised mass releases energy. Radiation and wall film cool the mixture.
 // Both backends return increments, never rounded copies of the inventory.
-export const fuelJ=17e6,oxygenRatio=fuelJ/OXYGEN_ENERGY,sootYield=.043;
-const ignition=475,range=245,tau=.07,film=18,sigma=5.67e-8;
+export const fuelJ=17e6,oxygenRatio=fuelJ/OXYGEN_ENERGY;
+export {sootYield};
+const ignition=475,film=18,sigma=5.67e-8;
 export function rates(fuel,oxygen,energy,soot,area,capacity,h,dt,out,i){
  const K=ROOM+energy/capacity;
- const hot=Math.max(0,Math.min(1,(K-ignition)/range));
- const fraction=-Math.expm1(-dt*hot*hot/tau);
+ const fraction=reactionFraction(K,ignition,dt);
  const burn=fraction*Math.min(fuel,oxygen/(oxygenRatio*(1-sootYield)));
- const opacity=-Math.expm1(-240*soot/(h*h));
+ const opacity=sootOpacity(soot,h);
  const loss=film*area*(K-ROOM)+sigma*4*h*h*opacity*(K**4-ROOM**4);
  out[i]=burn;out[i+1]=Math.min(energy,loss*dt);
 }

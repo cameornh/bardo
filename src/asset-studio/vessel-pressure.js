@@ -1,3 +1,6 @@
+import {tags,combust,oxygenShare,vapourTags,sootOpacity} from './gas-combustion.js';
+import {AIR_OXYGEN} from './material-air.js';
+import {bathFlow} from './bath-flow.js';
 import {recordLoad} from './fracture.js';
 import {activeMass,conditionLiquid,heat} from './material-reactions.js';
 import {waterSaturationK} from './boiling.js';
@@ -5,9 +8,9 @@ import {candidates,changed,overlaps,voids,waterline} from './vessel-geometry.js'
 import {wetFraction,moveWater} from './vessel-water.js';
 import {airR,steamR,gasCapacity,chamberFlow} from './chamber-flow.js';
 
-const thermalWall=air=>s=>Math.abs(s.t-air.temperature)>1;
+const thermalWall=air=>s=>Math.abs(s.t-air.temperature)>1||s.sparkJ>0;
 const displacement=s=>Math.max(0,s.mass*(1-s.lost))/s.material.density;
-const fields=['air','steam','other','otherRT','waterRef','otherRef'];
+const fields=['air','steam','other','otherRT','waterRef','otherRef',...tags];
 
 // Isentropic orifice with a discharge coefficient. Limit downstream ratio
 // at Mach one. Both air and vapours cross in the upstream mass proportions.
@@ -20,6 +23,7 @@ class Pocket{
  constructor(g,pa,T){
   this.g=g;this.ambient=pa;this.T=T;this.members=[];
   this.steam=this.other=this.otherRT=this.waterRef=this.otherRef=0;
+  this.fuel=this.chemical=this.onset=this.soot=0;this.oxygen=null;
   this.air=null;this.pressure=pa;
  }
  get energy(){return this.capacity()*this.T+this.waterRef+this.otherRef;}
@@ -30,6 +34,7 @@ class Pocket{
   const volume=this.members.reduce((sum,s)=>sum+displacement(s),0);
   this.V=Math.max(.02*this.g.volume,this.g.volume-volume);
   this.air??=this.ambient*this.V/(airR*this.T);
+  this.oxygen??=this.air*oxygenShare;
   this.pressure=this.gasConstant*this.T/this.V;
   if(this.fill!==volume||this.container!==this.g){
    this.container=this.g;this.fill=volume;
@@ -80,8 +85,10 @@ class Pocket{
   this.receive(kg,0,airR,s.t,h+2.26e6,s.position);
   conditionLiquid(s,this.pressure);
  }
- receive(water,other,R,T,h,position){
-  if(position)chamberFlow(this)?.inject(position,0,water,other,gasCapacity(0,water,other)*T);
+ receive(water,other,R,T,h,position,material){
+  const packet=vapourTags(other,material);
+  if(position)chamberFlow(this)?.inject(position,0,water,other,gasCapacity(0,water,other)*T,packet);
+  if(packet)for(const name of tags)this[name]+=packet[name]??0;
   const c=1450*water+900*other;
   this.T+=(T-this.T)*c/(this.capacity()+c);
   // Carry the difference between the liquid enthalpy datum (including
@@ -91,12 +98,47 @@ class Pocket{
   this.steam+=water;this.other+=other;this.otherRT+=other*R;
   this.update();
  }
+ // A hot surface can release volatiles even without oxygen. Split
+ // them over its exposed gas cells, conserving the source inventory.
+ reactionSite(s){
+  const flow=chamberFlow(this);
+  const patches=new Map();
+  for(const w of flow?.walls??[])if(w.s===s)patches.set(w.k,(patches.get(w.k)??0)+w.area);
+  if(!patches.size)patches.set(flow?.nearest(s.position),s.area);
+  const ports=Array.from(patches,([k,area])=>({k,area}));
+  let oxygen=0,gas=0,area=0;
+  for(const {k,area:a} of ports){
+   if(!a)continue;
+   area+=a;
+   if(flow){
+    oxygen+=flow.oxygen[k];gas+=flow.air[k]+flow.steam[k]+flow.other[k];
+   }
+  }
+  if(!flow){oxygen=this.oxygen;gas=this.mass;}
+  return {oxygen,fraction:oxygen/(gas*oxygenShare||1),supply:(kg,glow,used,sensible,water)=>{
+   const fuel=vapourTags(kg,s.material),mass=kg+glow;
+   const energy=this.capacity()*this.T+sensible;
+   if(flow)for(const {k,area:a} of ports){
+    const f=a/area;
+    flow.energy[k]+=f*sensible;flow.other[k]+=f*mass;flow.steam[k]+=f*water;
+    if(fuel)for(const tag of tags)flow[tag][k]+=f*(fuel[tag]??0);
+    if(oxygen)flow.oxygen[k]*=1-used/oxygen;
+   }
+   this.other+=mass;this.otherRT+=mass*airR;this.steam+=water;
+   this.waterRef+=water*2.26e6;
+   this.oxygen=Math.max(0,this.oxygen-used);
+   if(fuel)for(const tag of tags)this[tag]+=fuel[tag]??0;
+   this.T=energy/this.capacity();this.update();
+  }};
+ }
  exchange(dt,budget,gravity){
-  if(!this.flow&&!this.steam&&!this.other&&!this.g.ports.length&&
+  if(!this.flow&&!this.steam&&!this.other&&!this.g.ports.length&&!this.loose?.length&&
      this.members.every(s=>Math.abs(s.t-this.T)<1e-9)&&
      this.g.faces.every(f=>!(f.sites??f.record.field?.sites)?.some(s=>Math.abs(s.t-this.T)>1e-9)))return;
-  const flow=chamberFlow(this);
-  let sensible=this.capacity()*this.T;
+  const flow=chamberFlow(this),bath=bathFlow(this);
+  const received=bath?.advance(this,dt,gravity,flow)??0;
+  let sensible=this.capacity()*this.T+received;
+  budget.heatJ+=received;
   const exchange=(s,area,h,k)=>{
    if(!s)return;
    const C=flow?flow.capacity(k):this.capacity(),T=(flow?flow.energy[k]:sensible)/C;
@@ -104,9 +146,16 @@ class Pocket{
    if(flow)flow.energy[k]+=joules;
    sensible+=joules;heat(s,-joules);budget.heatJ+=joules;
   };
-  for(const s of this.members)exchange(s,s.area,65,flow?.nearest(s.position));
+  if(!bath||!flow)for(const s of this.members)exchange(s,s.area,65,flow?.nearest(s.position));
   const wall=(s,area,k)=>{
-   exchange(s,area,8,k);
+   // Linearise net radiation around the two face temperatures.
+   // Only the soot optical depth of the adjoining gas emits here.
+   let h=8;
+   if(flow?.soot[k]){
+    const T=flow.temperature(k);
+    h+=5.67e-8*s.material.emissivity*sootOpacity(flow.soot[k],flow.grid.h)*(T+s.t)*(T*T+s.t*s.t);
+   }
+   exchange(s,area,h,k);
    if(this.steam<=0)return;
    const T=flow?flow.temperature(k):sensible/this.capacity();
    const dew=waterSaturationK(flow?flow.partial(k,this):this.steam*steamR*T/this.V);
@@ -123,7 +172,13 @@ class Pocket{
    const sites=f.sites??f.record.field?.sites;
    if(sites?.length)wall(sites.reduce((a,b)=>a.position.distanceToSquared(f.point)<b.position.distanceToSquared(f.point)?a:b),f.area);
   }
-  this.T=sensible/this.capacity();this.update();
+  // Loose heat sites displace no resolved gas cells, so no collider
+  // face above could exchange with them. Sample the gas at their centre.
+  for(const s of this.loose??[])if(s.position.y>this.level&&this.g.grid.at(s.position)===this.g)
+   wall(s,s.area,flow?.nearest(s.position));
+  this.T=sensible/this.capacity();
+  combust(this,flow,dt,budget);
+  this.update();
   flow?.advance(this,dt,gravity);
  }
  load(dt,gravity){
@@ -141,11 +196,13 @@ class Pocket{
 function exhaust(sim,liquids,p,packet,dt,port,budget,enthalpy){
  const {steam:water,other}=packet;
  const point=port?.far??p.g.outlet??p.g.center,air=sim.materialWorld.air;
+ budget.exhaustOxygenKg+=packet.oxygen;budget.exhaustFuelJ+=packet.chemical;
  budget.exhaustJ+=enthalpy;budget.exhaustAirKg+=packet.air;
  // Outdoor cells store sensible excess over the ambient reservoir.
  const cell=air.at(point);
  if(cell){
-  cell.water+=water;cell.vapour+=other;
+  cell.water+=water;cell.smoke+=packet.soot;cell.vapour+=other-packet.soot;
+  cell.oxygenUsed+=Math.max(0,packet.air*oxygenShare-packet.oxygen);
   cell.heat+=gasCapacity(packet.air,water,other)*(packet.T-air.temperature);
  }
  if(!(water+other>0))return;
@@ -213,10 +270,21 @@ function gasFlow(sim,liquids,port,area,dt,budget,backPressure=0){
  const other=src?src.other*f+(l?flow.other[k]*l:0):0;
  const waterRef=src?.steam?src.waterRef*steam/src.steam:0,otherRef=src?.other?src.otherRef*other/src.other:0;
  const packet={air,steam,other,otherRT:other*otherR,waterRef,otherRef,T:E/C};
+ if(src){
+  for(const name of tags)packet[name]=src[name]*f+(l?flow[name][k]*l:0);
+ }else{
+  const airField=sim.materialWorld.air;
+  const cell=airField.at(port.far,false);
+  const O2=Math.max(0,AIR_OXYGEN-(cell?.oxygenUsed??0));
+  for(const name of tags)packet[name]=0;
+  packet.oxygen=kg*oxygenShare*O2/AIR_OXYGEN;
+  if(cell)cell.oxygenUsed=Math.max(0,cell.oxygenUsed-(kg*oxygenShare-packet.oxygen));
+  budget.intakeOxygenKg+=packet.oxygen;
+ }
  if(dst){
   const energy=dst.capacity()*dst.T+H;
   if(!src){budget.intakeAirKg+=kg;budget.intakeJ+=H;}
-  if(dst.flow?.grid.cells.length)dst.flow.inject(delta>0?port.far:port.point,air,steam,other,E);
+  if(dst.flow?.grid.cells.length)dst.flow.inject(delta>0?port.far:port.point,air,steam,other,E,packet);
   for(const name of fields)dst[name]+=packet[name];
   dst.T=energy/dst.capacity();dst.update();dst.flow?.sync(dst);
  }else exhaust(sim,liquids,src,packet,dt,port,budget,H+waterRef+otherRef);
@@ -231,7 +299,8 @@ function gasFlow(sim,liquids,port,area,dt,budget,backPressure=0){
 export class VesselPressure{
  pockets=new Set();
  grids=[];
- budget={workJ:0,ambientWorkJ:0,heatJ:0,condensedKg:0,exhaustJ:0,exhaustAirKg:0,intakeJ:0,intakeAirKg:0,
+ budget={combustionJ:0,reactedKg:0,sootChemicalJ:0,consumedOxygenKg:0,intakeOxygenKg:0,exhaustOxygenKg:0,exhaustFuelJ:0,
+  workJ:0,ambientWorkJ:0,heatJ:0,condensedKg:0,exhaustJ:0,exhaustAirKg:0,intakeJ:0,intakeAirKg:0,
   liquidInKg:0,liquidOutKg:0,liquidInJ:0,liquidOutJ:0};
  at(point){
   for(const grid of this.grids){
@@ -264,7 +333,7 @@ export class VesselPressure{
  }
  // Cache both successes and misses. A cold finite parcel can still
  // displace air. Only heat ticks search for newly inserted obstacles.
- discover(sim,liquids,baths){
+ discover(sim,liquids,baths,sources){
   const grids=[],seen=new Set(),old=this.grids;
   if(!liquids.vessels?.size)return grids;
   const visit=point=>{
@@ -280,6 +349,7 @@ export class VesselPressure{
   };
   for(const p of this.pockets)visit(p.g.center);
   for(const s of baths)if(!s.residue)visit(s.position);
+  for(const s of sources)visit(s.position);
   // A hot (or chilled) wall can drive a dry cavity without a liquid seed.
   const thermal=thermalWall(sim.materialWorld.air);
   for(const {body,field} of liquids.vessels.values()){
@@ -295,8 +365,9 @@ export class VesselPressure{
   }
   return grids;
  }
- rebuild(sim,liquids,baths){
-  const grids=this.discover(sim,liquids,baths);
+ rebuild(sim,liquids,baths,sources=[]){
+  const grids=this.discover(sim,liquids,baths,sources);
+  this.surfaces=new Map();
   const air=sim.materialWorld.air,thermal=thermalWall(air);
   const active=new Set(),incoming=new Map(),members=new Map();
   const prior=this.pockets;
@@ -346,6 +417,10 @@ export class VesselPressure{
     break;
    }
   }
+  for(const s of sources)for(const grid of grids){
+   const g=grid.at(s.position);
+   if(g)active.add(g);
+  }
   // Include initially dry chambers reachable in either direction.
   const adjacent=new Map();
   for(const grid of grids)for(const g of grid.regions)if(g){
@@ -369,7 +444,7 @@ export class VesselPressure{
    const ambient=liquids.pressure(sim,{position:g.center},true);
    const p=contributions.find(c=>!this.pockets.has(c.p))?.p??new Pocket(g,ambient,air.temperature);
    this.pockets.add(p);
-   p.g=g;g.pocket=p;p.ambient=ambient;p.members=sites;
+   p.g=g;g.pocket=p;p.ambient=ambient;p.members=sites;p.loose=[];
    for(const s of sites)s.pocket=p;
    let previous=0;
    if(contributions.length){
@@ -382,6 +457,14 @@ export class VesselPressure{
     p.T=sensible/p.capacity();
    }
    p.resize(previous,this.budget);
+   for(const f of g.faces)for(const s of f.sites??f.record.field?.sites??[]){
+    if(g.grid.exteriorSites.has(s))continue;
+    const hit=this.surfaces.get(s);
+    if(!hit||f.area>hit.area)this.surfaces.set(s,{p,area:f.area});
+   }
+  }
+  if(this.pockets.size)for(const s of this.loose??[]){
+   if(!s.pocket&&s.area>0)this.at(s.position)?.loose.push(s);
   }
  }
  advance(sim,liquids,dt){
@@ -410,9 +493,15 @@ export class VesselPressure{
    for(const s of p.members)if(s.pressurePa!==p.pressure)conditionLiquid(s,p.pressure);
   }
  }
- connect(sim,liquids,baths){
+ chamber(s){
+  if(!this.pockets.size)return;
+  return s.record&&s.mark==null?this.surfaces.get(s)?.p:this.at(s.position);
+ }
+ connect(sim,liquids,baths,nodes=[]){
   const sea=sim.pondSea??sim.sea;
-  this.rebuild(sim,liquids,baths);
+  this.loose=liquids.vessels?.size?nodes.filter(s=>(!s.record||s.mark!=null)&&!s.boilK):[];
+  const sources=this.loose.filter(thermalWall(sim.materialWorld.air));
+  this.rebuild(sim,liquids,baths,sources);
   if(sea)sea.cavities=this.pockets.size?this:null;
  }
 }

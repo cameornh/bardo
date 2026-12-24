@@ -28,7 +28,8 @@ export class GasTransport{
    const d=stride[a],v=g.v[a],faces=g.faces[a],p=plus[a],m=minus[a];
    for(let i=0;i<faces.length;i++){
     const k=faces[i],j=k+d;
-    const mix=(g.mixing ? .5*(visc[k]+visc[j]):g.nu)*step/(.72*h);
+    const nu=g.mixing ? .5*(visc[k]+visc[j]):g.nu;
+    const mix=this.diffusivity==null?nu*step/(.72*h):(this.diffusivity+Math.max(0,nu-g.nu)/.72)*step/h;
     out[k]+=p[k]=mix+Math.max(0,v[k])*step;
     out[j]+=m[k]=mix+Math.max(0,-v[k])*step;
    }
@@ -50,6 +51,7 @@ export class GasTransport{
    for(const {a,k,face,sign} of g.sides){
     const f=step*sign*g.v[a][face],flux=f*(f>0?q[k]*out[k]:(this.inflow[l]??0));
     gain[k]-=flux;this.net[l]-=flux;
+    if(flux>0)this.onExit?.(k,l,flux,a,sign);
    }
    for(let i=0;i<cells.length;i++){
     const k=cells[i];q[k]+=gain[k];

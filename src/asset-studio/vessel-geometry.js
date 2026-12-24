@@ -437,6 +437,15 @@ export function voids(sim,entries,previous){
   grid.interior=[];
   for(let i=0;i<grid.label.length;i++)if(grid.label[i]>0)grid.interior.push(i);
  }
+ // A surface site shared by the inside and outside of a thin wall
+ // cannot be wholly assigned to the trapped gas. Only classify sites
+ // with no open face as enclosed fuel. Wall heat transfer uses both sides.
+ grid.exteriorSites=new Set();
+ for(let i=0;i<solid.length;i++){
+  const piece=solid[i];
+  if(!piece||!stride.some(d=>grid.label[i+d]===0||grid.label[i-d]===0))continue;
+  for(const s of piece.sites??piece.record.field?.sites??[])grid.exteriorSites.add(s);
+ }
  surfaces(grid);
  return grid;
 }
