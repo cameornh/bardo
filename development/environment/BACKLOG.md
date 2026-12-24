@@ -12,6 +12,14 @@ Compare simulated low-cloud bases and post-storm ice persistence with Panhandle 
 
 Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consistent. Compare calm and storm conditions from shore, underwater and at altitude. Coordinate shoreline transport with [physics](../physics/BACKLOG.md) and habitat effects with [ecology](../ecology/BACKLOG.md).
 
+## Atmospheric circulation
+
+These three effects count toward the [Shell Island flow audit](../physics/BACKLOG.md#shell-island-flow-audit). Use synthetic relief in an isolated comparison. Keep Shell Island's geography unchanged.
+
+- **Terrain-driven regional circulation is missing.** Local wind exposure and the [standing-wave study](../../src/asset-studio/lenticular-cloud.js) cover pieces of the response. Couple regional wind, pressure and stratification to relief. Compare vertical motion and lee flow over a ridge with flat terrain, then reverse the wind.
+- **Convection is partial.** [Cloud growth](../../tests/studio-cloud-evolution.test.js) responds to heating, moisture and stability. Resolve rising and compensating sinking air carrying heat and moisture. Check the column budgets and compare a heated patch with a stable layer and an unheated control.
+- **Cloud vortex streets are missing.** First verify alternating vortices downwind of an isolated obstacle under steady wind. Transport vapour and condensate through that flow. Check that a dry run can retain the wake without forming a cloud pattern and that removing the obstacle removes the organized shedding.
+
 ## Upper atmosphere and observing the sky
 
 In the [live beach](../../tests/asset-studio.html?test=wetland&seed=2187), **Planet** lists the seven other planets with elevations. **Look at planet** aims from the current position in orbit or first person. The clock, terrain, extinction and cloud cover stay put. Day 348 at 22.5 solar hours puts Jupiter about 7° up and Saturn about 33° up. Live planet radii are 18% larger. The faintness limit still applies.
