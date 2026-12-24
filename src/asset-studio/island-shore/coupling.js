@@ -50,7 +50,7 @@ export class ShoreCoupling{
    if(!column){
     // Bound retained surveys when moving a long way along the beach.
     if(terrain.size>=32768)terrain.clear();
-    column={base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0};
+    column={base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0,site:st.base.driftSite?.(x,z)};
     terrain.set(id,column);
    }
    if(column.wind!==st.base.version||column.wind===undefined){
@@ -61,7 +61,7 @@ export class ShoreCoupling{
      if(column.fine!==fine.version){
       column.relief=fine.sample(x,z);column.fine=fine.version;
      }
-     column.height=column.base+(column.relief+wind.driftLayer(x,z));
+     column.height=column.base+(column.relief+(column.site?wind.driftAt(column.site):wind.driftLayer(x,z)));
     }else column.height=column.base+wind.driftHeight(x,z);
     column.wind=st.base.version;
    }

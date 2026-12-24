@@ -129,7 +129,11 @@ export class DecisionRunner{
  get capacity(){
   // Count work already solved but waiting for an atomic publication separately.
   // Even if the UI misses replies, handoff/replay stays bounded.
-  return this.worker?Math.max(0,Math.min(5-this.waiting,7-this.pending.length)):Infinity;
+  if(!this.worker)return Infinity;
+  // Budget lag in world seconds across decision frequencies.
+  const dt=this.pending[0]?.input?.dt||1/15;
+  const unsolved=Math.ceil((1/3)/dt),unpublished=Math.ceil((7/15)/dt);
+  return Math.max(0,Math.min(unsolved-this.waiting,unpublished-this.pending.length));
  }
  // A scoop changes the next habitat input. It needn't replay every
  // pending ecology tick unless the hand actually takes an animal.

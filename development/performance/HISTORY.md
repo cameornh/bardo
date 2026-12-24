@@ -2,6 +2,28 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 24 live beach at 200% LOD
+
+[Raw samples](shoreline-200-2026-12-24.json) · [Seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=7&after=6) · [Fourteen edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=14&after=12) · [Water reconstruction](../physics/SHORE-WAKE.md#pools-and-partly-wet-banks)
+
+Muted Chrome on the Mac, Radeon Pro 560X, seed 2187, 1920 × 1080 viewport, 1632 × 918 drawing buffer. Values are completed simulation seconds per wall second followed by drawn FPS. Settling covers four simulation seconds, then the next six or twelve seconds. The first pickup is included. Two runs of the unchanged revision show the variability. The processor speed limit at the start and end is only a pair of readings. Active water and grain counts also vary. Treat the differences as observed throughput, with no precise causal speedup inferred.
+
+| Workload | Before edits | Editing | Settling | After settling | CPU limit |
+| --- | --- | --- | --- | --- | --- |
+| 78032de, seven | 0.36× / 12.8 | 0.35× / 6.7 | 0.39× / 8.0 | 0.44× / 5.7 | 60 → 39% |
+| 78032de, repeat | 0.52× / 14.6 | 0.43× / 8.7 | 0.53× / 9.6 | 0.54× / 7.0 | 100 → 64% |
+| Revised, seven | 0.83× / 14.5 | 0.58× / 6.3 | 0.63× / 6.7 | 0.72× / 6.3 | 100 → 100% |
+| Revised, seven, isolated current correction | 0.84× / 14.5 | 0.57× / 6.0 | 0.59× / 5.3 | 0.58× / 3.9 | 100 → 39% |
+| Revised, fourteen | 0.79× / 14.5 | 0.56× / 5.1 | 0.47× / 3.1 | 0.51× / 3.4 | 100 → 45% |
+
+The final seven-edit rerun also excluded orbital flow in sheltered excavations on the main thread and in the wildlife worker. The other timings predate that change. The second control and final seven-edit run started at the same reported CPU limit but ended at different limits.
+
+One 200% shelf pass ran 169 water steps averaging 15.83 ms for 5,845 active cells. The wall clock ran about 12.34 s for 7.025 s of world time (0.57×, 10.4 FPS). The water step alone accounted for about 22% of elapsed time. A separate profile of the last ten wall seconds of the seven-edit run attributed about 7% of main thread samples to water volumes, 15% to optical film, 14% to rolling objects, 8% to rigid stepping and 28% to presentation including pose application. Wildlife ran concurrently. Changing the water discretization alone would leave substantial load.
+
+Fixed bed surveys now reuse spectral and drift addresses while both temporal wave frames, disturbances, contact and erosion remain live. The optical film ran on WebGL 2 with the existing CPU comparison. The face solver and rigid physics run on CPU. The decision worker reported validated WebGPU hearing, school and pose kernels. In a 1,351-agent replay at the original decision interval the packed free-link sweeps and original object sweeps matched the per-tick digest of positions, velocities, yaw, state, age, energy and survival over seven seconds. [Direct checks](../../tests/studio-beach-work.test.js) also cover mounted links, reversals, unequal masses and grounded links. Interleaved body contacts still take the full solve.
+
+The live beach now advances decisions every 15 fixed steps (8 Hz, previously 15 Hz), independent of camera and LOD. This can add 58 ms between decisions and changes individual trajectories. The replay equivalence above only applies at equal timesteps. The main 120 Hz clock, 24 Hz shoreline and 12 Hz foam retain their steps. Up to one decision interval of delayed time can be recovered from spare capacity. The presentation ceiling remains 60 FPS. More simulation work per wall second also left fewer frames during editing than in the faster control. Sustained 1×, especially on a changed beach, remains open.
+
 ## December 24 water transport and shelf frame cost
 
 [Live comparison and replay](../physics/SHORE-WAKE.md#live-surf). Packing the neighbouring cells and momentum into dense rows brought the revised transport close to the original water step on the high coquina shelf. The largest sampled display cost came from repeatedly looking up the axes of the algae strokes by constructed names. Reading the same fields directly and updating consecutive strokes of a blade together raised measured frame rate from 7.8 to 13.7 FPS on the shared solver. An independent before and after comparison matched 2,457,600 centre and axis values exactly across 20 timesteps. Physics still ran at about one third of real time there. Keep water time per step separate from frame rate and physics speed.

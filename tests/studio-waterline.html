@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island waterline and slope comparison</title>
+<pre id="sample">Checking WebGL 2 pool height and slope…</pre>
+<script type="module">
+import * as T from 'three';
+import {wave} from '../src/asset-studio/wave-surface.js';
+import {WAVE_BANDS} from '../src/asset-studio/ocean.js';
+import {PoolView,coupleHeight} from '../src/asset-studio/island-shore/pool-view.js';
+import {key,CELL,samplePool} from '../src/asset-studio/island-shore/pools.js';
+
+function compare(){
+ const renderer=new T.WebGLRenderer(),n=17;
+ if(!renderer.extensions.has('EXT_color_buffer_float'))throw Error('Float readback unavailable');
+ const target=new T.WebGLRenderTarget(n,1,{type:T.FloatType,depthBuffer:false});
+ const texture=new T.DataTexture(new Float32Array(4).fill(.5),1,1,T.RGBAFormat,T.FloatType);
+ texture.needsUpdate=true;
+ const uniforms={seaLevel:{value:0},coastalWater:{value:new T.Vector4(0,0,0,0)},
+  bandMix:{value:new T.Vector3()},ringCount:{value:0}};
+ // A constant height and deliberately nonzero background slope let us
+ // measure any leakage of the spectral normals into still water.
+ WAVE_BANDS.forEach((_,i)=>{uniforms['height'+i]=uniforms['slope'+i]={value:texture};});
+ const view=new PoolView(uniforms,renderer);
+ const mat=new T.ShaderMaterial({uniforms,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:coupleHeight(wave)+`
+   void main(){
+    vec2 p=gl_FragCoord.x<1.?vec2(-20.):vec2((gl_FragCoord.x-8.)*.052,.033);
+    gl_FragColor=vec4(elevation(p),waterSlope(p),1.);
+   }`});
+ const mesh=new T.Mesh(new T.PlaneGeometry(2,2),mat),camera=new T.Camera();
+ mesh.frustumCulled=false;renderer.setRenderTarget(target);
+ const pixels=new Float32Array(n*4);
+ const results=[];
+ for(const linear of new Set([view.linear,false])){
+  uniforms.poolLinear.value=linear;
+  let error=0,samples=0;
+  for(const kind of ['level','tilted','fading','retained','overtopped']){
+   const cells=new Map(),idle=kind==='retained'||kind==='overtopped';
+   const h=uniforms.seaLevel.value=kind==='overtopped'?.81:.16;
+   for(let i=-6;i<=6;i++)for(let j=-3;j<=3;j++){
+    const k=key(i,j),x=i*CELL,z=j*CELL;
+    const blend=kind==='fading'?.5+.45*x:1;
+    const bias=blend*(kind==='level'?.36:.39+.18*x-.31*z);
+    cells.set(k,{k,x,z,blend,bias,weight:1,foam:0,stain:0});
+   }
+   view.update(idle?null:{cells},{x:0,z:0},idle?{visible:()=>cells}:null);
+   renderer.render(mesh,camera);renderer.readRenderTargetPixels(target,0,0,n,1,pixels);
+   if(!pixels[3]||Math.hypot(pixels[1],pixels[2])<.001)throw Error('Missing background control');
+   for(let i=1;i<n;i++){
+    const x=(i+.5-8)*.052,z=.033,r=CELL/2;
+    const stage=(x,z)=>idle?Math.max(h,samplePool(cells,x,z,h)):samplePool(cells,x,z,h);
+    const free=kind==='overtopped'?1:kind==='fading'?.5-.45*x:0;
+    const sx=free*pixels[1]+(stage(x+r,z)-stage(x-r,z))/CELL;
+    const sz=free*pixels[2]+(stage(x,z+r)-stage(x,z-r))/CELL;
+    error=Math.max(error,Math.abs(stage(x,z)-pixels[4*i]),Math.abs(sx-pixels[4*i+1]),Math.abs(sz-pixels[4*i+2]));
+    samples++;
+   }
+  }
+  // Fixed-function linear filtering can quantize weights. Allow one
+  // part in 256 of this fixture's steepest change per texel (both axes).
+  const tolerance=linear?(.18+.31)/256:1e-5;
+  if(!(error<tolerance))throw Error('Maximum discrepancy '+error+' for linear='+linear);
+  results.push({linear,samples,error});
+ }
+ texture.dispose();mesh.geometry.dispose();mat.dispose();target.dispose();view.tex.dispose();renderer.dispose();
+ return {backend:'WebGL 2',results};
+}
+try{window.result=compare();}catch(e){window.issue=e.message;}
+document.querySelector('#sample').textContent=window.issue||JSON.stringify(window.result);
+</script>

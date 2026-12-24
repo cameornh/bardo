@@ -110,8 +110,8 @@ export class ShoreBreak{
   const gain=e.strength*smooth(0,.43,age)*(1-smooth(.64,1,age));
   return [e.start+(time-e.peak)*e.speed,e.width,gain,gain*(1-.86*smooth(.44,.80,age))];
  }
- section(i){
-  const site=this.site(i),time=this.sea.time;
+ section(i,site=this.site(i)){
+  const time=this.sea.time;
   if(site.time===time)return site;
   const cycle=Math.floor((site.omega*time-site.phase)/tau+.5),row=cycle&1;
   if(site.cycle!==cycle){
@@ -131,17 +131,24 @@ export class ShoreBreak{
  }
  height(x,z,base){
   if(this.sea.speed<.1)return 0;
-  const a=along(x,z),c=cross(x,z),i=Math.floor(a/SURF_STEP);
-  if(Math.abs(c-this.site(i).start)>14)return 0;
+  const f=along(x,z)/SURF_STEP,c=cross(x,z),i=Math.floor(f),u=f-i,site=this.site(i);
+  if(Math.abs(c-site.start)>14)return 0;
+  const left=this.section(i,site).rows,right=this.section(i+1).rows;
   let y=0;
   for(let row=0;row<2;row++){
-   const s=this.sample(a,row);
-   if(!s||s[2]<1e-6||Math.abs(c-s[0])>2.1*s[1])continue;
+   const l=left[row],r=right[row];
+   if(!l&&!r)continue;
+   const gain=(1-u)*(l?.[2]??0)+u*(r?.[2]??0);
+   if(gain<1e-6)continue;
+   const start=l??r,end=r??l;
+   const mid=start[0]+u*(end[0]-start[0]),width=start[1]+u*(end[1]-start[1]);
+   if(Math.abs(c-mid)>2.1*width)continue;
+   const lift=(1-u)*(l?.[3]??0)+u*(r?.[3]??0);
    // Choose the upper intersection when the sheet has overturned.
-   const q=(c-s[0])/s[1],datum=base??this.sea.baseHeight(x,z);
-   y+=shoreTop(q,s[2],(ref,h)=>{
-    const shift=(ref-q)*s[1];
-    return this.sea.baseHeight(x+nx*shift,z+nz*shift)-datum+h*s[1]*s[3];
+   const q=(c-mid)/width,datum=base??this.sea.baseHeight(x,z);
+   y+=shoreTop(q,gain,(ref,h)=>{
+    const shift=(ref-q)*width;
+    return this.sea.baseHeight(x+nx*shift,z+nz*shift)-datum+h*width*lift;
    });
   }
   return y;

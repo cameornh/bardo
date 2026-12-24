@@ -1,5 +1,6 @@
 import {pressure} from './animal-water.js';
 import {nearCollars,padContact,padConstraint,padReaction,pitchJoint} from './wall-traction.js';
+import {sweepChain} from './chain-sweep.js';
 import {selfPairs,projectSelf} from './chain-contact.js';
 import {wormPlans,wormSense,wormMuscle,wormResistance} from './vermiform.js';
 import {constrain} from './passive-chain.js';
@@ -289,7 +290,8 @@ export function stepAxial(a,dt,ctx,drive){
    if(i<last)q.chord=(q.span+n[i+1].span)*bendCos;
   }
   const iterations=max(contacts?.length?12:0,pairs&&pin?28:passes);
-  for(let pass=0;pass<iterations;pass++){
+  if(!pairs&&!contacts?.length&&!pads?.length&&!pin)sweepChain(n,iterations,h);
+  else for(let pass=0;pass<iterations;pass++){
    if(pairs)for(const pair of pairs)projectSelf(pair);
    projectSpans(n,pass%2);
    if(pin){

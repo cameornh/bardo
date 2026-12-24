@@ -4,8 +4,9 @@ import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
 // World indices are independent of map seed, camera, render origin and LOD.
 // Untouched sea is the spectral reservoir. Only edited water columns need
 // their own volume. A shared face has one signed flux, in metres per tick.
-import {CELL,AREA,stride,key} from './hydraulic-grid.js';
+import {CELL,AREA,stride,key,resolvedFraction} from './hydraulic-grid.js';
 import {eddyViscosity,strainRate} from '../flow-stress.js';
+import {bankLevel,filmDepth} from './waterline.js';
 import {WakeField} from './wake.js';
 export {CELL,AREA,key};
 const faces=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -30,6 +31,7 @@ function connect(pool,c){
  }
  block.count++;
  links.wave=block;links.u=c.x*2-i;links.v=c.z*2-j;
+ pool.include(c.x,c.z);
  cells.set(c.k,c);
  for(let j=0;j<4;j++){
   const other=cells.get(c.k+steps[j]);
@@ -56,7 +58,8 @@ function retire(pool,c){
 // Retained puddles and the finite region beside a structure have an
 // absolute surface. Ordinary disturbances only add a residual.
 export function project(c){
- const raised=c.d>0&&c.datum<c.bed;
+ c.extension=false;
+ const raised=c.d>0&&(c.isolated||c.datum<c.bed);
  c.surface=c.d>0?c.bed+c.d:Math.min(c.bed,c.datum);
  c.offset=c.surface-c.datum;
  if(Math.abs(c.offset)<1e-10)c.offset=0;
@@ -64,18 +67,18 @@ export function project(c){
  // surface emerge continuously without lifting dry adjacent vertices.
  c.blend=raised?c.weight*clamp((c.d-.00025)/.002,0,1):0;
  c.bias=raised?c.blend*c.surface:c.weight*c.offset;
- if(c.finite){
+ if(c.isolated||c.finite){
   // Dry lee cells must also mask the incoming analytic wave. Submerge
   // the free surface just below the bed to avoid a coplanar blue film.
-  c.blend=c.finite;
-  c.bias=c.finite*(c.d>.0003?c.bed+c.d:Math.min(c.bed-.012,c.datum));
+  c.blend=resolvedFraction(c);
+  c.bias=c.blend*(c.d>filmDepth?c.bed+c.d:Math.min(c.bed-.012,c.datum));
  }
  c.stain=c.carried>0||raised?c.wet*c.weight:0;
 }
 
 function cell(x,z,k,bed,datum,weight,d){
  return {x,z,k,bed,original:bed,d,datum,weight,head:bed+d,surface:datum,offset:0,bias:0,blend:0,stain:0,
-  wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0,
+  isolated:false,extension:false,pressure:0,pressureTime:0,verticalLoad:0,wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0,
   du:0,dw:0,qx:0,qz:0,tx:0,tz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,[adjacent]:null};
 }
 // Depth-integrated discharge q (m²/s) lives on each positive face.
@@ -107,13 +110,24 @@ function transportDischarge(c,dt,viscosity,links){
  // momentum rapidly. A deep pool can continue turning without forcing.
  // Open patches also mix with the surrounding column over a grid
  // spacing. This prevents an unforced, unresolved current living forever.
- const exchange=(1-c.finite)*.0012/(CELL*CELL);
+ const exchange=(1-resolvedFraction(c))*.0012/(CELL*CELL);
  const retain=Math.exp(-dt*(exchange+(3*nu/c.d+.004*Math.sqrt(u*u+v*v))/c.d));
  const stay=Math.max(0,1-4*mix-advect*scale);
  c.tx=(c.qx*stay+x)*retain*t;c.tz=(c.qz*stay+z)*retain*t;
 }
 function column(c,open){
  return c?open*(1-c.blend)+c.bias:open;
+}
+// A fixed optical sounding can retain the four immutable supports of a
+// surveyed basin. Keep the same arithmetic as an ordinary point query.
+export function poolStencil(map,x,z){
+ const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),k=key(i,j);
+ const a=map.get(k),b=map.get(k+1),c=map.get(k+stride),d=map.get(k+stride+1);
+ return a||b||c||d?{a,b,c,d,s:u-i,t:v-j}:null;
+}
+export function sampleStencil({a,b,c,d,s,t},open){
+ return (column(a,open)*(1-s)+column(b,open)*s)*(1-t)+
+        (column(c,open)*(1-s)+column(d,open)*s)*t;
 }
 export function samplePool(map,x,z,open){
  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j,k=key(i,j);
@@ -137,11 +151,22 @@ export class Pools{
   this.capacity=substrate?retainedWater({area:1,material:substrate,melt:0})/1000:0;
   this.drainage=(substrate?.permeability??0)*1000*9.81/.001;
  }
+ // A conservative rejection bound. Retiring a cell may make the
+ // bound loose, never smaller than the bilinear footprint.
+ include(x,z){
+  if(!this.cells.size){
+   this.x0=x-CELL;this.x1=x+CELL;this.z0=z-CELL;this.z1=z+CELL;
+  }else{
+   this.x0=Math.min(this.x0,x-CELL);this.x1=Math.max(this.x1,x+CELL);
+   this.z0=Math.min(this.z0,z-CELL);this.z1=Math.max(this.z1,z+CELL);
+  }
+ }
+ outside(x,z){return x<this.x0||x>this.x1||z<this.z0||z>this.z1;}
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
  saturation(x,z){return this.pores.get(key(Math.round(x/CELL),Math.round(z/CELL)))?.stain??0;}
- surface(x,z,open){
+ surface(x,z,open,sounding){
   if(this.basins&&!this.get(x,z)){
-   const pan=this.basins.surface(x,z,open);
+   const pan=this.basins.surface(x,z,open,sounding);
    if(pan>open)return pan;
   }
   return this.cells.size?samplePool(this.cells,x,z,open):open;
@@ -158,7 +183,7 @@ export class Pools{
    let i=0;
    for(const c of this.cells.values()){
     if(!c.bias&&!c.blend&&!c.vx&&!c.vz)continue;
-    data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;data[i++]=c.finite??0;
+    data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;data[i++]=resolvedFraction(c);
    }
    const columns=i===data.length?data:data.slice(0,i);
    if(this.wake?.rows.size)return {columns,wake:this.wake.snapshot()};
@@ -171,8 +196,11 @@ export class Pools{
    p.wake=new WakeField();p.wake.receive(data.wake);
    data=data.columns;
   }
-  for(let i=0;i<data.length;i+=6)
+  for(let i=0;i<data.length;i+=6){
+   const j=Math.round(data[i]/stride);
+   p.include((data[i]-j*stride)*CELL,j*CELL);
    p.cells.set(data[i],{bias:data[i+1],blend:data[i+2],vx:data[i+3],vz:data[i+4],finite:data[i+5]});
+  }
   return p;
  }
  // Stamp the union of supported sand footprints, with extra room for
@@ -210,8 +238,17 @@ export class Pools{
    c.finite=Math.max(c.wall??0,weight);c.head=bed+c.d;
    this.boundary.delete(k);project(c);
   }
-
+  if(this.momentum)this.reconstruct();
   this.revision++;
+ }
+ reconstruct(){
+  for(const c of this.cells.values()){
+   if(c.d>filmDepth||!(c.finite||c.bed>c.datum||c.isolated))continue;
+   // A partial reseat can invalidate a neighbour's previous extension.
+   if(c.extension){project(c);c.extension=false;}
+   const level=bankLevel(this.cells,c.k,c.bed,c[adjacent]);
+   if(level!==undefined){c.bias=level;c.blend=1;c.extension=true;}
+  }
  }
  activate(x,z,radius=0,barrier=false){
   let wet=false;
@@ -228,7 +265,7 @@ export class Pools{
    const lee=barrier&&((i-barrier.u)*barrier.ix+(j-barrier.v)*barrier.iz>0)&&
     Math.abs((i-barrier.u)*barrier.iz-(j-barrier.v)*barrier.ix)<2.4;
    if(current&&barrier){current.wall=Math.max(current.wall??0,weight);current.finite=Math.max(current.finite??0,weight);current.lee||=lee;}
-   if(current){wet||=current.d>0;current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
+   if(current){wet||=current.d>0;current.age=0;current.weight=Math.max(current.weight,weight);if(!current.extension)project(current);continue;}
    const x=i*CELL,z=j*CELL,bed=this.ground(x,z),ocean=this.sea.openHeight(x,z,false);
    const d=Math.max(0,ocean-bed);
    wet||=d>0;
@@ -466,6 +503,10 @@ export class Pools{
    // Supply the passing wave once. A falling tide can remove only its
    // own drawdown above the old lip, leaving water in excavated hollows.
    const lip=Math.max(c.bed,c.original);
+   // A dug hollow below the exterior datum is still hydraulically
+   // isolated until the reservoir crosses the original lip. Its internal
+   // pressure gradient must use absolute stage, including during drawdown.
+   c.isolated=!!momentum&&level<c.original&&c.bed<c.original-filmDepth;
    const tide=(c.lee?0:1-(c.finite??0))*Math.max(-c.d,Math.max(0,level-lip)-Math.max(0,c.datum-lip));
    c.d+=tide;exchanged+=tide;
    if(c.pressureTime>0){
@@ -512,7 +553,7 @@ export class Pools{
      if(f===0)c.qx=0;
      if(f===2)c.qz=0;
     }
-    const finite=!!(c.finite||b?.finite);
+    const finite=!!(c.finite||b?.finite||c.isolated||b?.isolated);
     const kick=c.du||c.dw||b?.du||b?.dw;
     if(!finite&&!c.diff&&!b?.diff&&!kick&&!c.pressure&&!b?.pressure&&!c.tx&&!c.tz&&!c.qx&&!c.qz)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
@@ -621,6 +662,7 @@ export class Pools{
   }
   this.exchange+=exchanged*AREA;this.infiltration+=lost*AREA;
   for(const c of runoff.values()){connect(this,c);this.boundary.delete(c.k);}
+  if(momentum)this.reconstruct();
   if(this.wake?.rows.size)this.wake.advance(this,dt);
   if(!cells.size)this.boundary.clear();
   this.revision++;

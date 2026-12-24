@@ -128,7 +128,7 @@ export class StudioWalk {
 
 // Pointer lock sends relative mouse motion to the canvas even without a button.
 // A captured drag is a different browser mode and is illegal during pointer lock.
-export function bindWalkMouse(canvas,walk,{onLocked,onUnlocked}){
+export function bindWalkMouse(canvas,walk,{onLocked,onUnlocked,controlDrag=false}){
  const doc=canvas.ownerDocument,events=new AbortController(),options={signal:events.signal};
  let hadLock=false,pending=false,retriedOnCanvas=false,drag=null;
  function request(){
@@ -151,14 +151,16 @@ export function bindWalkMouse(canvas,walk,{onLocked,onUnlocked}){
   if(walk.enabled&&doc.pointerLockElement===canvas)walk.look(e.movementX,e.movementY);
  },options);
  canvas.addEventListener('pointerdown',e=>{
-  if(!walk.enabled||doc.pointerLockElement||(e.button!==2&&e.pointerType!=='touch'))return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  if(!walk.enabled||doc.pointerLockElement)return;
+  const primary=controlDrag&&e.ctrlKey&&e.button===0;
+  if(!primary&&e.button!==2&&e.pointerType!=='touch')return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,mask:primary?1:2};
   // A canvas gesture may be accepted even when the checkbox gesture was refused.
-  if(e.button===2&&!pending&&!retriedOnCanvas){retriedOnCanvas=true;request();}
+  if((primary||e.button===2)&&!pending&&!retriedOnCanvas){retriedOnCanvas=true;request();}
  },options);
  doc.addEventListener('pointermove',e=>{
   if(!walk.enabled||doc.pointerLockElement||drag?.id!==e.pointerId)return;
-  if(e.pointerType!=='touch'&&!(e.buttons&2)){drag=null;return;}
+  if(e.pointerType!=='touch'&&!(e.buttons&drag.mask)){drag=null;return;}
   walk.look(e.clientX-drag.x,e.clientY-drag.y);
   drag.x=e.clientX;drag.y=e.clientY;
  },options);

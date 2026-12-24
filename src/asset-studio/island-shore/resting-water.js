@@ -1,8 +1,9 @@
+import {restingSurface} from './waterline.js';
 import {REED_TILE} from '../wetland.js';
 import {naturalShelf} from '../coastal-props.js';
 import {SHELF_REACH} from './shell-bed.js';
 import {shelfPatch,shelfSurface} from './shelf-flow.js';
-import {key,CELL,samplePool} from './pools.js';
+import {key,CELL,poolStencil,sampleStencil,samplePool} from './pools.js';
 
 // A quiet depression is completely described by its lowest outlet.
 // Evaluate this immutable initial condition on demand, for both CPU
@@ -30,12 +31,8 @@ class Basins{
   const g=tile?.groups.find(g=>g.outcrop&&g.formation);
   let pans;
   if(g){
-   pans=new Map();
    const patch=shelfPatch(shelfSurface(tile,g),(x,z)=>this.land.height(x,z));
-   for(const {x,z,k,bed,sill} of patch.values()){
-    const bias=Math.min(sill,g.datum+this.land.barrierRunup);
-    if(bias>bed+.0003)pans.set(k,{x,z,k,bias,blend:1,stain:0,foam:0,weight:1});
-   }
+   pans=restingSurface(patch,g.datum+this.land.barrierRunup);
   }
   if(this.tiles.size>=1024)this.tiles.delete(this.tiles.keys().next().value);
   this.tiles.set(id,pans);
@@ -55,7 +52,15 @@ class Basins{
   this.queries.set(k,field);
   return field;
  }
- surface(x,z,open){
+ surface(x,z,open,point){
+  if(point){
+   if(point.basins!==this){
+    const pans=this.around(x,z);
+    point.basins=this;
+    point.pan=pans.size?poolStencil(pans,x,z):null;
+   }
+   return point.pan?Math.max(open,sampleStencil(point.pan,open)):open;
+  }
   const pans=this.around(x,z);
   return pans.size?Math.max(open,samplePool(pans,x,z,open)):open;
  }

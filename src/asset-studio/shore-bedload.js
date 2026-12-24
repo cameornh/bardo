@@ -57,6 +57,7 @@ export function bedloadHeight(land,sand,x,z){
 }
 
 // Use the same excursion for the rolled geometry and animals sensing its motion.
+const initialDrift=new WeakMap();
 export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  const free=freeTravel(g,sea,land,sand,manual,recordRelease);
  const b=g.tangle;
@@ -84,7 +85,15 @@ function freeTravel(g,sea,land,sand,manual,recordRelease){
  // Ordinary dry grains use their immutable substrate elevation, so camera
  // movement or an idle render cannot change a previous deposit.
  const base=sand?.base??sand;
- const anchorBed=manual?heightAt(rx,rz):g.baseH+(base?.depositedBed?base.driftHeight(rx,rz,base.depositedBed):0);
+ let anchorBed=manual?heightAt(rx,rz):g.baseH;
+ if(!manual&&base?.depositedBed){
+  let site=initialDrift.get(g);
+  if(!site||site.bed!==base.depositedBed||site.relief!==base.aeolian||site.x!==rx||site.z!==rz){
+   site={bed:base.depositedBed,relief:base.aeolian,x:rx,z:rz,h:base.driftHeight(rx,rz,base.depositedBed)};
+   initialDrift.set(g,site);
+  }
+  anchorBed+=site.h;
+ }
  const coast=sea.coastal,decay=coast?.waveDecayLen;
  if(g.exposureX!==rx||g.exposureZ!==rz||g.exposureDecay!==decay||g.exposureLand!==coast?.land){
   g.exposure=sea.coastalAttenuation?.(rx,rz);

@@ -1,3 +1,7 @@
+// One beach ecology decision per three 24 Hz water steps. This is a
+// fixed world cadence, independent of rendering load or detail settings.
+export const beachDecisionSteps=15;
+
 // Pace admissions to the measured capacity of the solver. A short queue
 // absorbs scheduling jitter while retaining room for a late worker reply.
 export class WildlifePacing {

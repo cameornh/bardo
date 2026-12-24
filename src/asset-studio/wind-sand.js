@@ -56,6 +56,16 @@ export class WindSand{
   const h=this.aeolian?.sample(x,z,1,1,bed===this.depositedBed)??0;
   return h+this.driftLayer(x,z,bed);
  }
+ // Coordinates of a world-fixed measurement in the moving sand field.
+ // Only addresses are constant. Always read the current transport bed.
+ driftSite(x,z){
+  if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
+  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v);
+  return {u:u-i,v:v-j,a:index(i,j),b:index(i+1,j),c:index(i,j+1),d:index(i+1,j+1)};
+ }
+ driftAt({u,v,a,b,c,d},h=this.bed){
+  return (1-v)*((1-u)*h[a]+u*h[b])+v*((1-u)*h[c]+u*h[d])-BASE;
+ }
  driftLayer(x,z,bed=this.bed){
   if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
   return this.transportHeight(x,z,bed);

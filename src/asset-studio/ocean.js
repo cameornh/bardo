@@ -1,3 +1,4 @@
+import {resolvedFraction} from './island-shore/hydraulic-grid.js';
 import {entrain} from './coastal-bubbles.js';
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
 import {windAt} from './wind.js';
@@ -47,6 +48,9 @@ export const WAVE_BANDS=[
  {metres:96.7,angle:.483,amplitude:.96,hz:12,seed:3097},
  {metres:318.3,angle:-.732,amplitude:1.13,hz:6,seed:7331},
 ];
+function bilinear(h,{a,b,c,d,u,v}){
+ return (h[a]*(1-u)+h[b]*u)*(1-v)+(h[c]*(1-u)+h[d]*u)*v;
+}
 export class SpectralBand {
  constructor(config){
   Object.assign(this,config);this.cos=Math.cos(this.angle);this.sin=Math.sin(this.angle);
@@ -180,6 +184,15 @@ export class WindSea {
    box.x+=box.mean.x;box.y+=box.mean.y;box.z+=box.mean.z;
    return box;
   }
+  const local=this.pools?.get(x,z);
+  // In an entirely resolved column the orbital and tide terms have
+  // zero weight. Keep the vertical wake even in that case.
+  if(local?.vx!=null&&resolvedFraction(local)===1){
+   const flow={x:local.vx,y:0,z:local.vz};
+   if(Number.isFinite(y)&&this.pools.wake?.rows.size)
+    this.pools.wake.sample(x,y,z,flow,local.surface??this.height(x,z));
+   return flow;
+  }
   const flow={x:0,y:0,z:0};let along=0;
   for(const band of this.bands)along+=band.sample(x,z,flow)*band.orbitalGain;
   const {waveFactor}=this.coastalAttenuation(x,z);
@@ -193,7 +206,6 @@ export class WindSea {
   }
   flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;
   if(this.tideRate)this.coastal?.land?.addTidalCurrent?.(flow,x,z,this.tideRate);
-  const local=this.pools?.get(x,z);
   if(local?.vx!=null){
    const native=1-(local.finite??0);
    flow.x=flow.x*native+local.vx;flow.z=flow.z*native+local.vz;flow.y*=native;
@@ -202,6 +214,27 @@ export class WindSea {
   if(Number.isFinite(y)&&this.pools?.wake?.rows.size)
    this.pools.wake.sample(x,y,z,flow,local?.surface??this.height(x,z));
   return flow;
+ }
+ // For stationary surveys only the geometry of the spectral samples
+ // and local attenuation are constant. Both time slices, breakers,
+ // disturbances and sparse hydraulics remain live at every evaluation.
+ survey(x,z){
+  return {x,z,basins:null,pan:null,...this.coastalAttenuation(x,z),taps:this.bands.map(b=>{
+   const cell=b.metres/N,gx=(b.cos*x+b.sin*z)/cell,gz=(-b.sin*x+b.cos*z)/cell;
+   const i=Math.floor(gx),j=Math.floor(gz);
+   const l=wrap(i),r=wrap(i+1),s=N*wrap(j),t=N*wrap(j+1);
+   return {a:l+s,b:r+s,c:l+t,d:r+t,u:gx-i,v:gz-j};
+  })};
+ }
+ surveyHeight(point,rings=this.ripples){
+  let h=0;
+  for(let i=0;i<this.bands.length;i++){
+   const band=this.bands[i],p=point.taps[i];
+   const first=bilinear(band.frames[0],p),last=bilinear(band.frames[1],p);
+   h+=first+(last-first)*band.mix;
+  }
+  const base=this.seaLevel*point.tideFactor+h*point.waveFactor;
+  return this.resolveHeight(point.x,point.z,base,this.ringHeight(point.x,point.z,base,rings),point);
  }
  height(x,z){
   if(!this.pools?.cells.size){
@@ -212,7 +245,15 @@ export class WindSea {
   // A distant scoop must not change that choice. Only the underlying
   // level is blended, so contact ripples can also run across puddles.
   const base=this.bulk(x,z),wave=this.ringHeight(x,z,base);
-  return this.pools.surface(x,z,this.withCrests(x,z,base,wave))+(wave-base);
+  return this.resolveHeight(x,z,base,wave);
+ }
+ resolveHeight(x,z,base,wave,point){
+  const p=this.pools;
+  if(!p?.cells.size||p.outside?.(x,z)){
+   const open=this.withCrests(x,z,wave);
+   return (p?.basins??this.restingWater)?.surface(x,z,open,point)??open;
+  }
+  return p.surface(x,z,this.withCrests(x,z,base,wave),point)+(wave-base);
  }
  openHeight(x,z,rings=true){
   return this.withCrests(x,z,rings?this.baseHeight(x,z):this.bulk(x,z));
@@ -225,9 +266,9 @@ export class WindSea {
  baseHeight(x,z){
   return this.ringHeight(x,z,this.bulk(x,z));
  }
- ringHeight(x,z,y=0){
-  for(let i=0;i<this.ripples.length;i++){
-   const p=this.ripples[i],dx=x-p.x,dz=z-p.z,age=this.time-p.t,r2=dx*dx+dz*dz;
+ ringHeight(x,z,y=0,rings=this.ripples){
+  for(let i=0;i<rings.length;i++){
+   const p=rings[i],dx=x-p.x,dz=z-p.z,age=this.time-p.t,r2=dx*dx+dz*dz;
    if(p.scoop){
     const width2=scoopWidth2(p,this.time);
     if(r2>width2*(1+1e-14))continue;

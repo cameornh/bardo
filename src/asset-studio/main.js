@@ -28,7 +28,7 @@ import {lunarClockHours} from './coastal-irradiance.js';
 import {startDecisionWorker} from './wildlife-decision-runner.js';
 import {startWildlifeWorker} from './wildlife-runner.js';
 import {startPerception} from './perception.js';
-import {BeachPresentation} from './playback-pacing.js';
+import {BeachPresentation,beachDecisionSteps} from './playback-pacing.js';
 import {advanceIsland} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
@@ -886,6 +886,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · ${live?'hold left: aim · release: grab · click: drop':'click: tool'} · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
+ if(live)$('hint').textContent=$('hint').textContent.replace('right drag: orbit','right drag or Ctrl + left drag to orbit').replace('right-drag to look','right drag or Ctrl + left drag to look');
  if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Double-tap left Shift to toggle fast travel')+' · Tap left Shift to switch hands · Hold to move both · Alt/Option + wheel tilts the hand';
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
@@ -1123,7 +1124,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(current()&&view.garden){
      const policy=params.get('wildlife');
      const decisions=view.beachDetail&&!policy?startDecisionWorker():null;
-     next.islandClock={animalSteps:0,wildlifeStride:8,perception,decisions,wildlife:!decisions&&!useRust&&policy!=='local'?startWildlifeWorker():null};
+     next.islandClock={animalSteps:0,reserve:liveBeach?0:undefined,wildlifeStride:liveBeach?beachDecisionSteps:8,perception,decisions,wildlife:!decisions&&!useRust&&policy!=='local'?startWildlifeWorker():null};
     }
    }
    if(!current())return next;
@@ -1203,7 +1204,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    weather.storm.upper.length=0;
   }
   clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();preparation.reset();playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
- $('play').onclick=()=>{if(!physics)return startPhysics();if(playing)physics.islandClock?.decisions?.sync();clock.islandAt=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
+ $('play').onclick=()=>{if(!physics)return startPhysics();if(playing)physics.islandClock?.decisions?.sync();resetClock();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
  $('physics-reset').onclick=()=>{
   resetPhysics();sea.reset();sand.reset();refresh();sync();
   if(liveBeach&&view.garden){
@@ -1265,7 +1266,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  const cameraPointers=new Set();
  const canvas=$('canvas'),walk=new StudioWalk(view,sound.playerContact);
- const mouse=bindWalkMouse(canvas,walk,{onLocked:attach,onUnlocked:endWalk});
+ const mouse=bindWalkMouse(canvas,walk,{onLocked:attach,onUnlocked:endWalk,controlDrag:live});
  function endWalk(){
   endStroke({type:'pointercancel'});dropSphere();moveKeys.clear();
   walk.exit();mouse.release();$('walk').checked=false;$('crosshair').hidden=true;attach();
@@ -1304,9 +1305,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    e.stopImmediatePropagation();return;
   }
   activePointer=e.pointerId;
-  owner=(clock.paused||e.button===1||e.button===2||activeTool()==='camera')?'camera':'tool';
+  // macOS can deliver Control-click as a secondary press. OrbitControls
+  // swaps PAN and ROTATE for modified presses. Resolve once per gesture.
+  const control=live&&e.ctrlKey&&e.pointerType!=='touch';
+  owner=(clock.paused||control&&e.button===0||e.button===1||e.button===2||activeTool()==='camera')?'camera':'tool';
   if(owner==='camera')cameraPointers.add(e.pointerId);
-  view.controls.mouseButtons.LEFT=owner==='camera'?THREE.MOUSE.ROTATE:null;
+  const rotate=control&&!e.shiftKey?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;
+  view.controls.mouseButtons.LEFT=owner==='camera'?rotate:null;
+  if(live)view.controls.mouseButtons.RIGHT=rotate;
   const orbit=!walk.enabled&&!document.pointerLockElement;
   view.controls.enabled=orbit&&owner==='camera';
   view.gizmo.enabled=orbit&&owner==='tool'&&!!view.gizmo.object;
@@ -1555,6 +1561,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  pauseButton.onclick=()=>{
   physics?.islandClock?.decisions?.sync();
   const paused=clock.toggle(performance.now());
+  resetClock();
   pauseButton.textContent=paused?'Resume all':'Pause all';
   pauseButton.setAttribute('aria-pressed',String(paused));
   $('play').disabled=paused;
@@ -1672,7 +1679,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  // Run the island clock independently of presentation. Limit recovery after a
  // stall and leave the other studio tests on their original preview clock.
- const resetClock=()=>{clock.islandAt=performance.now();};
+ function resetClock(){
+  clock.islandAt=performance.now();
+  if(liveBeach&&physics?.islandClock)physics.islandClock.reserve=0;
+ }
  document.addEventListener('visibilitychange',resetClock);
  function stepIsland(){
   const remaining=clock.island(performance.now());

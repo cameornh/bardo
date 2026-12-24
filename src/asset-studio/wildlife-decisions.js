@@ -50,6 +50,7 @@ export function applyDisturbances({sim,eco},events){
 export function advanceDecisionTick({sim,eco},habitat,input,loads=[]){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
+  if(physics?.islandClock)physics.islandClock.wildlifeStride=Math.round(dt*120);
   if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
   bindReef(eco,land);
   eco.setCanopyState(input.canopy);

@@ -465,6 +465,10 @@ export class Resident {
  flooded; floodHours; hypoxiaHours; companion; nextPeckMeal; jellyX; jellyZ; jellyRisk; jellyUntil;
  mealMemory; nextFoodScan; pauseBiteUntil; _cExp; _cExpValid; _cSandVer; _cWindDirX; _cWindDirZ;
  bout; boutX; boutZ; turnVelocity; sitPose; begTime; begPose; wingPractice;
+ // Shared live layout for the habitat, load and articulation fields.
+ densityKgM3; crabStage; decomposer; sessile; threshold; shade; soil; organic; shadeX; shadeZ; nightGrowth;
+ hermit; stride; pace; bed; axial; worm; spine; contacts; matKey; approachSpeed; onFilm;
+ footExtension; shellRoll; walk; instar; yolkHours; dig; deathCause;
 }
 
 export class CoastalFaunaSim {
@@ -2069,7 +2073,10 @@ export class CoastalFaunaSim {
    const obstacles=this.habitatTravel&&barriers(activeLand);
    this.land = activeLand;
    if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand,ecology);
-   const dt = clamp(dtSec || 0, 0, 0.08);
+   // A scheduled decision covers all of its completed fixed steps. The
+   // unscheduled preview still limits a single update after a long frame.
+   const stride=physics?.islandClock?.wildlifeStride??0;
+   const dt = clamp(dtSec || 0, 0, Math.max(.08,stride/120));
    this.ecology=ecology;
    this.swaleLevel=sea?.seaLevel;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;

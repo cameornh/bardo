@@ -1,3 +1,4 @@
+import {beachDecisionSteps} from './playback-pacing.js';
 import {DecisionWorld} from './wildlife-decisions.js';
 import {WildlifeState} from './wildlife-state.js';
 
@@ -30,9 +31,9 @@ self.onmessage=({data})=>{
     const {input,props,material,coastVersion}=data.warm;
     const {seed,climate,barrierRunup}=input;
     const dry=new DecisionWorld({state:data.preview,seed,climate,barrierRunup,props,material,coastVersion});
-    const until=performance.now()+2100;
+    const until=performance.now()+3900;
     for(let tick=1;tick<=24&&performance.now()<until;tick++){
-     dry.step({...input,tick,heardThrough:tick-1,dt:1/15});
+     dry.step({...input,tick,heardThrough:tick-1,dt:beachDecisionSteps/120});
      if(tick%2===0)dry.graph.encode(dry.root);
     }
    }
@@ -55,7 +56,7 @@ self.onmessage=({data})=>{
   solveMs+=performance.now()-start;
   // Let consecutive physics messages run while the renderer applies the
   // previous publication. Sparse inputs still get an idle-time publication.
-  if(count>=4)publish();
+  if(count*data.ticks[0].dt>=.25)publish();
   else{
    self.postMessage({epoch,solved:data.ticks.at(-1).tick});
    if(!publishTimer)publishTimer=setTimeout(publish,50);

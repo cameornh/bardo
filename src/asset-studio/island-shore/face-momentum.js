@@ -1,4 +1,4 @@
-import {CELL} from './hydraulic-grid.js';
+import {CELL,resolvedFraction} from './hydraulic-grid.js';
 import {eddyViscosity,strainRate} from '../flow-stress.js';
 
 const {min,max,abs,sqrt,exp}=Math;
@@ -59,7 +59,7 @@ export class FaceMomentum{
   v[k+Q]=c.qx;v[k+Q+1]=c.qz;
   // Pending impulses enter with the pressure update only once.
   v[k+V]=c.vx-c.du;v[k+V+1]=c.vz-c.dw;
-  v[k+R]=(1-c.finite)*.0012/(CELL*CELL);
+  v[k+R]=(1-resolvedFraction(c))*.0012/(CELL*CELL);
  }
  read(c,k){
   const v=this.data;

@@ -167,7 +167,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   try{canvas.dispatchEvent(new PointerEvent('pointerdown',event));}finally{replaying=false;}
  }
  canvas.addEventListener('pointerdown',e=>{
-  if(replaying||e.button!==0||!e.isPrimary||(!enabled()&&!hand))return;
+  if(replaying||e.button!==0||e.ctrlKey&&e.pointerType!=='touch'||!e.isPrimary||(!enabled()&&!hand))return;
   keys?.use();lastX=e.clientX;lastY=e.clientY;
   if(hand){stop(e);release();clear();return;}
   if(canAim&&!canAim(e))return;

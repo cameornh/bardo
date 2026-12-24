@@ -1,3 +1,4 @@
+import {sweepChain} from './chain-sweep.js';
 import {hits} from './wildlife-barriers.js';
 import {fluidImpulse,pressure} from './animal-water.js';
 import {reaction} from './animal-support.js';
@@ -119,10 +120,11 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
   r.x-=dx/r.m;r.y-=dy/r.m;r.z-=dz/r.m;
  }
  // Both endpoint masses stay fixed throughout all constraint sweeps.
- const ratios=linkWeights(chain,body.mass);
+ const ratios=parts.length?linkWeights(chain,body.mass):null;
  const contacts=[];
  let bx=0,by=0,bz=0,ix=0,iy=0,iz=0;
- for(let pass=0;pass<(limits.passes??10);pass++){
+ if(!parts.length)sweepChain(nodes,limits.passes??10,h,base,guide,length,chord);
+ else for(let pass=0;pass<(limits.passes??10);pass++){
   for(let j=0;j<n;j++){
    const i=pass%2?j:n-1-j;
    const q=nodes[i],p=i?nodes[i-1]:base,r=i>1?nodes[i-2]:i?base:guide;
@@ -132,7 +134,6 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
   for(let i=0;i<n;i++){
    const q=nodes[i];
    q.y=max(q.y,q.ground+q.r);
-   if(!parts.length)continue;
    for(const p of parts){
     if(q.support!=null&&p.handle===q.support)continue;
     if(abs(p.x-q.x)>p.hx+length||abs(p.z-q.z)>p.hz+length)continue;

@@ -58,7 +58,7 @@ export function windQueue(worker,sim,size){
   for(const job of flight)queued-=job.count;
   flight=null;flush();
  };
- return {dispose,set observeBatch(fn){observe=fn;},get active(){return !closed;},get queued(){return queued;},
+ return {dispose,flush,set observeBatch(fn){observe=fn;},get active(){return !closed;},get queued(){return queued;},
   step(dt,wind){
    if(queued>=40)fallback("overload");
    if(closed){sim.wind=wind;sim.step(dt);return;}

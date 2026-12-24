@@ -148,6 +148,9 @@ export class SwashHistory{
    page.wind=sand?.version;page.sand=sand;
   }
   const drift=page.drift,relief=sand?.aeolian;
+  if(page.source!==sand){
+   page.source=sand;page.sites=sand?.driftSite?[]:null;
+  }
   const split=relief?.version!=null&&sand.driftLayer;
   if(split&&(relief!==page.relief||relief.version!==page.fineVersion)){
    page.relief=relief;page.fineVersion=relief.version;
@@ -162,7 +165,24 @@ export class SwashHistory{
    return slot>=0&&slot<k?descriptor(slot):-1;
   };
   const edges=[reuse(0),reuse(1),reuse(2),reuse(3)];
+  // Stationary soundings share spectral addresses across ticks. A
+  // changing coast can change attenuation even at an unchanged address.
+  if(sea.surveyHeight&&(page.revision!==this.land.barrierRevision||
+    page.decay!==sea.coastal?.waveDecayLen||page.coast!==sea.coastal?.land||!page.points)){
+   page.points=[];page.decay=sea.coastal?.waveDecayLen;page.coast=sea.coastal?.land;
+  }
   page.revision=this.land.barrierRevision;
+  const rings=page.rings??=[];
+  rings.length=0;
+  for(const r of sea.ripples??[]){
+   const dx=Math.max(0,Math.abs((page.x+.5)*METRES-r.x)-.5*METRES);
+   const dz=Math.max(0,Math.abs((page.z+.5)*METRES-r.z)-.5*METRES);
+   const age=sea.time-r.t;
+   // Use the widest rejection radius of WindSea.ringHeight, including
+   // a zero crossing. A scoop carries its own, time-dependent support.
+   if(!r.scoop&&age>=0&&r.attenuation>=0&&dx*dx+dz*dz>(2*age+16)**2)continue;
+   rings.push(r);
+  }
   for(let j=0;j<M;j++)for(let i=0;i<M;i++){
    if(!fine){
     if((i&1)&&!(j===0&&bottom||j===M-1&&top))continue;
@@ -182,12 +202,12 @@ export class SwashHistory{
    if(Number.isNaN(drift[b])){
     if(split){
      if(Number.isNaN(page.ridges[b]))page.ridges[b]=relief.sample(x,z);
-     drift[b]=page.ridges[b]+sand.driftLayer(x,z);
+     drift[b]=page.ridges[b]+(page.sites?sand.driftAt(page.sites[b]??=sand.driftSite(x,z)):sand.driftLayer(x,z));
     }else drift[b]=sand?.driftHeight(x,z)??0;
    }
    const ground=base[b]+drift[b]+(st?.version?st.offset(x,z):0);
    const bed=solidBed(st,x,z,ground);
-   f[a]=bed;f[a+1]=sea.height(x,z);
+   f[a]=bed;f[a+1]=page.points?sea.surveyHeight(page.points[b]??=sea.survey(x,z),rings):sea.height(x,z);
    f[a+2]=f[a+3]=0;
    if(page.old<0)this.waves.seed(sea,tick,x,z,bed,f,a);
   }

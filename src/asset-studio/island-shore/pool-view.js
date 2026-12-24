@@ -69,12 +69,35 @@ vec4 poolAt(vec2 p){
 // Bind the same surface to the ordinary ocean, overturned sheet, terrain
 // receiver and the GPU pass that refracts sunlight onto the edited bed.
 export function coupleHeight(source){
- if(!source.includes('float surfaceHeight(vec2 p,float spacing)'))return source;
- return poolField+source.replace('y+=baseLevel;',`y+=baseLevel;
+ const header='float surfaceHeight(vec2 p,float spacing){';
+ if(!source.includes(header)||source.includes('vec4 poolAt('))return source;
+ // Differentiate the same interpolated height used for intersection.
+ // For y = (1-a) H + b the missing terms are grad b - H grad a.
+ // Sample half a cell each way to avoid a normal jump at every centre.
+ // Keep short contact waves additive, after the background is replaced.
+ const rings='for(int i=0;i<12;i++){if(i>=ringCount)break;vec4 r=rings[i];vec2 dv=p-r.xy;';
+ return poolField+source.replace(header,'float openWaterHeight(vec2 p,float spacing){')
+  .replace('y+=baseLevel;',`return y+baseLevel;
+ }
+ ${header}
+  float y=openWaterHeight(p,spacing);
   vec4 pool=poolAt(p);
-  // Negative coverage describes the resting lower bound. A crest
-  // higher than the outlet can still cross an inactive tide pool.
-  y=pool.a<0.?max(y,y*(1.+pool.a)+pool.r):y*(1.-pool.a)+pool.r;`);
+  // A crest above an inactive basin can overtop its sill.
+  y=pool.a<0.?max(y,y*(1.+pool.a)+pool.r):y*(1.-pool.a)+pool.r;`)
+  .replace(rings,`if(poolActive){
+   vec2 m=poolAt(p).ra;
+   if(m.x!=0.||m.y!=0.){
+    vec2 stepXZ=vec2(${CELL*.5},0.);
+    vec2 dx=poolAt(p+stepXZ).ra-poolAt(p-stepXZ).ra;
+    vec2 dz=poolAt(p+stepXZ.yx).ra-poolAt(p-stepXZ.yx).ra;
+    float h=m.y<0.||dx.y!=0.||dz.y!=0.?openWaterHeight(p,0.):0.;
+    if(m.y>=0.||m.x> -h*m.y){
+     slope=(1.-abs(m.y))*slope+
+      (vec2(dx.x,dz.x)-h*vec2(dx.y,dz.y)*(m.y<0.?-1.:1.))/${CELL};
+    }
+   }
+  }
+  ${rings}`);
 }
 // Resolve the short waves inside a contact packet below the spacing of
 // the ocean mesh. Use the same derivative when tracing refracted sunlight.
