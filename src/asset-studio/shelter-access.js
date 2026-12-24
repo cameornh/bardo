@@ -34,8 +34,20 @@ function doorPath(a,pass,o){
  const foot={...edge,y:floor(geo,edge)+pass.h*.5};
  // A belly crawler needs continuous support through the aperture.
  // Project its route onto the bed only where the actual bore admits it.
- // It can shelter under a low lip but cannot climb a vertical shaft.
  if(a.worm){
+  if(o.dy<-.98&&o.outer>o.radius){
+   // Route the centreline via the exposed face of a wet tubular wall.
+   // No points on this route are constraints. Losing the film, missing
+   // the rim or slipping can leave the animal outside.
+   const offset=(r,y)=>({x:o.x+r*Math.cos(theta),y,z:o.z+r*Math.sin(theta)});
+   const outside=o.outer+cross,inside=o.radius-cross;
+   const base=offset(outside,0);
+   base.y=floor(geo,base)+pass.h*.5;
+   const route=[base,offset(outside,o.y+cross),offset(inside,o.y+cross),offset(inside,seat.y)];
+   if(base.y>o.y||!pass.fit(base.x,base.z))return;
+   for(let i=1;i<route.length;i++)if(!clear(geo,route[i-1],route[i],pass.core,pass.parts))return;
+   return {...route.at(-1),kind:o.kind,key:o.key,index:o.index,gap:o.radius*2,insert,door:o,bearing:theta,route,upright:true};
+  }
   if(Math.abs(o.dy)>.5||!pass.fit(foot.x,foot.z))return;
   const route=[foot];
   for(const point of [lip,o,seat]){
@@ -99,8 +111,14 @@ export function interiorStep(a,pass,time,dt,fleeing,hungry,run,drive=null){
   const seat=along(o,p.insert);
   if(drive){
    // A displaced case leaves the tenant on its support.
+   if(p.upright){
+    seat.x=p.x;seat.z=p.z;
+    // A resting animal can still slip on the wall.
+    if(a.y<=o.y&&a.y>=o.y-o.depth){
+     p.insert=o.y-a.y;seat.y=a.y;
+    }
+   }else seat.y=pass.floor(seat.x,seat.z)+pass.h*.5;
    if(moved||dist(seat,a)>o.radius){run(a,p,time);return false;}
-   seat.y=pass.floor(seat.x,seat.z)+pass.h*.5;
   }else setPosition(a,seat,pass);
   const water=suitable(a,pass,o,seat);
   const leave=moved||p.leaving||!water||(!fleeing&&(hungry||a.kind)&&time>=a.seekingAfter);
@@ -152,13 +170,24 @@ export function interiorStep(a,pass,time,dt,fleeing,hungry,run,drive=null){
  if(drive){
   drive.heading=Math.atan2(target.z-a.z,target.x-a.x);
   drive.speed=Math.min(speed,9*d);
+  if(goal.upright&&!approaching){
+   const radial=Math.atan2(o.z-a.z,o.x-a.x);
+   drive.heading=goal.leaving?radial+Math.PI:radial;
+   // A negative slope requests descent. Across the rim the contact
+   // normal alone turns the pad stroke from vertical to horizontal.
+   if(Math.abs(target.y-a.y)>pass.l*.34)drive.elevation=Math.sign(target.y-a.y);
+  }
  }else{
   a.yaw=Math.atan2(target.z-a.z,target.x-a.x);
   setPosition(a,next,pass);
   a.speed=speed;a.gait=(a.gait??0)+f*d*3.8/pass.l;
  }
  a.state=a.stateLabel=goal.leaving?'climbing out':'entering shelter';
- if(drive?d<=drive.tolerance:f===1||d<1e-6){
+ const reached=goal.upright&&drive?
+  Math.abs(a.y-target.y)<Math.max(drive.tolerance,pass.cross*2)&&
+  Math.abs(Math.hypot(a.x-o.x,a.z-o.z)-Math.hypot(target.x-o.x,target.z-o.z))<Math.max(drive.tolerance,pass.cross*2):
+  drive?d<=drive.tolerance:f===1||d<1e-6;
+ if(reached){
   goal.cursor=(goal.cursor??0)+1;
   if(goal.cursor===goal.route.length){
    if(goal.leaving)run(a,goal,time);

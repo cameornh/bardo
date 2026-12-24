@@ -19,6 +19,7 @@ import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
 import {floorBelow} from './wildlife-routes.js';
 import {createWalker} from './benthic-walker.js';
+import {initBird,beginBird,finishBird,sampleBird} from './shorebird-motion.js';
 import {carryStride,sampleStride,driveReptile} from './ground-stride.js';
 import {poseLag} from './wildlife-follow.js';
 import {drawSpawn} from './shore-probes.js';
@@ -81,6 +82,7 @@ import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {startWorm,wormPlans} from './vermiform.js';
+import {WaterExchange} from './animal-water.js';
 import {stepAxial} from './axial-motion.js';
 import {drawWorm} from './worm-skin.js';
 import {drawMicroLife} from './coastal-microlife.js';
@@ -583,6 +585,7 @@ export class CoastalFaunaSim {
    solveLizardSpine(agent, 0, 0.2, 0, land);
   } else if (shorebirdForms[sp]) {
    createBipedRig(agent, land);
+   if(this.articulatedBirds)initBird(agent);
   } else if (sp === 'atlantic-stingray') {
    agent.rayRig = createRayRig();
   }
@@ -1195,10 +1198,12 @@ export class CoastalFaunaSim {
      a.state = a.tucked ? 'incubating' : (sp === 'laughing-gull' ? 'loafing' : 'roosting');
      const perch=sp==='laughing-gull'&&!a.tucked&&a.waterRestX===undefined&&a.perch?.read();
      const perched=perch&&perch.y>seaLevel+.035&&plantGullOnPerch(a,perch,land,perch.x,perch.z);
-     stepBipedIK(a,0,perched?perch:land,0,0,0,false,false);
+     if(this.articulatedBirds)this._initAgentRig(a,perched?perch:land);
+     else stepBipedIK(a,0,perched?perch:land,0,0,0,false,false);
 
     } else if (sp === 'royal-tern') {
      a.airborne = true;
+     if(this.articulatedBirds)initBird(a);
     }
    } else if (sp === 'atlantic-stingray') {
     if (a.cyber?.activeDrive === 'rest') {
@@ -2541,6 +2546,7 @@ export class CoastalFaunaSim {
     },
    };
 
+   if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds))ctx.exchange=new WaterExchange(ctx,dt,physics?.pendingWater);
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
@@ -2605,10 +2611,14 @@ export class CoastalFaunaSim {
      const gap=a.targetAge-a.plumageAge;
      growNestling(a,Math.abs(gap)<.005?a.targetAge:a.plumageAge-gap*Math.expm1(-3*dt));
     }
+    if(this.articulatedBirds&&shorebirdForms[a.speciesId]){
+     if(!a.bipedRig)createBipedRig(a,activeLand);
+     beginBird(a);
+    }
     const dependent=a.downy||(a.targetAge!==undefined&&a.plumageAge<a.natalSite.plan.young-.05);
     if(dependent){
      chickMetabolism(a,dt,ctx);
-     if(!a.alive)continue;
+     if(!a.alive){if(a.bipedRig)a.bipedRig.intent=null;continue;}
      if(a.releaseAlarm)stepEscape(a,dt,ctx);
      else{
       if(this.habitatTravel&&a.stamina<1)exert(a,0,dt);
@@ -2627,6 +2637,7 @@ export class CoastalFaunaSim {
      if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
+    if(a.bipedRig?.intent)finishBird(a,dt,ctx);
     if(a.confined||obstacles)checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
    }
 
@@ -2654,13 +2665,16 @@ export class CoastalFaunaSim {
     pl.activity = guildActivity.get(pl.guild) ?? 1.0;
     pl.sectorIdx = Math.floor(alongFromWorld(pl.x, pl.z) / FAUNA_SECTOR_M);
     pl.band = activeLand.shoreDistance(pl.x, pl.z) > 170 ? 'bay' : 'gulf';
+    if(pl.bipedRig?.motion)beginBird(pl);
     updateAgentAI(pl, dt, ctx, true);
+    if(pl.bipedRig?.intent)finishBird(pl,dt,ctx);
     const drift = Math.hypot(pl.x - pl.anchorX, pl.z - pl.anchorZ);
     if (drift > 4.2 && pl.alertStage !== 2) {
      pl.forageX = pl.anchorX;
      pl.forageZ = pl.anchorZ;
     }
    }
+   ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
    // Prune dead agents, append births, and run open-coast larval recruitment
@@ -2986,7 +3000,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if (culled || vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
   const lag=poseLag(rawA,sim.poseLag);
-  const a=rawA.axial&&rawA.spine?sampleSpine(rawA,lag):articulatedStride(rawA)?sampleStride(rawA,lag):rawA;
+  const a=rawA.axial&&rawA.spine?sampleSpine(rawA,lag):articulatedStride(rawA)?sampleStride(rawA,lag):rawA.bipedRig?.motion?sampleBird(rawA,lag):rawA;
   const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
       len: rawA.len * sc,
@@ -3022,7 +3036,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(a.refuge?.door&&!a.carried&&!a.worm)orientTenant(out,first,a,props);
   let position=a;
-  if(lag&&!rawA.axial&&!articulatedStride(rawA)){
+  if(lag&&!rawA.axial&&!articulatedStride(rawA)&&!rawA.bipedRig?.motion){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
    for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
    // Contact needs only the interpolated center. Keep behavior and size
@@ -3654,7 +3668,7 @@ export class CoastalFaunaView {
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
   this.sim.smallBedWildlife=!!view.islandShore;
-  this.sim.articulatedWorms=!!view.islandShore;
+  this.sim.articulatedBirds=this.sim.articulatedWorms=!!view.islandShore;
   this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;

@@ -1,3 +1,5 @@
+import {nearCollars,padContact,padConstraint,padReaction,pitchJoint} from './wall-traction.js';
+import {selfPairs,projectSelf} from './chain-contact.js';
 import {wormPlans,wormSense,wormMuscle,wormResistance} from './vermiform.js';
 import {constrain} from './passive-chain.js';
 import {anchor,contactSpace,footing,follow,reaction,supportPlane} from './animal-support.js';
@@ -47,7 +49,7 @@ function flex(n,start,end,gain){
   dot+=q.m*((q.x-x)*du+(q.z-z)*dv);
   cross+=q.m*((q.z-z)*du-(q.x-x)*dv);
  }
- const d=hypot(dot,cross);
+ const d=sqrt(dot*dot+cross*cross);
  if(d<1e-14)return;
  const c=dot/d,s=cross/d;
  // The actuator bends in the local horizontal plane. Its leverage
@@ -88,7 +90,7 @@ function fitBends(n,h,width){
 // sideways motion more strongly than forward motion rectifies the wave.
 // No normal impulse, or no grip, means no horizontal thrust.
 function traction(q,p,b,normal){
- const dx=p.x-b.x,dz=p.z-b.z,d=hypot(dx,dz);
+ const dx=p.x-b.x,dz=p.z-b.z,d=sqrt(dx*dx+dz*dz);
  if(d<1e-8||!normal)return;
  const c=dx/d,s=dz/d,x=q.vx-q.sx,z=q.vz-q.sz;
  const along=c*x+s*z,across=c*z-s*x;
@@ -187,7 +189,7 @@ function muscleNodes(body){
  if(!nodes){
   nodes=body.nodes.map(()=>({
    x:0,y:0,z:0,m:0,r:0,rest:0,vx:0,vy:0,vz:0,base:null,
-   sx:0,sz:0,mu:0,ix:0,iy:0,iz:0,ox:0,oy:0,oz:0,wet:0,u:0,v:0,
+   cell:null,wall:null,arc:0,sx:0,sz:0,mu:0,ix:0,iy:0,iz:0,ox:0,oy:0,oz:0,wet:0,u:0,v:0,
    grip:0,pad:0,stroke:0,extension:0,span:0,normal:0,share:0,chord:0,ground:0
   }));
   workspaces.set(body,nodes);
@@ -197,7 +199,7 @@ function muscleNodes(body){
   q.x=p.x;q.y=p.y;q.z=p.z;q.r=p.r;q.m=p.m;q.rest=p.rest??p.r;
   q.span=body.length;
   if(i)q.share=q.m/(q.m+nodes[i-1].m);
-  q.vx=p.vx;q.vy=p.vy;q.vz=p.vz;q.normal=p.normal??0;q.base=p.base;
+  q.vx=p.vx;q.vy=p.vy;q.vz=p.vz;q.normal=p.normal??0;q.base=p.base;q.wall=p.wall;
  }
  return nodes;
 }
@@ -225,7 +227,16 @@ export function stepAxial(a,dt,ctx,drive){
  const plan=a.worm&&wormPlans[a.speciesId],water=plan?wormSense(a,dt,ctx):-Infinity;
  const n=muscleNodes(body),length=body.length,s=a.spine,last=n.length-1,L=last*length;
  const space=contactSpace(ctx,a,L+.08),head=n[0],tail=n[last];
+ if(plan&&ctx.shelters&&water>head.y-L)space.collars=nearCollars(ctx,a,L);
+ let wallContact=false;
  const floors=n.map(q=>support(space,q,dt));
+ if(plan){
+  const flow={x:body.flowX,z:body.flowZ};
+  for(let i=0;i<n.length;i++){
+   const q=n[i];
+   q.cell=water>floors[i].y?ctx.exchange?.at(q.x,q.z,water,floors[i].y,i===0?flow:undefined):null;
+  }
+ }
  const pin=a.carried&&body.pin;
  const work=pin&&plan?n.map(()=>({})):null;
  const hanging=!!pin||n.some((q,i)=>q.y>floors[i].y+q.r+.008);
@@ -234,13 +245,18 @@ export function stepAxial(a,dt,ctx,drive){
  if(pin)pin.fx=pin.fy=pin.fz=0;
  const speed=drive?.speed??0,heading=drive?.heading??s.course;
  const drag=exp(-.26*h),bendCos=cos(.46);
+ const effortGain=-Math.expm1(-13*h),turnGain=-Math.expm1(-5*h);
+ const hasWalls=plan&&(space.parts.length||space.collars?.length);
+ if(!hasWalls)for(const q of n)q.wall=null;
  s.held=!!pin;
  for(let k=0;k<steps;k++){
   const course=atan2(head.z-tail.z,head.x-tail.x);
-  body.effort+=(speed-body.effort)*(-Math.expm1(-13*h));
+  body.effort+=(speed-body.effort)*effortGain;
   const turn=clamp(2.1*wrap(heading-course),2.8)*min(1,abs(body.effort)*5/L);
-  body.turn+=(turn-body.turn)*(-Math.expm1(-5*h));
+  body.turn+=(turn-body.turn)*turnGain;
   if(!plan)a.phase=(a.phase??0)+h*body.effort*16/L;
+  const pairs=selfPairs(n,length);
+  const pads=hasWalls?[]:null;
   const contacts=space.parts.length?linkContacts(space,n,floors,length):null;
   for(const q of n){
    q.ox=q.x;q.oy=q.y;q.oz=q.z;
@@ -248,26 +264,42 @@ export function stepAxial(a,dt,ctx,drive){
    if(plan){
     q.wet=min(1,max(0,.5+(water-q.y)/(2*q.r)));
     gravity*=1-q.wet*(1-plan.gravity);
+    if(q.cell)q.cell.jy-=(9.81-gravity)*q.m*h;
    }
-   q.x+=h*drag*q.vx;q.z+=h*drag*q.vz;q.y+=h*(drag*q.vy-gravity*h);
+   const damping=q.cell?1:drag;
+   if(pads&&(q.wet||space.collars?.length)){
+    const pad=padContact(q,space,plan,heading,drive?.elevation,h,dt);
+    if(pad)pads.push(pad);
+   }else if(q.wall)q.wall=null;
+   q.x+=h*damping*q.vx;q.z+=h*damping*q.vz;q.y+=h*(damping*q.vy-gravity*h);
   }
   if(plan){
    wormMuscle(body,n,plan,h,L);
    fitBends(n,h,4);
+   if(pads?.length&&!pin&&body.activation>.05){
+    const desired=Math.atan(drive?.elevation??0);
+    const g=min(.8,h*h*38000)*body.activation;
+    for(let i=1;i<=3;i++)pitchJoint(n[i-1],n[i],n[i+1],heading,desired,g/i);
+   }
   }else contract(n,body,a.phase,h);
   for(let i=0;i<=last;i++){
    const q=n[i];
    q.normal=0;q.ground=floors[i].y+q.r;
    if(i<last)q.chord=(q.span+n[i+1].span)*bendCos;
   }
-  const iterations=contacts?.length?max(12,passes):passes;
+  const iterations=max(contacts?.length?12:0,pairs&&pin?28:passes);
   for(let pass=0;pass<iterations;pass++){
+   if(pairs)for(const pair of pairs)projectSelf(pair);
    projectSpans(n,pass%2);
    if(pin){
-    const q=n[pin.i],x=pin.x-q.x,y=pin.y-q.y,z=pin.z-q.z;
+    const q=n[pin.i];
+    // A force-limited grasp needs braking distance when a fast hand stops.
+    // Feed back the pin's relative velocity before saturating the impulse.
+    const brake=work?min(.045,hypot(pin.x-q.x,pin.y-q.y,pin.z-q.z)/max(1e-8,hypot(q.vx,q.vy,q.vz))):0;
+    const x=pin.x-q.x-brake*q.vx,y=pin.y-q.y-brake*q.vy,z=pin.z-q.z-brake*q.vz;
     // Limit a single solve to a fraction of the local link length.
     // A centimetre-scale hand motion can cross many larval segments.
-    const delta=work?min(h*6/passes,.09*length):h*6/passes;
+    const delta=work?min(h*6/iterations,.09*length*passes/iterations):h*6/iterations;
     const gain=min(.34,delta/(hypot(x,y,z)||1));
     const force=q.m*gain/(h*dt);
     pin.fx-=x*force;pin.fy-=y*force;pin.fz-=z*force;
@@ -278,11 +310,13 @@ export function stepAxial(a,dt,ctx,drive){
     }
    }
    if(contacts)for(const contact of contacts)separate(contact);
+   if(pads)for(const pad of pads)padConstraint(pad);
    for(let i=0;i<n.length;i++){
-    const q=n[i],dy=max(0,q.ground-q.y);
-    q.y+=dy;q.normal+=dy/h;
+    const q=n[i];
+    if(q.y<q.ground){q.normal+=(q.ground-q.y)/h;q.y=q.ground;}
    }
   }
+  if(pads)for(const pad of pads)if(padReaction(space,pad,h))wallContact=true;
   if(contacts)for(const c of contacts)if(c.impulse){
    const j=-c.impulse/h;
    reaction(space,c.part,c,j*c.nx,j*c.ny,j*c.nz);
@@ -303,7 +337,7 @@ export function stepAxial(a,dt,ctx,drive){
   p.x=q.x;p.y=q.y;p.z=q.z;
   p.vx=q.vx;p.vy=q.vy;p.vz=q.vz;p.base=q.base;p.normal=q.normal;
   if(plan){
-   p.r=s.radii[i]=q.r;p.span=q.span;
+   p.r=s.radii[i]=q.r;p.span=q.span;p.wall=q.wall;
    if(s.paddles){
     s.paddles[i]=L*plan.stroke*q.stroke;
     s.reach[i]=q.extension;
@@ -313,7 +347,7 @@ export function stepAxial(a,dt,ctx,drive){
  }
  // Contact belongs to the entire tick. A segment can leave its support
  // in the last substep after transferring a load earlier in the stride.
- a.contacts=n.some(p=>p.iy<0);
+ a.contacts=wallContact||n.some(p=>p.iy<0);
  space.finish();
  a.x=s.x=head.x;a.z=s.z=head.z;a.y=head.y-head.r;a.bed=floors[0].y;
  s.course=atan2(head.z-tail.z,head.x-tail.x);

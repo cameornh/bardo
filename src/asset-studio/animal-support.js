@@ -3,8 +3,10 @@ import {floorBelow} from './wildlife-routes.js';
 
 // Animal impulses leave the worker in tick order. A removed or replaced
 // support must not receive a stale contact, even if its slot was reused.
-export function applyLoads(physics,loads){
- for(const {id,handle,at,impulse} of loads??[]){
+export function applyLoads(physics,loads,sea=physics?.pondSea){
+ for(const load of loads??[]){
+  if(load.water){sea?.pools?.fluidLoad(load);continue;}
+  const {id,handle,at,impulse}=load;
   const record=physics?.bodies?.get(id),body=record?.body;
   if(!body?.isDynamic?.()||!record.colliders?.some(c=>c.handle===handle))continue;
   body.applyImpulseAtPoint(impulse,at,true);
@@ -42,6 +44,10 @@ export function footing(space,x,z,ceiling){
    else hi=mid;
   }
   y=hi;part=p;
+ }
+ if(space.perch&&!part){
+  const top=space.perch.height(x,z);
+  if(top>y&&top<=ceiling)y=top;
  }
  const friction=part?.friction??land.frictionAt?.(x,z)??.74;
  return {y,part,friction};
@@ -83,7 +89,10 @@ export function supportPlane(p,x,y,z,r){
   const du=Math.abs(u)-g.box[0],dv=Math.abs(v)-g.box[1],dw=Math.abs(w)-g.box[2];
   gap=Math.max(du,dv,dw);
   l=m=n=0;
-  if(du===gap)l=u>=0?1:-1;
+  if(gap>0){
+   gap=hypot3(Math.max(0,du),Math.max(0,dv),Math.max(0,dw));
+   l=Math.sign(u)*Math.max(0,du)/gap;m=Math.sign(v)*Math.max(0,dv)/gap;n=Math.sign(w)*Math.max(0,dw)/gap;
+  }else if(du===gap)l=u>=0?1:-1;
   else if(dv===gap)m=v>=0?1:-1;
   else n=w>=0?1:-1;
  }else{

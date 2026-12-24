@@ -1,5 +1,6 @@
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
+import {holdBird} from '../shorebird-motion.js';
 import {stepArms} from '../brief-squid.js';
 import {articulatedStride,carryStride,driveWalker} from '../ground-stride.js';
 import {suspendWalker} from '../benthic-walker.js';
@@ -28,7 +29,8 @@ function poseHeld(actor){
  }else if(a.bipedRig){
   a.airborne=!!actor.motor.flight;
   if(a.downy)a.wingPractice=burst*.7;
-  stepBipedIK(a,dt,null,0,0,speed,true,false,t);
+  if(a.bipedRig.motion)holdBird(a,dt);
+  else stepBipedIK(a,dt,null,0,0,speed,true,false,t);
   a.headYaw=.45*Math.sin(beat*.63);
  }else if(a.rayRig)stepRayUndulation(a,dt,speed);
  else if(a.lizardSpine)solveLizardSpine(a,dt,speed,4*Math.sin(beat));

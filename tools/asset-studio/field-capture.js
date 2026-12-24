@@ -8,7 +8,8 @@ import {barnacle,seedEncrusters,stepEncrusters} from '../../src/asset-studio/ivo
 import {stepAxial} from '../../src/asset-studio/axial-motion.js';
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
-import {stepBipedIK,stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
+import {stepBird,beginBird,finishBird} from '../../src/asset-studio/shorebird-motion.js';
+import {stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
@@ -420,21 +421,23 @@ export async function openField(){
      bindPair(site,mate,a,{watch:mate.slot,relief:wader?a.slot:null});
      site.phase='eggs';site.remaining=site.plan.count;
      Object.assign(mate,{state:'incubating',tucked:true,y:bed+.62*mate.height});
-     stepBipedIK(mate,1/60,land,0,0,0,false,false,0);
+     for(let j=0;j<18;j++)stepBird(mate,1/60,{land},{heading:mate.yaw,speed:0});
      if(wader){
-      stepBipedIK(a,1/60,land,0,0,0,false,false,0);
+      for(let j=0;j<12;j++)stepBird(a,1/60,{land},{heading:a.yaw,speed:0});
       dir.set(.38,.54,1);
      }else{
       const r={...animals.get('ghost-crab').a,x:x+1.6,z,y:land.height(x+1.6,z)+.05,hunger:.9,
        emerged:true,visibility:1,alertStage:0,airborne:false,carried:false};
-      for(let i=0;i<9;i++){
+      for(let i=0;i<27;i++){
+       beginBird(a);
        a.phase+=6.5/60;
        if(!defendNest(a,1/60,{land,time:i/60,seaLevel:0,ghostCrabs:[r]}))throw Error('No defensive pass for '+id);
+       finishBird(a,1/60,{land});
       }
       dir.set(1.16,id==='royal-tern'?1.79:1.28,1);
      }
     }else if(wader){
-     stepBipedIK(a,1/60,land,0,0,0,false,false,0);
+     for(let j=0;j<12;j++)stepBird(a,1/60,{land},{heading:a.yaw,speed:0});
      dir.set(.224,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
     }else if(a.crabRig){
      // A newly seated rig starts with both digits at the body centre.
@@ -445,7 +448,9 @@ export async function openField(){
      startEscape(a,0);
      for(let i=0;i<17;i++){
       a.phase+=6.5/60;
+      beginBird(a);
       stepEscape(a,1/60,{land,seaLevel:0,time:i/60});
+      finishBird(a,1/60,{land});
      }
      dir.set(.74,.42,1);
     }
@@ -647,6 +652,13 @@ function microField(view,draw,errors){
   if(id==='marine-bacteria')ecology.resources.microbes=low;
   controls.target.fromArray(vp.target);
   camera.position.fromArray(vp.position);
+  // Look from the open side of the blade beside this guide subject.
+  if(id==='clam-worm'&&vp.subject?.worm){
+   const delta=camera.position.clone().sub(controls.target);
+   const distance=delta.length();
+   delta.y*=1.22;delta.x*=-.78;delta.z*=-.78;
+   camera.position.copy(controls.target).addScaledVector(delta,distance/delta.length());
+  }
   if(bloom){
    ecology.resources.phytoplankton=2.25;
    controls.target.copy(camera.position).add(new Vector3(.6,.06,-1));

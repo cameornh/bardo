@@ -95,7 +95,7 @@ export class DecisionRunner{
   this.publishedAt=performance.now();
   this.receivedTicks+=data.count;
   this.solvedTicks=Math.max(this.solvedTicks,this.receivedTicks);
-  applyLoads(this.physics,data.loads);
+  applyLoads(this.physics,data.loads,this.view.sea);
   for(const event of data.ripples)applyAnimalRipple(this.view.sea,event);
   this.recentRipples.push(...data.ripples);
   this.recentRipples=this.recentRipples.slice(-12);
@@ -199,7 +199,7 @@ export class DecisionRunner{
    for(const {input} of work){
     const loads=[];
     for(const event of advanceDecisionTick(this.root,habitat,input,loads))applyAnimalRipple(this.view.sea,event);
-    applyLoads(this.physics,loads);
+    applyLoads(this.physics,loads,this.view.sea);
     this.stats.localTicks++;
    }
   }finally{

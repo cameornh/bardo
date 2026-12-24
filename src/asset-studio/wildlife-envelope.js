@@ -58,7 +58,7 @@ function wings(out,a,l,forward,point){
  const size={wingSpan:span};
  for(const side of [-1,1]){
   const feint=beach&&a.distraction>0&&!a.airborne&&side===(a.sex==='M'?1:-1);
-  const spread=feint?a.distraction:a.airborne?1:a.wingPractice||0;
+  const spread=feint?a.distraction:a.bipedRig?.spread??(a.airborne?1:a.wingPractice||0);
   if(spread<=.02)continue;
   const wing=beach?beachWing(a,beach,side,l,size,spread,feint):shorebirdWing(a,p,side,l,size);
   const [root,wrist,tip]=[wing.sh,wing.wrist,wing.tip].map(([x,y,z])=>point(x*l,y*l,z*l));
@@ -253,7 +253,7 @@ export function envelope(a,{l,w,h},land,mouth){
    }
   }
  }
- if(beachBirds[a.speciesId]&&a.bipedRig){
+ if(a.bipedRig&&(beachBirds[a.speciesId]||a.bipedRig.motion)){
   const {eye,tip,radius}=billLandmarks(a);
   const head=new V(eye.x,eye.y,eye.z);
   segment(out,center,head,.08*l);
@@ -262,7 +262,7 @@ export function envelope(a,{l,w,h},land,mouth){
  if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);
  joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w,fold);
  joints(out,a.crabRig?.legs,['hip','knee','foot'],.028*w,fold);
- if(!a.airborne)joints(out,a.bipedRig?.legs,['hip','knee','foot'],.012*l);
+ if(!a.airborne||a.bipedRig?.motion)joints(out,a.bipedRig?.legs,['hip','knee','foot'],.012*l);
  return out;
 }
 

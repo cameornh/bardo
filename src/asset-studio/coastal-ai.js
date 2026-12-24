@@ -1,4 +1,5 @@
 import {hasChelae,strikeRadius} from './crab-form.js';
+import {billLandmarks} from './beach-birds.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
@@ -960,6 +961,17 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(predator.bipedRig?.motion){
+  const requested=predator.bipedRig.intent;
+  const pose=requested?{...predator,...requested}:predator;
+  const {eye,tip,radius}=billLandmarks(pose);
+  if(obscured(ctx.land,eye,prey.x,prey.y,prey.z))return false;
+  const reach=radius+.5*(prey.width??prey.height??.2*prey.len)*(prey.sizeScale??1);
+  if(Math.hypot(tip.x-prey.x,tip.y-prey.y,tip.z-prey.z)>reach){
+   if(requested&&!requested.quarry)requested.quarry={x:prey.x,y:prey.y,z:prey.z};
+   return false;
+  }
+ }
  if(!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
  if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){

@@ -47,7 +47,7 @@ export function applyDisturbances({sim,eco},events){
 
 // Replaying an interrupted publication uses the same weather, bed, moving
 // bodies and player position that the worker received for that physics tick.
-export function advanceDecisionTick({sim,eco},habitat,input,loads){
+export function advanceDecisionTick({sim,eco},habitat,input,loads=[]){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
   if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
@@ -78,7 +78,14 @@ export function advanceDecisionTick({sim,eco},habitat,input,loads){
     return ring;
    };
   }
-  if(physics&&loads)physics.animalLoads=loads;
+  const first=loads?.length;
+  if(physics&&loads){
+   physics.animalLoads=loads;
+   physics.pendingWater=habitat.pendingWater=(habitat.pendingWater??[]).filter(p=>p.tick>input.heardThrough);
+  }
   sim.step(dt,land,input.wind,sea,eco,physics,input.weather);
+  if(physics&&loads)for(let i=first;i<loads.length;i++)if(loads[i].water){
+   loads[i].tick=input.tick;habitat.pendingWater.push(loads[i]);
+  }
   return ripples;
 }

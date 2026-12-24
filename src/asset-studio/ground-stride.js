@@ -90,7 +90,7 @@ export function sampleStride(a,lag){
  return animal;
 }
 
-function solveLimb(a,s,f,b,ik){
+export function solveLimb(a,s,f,b,ik){
  if(b.l1==null)return; // Distributed sole contacts have no articulated leg.
  const hip=axisPoint(a,b.hip,b.up,b.hipZ??b.z*.86);
  const side=b.outward??0,c=cos(a.yaw),sn=sin(a.yaw);
@@ -200,7 +200,7 @@ function pedalContacts(a,s,frame,space,walk,turnRate,h,contacts){
  }
 }
 
-function contactForces(a,s,frame,space,order,h,dt,alpha){
+export function contactForces(a,s,frame,space,order,h,dt,alpha){
  const {feet,mass}=s,hand=a.carried;
  const error=turn(order.heading-a.yaw);
  const walk=order.speed*max(0,cos(error));

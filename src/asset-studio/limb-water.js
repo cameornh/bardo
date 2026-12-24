@@ -1,4 +1,5 @@
-// A prescribed local current is an external momentum reservoir. Integrate
+import {fluidImpulse} from './animal-water.js';
+// A prescribed background current plus local hydraulic feedback. Integrate
 // displaced weight and drag on the torso, plus drag at each moving web.
 // SI units. Immersion uses a column through the centre of the body.
 const {min,max,cos,sin,hypot,abs}=Math;
@@ -8,7 +9,8 @@ export function localWater(ctx,a,frame){
  const surface=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,a.x,a.z)??ctx.seaLevel??-Infinity;
  if(surface<a.y-frame.reach-frame.base)return;
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
- return {surface,flow,density:1.035,resistance:15};
+ const c=ctx.exchange?.at(a.x,a.z,surface,a.bed,flow);
+ return {surface,flow,cell:c,exchange:ctx.exchange,density:1.035,resistance:15};
 }
 
 export function immerse(a,s,frame,medium,h,walk,turn){
@@ -18,19 +20,21 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  s.immersion=weight;
  s.paddling=min(afloat,weight);
  if(!weight||a.carried)return 0;
- const {flow}=medium;
- const x=flow.x-a.vx,z=flow.z-a.vz,y=(flow.y??0)-a.vy;
+ const {flow,cell}=medium;
+ const x=(cell?.u??flow.x)-a.vx,z=(cell?.w??flow.z)-a.vz,y=(flow.y??0)-a.vy;
  // Brackish water and effective bulk density, both in kg/m³.
  const density=1003;
  const k=.5*density*weight*h/s.mass;
  const drag=k*frame.frontalArea*hypot(x,z);
- a.vx+=x*drag/(1+drag);a.vz+=z*drag/(1+drag);
  const vertical=k*frame.planArea*abs(y);
- a.vy+=y*vertical/(1+vertical);
+ const r=drag/(1+drag);
+ const buoyancy=weight*9.81*density/(frame.density??a.densityKgM3??1000);
+ fluidImpulse(a,s.mass,cell,x*r,y*vertical/(1+vertical),z*r,r);
+ if(cell)cell.jy-=buoyancy*s.mass*h;
  s.rate*=Math.exp(-weight*1.7*h);
  const effort=hypot(walk,turn*L*.27,s.dive*L)/L;
  s.stroke=(s.stroke??0)+min(27,effort*20)*h;
- return weight*9.81*density/(a.densityKgM3??1000);
+ return buoyancy;
 }
 
 // The web sweeps rearwards on the power stroke and feathers on recovery.
@@ -54,11 +58,15 @@ export function sweep(a,s,f,b,frame,medium,h,walk,turn,solve){
  solve(a,s,f,b,{});
  const wet=fraction(.5+(medium.surface-f.y)/(.05*L));
  const x=f.x-a.x,z=f.z-a.z;
- const slipX=medium.flow.x-(f.x-oldX)/h,slipZ=medium.flow.z-(f.z-oldZ)/h;
+ if(!wet)return;
+ // A turn can put the two power strokes on opposite sides of a
+ // hydraulic face. Resolve their reaction at the actual contact.
+ const cell=medium.exchange?.at(f.x,f.z,medium.surface,a.bed)??medium.cell;
+ const slipX=(cell?.u??medium.flow.x)-(f.x-oldX)/h,slipZ=(cell?.w??medium.flow.z)-(f.z-oldZ)/h;
  const area=frame.webArea*wet*(.08+.92*min(1,max(0,returning)*2));
- const slipY=(medium.flow.y??0)-(f.y-oldY)/h;
+ const slipY=(cell?.v??medium.flow.y??0)-(f.y-oldY)/h;
  const drag=600*area*hypot(slipX,slipY,slipZ)*h;
  const k=drag/(s.mass+drag);
- a.vx+=slipX*k;a.vy+=slipY*k;a.vz+=slipZ*k;
- s.rate+=(x*slipZ-z*slipX)*k/frame.inertia;
+ const {dx,dz}=fluidImpulse(a,s.mass,cell,slipX*k,slipY*k,slipZ*k,k);
+ s.rate+=(x*dz-z*dx)/frame.inertia;
 }

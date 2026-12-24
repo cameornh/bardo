@@ -4,6 +4,8 @@
 
 ## Resume here
 
+The [articulated shorebird and worm comparison](../generality/ANIMAL-MOTION.md#shorebird-performance-comparison) separates passive link cost from full-scene timing. Repeat the control alongside every long run. The unchanged beach alone varied from 0.985× to 0.480× at the same settings. The updated beach measured 15.03 FPS and 0.955× median physics in the final run. The first wildlife view reached only 0.58×.
+
 [Fourteen shoreline edits](HISTORY.md#december-22-sustained-shoreline-load) at 1920 × 1080, 200% LOD and 85% resolution on the Mac reached 6.0–6.9 FPS and 0.81–0.86× physics in the twelve seconds after settling. The first four seconds after the last drop remain the priority at 4.2–4.5 FPS and 0.60–0.63×. After seven edits the same view reached 8.1–12.7 FPS and 0.70–0.93×. Preserve the original [shorter comparison](HISTORY.md#december-22-shoreline-edits) and use the longer test to track the slowest windows.
 
 Time active grain contacts and heightfield replacements alongside water exchange when waves reach several piles at once. Profile the cost of loading and publishing the contact graph, including motion through gaps in otherwise resting structures. Keep the full solver for moving and changing loads. Track how many completed ticks each worker is waiting to return during long draws. Repeat with the user's saved terrain, storms, longer sessions and RTX.

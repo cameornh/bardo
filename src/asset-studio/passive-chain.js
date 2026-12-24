@@ -1,4 +1,5 @@
 import {hits} from './wildlife-barriers.js';
+import {fluidImpulse} from './animal-water.js';
 import {reaction} from './animal-support.js';
 
 const {hypot,cos,max,abs,exp}=Math;
@@ -36,14 +37,22 @@ export function resizeChain(chain,span,radius,mass,profile){
 // Solve from both ends and apply the opposite projection to the parent.
 export function constrain(p,q,length,share){
  const rx=q.x-p.x,ry=q.y-p.y,rz=q.z-p.z;
- // Preassembled links have finite metre-scale separations and store the
- // mass ratio across sweeps. General callers retain scaled hypot.
- const d=share===undefined?hypot(rx,ry,rz):Math.sqrt(rx*rx+ry*ry+rz*rz);
+ // All link displacements are bounded world-space metres.
+ const d=Math.sqrt(rx*rx+ry*ry+rz*rz);
  if(d<1e-10)return;
  const error=(d-length)/d;
  share??=q.m/(q.m+p.m);
  p.x+=rx*error*share;p.y+=ry*error*share;p.z+=rz*error*share;
  q.x-=rx*error*(1-share);q.y-=ry*error*(1-share);q.z-=rz*error*(1-share);
+}
+
+const weights=new WeakMap();
+function linkWeights(chain,parent){
+ const n=chain.nodes;
+ let r=weights.get(chain);
+ if(!r||r.length!==n.length)weights.set(chain,r=new Float64Array(n.length));
+ for(let i=0;i<n.length;i++)r[i]=n[i].m/(n[i].m+(i?n[i-1].m:parent));
+ return r;
 }
 
 // A minimum chord across neighbouring links bounds the hinge angle.
@@ -62,9 +71,19 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
    // Integrate linear drag relative to orbital velocity, with buoyancy.
    const k=medium.resistance,flow=medium.flow;
    const blend=-Math.expm1(-k*h),down=9.81*(1-1/medium.density);
-   q.x+=(q.vx+(flow.x-q.vx)*blend)*h;
-   q.z+=(q.vz+(flow.z-q.vz)*blend)*h;
-   q.y+=(q.vy+((flow.y??0)-q.vy-down/k)*blend)*h;
+   const cell=medium.exchange?.at(q.x,q.z,medium.surface,q.ground);
+   if(cell){
+    // Integrate the same constant gravity and buoyancy under drag.
+    // Only the non-gravitational part of the impulse loads the water.
+    const dy=(cell.v-q.vy-down/k)*blend+9.81*h;
+    fluidImpulse(q,q.m,cell,(cell.u-q.vx)*blend,dy,(cell.w-q.vz)*blend,blend);
+    q.vy-=9.81*h;
+    q.x+=q.vx*h;q.z+=q.vz*h;q.y+=q.vy*h;
+   }else{
+    q.x+=(q.vx+(flow.x-q.vx)*blend)*h;
+    q.z+=(q.vz+(flow.z-q.vz)*blend)*h;
+    q.y+=(q.vy+((flow.y??0)-q.vy-down/k)*blend)*h;
+   }
   }else{
    q.x+=q.vx*drag*h;q.z+=q.vz*drag*h;q.y+=(q.vy*drag-9.81*h)*h;
   }
@@ -98,6 +117,8 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
   q.x-=dx/q.m;q.y-=dy/q.m;q.z-=dz/q.m;
   r.x-=dx/r.m;r.y-=dy/r.m;r.z-=dz/r.m;
  }
+ // Both endpoint masses stay fixed throughout all constraint sweeps.
+ const ratios=linkWeights(chain,body.mass);
  const contacts=[];
  let bx=0,by=0,bz=0,ix=0,iy=0,iz=0;
  for(let pass=0;pass<(limits.passes??10);pass++){
@@ -105,7 +126,7 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
    const i=pass%2?j:n-1-j;
    const q=nodes[i],p=i?nodes[i-1]:base,r=i>1?nodes[i-2]:i?base:guide;
    if((q.x-r.x)**2+(q.y-r.y)**2+(q.z-r.z)**2<chord*chord)constrain(r,q,chord);
-   constrain(p,q,length);
+   constrain(p,q,length,ratios[i]);
   }
   for(let i=0;i<n;i++){
    const q=nodes[i];

@@ -279,6 +279,38 @@ export class Pools{
  }
  // Horizontal reaction changes both the sampled velocity and next discharge.
  // Vertical impulse is supported by the bed in a depth-averaged column.
+ fluidLoad({x,z,jx,jy,jz,dt}){
+  // Keep a one-face halo for a local impulse, even far outside edited
+  // water. This uses the ordinary pool topology, fluxes and retirement.
+  const i=Math.round(x/CELL),j=Math.round(z/CELL);
+  let c=this.cells.get(key(i,j));
+  if(!c||!c.fluid){
+   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+    if(u&&v)continue;
+    const k=key(i+u,j+v),a=(i+u)*CELL,b=(j+v)*CELL;
+    if(this.cells.has(k))continue;
+    const bed=this.ground(a,b),level=this.sea.openHeight(a,b,false);
+    const d=Math.max(0,level-bed);
+    if(!d)continue;
+    this.initial+=d*AREA;
+    this.boundary.delete(k);
+    const p=cell(a,b,k,bed,level,1,d);
+    connect(this,p);project(p);
+   }
+   c=this.cells.get(key(i,j));
+   if(c)c.fluid=true;
+  }
+  if(!c||c.d<=.0003){
+   // The receiver may have drained while a worker tick was in flight.
+   this.reservoirImpulse.x+=jx;this.reservoirImpulse.z+=jz;
+   this.reservoirImpulse.y=(this.reservoirImpulse.y??0)+jy;
+   return;
+  }
+  c.age=0;
+  this.react(c,jx,jz);
+  c.pressureTime=(c.pressureTime??0)+dt;
+  c.verticalLoad=(c.verticalLoad??0)+jy;
+ }
  react(c,jx,jz){
   if(!c){
    this.reservoirImpulse.x+=jx;this.reservoirImpulse.z+=jz;return;
@@ -398,6 +430,12 @@ export class Pools{
    const lip=Math.max(c.bed,c.original);
    const tide=(c.lee?0:1-(c.finite??0))*Math.max(-c.d,Math.max(0,level-lip)-Math.max(0,c.datum-lip));
    c.d+=tide;exchanged+=tide;
+   if(c.pressureTime>0){
+    const t=Math.min(dt,c.pressureTime),j=c.verticalLoad*t/c.pressureTime;
+    c.pressure=-j/(1000*9.81*AREA*dt);
+    c.pressureTime-=t;c.verticalLoad-=j;
+    this.bedImpulse.y=(this.bedImpulse.y??0)+j;
+   }else if(c.pressure)c.pressure=0;
    c.datum=level;c.head=c.bed+c.d;
    c.diff=c.d-Math.max(0,level-c.bed);
    if(Math.abs(c.diff)<1e-10)c.diff=0;
@@ -410,7 +448,7 @@ export class Pools{
     if(b&&(f%2||!c.d&&!b.d&&!c.qx&&!c.qz))continue;
     const finite=!!(c.finite||b?.finite);
     const kick=c.du||c.dw||b?.du||b?.dw;
-    if(!finite&&!c.diff&&!b?.diff&&!kick)continue;
+    if(!finite&&!c.diff&&!b?.diff&&!kick&&!c.pressure&&!b?.pressure)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
@@ -431,7 +469,9 @@ export class Pools{
     const left=Math.max(0,c.head-sill)-(finite?0:Math.max(0,c.datum-sill));
     const right=Math.max(0,head-sill)-(finite?0:Math.max(0,level-sill));
     const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
-    let flux=(left-right)*rate;
+    // External pressure changes head, never stored volume.
+    let flux=(left-right+((c.pressure||0)-(b?.pressure||0)))*rate;
+    if(c.pressure||b?.pressure)flux=clamp(flux,-.239*Math.max(0,head-sill),.239*Math.max(0,c.head-sill));
     if(kick){
      const velocity=dx?dx*((c.du??0)+(b?.du??0)):dz*((c.dw??0)+(b?.dw??0));
      flux+=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);

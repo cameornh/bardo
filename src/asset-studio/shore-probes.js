@@ -106,7 +106,7 @@ export function probeSpawn(a,dt,ctx){
  a.state=probing?'probing':'stalking';
  a.stateLabel=probing?'probing exposed spawn':'approaching exposed spawn';
  stepBipedIK(a,dt,land,a.vx,a.vz,a.speed,false,probing,time);
- const {eye,tip,radius}=billLandmarks(a);
+ const {eye,tip,radius}=billLandmarks(a.bipedRig?.intent?{...a,...a.bipedRig.intent}:a);
  // The packet spans the scatter drawn above, just over a centimetre.
  if(probing&&a.bipedRig.supportCount>0&&hypot(tip.y-y,max(0,hypot(tip.x-x,tip.z-z)-.0066))<.5*radius+eggRadius&&
     visible(land,eye,x,y,z)){

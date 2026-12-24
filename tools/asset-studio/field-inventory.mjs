@@ -46,7 +46,7 @@ const fieldNotes={
  sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand.',
  'wilsons-plover':'Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
  'american-oystercatcher':'Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
- 'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats.',
+ 'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats. Each stroke pushes water back under the foot.',
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
@@ -117,7 +117,7 @@ group('Beach','Animals','Water column',[
  ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton.']
 ]);
 group('Beach','Animals','Marsh & swale',[
- ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate.']
+ ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate. Each flex pushes back on the surrounding water.']
 ]);
 group('Aggregate','Other organisms','Water column',[
  ['marine-bacteria','Marine bacteria','','With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa.'],
@@ -157,9 +157,9 @@ const bedNotes={
  sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them.',
  grassCeriths:'A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds.',
  brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film.',
- ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. A crevice can shield a sand amphipod from a strike.',
+ ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. A crevice can shield a sand amphipod from a strike.',
  ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool.',
- clamWorms:'Paired bristled paddles press against the bottom and fan through the water. Watch the wave of strokes along the sides as the head turns to probe the sediment.',
+ clamWorms:'Paired bristled paddles press against the bottom and fan through the water. Follow the travelling stroke along each side. The paddles can also find purchase on a steep wet face.',
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
  variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
  seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',
@@ -222,7 +222,7 @@ for(const r of records){
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
-   r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it.':
+   r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':
    r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':
@@ -251,6 +251,14 @@ for(const r of records){
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
  if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Giants can carry hobbleshells.';
+ const motion={
+  sanderling:'Watch a planted foot stay in the sand while the other steps past it on a turn.',
+  'wilsons-plover':'Watch a change of direction start with a turn of the head, followed by a weight shift between the feet.',
+  'american-oystercatcher':'Look for the pause as it plants its feet and lowers its long bill to reach a meal.',
+  'laughing-gull':'On the water, the webbed feet sweep back and then fold through the return stroke.',
+  'royal-tern':'Look for the outer wing trailing the shoulder as the bird lifts away from the sand.'
+ };
+ if(motion[r.id])r.note+=' '+motion[r.id];
  if(development[r.id])r.note+=' On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size.';
  if(crabForms[r.id]){
   if(crabForms[r.id].largeClaw)r.note+=' The male’s small claw fits into narrower gaps than the large display claw.';

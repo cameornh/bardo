@@ -57,11 +57,45 @@ The flat bed has friction 0.74 and still water covers all but the driftwood worm
 
 A separate comparison uses the normal stranded animal controller at 30 Hz for four seconds. Before this change the ribbon worm moved 6.44 mm and the clam worm 10.01 mm on both ordinary and frictionless ground. With the new bodies the corresponding distances are 7.82 and 2.74 mm on ordinary ground and below 0.00001 mm without grip.
 
-These are [biologically inspired](SOURCES.md#2026-12-23) approximations. Each CPU body has 12 links, or 16 for the clam worm, stepping at least 120 Hz and 240 Hz when hanging. Active bending is horizontal. Support and water samples are held over one wildlife tick. The water column absorbs momentum without a resolved wake. Muscle energy use is uncalibrated. Ground approaches to cavities work where support continues. Vertical climbing inside shafts, self-contact and deliberate concertina motion remain open.
+These are [biologically inspired](SOURCES.md#2026-12-23) approximations. Each CPU body has 12 links, or 16 for the clam worm, stepping at least 120 Hz and 240 Hz when hanging. The [wall and water checks](#wet-walls-self-contact-and-water) extend these controls to climbing and water feedback. Muscle energy use is uncalibrated. Deliberate concertina motion remains untested.
 
 For a CPU cost comparison, run two copies of the 19 active worms at seed 2187 on the same terrain, alternating which copy steps first. At 15 wildlife ticks per second, after 60 warmup ticks, median time over 160 ticks fell from 3.32 to 2.23 ms for the whole group. Precomputing mass ratios and bend bounds and using one layout for the local joint buffers kept the maximum horizontal joint coordinate difference below 6 × 10⁻¹² m across the run. Neither the number of links nor the solver rate changed.
 
 The [sustained beach route](../../tests/studio-sustained-beach.html) at seed 2187 used 200% detail, 85% resolution, a Radeon Pro 560X, an 807 × 498 buffer and the WebGPU wildlife worker. Body dynamics ran on the CPU. Three passes over four views included rigid enclosures in the second pass. Across the twelve samples the final median was 15.0 FPS and 0.67× physics, with a low of 0.38× in the initial wildlife view. The unchanged be1c27a beach measured 14.9 FPS and 0.97× earlier and 14.6 FPS and 0.63× in the repeat control. This much variation prevents attributing the full difference to the movement change. The new beach also simulates extra swale residents. It did not sustain real time on this machine.
+
+## Shorebirds
+
+[Watch a sanderling turn, stop and probe](shorebird-turn.mp4). The guide camera stays fixed. The recording supplies a heading change and a foraging intention to the live solver. In the beach simulation the foraging, family and escape controllers supply these intentions.
+
+The [bird body](../../src/asset-studio/shorebird-motion.js) keeps its own position, velocity, yaw momentum, wing stroke and two feet. Each loaded foot retains its point on the ground or moving object until the leg slips, reaches its limit or lifts. [Ground traction](../../src/asset-studio/ground-stride.js) and leverage determine the resulting acceleration and turn. The knee solution, eye and bill follow that body. Animal contact, the hand, feeding and rendering evaluate the same landmarks. The guide uses the same anatomy and settles the stance before capture.
+
+The CPU solver takes steps of at most 1/72 s. Wing area, feather growth, air density and the speed of the stroke and advancing body bound the force available to turn, climb and brake. The distal feathers lag the shoulder. The atmosphere is an external momentum reservoir. This [estimate](SOURCES.md#2026-12-23) averages lift across the stroke and tests clearance at two wing angles. It does not resolve feather collisions, wake vortices or individual flight muscle costs.
+
+The [bird checks](../../tests/studio-shorebird-motion.test.js) cover all five species. With no friction the same walking order slips without turning. A moving support receives the opposing impulse. Removing it during transfer loses support. A grounded bird under a low roof cannot lift straight through it. Growing feathers and air density affect lift. The tests also check returning to a loaded stance, reversing currents, gaze, probing, carrying, alarm after release, checkpoint continuity, interpolation and worker replay.
+
+## Wet walls, self-contact and water
+
+A [wet contact](../../src/asset-studio/wall-traction.js) can carry limited tension and shear. Several segments must support the submerged weight while the others advance. Turning at a lip requires pitching the anterior links. The same constraints apply to a rigid surface and the inner and outer walls of an upright canal. The navigation check models a rounded annular sponge rim. It does not find routes through arbitrary branching tunnels.
+
+The [fold test](../../tests/studio-fluid-contact.test.js) projects pairs of thick nonadjacent segments at their closest points. Both segments receive mass-weighted corrections. A straight chain can skip this work. These are discrete contacts and very fast crossings between substeps can still escape detection. The tests compare submerged and dry approaches, zero friction, removing a support and a ribbon worm reaching the inside of a 5 cm sponge rim. Occupancy follows physical entry.
+
+A [shared water column](../../src/asset-studio/animal-water.js) under each immersed link, body or paddle receives the opposite impulse. Later strokes sample the changed flow. Pending loads bridge the wildlife worker’s publication delay. [Shallow water](../../src/asset-studio/island-shore/pools.js) transfers horizontal momentum through face fluxes. Vertical loads produce a temporary pressure head and a reaction at the bed. Tests account for exchanged momentum, kinetic energy lost to drag and changes in water volume. The 12.5 cm cells use depth-averaged flow and a prescribed ocean boundary. Surface elevation and ground samples are held over a wildlife tick. Fine vertical wakes and the response of the offshore wave spectrum remain outside this model.
+
+## Shorebird performance comparison
+
+[Passive links](../../src/asset-studio/passive-chain.js) now compute endpoint mass shares once per substep. An alternating CPU comparison with [60fcbb8](https://github.com/cameornh/bardo/tree/60fcbb8) measured 3.95 ms before and 1.57 ms after for 80 seven-link chains, eight 1/120 s steps and ten constraint sweeps. These are medians of 160 updates after 50 warmup updates. Final horizontal tip positions differed by less than 10⁻¹⁵ m along the measured axis. This isolates link work.
+
+The [full beach route](../../tests/studio-sustained-beach.html) used the same seed, hardware and four views as the worm comparison. Each row reports medians across the three passes. The worker used WebGPU for its existing parallel work. Articulation and impulse exchange ran on the CPU.
+
+| Run in order | FPS | Physics speed | Wildlife solve |
+| --- | ---: | ---: | ---: |
+| Unchanged beach | 14.93 | 0.985× | 57 ms |
+| First coupled run | 13.53 | 0.486× | 123 ms |
+| Unchanged beach repeated | 14.57 | 0.480× | 123 ms |
+| Separate paddle contacts and cached load sums | 14.85 | 0.579× | 102 ms |
+| Final build with bounded reach and submerged tails | 15.03 | 0.955× | 62 ms |
+
+The final build ranged from 0.58× in the first wildlife view to 0.99× in the final swale. The pass with rigid enclosures reached 0.94–0.98×. The variation between control runs exceeds the difference between builds. Sustained real time remains unresolved. Detail and simulation rates stayed fixed for the comparison.
 
 ## Work in order
 
@@ -78,8 +112,8 @@ These 70 animal entries occur in the field guide at both the original audit and 
 | --- | --- |
 | Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | All three now use planted contacts and trailing links. Check opposing grasps, steep eroding slopes and a terrapin straddling two ledges. Keep the racerunner’s trunk flexion and the terrapin’s walking and paddling tests as controls. |
 | Eastern coachwhip | Keep the [contact tests](../../tests/studio-axial-motion.test.js) as controls for grip, a blocked bend and a middle grasp. Check tight reversals and concertina motion between two walls. |
-| Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | The [four gaits](#worms-and-swale-larvae) respond to grip, flow, restraint and obstructions. Keep the narrow gap and slipping controls. Check self-contact in tight turns and climbing where ground support ends. |
-| Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Two small waders now probe exposed spawn at the visible bill tip. Extend reach checks to other foods. Preserve planted feet, head motion and wing reach. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
+| Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | The [four gaits](#worms-and-swale-larvae) respond to grip, flow, restraint and obstructions. Keep the narrow gap and slipping controls. Keep the [fold and canal controls](#wet-walls-self-contact-and-water). |
+| Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | [Five birds](#shorebirds) use leg loading, head motion, bill reach, wing clearance, growth and paddling. Keep the support removal and roof checks. Check fine feather contact and crosswinds during landing. |
 | Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |
 | Atlantic Ghost Crab, Sand Fiddler Crab, Atlantic Blue Crab, Speckled Swimming Crab, Thin-Striped Hermit Crab, Fork crab | Preserve sideways walking. Check eye or stalk tracking separately from travel. Vary claw and shell loads, pull one foot off moving wood, and compare wading with paddle thrust. Include the fork crab’s long arms. |
 | Eastern Beach Tiger Beetle, Dune wolf spider, Petal mite, Sand field cricket, Marsh conehead, Atlantic Beach Hopper | Pin stance contacts to bark or sand. Compare turning in place, liftoff and landing with and without purchase. Test losing a rear contact during a jump and striking an antenna against a stem. |

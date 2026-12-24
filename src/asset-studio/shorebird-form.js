@@ -41,6 +41,33 @@ function trunk(p,emit){
  emit(-.052,p.keel*.47,0,mix(.152,.196,p.body),p.width*.91,p.keel*.61,'back');
 }
 
+// Shared eye, head and upper bill transform for the long-billed birds.
+// Feeding, sensing and the collision envelope all sample this neck.
+// A bird can dip through its standing height and lean a little further.
+// During takeoff or over deep water the substrate can leave this range.
+export function billBed(a,L){
+ const rig=a.bipedRig,bed=a.bedY??a.y;
+ if(!rig?.motion)return bed;
+ const reach=(rig.legH+.38*a.height)*(a.sizeScale??1)+L*neckStroke.down;
+ return Math.max(a.y-reach,Math.min(a.y,bed));
+}
+
+export function faceFrame(a,p,L,point,probing){
+ const flat=a.speciesId==='royal-tern'||p.slenderBill;
+ const beg=a.begPose||0,look=(a.gazeWeight||0)*(1-ramp(.30,.84,probing))*(1-.85*beg);
+ const poseYaw=mix(a.headYaw||0,a.gazeYaw||0,look),hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
+ const tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(flat?.025:.13);
+ const peck=a.bipedRig?.motion?probing>0:a.state==='pecking'||a.state==='probing';
+ const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
+ const neutral=p.crown+beg*.075-probing*neckStroke.down;
+ const faceAt=p.neck+probing*neckStroke.forward;
+ const level=(billBed(a,L)-a.y)/L+.014-p.bill*tilt+(a.bipedRig?.motion?faceAt*(a.pitch||0):0);
+ const headLift=contact?mix(neutral,level,contact):neutral;
+ const origin=point(faceAt,headLift,0);
+ const headPoint=(f,y,s)=>[origin[0]+L*(hfx*f-hfz*s),origin[1]+L*y,origin[2]+L*(hfz*f+hfx*s)];
+ return {beg,tilt,hfx,hfz,headPoint};
+}
+
 export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0){
  const {ellipsoid,span,segment,foot,primaries}=tools;
  const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
@@ -56,8 +83,6 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  const hood=juv?0:(a.hood??1);
  const head=juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
  const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):oyster?[.97,.19,.024]:tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
- const look=(a.gazeWeight||0)*(1-ramp(.30,.84,probing))*(1-.85*(a.begPose||0));
- const poseYaw=mix(a.headYaw||0,a.gazeYaw||0,look), hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
  const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
  const vector=(f,y,s)=>[L*(fx*f-fz*s),L*(y-pitch*f+roll*s),L*(fz*f+fx*s)];
  function lobe(f,y,s,long,wide,high,color){
@@ -65,14 +90,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  }
  trunk(p,(f,y,s,l,w,h,key)=>lobe(f,y,s,l,w,h,key==='belly'?belly:back));
  if(!juv && (plover||oyster))lobe(.15,.055,0,.113,p.width*.91,.085,soot);
- const beg=a.begPose||0,tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(tern||sander?.025:.13);
- const peck=a.state==='pecking'||a.state==='probing';
- const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
- const neutral=p.crown+beg*.075-probing*neckStroke.down;
- const headLift=contact?mix(neutral,(a.bedY-a.y)/L+.014-p.bill*tilt,contact):neutral;
- const faceAt=p.neck+probing*neckStroke.forward;
- const origin=point(faceAt,headLift,0);
- const headPoint=(f,y,s)=>[origin[0]+L*(hfx*f-hfz*s),origin[1]+L*y,origin[2]+L*(hfz*f+hfx*s)];
+ const {beg,tilt,hfx,hfz,headPoint}=faceFrame(a,p,L,point,probing);
  function face(f,y,s,long,wide,high,col,slope=0,rough=.48){
   ellipsoid(out,...headPoint(f,y,s),L*hfx*long,L*slope,L*hfz*long,-L*hfz*wide,0,L*hfx*wide,high/wide,...col,density,.068,0,rough);
  }
@@ -121,8 +139,8 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   const rear=p.tailLength-(tern?0:sander?.012:.02);
   span(out,...point(-.155,.025,s*.018),...point(-rear,.038,s*tailSpread*p.tail),...vector(0,0,tern?.026:.045),.24,...(juv?tint(buff,back,p.tail):chalk),density,.068,0,.48);
   if(juv&&!tern&&p.tail>.05)lobe(-rear+.022,.042,s*tailSpread*p.tail,.029,.039,.008,tint(back,soot,p.tail));
-  const exercise=a.wingPractice||0;
-  if(a.airborne||exercise>.02){
+  const spread=rig?.spread??(a.airborne?1:a.wingPractice||0);
+  if(spread>.02){
    const wing=shorebirdWing(a,p,s,L,dimensions);
    const sh=point(...wing.sh),wrist=point(...wing.wrist),tip=point(...wing.tip);
    const hand=wrist.map((x,i)=>mix(x,tip[i],.49));
@@ -144,13 +162,13 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
    if(sander)lobe(.082,.036,s*p.width*.87,.052,.021,.052,ash);
   }
  }
- if(mid&&!a.tucked&&!a.airborne&&rig?.legs){
+ if(mid&&!a.tucked&&(!a.airborne||rig?.motion)&&rig?.legs){
   const legs=sander||tern?soot:juv?[.235,.185,.14]:[.23,.083,.07];
   for(const leg of rig.legs){
    const r=L*(sander?.012:.010);
    segment(out,leg.hipX,leg.hipY,leg.hipZ,leg.kneeX,leg.kneeY,leg.kneeZ,r,...legs,density,.07,0,.96,.33);
    segment(out,leg.kneeX,leg.kneeY,leg.kneeZ,leg.footX,leg.footY,leg.footZ,r*.79,...legs,density,.07,0,.96,.33);
-   if(full)foot(out,leg,fx,fz,L*(sander?.088:.094),legs,density,!sander);
+   if(full)foot(out,leg,Math.cos(leg.footYaw??a.yaw),Math.sin(leg.footYaw??a.yaw),L*(sander?.088:.094),legs,density,!sander);
   }
  }
 }
@@ -185,7 +203,7 @@ export function sculptShorebird(id,body,stamp,mark,up){
 export function shorebirdWing(a,p,s,L,dimensions){
  const rig=a.bipedRig;
  const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
- const spread=a.airborne?1:a.wingPractice||0;
+ const spread=rig?.spread??(a.airborne?1:a.wingPractice||0);
  const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
  const sh=[.05,.045,s*p.width*.72];
  const wrist=[mix(-.19,.12,spread),.05+flap*.47*half*spread,s*(p.width*.70+half*p.wrist*spread)];

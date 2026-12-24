@@ -1,3 +1,4 @@
+import {rebaseBird} from './shorebird-motion.js';
 import {articulatedStride,rebaseStride} from './ground-stride.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './wildlife-routes.js';
@@ -155,7 +156,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  else a.bed=bed;
  // A new location needs new plant points, even when the initial pose
  // was built on the same patch of beach.
- if(articulatedStride(a)||a.axial||a.crabRig)sim._initAgentRig(a,land);
+ if(articulatedStride(a)||a.axial||a.crabRig||a.bipedRig?.motion)sim._initAgentRig(a,land);
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
@@ -177,6 +178,11 @@ function restoreLimbs(limbs,keys,saved){
 }
 
 export function restoreCheckpointPose(sim,a,pose){
+ if(a.bipedRig?.motion){
+  Object.assign(a,structuredClone(pose));
+  if(!pose.bipedRig)sim._initAgentRig(a,sim.land);
+  return a;
+ }
  if(a.worm){
   // The live muscle solver and shelter planner mutate their state in
   // place. A replay must never advance the saved joint or route arrays.
@@ -204,6 +210,10 @@ export function restoreCheckpointPose(sim,a,pose){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.bipedRig?.motion){
+  const {bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}=a;
+  Object.assign(pose,structuredClone({bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}));
+ }
  if(a.crabRig){
   const {legs,claws,gaitClock,comHeave,pelagicSwim,supportCount}=a.crabRig;
   const {pitch,roll,phase,speed}=a;
@@ -309,8 +319,9 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   }
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.stride?.feet?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
+  if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){
    // Native gaits may discover a collision after their proposed step.
    // Turn back along that step. A roof alone needn't change the bearing.

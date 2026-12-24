@@ -1,6 +1,6 @@
 // Fractions of bill-to-tail length. Local axes run forward, up and across.
 // Share the resting landmarks with the editable specimens.
-import {featherGrowth} from './shorebird-form.js';
+import {billBed,birdAnatomy,faceFrame,featherGrowth} from './shorebird-form.js';
 import {updateCurveSize} from './curve-stroke.js';
 
 export const beachBirds={
@@ -26,27 +26,28 @@ export function beachBirdPose(a,day=15,probeDepth){
  const plumage=plover?(a.sex==='F'?.42:1)*ramp(42,89,day)*(1-ramp(205,266,day)):
   ramp(82,144,day+shift)*(1-ramp(184,249,day+shift));
  const probe=probeDepth??Math.max(0,a.bipedRig?.neckPitch??0);
- const peck=probeDepth!=null||a.state==='pecking'||a.state==='probing';
+ const peck=probeDepth!=null||a.bipedRig?.motion&&probe>0||a.state==='pecking'||a.state==='probing';
  const dip=peck?ramp(.04,.72,probe):0;
  const beg=a.begPose||0, look=(a.gazeWeight||0)*(1-dip)*(1-beg*.85);
  const az=mix(a.headYaw||0,a.gazeYaw||0,look);
  const tilt=-.078+(a.gazePitch||0)*look+beg*.68-(peck?1.13*dip:probe*.87);
  const radius=mix(.132,p.radius,adult),bill=mix(.076,p.bill,adult);
  const pitch=Math.atan(a.pitch||0),roll=Math.atan(a.roll||0);
- const h=mix(.177,p.head[0],adult)+(a.airborne?.048:0)+dip*.095-(a.tucked?.05:0);
- const rest=mix(.197,p.head[1],adult)+beg*.06-(a.airborne?.114:0)-(a.tucked?.048:0);
+ const spread=a.bipedRig?.spread??(a.airborne?1:a.wingPractice||0);
+ const h=mix(.177,p.head[0],adult)+.048*spread+dip*.095-(a.tucked?.05:0);
+ const rest=mix(.197,p.head[1],adult)+beg*.06-.114*spread-(a.tucked?.048:0);
  // Solve for the head height at full reach, including the rotating bill
  // and the pitch of a running bird. A prey item on a slope can be above
  // or below the feet. Bound the extra neck excursion by body length.
- const lower=plover||a.airborne||a.tucked||a.carried?0:.067;
- const length=a.len*(a.sizeScale??1),bed=a.bedY??a.y,target=a.attention;
+ const lower=plover||a.tucked||a.carried?0:.067*(1-spread);
+ const length=a.len*(a.sizeScale??1),bed=billBed(a,length),target=a.attention;
  const dy=peck&&target?.kind==='prey'&&Math.hypot(target.x-a.x,target.z-a.z)<length*.7?
   Math.max(-.1,Math.min(.1,(target.y-bed)/length)):0;
  const contact=(bed-a.y)/length+lower+dy;
  const reach=(radius+bill)*Math.sin(tilt)-.017*Math.cos(tilt);
  const y=mix(rest-probe*.047,(contact+h*Math.sin(pitch)-reach+.004)/Math.cos(pitch),dip);
  return {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head:[h,y,0],
-  tail:mix(.214,p.tail,growth?.tail??1),spread:a.airborne?1:a.wingPractice||0};
+  tail:mix(.214,p.tail,growth?.tail??1),spread};
 }
 
 function worldFrame(a,pitch,roll){
@@ -61,6 +62,15 @@ function worldFrame(a,pitch,roll){
 // Both sight and contact use the drawn upper jaw. A hypothetical full dip
 // gives a stance to aim for. Only the current pose can actually take a bite.
 export function billLandmarks(a,probeDepth){
+ if(!beachBirds[a.speciesId]){
+  const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
+  const L=a.len*(a.sizeScale??1),c=Math.cos(a.yaw),s=Math.sin(a.yaw);
+  const local=(f,y)=>[a.x+L*c*f,a.y+L*(y-(a.pitch||0)*f),a.z+L*s*f];
+  const {headPoint,tilt}=faceFrame(a,p,L,local,probeDepth??a.bipedRig?.neckPitch??0);
+  const at=(f,h)=>{const [x,y,z]=headPoint(f,h,0);return {x,y,z};};
+  return {eye:at(.27*p.head,.14*p.head),tip:at(.9*p.head+1.04*p.bill,-.011+1.04*p.bill*tilt),
+   radius:.12*p.head*L,length:p.bill*L};
+ }
  const {p,head,lower,radius,bill,tilt,pitch,roll,az,adult}=beachBirdPose(a,undefined,probeDepth);
  const world=worldFrame(a,pitch,roll),L=a.len*(a.sizeScale??1);
  const ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt+pitch),st=Math.sin(tilt+pitch);
@@ -161,29 +171,32 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
    const end=mix(.15,p.wing,wing);
    link('fold',8,[.144,.041,side*.084],[-end,.051,side*.026],.092,.086,back,up,.06);
   }
-  if(dist>=12||a.tucked||a.state==='incubating'||a.airborne)continue;
+  if(dist>=12||a.tucked||a.state==='incubating'||a.airborne&&!rig?.motion)continue;
   const leg=rig?.legs?.find(l=>l.side===side);
   if(!leg)continue;
   const joint=key=>local([leg[key+'X']-a.x,leg[key+'Y']-a.y+L*lower,leg[key+'Z']-a.z]);
   const hip=joint('hip'),ankle=joint('knee'),foot=joint('foot');
   // Pin planted toes to the contact point. Preserve the gait's swing lift.
-  if(!leg.inSwing&&!a.carried){
+  if(!rig.motion&&!leg.inSwing&&!a.carried){
    const push=local([0,.004-.005*L,0]);
    for(let j=0;j<3;j++)foot[j]-=push[j];
   }
-  hip[1]=-.095;
-  hip[2]*=.68;
-  ankle[0]=mix(ankle[0],foot[0],.31);
-  ankle[2]=mix(ankle[2],hip[2],.63);
+  if(!rig.motion){
+   hip[1]=-.095;
+   hip[2]*=.68;
+   ankle[0]=mix(ankle[0],foot[0],.31);
+   ankle[2]=mix(ankle[2],hip[2],.63);
+  }
   const thigh=add(hip,up,.045);
   link('thigh',10,thigh,add(hip,ankle.map((v,i)=>v-hip[i]),.64),.038,.033,pale,across,.18);
   link('leg',9,hip,ankle,.0085,.0085,legColor,across,.19);
   link('leg',9,ankle,foot,.0076,.0076,legColor,across,.29);
   if(dist>=4)continue;
   shape('joint',3,ankle,forward,up,.012,.013,.011,legColor);
+  const toeX=Math.cos(leg.footYaw??a.yaw),toeZ=Math.sin(leg.footYaw??a.yaw);
   for(const toe of [-1,0,1]){
    const reach=.087-.027*Math.abs(toe);
-   const end=add(foot,local([fx*reach-fz*toe*.042,leg.inSwing?-.021:0,fz*reach+fx*toe*.042]),L);
+   const end=add(foot,local([toeX*reach-toeZ*toe*.042,leg.inSwing?-.021:0,toeZ*reach+toeX*toe*.042]),L);
    link('toe',3,foot,end,.0044,.0053,legColor,up,.75);
   }
  }

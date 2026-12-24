@@ -9,7 +9,8 @@ export function openings(tile,g,moving=false){
   const x=(a.cx+b.cx)/2,y=(a.cy+b.cy)/2,z=(a.cz+b.cz)/2;
   const dx=c.cx-x,dy=c.cy-y,dz=c.cz-z;
   const span=Math.hypot(dx,dy,dz);
-  return {kind,index,x,y,z,radius,dx:dx/span,dy:dy/span,dz:dz/span,
+  const collar=kind==='sponge'?{outer:Math.hypot(a.cx-b.cx,a.cy-b.cy,a.cz-b.cz)*.92}:null;
+  return {kind,index,x,y,z,radius,...collar,dx:dx/span,dy:dy/span,dz:dz/span,
    depth:span-1.31*Math.hypot(c.nx,c.ny,c.nz)};
  });
 }

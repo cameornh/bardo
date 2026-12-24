@@ -749,6 +749,12 @@ export function createBipedRig(agent, land = null) {
  */
 export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, time = 0) {
  const rig = agent.bipedRig || createBipedRig(agent, land);
+ // In the live solver these are muscle requests, including escape and
+ // nesting behaviour. Foot placement happens once, with actual loads.
+ if(rig.motion){
+  if(rig.intent)Object.assign(rig.intent,{probing,flight:airborne});
+  return;
+ }
  const b = buildBodyBasis(agent, _basis);
  const legs = rig.legs;
  const width = agent.width || 0.045;
