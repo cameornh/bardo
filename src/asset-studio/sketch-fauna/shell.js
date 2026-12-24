@@ -1,3 +1,4 @@
+import {whorl,radii,hood,hoodRadii,opening,crown} from './nautilus.js';
 import {skin} from './skin.js';
 // A shell grows along one or more curved axes. Each station records forward,
 // height, lateral drift and the two radii of its aperture, in body lengths.
@@ -188,11 +189,43 @@ function tipRows(rows,path,phase,style,lod){
 // All three coordinates relative to the growth nucleus survive rotation,
 // even on the underside of a flare. Split the 27-bit position across two
 // exact 24-bit integers. The remaining bits carry the tangent basis and LOD.
-export function growthFrame({p:[x,y,z],normal:[u,v,w]},phase,step,style,trim=1){
+export function growthFrame({p:[x,y,z],normal},phase,step,style,trim=1){
+ return mantleFrame(x+.096*cos(phase),y+.109,z+.07*sin(phase),normal,step*trim,style);
+}
+
+function mantleFrame(x,y,z,[u,v,w],step,style){
  const quant=t=>Math.max(0,Math.min(511,Math.round(256+320*t)));
- const depth=quant(z+.07*sin(phase));
- const center=quant(x+.096*cos(phase))+512*quant(y+.109)+262144*(depth&63);
+ const depth=quant(z);
+ const center=quant(x)+512*quant(y)+262144*(depth&63);
  const az=Math.round(128*Math.atan2(u,w)/tau)&127;
  const el=Math.round(63*Math.acos(Math.max(-1,Math.min(v,1)))/PI);
- return [-center,az+128*el+8192*(depth>>6)+65536*(Math.round(250*step*trim)+32*style)];
+ return [-center,az+128*el+8192*(depth>>6)+65536*(Math.round(250*step)+32*style)];
+}
+
+// One exterior from the swollen chamber down through a flared lip. The
+// pigment follows the local aperture axis, so the staggered checks sit
+// flush with the growing wall instead of reading as separate beads.
+export function nautilusSkin(lod){
+ const step=[.12,.076,.044,.024][lod];
+ const c=.539,s=.842;
+ const rows=skin('nautilus',step,(body,span)=>{
+  body(whorl,radii,.08,-.38);
+  span([opening[0]+.135*c,opening[1]+.135*s,0],crown,.168,.18,.096);
+  body(hood,hoodRadii,.08);
+  for(const side of [-1,1])body([.306,.076,.111*side],[.084,.081,.046],.041);
+  body([opening[0]+c*.095,opening[1]+s*.095,0],[.134,.172,.173],.045,1.002);
+  for(const k of [0,.062]){
+   body([opening[0]+c*k,opening[1]+s*k,0],[.194,.036,.194],.029,-.569);
+  }
+ },(x,y)=>{
+  const along=c*(x-opening[0])+s*(y-opening[1]);
+  const lip=Math.max(0,Math.min(1,(.108-along)*40));
+  const ivory=.058*Math.max(0,Math.min(1,(x-.11)*5));
+  return [.733+ivory+.14*lip,.646+ivory+.158*lip,.536+ivory+.194*lip];
+ });
+ if(!rows[0]?.etch)for(const row of rows){
+  row.etch=mantleFrame(...row.p,row.normal,step,0);
+  row.checkered=true;
+ }
+ return rows;
 }

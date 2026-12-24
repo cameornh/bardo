@@ -3067,6 +3067,16 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
 }
 
 // ---------------- ROYAL TERN (Thalasseus maximus — Prey-gated plunge-diving & roosting) ----------------
+// A surface swimmer can be partly in air while its lower body is
+// reachable. Keep the search and the committed plunge on the same draft.
+function plungeVisible(bird,p,land,surface,maxDepth,tracking=false){
+ const depth=surface-p.y;
+ if(depth>maxDepth)return false;
+ if(!sketchById.get(p.speciesId)?.swims)return depth>=(tracking?-.025:.015);
+ const r=.5*p.height*(p.sizeScale??1);
+ return depth>-r&&surface>p.bedY&&!obscured(land,bird,p.x,p.y,p.z);
+}
+
 function aiRoyalTern(a, dt, ctx, isPlaced, s) {
  const {time, land, sea, stimuli, seaLevel, worldAtShoreFn, waterHeightAtFn} = ctx;
  const {idNum, prevYaw, upwindYaw, waterClarity, rainInt} = s;
@@ -3096,8 +3106,8 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
      if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.08) continue;
      const wSurf = waterHeightAtFn(sea, land, p.x, p.z);
      const subDepth = wSurf - p.y;
-     if (subDepth < 0.015 || subDepth > maxPreyDepth) continue;
-     const score = (d2 + subDepth * 4.0)/(1+(diet[p.guild]??0));
+     if (!plungeVisible(a,p,land,wSurf,maxPreyDepth)) continue;
+     const score = (d2 + Math.max(0,subDepth) * 4.0)/(1+(diet[p.guild]??0));
      if (score < bestScore) { bestScore = score; detectedPrey = p; }
     }
    }
@@ -3211,7 +3221,8 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
    if (a.preyTarget) {
     const p = a.preyTarget;
     const surfPrey = waterHeightAtFn(sea, land, p.x, p.z);
-    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.05 || surfPrey-p.y>maxPreyDepth || p.y>surfPrey+.025 || p.y<land.height(p.x,p.z)) {
+    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.05 ||
+        !plungeVisible(a,p,land,surfPrey,maxPreyDepth,true) || p.y<land.height(p.x,p.z)) {
      a.preyTarget = null;
      a.divePhase = 'rising';
      a.diveCooldown = 2.0;

@@ -2,6 +2,7 @@ import {drawVault} from './lantern-form.js';
 import {nightShape} from './night-life/forms.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
+import {whorl,radii,hood,hoodRadii,opening,crown,arm} from './sketch-fauna/nautilus.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
@@ -94,6 +95,18 @@ export function envelope(a,{l,w,h},land,mouth){
  const out=[];
  if(a.vault){
   drawVault(a,out,ellipsoid,span,1,0,1,true);
+  return out;
+ }
+ if(a.speciesId==='checker-curl'){
+  const local=([x,y,z])=>point(x*l,y*l,z*l);
+  for(const [p,r] of [[whorl,radii],[hood,hoodRadii]]){
+   out.push(oval(local(p),forward,vertical,side,l*r[0],l*r[1],l*r[2]));
+  }
+  segment(out,local(opening),local(crown),.17*l);
+  for(let i=0;i<5;i++){
+   const path=arm(a,i).map(local);
+   for(let j=1;j<path.length;j++)segment(out,path[j-1],path[j],l*(.051-.011*j));
+  }
   return out;
  }
  if(a.worm){

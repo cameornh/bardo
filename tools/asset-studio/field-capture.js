@@ -538,7 +538,7 @@ export async function openField(){
   if(id==='hermit-crab')dir.set(1,.88,-.81);
   if(id==='violet-lookout')dir.set(1,.37,.5);
   if(id==='hobbleshell')dir.set(-.038,.75,1);
-  if(id==='checker-curl')dir.set(.18,.15,1);
+  if(id==='checker-curl')dir.set(.16,.205,1);
   if(id==='petal-mite')dir.set(.59,.447,1);
   if(id==='blue-veilfin')dir.set(.43,.76,1);
   if(['petal-mite','pink-thread','violet-lookout'].includes(id)){
@@ -563,7 +563,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id===barnacle?.093:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
@@ -590,6 +590,7 @@ export async function openField(){
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}
+  if(id==='checker-curl')view.headlampIntensity=.37;
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;

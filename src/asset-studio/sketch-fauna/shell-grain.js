@@ -31,6 +31,23 @@ vec4 mantleVolume(vec2 code,vec3 point,vec3 ray,out vec2 depth){
 // front. On a projecting spine the lines close around it. In a hollow they
 // meet again. Wear erases most seams between growth spurts.
 export const shellGrainGLSL=/* glsl */`
+// Staggered bands laid down perpendicular to the aperture. Evaluate on
+// the skin, with a footprint filter at distance and no internal lobes.
+vec3 aperturePigment(vec3 p,vec3 base){
+ vec2 d=p.xy+vec2(.232,.116);
+ float along=dot(d,vec2(.539,.842));
+ float lateral=dot(d,vec2(.842,-.539));
+ float angle=atan(p.z,lateral);
+ float axial=along+.005*sin(5.*angle+along*9.);
+ float age=(axial-.125)/.059;
+ float row=floor(age+.5);
+ vec2 cell=vec2(age-row,1.64*(fract(1.27324*angle+.5*row+.5)-.5));
+ float width=clamp(fwidth(age),.038,.42);
+ float spot=1.-smoothstep(.41-width,.41+width,length(cell));
+ spot*=step(0.,row)*step(row,3.)*(1.-smoothstep(.164,.24,lateral));
+ float grain=.014*cos(108.*axial+2.*sin(3.*angle))+.009*cos(5.*angle);
+ return base+(1.-smoothstep(.18,.42,width))*(grain-vec3(.205,.247,.275)*spot);
+}
 vec3 mantlePigment(vec3 p,vec3 base,vec3 surface,inout vec3 normal){
  float style=floor(.25*p.x+.5);
  p.x-=4.*style;

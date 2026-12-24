@@ -2136,7 +2136,7 @@ export class CoastalFaunaSim {
 
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
    const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
-   if(this.sketchWildlife)kinds.push('sketchPrey');
+   if(this.sketchWildlife)kinds.push('sketchPrey','silhouettes');
    if(this.smallBedWildlife)kinds.push('bedPrey','spawners');
    if (!this._buckets) {
     this._buckets = {};
@@ -2187,6 +2187,7 @@ export class CoastalFaunaSim {
     }
     if (!pl.sectorKey) pl.sectorKey = `${pl.band}:${pl.sectorIdx}`;
     const sp = pl.speciesId;
+    if(this.sketchWildlife)pushBucket('silhouettes',pKey,pl);
     if (sp === 'baitfish') fishNeighborhood.add(pl);
     if (sp === 'ghost-crab') pushBucket('ghostCrabs', pKey, pl);
     else if (sp === 'fiddler-crab') pushBucket('fiddlers', pKey, pl);
@@ -2220,10 +2221,14 @@ export class CoastalFaunaSim {
     if (!a.sectorKey) a.sectorKey = sk;
     // Establish prey locations before any animal gets its turn to hunt.
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
-    if(a.vault)continue;
+    if(a.vault){
+     if(this.sketchWildlife&&!a.vault.empty)pushBucket('silhouettes',a.foodSector,a);
+     continue;
+    }
     if(a.decomposer){
      lightResponse(a,localActivity(a,night,this),dt);
      if(a.matKey)films.set(a.matKey,a.nightGrowth);
+     if(this.sketchWildlife&&a.emerged&&!a.sessile&&a.len>.2)pushBucket('silhouettes',a.foodSector,a);
      if(a.emerged&&!a.sessile&&!a.stride&&!a.spine)driveWalker(a,0,{land:activeLand});
      if(night&&a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
      continue;
@@ -2264,7 +2269,14 @@ export class CoastalFaunaSim {
     const sp = a.speciesId;
     if(a.bedAnimal&&bedPrey.has(a.guild))pushBucket('bedPrey',sk,a);
     if(a.walk&&a.lifeStage==='adult')pushBucket('spawners',sk,a);
-    if(this.sketchWildlife&&sketchById.has(sp))pushBucket('sketchPrey',sk,a);
+    if(this.sketchWildlife){
+     if(a.wingSpan||a.bipedRig||Math.max(a.len,a.width,a.height)*(a.sizeScale??1)>.2)pushBucket('silhouettes',a.foodSector,a);
+     const sketch=sketchById.get(sp);
+     if(sketch){
+      pushBucket('sketchPrey',sk,a);
+      if(sketch.swims&&checkFishSurface(a))pushBucket('fishSurface',a.foodSector,a);
+     }
+    }
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
     else if (sp === 'ghost-crab') pushBucket('ghostCrabs', sk, a);
@@ -2320,6 +2332,7 @@ export class CoastalFaunaSim {
       if(v.handMemory&&dt>0)watchHandler(v,this.stimuli,seaLevel);
       if(v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
        if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !this.habitatTravel&&!(v.visibility*v.presence>.15))continue;
+       if(this.sketchWildlife)pushBucket('silhouettes',sk,v);
        pushBucket(v.speciesId==='cownose-ray'?'raysAndSharks':'predatorsSea',sk,v);
       }else pushBucket('drifters',sk,v);
      }
@@ -2380,7 +2393,7 @@ export class CoastalFaunaSim {
    }
 
    const neighbors = (kind, agent) => {
-    const sk = agent.sectorKey ?? agent.foodSector;
+    const sk = kind==='silhouettes'?agent.foodSector??agent.sectorKey:agent.sectorKey??agent.foodSector;
     const nMap = this._nearBySector[kind];
     if (nMap && sk && sectorMeta.has(sk)) {
      const cached = nMap.get(sk);
@@ -2453,6 +2466,7 @@ export class CoastalFaunaSim {
      child.bedY=activeLand.height(child.x,child.z);
      child.y=Math.max(child.bedY+.5*child.height*child.sizeScale,child.y);
      child.handMemory=child.attention=child.releaseAlarm=child.perch=null;
+     child.mantle=null;
      child.onPerch=child.jumping=false;child.landAt=child.fleeUntil=0;
      child.pebbleSite=child.haulId=child.fetchIndex=child.placedStone=child.probe=null;
      if(parent.perch){
@@ -3626,7 +3640,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
   if(e.bend)axis.set(e.bend,i4);
   if(e.etch){
-   core[i4+3]=-3.25;
+   core[i4+3]=e.checkered?-3.125:-3.25;
    buffers.mate.set(e.etch,i4);
    buffers.mate[i4+3]=e.grainScale??0;
   }
@@ -3823,7 +3837,7 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
-    if(instCore.w == -3.25)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,instMate.zw,radii,vFrame.xy);
+    if(instCore.w == -3.25 || instCore.w == -3.125)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,instMate.zw,radii,vFrame.xy);
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
      vec2 uv=sNorm.xy*cutoff;
@@ -4014,6 +4028,7 @@ export class CoastalFaunaView {
      float aperture=max(roundPupil?rad-(.695-.104*light):max(disk,flap),-dot(local,pole));
      pigment=mix(vec3(.006,.009,.012),iris,smoothstep(-aa,aa,aperture));
     }
+    if(vCore.w == -3.125)pigment=aperturePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment);
     if(vCore.w == -3.25)pigment=mantlePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment,pSurf,nSurf);
     float sunVis = sampleSunShadow(pSurf, nSurf);
     float fleck=0.;

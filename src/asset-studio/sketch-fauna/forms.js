@@ -1,12 +1,13 @@
 import {hasChelae} from '../crab-form.js';
+import {pupil,arm} from './nautilus.js';
 import {skipperSkin,starSkin,proboscisSkin} from './skin.js';
 import {noseGrip} from './shingle.js';
-import {shellSurface,shellFit} from './shell.js';
+import {nautilusSkin,shellSurface,shellFit} from './shell.js';
 import {sketchById} from './residents.js';
 
 const flatBend=[0,0,0,0];
-const ink=[.012,.009,.012],white=[.87,.81,.705],chalk=[.695,.609,.489],pearl=[.81,.743,.632],
- coral=[.472,.217,.237],sandstone=[.667,.529,.388],deepPlum=[.025,.010,.037],tau=2*Math.PI;
+const ink=[.012,.009,.012],
+ coral=[.472,.217,.237],deepPlum=[.025,.010,.037],tau=2*Math.PI;
 const {cos,sin,PI}=Math;
 const tint=(color,k)=>color.map(c=>Math.min(1,c*k));
 
@@ -52,7 +53,7 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
     side[0]*L,side[1]*L,side[2]*L,row.thickness/Math.hypot(...side),...row.color,density,.062,water,rough);
    if(!e)break;
    [e.nx,e.ny,e.nz]=rot(row.normal);
-   e.bend=row.bend;e.etch=row.etch;e.skin=true;e.micro=true;
+   e.bend=row.bend;e.etch=row.etch;e.checkered=row.checkered;e.skin=true;e.micro=true;
   }
  }
  const shape={oval,line,eye,ribbon,C,t,move,detail,mid,surface,close,down};
@@ -77,7 +78,7 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
   return;
  }
  if(id==='blue-veilfin'){veil(shape,layered?a:null);return;}
- if(id==='checker-curl'){curl(shape,a.grounded);return;}
+ if(id==='checker-curl'){curl(shape,a);return;}
  if(id==='violet-lookout'){
   const jump=a.jumping||struggling;
   const grain=!jump&&(a.probe||a.haulId)&&a.pebbleSite?.finds[a.fetchIndex]?.grain;
@@ -218,35 +219,11 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
  }
 }
 
-function curl({oval,line,ribbon,eye,C,t,detail,mid,move},grounded){
- // The neck bends up into a pale hook. Stagger the colored scales around
- // its circumference so the pattern remains readable from below.
- oval(.078,.137,0,.235,.226,.207,C,-.38);
- line([-.232,-.116,0],[-.051,.167,0],.175,pearl);
- oval(.255,.092,0,.147,.158,.16,pearl);
+function curl({surface,ribbon,eye,detail,mid,close},a){
+ surface(nautilusSkin(close?3:detail?2:mid?1:0),undefined,undefined,.39);
  if(!mid)return;
- for(const side of [-1,1]){
-  oval(.306,.063,.113*side,.084,.076,.047,chalk);
-  eye(.347,.081,.145*side,.035);
- }
- for(let i=0;i<5;i++){
-  const s=(i-2)*.052,f=-.238+.067*cos(3*i);
-  const wave=.084*sin(1.4*t+1.51*i);
-  if(grounded){
-   const stride=move*sin(t+i*2.4);
-   const toe=.092+.235*cos(i*1.27)+.112*stride;
-   ribbon([[f,-.122,s],[f-.053,-.262,s*1.36],[(f+toe)*.5,-.338+.045*stride,s*2.38],[toe,-.36+.053*Math.max(0,stride),s*2.83]],.044,coral,.44);
-  }else ribbon([[f,-.122,s],[f-.077,-.242,s*1.35],[f+wave-.12,-.37,s*1.55],[f+wave-.196,-.41+.032*i,s*1.84]],.04,i%2?coral:[.376,.173,.201],.44);
- }
- if(!detail)return;
- for(let row=0;row<4;row++){
-  const f=-.167+.039*row,h=-.016+.057*row;
-  for(let i=0;i<8;i++){
-   const angle=(i+.5*(row%2))*PI/4;
-   oval(f+.141*cos(angle),h-.097*cos(angle),.168*sin(angle),.032,.036,.036,sandstone,.83);
-  }
- }
- for(let j=0;j<2;j++)oval(-.237+.043*j,-.121+.05*j,0,.191,.038,.192,white,-.53);
+ for(const side of [-1,1])eye(...pupil(a,side),.035);
+ for(let i=0;i<5;i++)ribbon(arm(a,i),a.grounded?.044:.04,i%2?coral:[.376,.173,.201],.44);
 }
 
 function veil({oval,line,eye,C,t,detail,mid,down,close},animal){

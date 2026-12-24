@@ -178,6 +178,7 @@ function restoreLimbs(limbs,keys,saved){
 }
 
 export function restoreCheckpointPose(sim,a,pose){
+ if(pose.mantle)return Object.assign(a,structuredClone(pose));
  if(a.bipedRig?.motion){
   Object.assign(a,structuredClone(pose));
   if(!pose.bipedRig)sim._initAgentRig(a,sim.land);
@@ -210,6 +211,12 @@ export function restoreCheckpointPose(sim,a,pose){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.mantle){
+  const {mantle,gait,grounded,ashore,footPace,swimY,speed,state,stateLabel,attention,gazeYaw,gazePitch,gazeWeight,
+   outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}=a;
+  Object.assign(pose,structuredClone({mantle,gait,grounded,ashore,footPace,swimY,speed,state,stateLabel,attention,gazeYaw,gazePitch,gazeWeight,
+   outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}));
+ }
  if(a.bipedRig?.motion){
   const {bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}=a;
   Object.assign(pose,structuredClone({bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}));

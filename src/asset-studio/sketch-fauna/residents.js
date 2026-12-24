@@ -12,7 +12,8 @@ export const sketches=[
  {id:'violet-lookout',nose,name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
   food:{petalMites:.4,pinkThreads:.3,bedWorms:.3},color:[.083,.078,.106],zone:'Open beach',note:'Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch.'},
  {id:'checker-curl',name:'Tide nautilus',guild:'checkerCurls',length:.119,width:.49,height:.77,pace:.155,swims:true,amphibious:true,
-  food:{milkStars:.28,seagrassShrimp:.22,bedWorms:.5},color:[.755,.666,.534],zone:'Shallows',note:'Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms.'},
+  mantle:{density:405,jet:10.8,trimRate:3.1,drag:7.2},
+  food:{milkStars:.28,seagrassShrimp:.22,bedWorms:.5},color:[.755,.666,.534],zone:'Shallows',note:'Drifts with the waves, eyes and pale checkered shell above water. A low bird or a large visitor can send it jetting down. It also walks along the bottom and over wet sand on its mauve arms.'},
  {id:'blue-veilfin',name:'Blue veilfin',guild:'blueVeilfins',length:.57,width:.68,height:.36,pace:.41,swims:true,
   food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'Look for round pupils, a blunt snout and long feeding arms. The translucent fin edges and flecks over the paired mantle markings catch a faint blue sheen as it turns. Jets away from sudden movement.'},
  {id:'pink-thread',name:'Driftwood worm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
@@ -61,6 +62,7 @@ export function seedSketches(land,point,along,index,rng,add,bay=false,stages=fal
     len,width:len*s.width,height,wingSpan:0,color:[...s.color],accent:[.97,.84,.73],skipNursery:true,
     x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:stages&&id==='mudbean'?undefined:'adult',maxAge:24*(s.length>.09?940:150),
     ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0,retracted:true,stateLabel:'resting'}:{}),
+    ...(s.mantle?{densityKgM3:s.mantle.density}:{}),
     ...(s.amphibious?{shoreX:sites[1].x,shoreZ:sites[1].z}:{}),
     ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:watch?site.x:x,perchZ:watch?site.z:z,seatSide:j?1:-1}:{}),
     state:shell?'resting':watch?'watching':s.swims?'swimming':'foraging',gait:rng()*6.28});

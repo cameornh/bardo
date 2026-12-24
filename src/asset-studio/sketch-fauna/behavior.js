@@ -1,3 +1,6 @@
+import {waterline,surfaceRest,settleMantle,swimMantle} from '../mantle-motion.js';
+import {surfaceThreat} from '../animal-attention.js';
+import {eyePoint} from './nautilus.js';
 import {stepAxial} from '../axial-motion.js';
 import {withinStrike} from '../shelter-traits.js';
 import {gatherTarget} from './shingle.js';
@@ -268,9 +271,9 @@ function skip(a,dt,fleeing,retreat){
 
 // A foray ends at the local waterline even if tide or sculpting moves it.
 // Time above water is bounded, and a startled crawler heads back to sea.
-function tideTrip(a,ctx,fleeing,prey){
- const {seaLevel,time}=ctx,h=.5*a.height*a.sizeScale;
- const depth=seaLevel-a.bedY;
+function tideTrip(a,ctx,fleeing,prey,level){
+ const {time}=ctx,h=.5*a.height*a.sizeScale;
+ const depth=level-a.bedY;
  const cycle=(time+a.id*5.23)%39;
  a.ashore=depth<=0;
  a.tripAt??=time+8+(a.id%6)*5;
@@ -295,7 +298,15 @@ export function stepSketch(a,dt,ctx,placed,consume){
  if(!dt)return;
  const s=sketchById.get(a.speciesId),{time,land,seaLevel,stimuli}=ctx;
  const watch=s.id==='violet-lookout',shell=s.id==='hobbleshell';
- const sense=stimuli?.senseThreat(a,null,seaLevel);
+ const level=s.mantle?waterline(a,ctx):seaLevel;
+ let sense=stimuli?.senseThreat?.(a,null,seaLevel);
+ if(s.mantle&&level>a.bedY&&a.refuge?.gap==null){
+  const eye=eyePoint(a);
+  if(eye.y>level-.36*a.len*a.sizeScale){
+   const loom=surfaceThreat(a,eye,ctx);
+   if(loom&&loom.threat>(sense?.threat??0))sense=loom;
+  }
+ }
  const player=a.sightBlocked?null:stimuli?.player;
  const distance=player?Math.hypot(a.x-player.x,a.z-player.z,Math.max(0,Math.abs(a.y-player.y)-1.6)):Infinity;
  const looking=watch&&distance<7?angle(player.x-a.x,player.z-a.z):null;
@@ -314,7 +325,10 @@ export function stepSketch(a,dt,ctx,placed,consume){
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
  const drive=a.worm?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
- if(ctx.shelters?.step(a,dt,time,fleeing,hungry,drive)){
+ // Let the jet clear the surface before choosing a route along the bottom.
+ const sounding=s.mantle&&fleeing&&a.y>a.bedY+a.height*a.sizeScale&&!a.coverGoal;
+ if(!sounding&&ctx.shelters?.step(a,dt,time,fleeing,hungry,drive)){
+  if(s.mantle)settleMantle(a);
   if(drive)stepAxial(a,dt,ctx,drive);
   return;
  }
@@ -339,7 +353,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  if(watch&&hop(a,perch,dt,ctx,fleeing?a.fleeHeading:null,looking,forage||gravel))return;
  const returnHome=watch&&perch&&time>=(a.nextPerch??0)&&!prey&&!forage;
  const range=s.swims?1.8:watch?.82:shell?1.14:.24;
- const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey):null;
+ const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey,level):null;
  const target=gravel??trip??prey??(returnHome?perch:timber&&!fleeing?
   s.id==='pink-thread'&&a.shelterX!=null?{x:a.shelterX,z:a.shelterZ}:a.perch?.read?.():null);
  const dx=(target?.x??a.homeX+range*Math.sin(.23*time+a.id))-a.x;
@@ -351,6 +365,20 @@ export function stepSketch(a,dt,ctx,placed,consume){
   a.state=a.stateLabel=fleeing?'escaping':'foraging';
   if(forage)eat(a,s,ctx,null,consume);
   return;
+ }
+ if(s.mantle){
+  const rest=surfaceRest(a,s,dt,level,!fleeing&&!trip&&!prey&&(!a.grounded||a.mantle?.rest));
+  const h=.5*a.height*a.sizeScale;
+  const dive=fleeing&&level>a.bedY+2.15*h;
+  if(rest||dive||!a.grounded||a.y>a.bedY+h+.001){
+   const cruise=prey?.y??a.bedY+(.52+.31*sin(.64*time+a.id))*1.6*a.len*a.sizeScale;
+   const speed=dive?3.4*s.pace:a.grounded?0:Math.min(s.pace,Math.hypot(dx,dz)*3);
+   swimMantle(a,s,dt,ctx,level,{heading,speed,cruise,rest,dive,land:a.grounded&&!dive});
+   if(prey&&!dive)a.state=a.stateLabel='stalking';
+   if(forage&&!rest&&level>a.y)eat(a,s,ctx,prey,consume);
+   return;
+  }
+  settleMantle(a);
  }
  const retreat=shell&&fleeing&&a.fleeUntil-time>2;
  const hopSpeed=shell?skip(a,dt,fleeing,retreat):1;
@@ -371,7 +399,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  a.speed=speed;
  a.vx=speed*Math.cos(a.yaw);a.vz=speed*Math.sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
- const bed=land.height(x,z),depth=seaLevel-bed;
+ const bed=land.height(x,z),depth=level-bed;
  const h=.5*a.height*a.sizeScale;
  const wetLimit=s.id==='milk-star'?.36:watch?.11:.08;
  const unsuitable=s.amphibious?depth<-.088:s.swims?depth<2.3*h:depth>wetLimit;
@@ -387,12 +415,12 @@ export function stepSketch(a,dt,ctx,placed,consume){
  }
  a.y=(watch?Math.max(a.bedY,a.stepFloor??-Infinity):a.bedY)+h+(shell?a.hopHeight:0);
  if(s.amphibious){
-  a.ashore=seaLevel<=a.bedY;
+  a.ashore=level<=a.bedY;
   if(a.grounded)a.swimY=a.y;
  }
  if(s.swims&&!a.grounded){
   const top=(ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel)-h;
-  const cruise=prey?.y??a.bedY+(.52+.31*Math.sin(.64*time+a.id))*(s.id==='checker-curl'?.19:.83);
+  const cruise=prey?.y??a.bedY+(.52+.31*Math.sin(.64*time+a.id))*.83;
   a.y=clamp((a.swimY??cruise)+(cruise-(a.swimY??cruise))*Math.min(1,dt*3),a.y,Math.max(a.y,top));
   a.swimY=a.y;
  }
@@ -402,5 +430,5 @@ export function stepSketch(a,dt,ctx,placed,consume){
   prey?'stalking':returnHome?'returning to perch':shell?a.retracted?'resting':(a.shellSeed??a.id)%5===2?'hobbling':'skipping':
   s.swims?'swimming':'foraging';
  a.stateLabel=a.state;
- if(forage&&(!s.swims||seaLevel>a.y))eat(a,s,ctx,prey,consume);
+ if(forage&&(!s.swims||level>a.y))eat(a,s,ctx,prey,consume);
 }

@@ -140,3 +140,47 @@ export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne
  }
  return best;
 }
+
+// At a waterline an exposed eye can see a silhouette above the water,
+// even when its feet never disturb the water. Use relative motion in all
+// three dimensions, including the vertical part of a plunge. The short
+// prediction window covers a crossing between two wildlife updates.
+export function surfaceThreat(a,eye,ctx){
+ const profile=senses(a),range=profile.range;
+ const player=ctx.stimuli?.player;
+ const bodies=ctx.nearList?.('silhouettes',a)??ctx.birds??[];
+ let risk=0,source=null;
+ const length=a.len*(a.sizeScale??1);
+ for(let i=player?-1:0;i<bodies.length;i++){
+  const p=i<0?player:bodies[i];
+  if(!p||p===a||p.alive===false||p.emerged===false||p.carried||p.visibility<=.05)continue;
+  const dx=p.x-eye.x,dz=p.z-eye.z;
+  if(Math.abs(dx)>range||Math.abs(dz)>range)continue;
+  const scale=p.sizeScale??1;
+  const span=(p.wingSpan??0)*scale;
+  const hunting=p.preyTarget===a||p.attention?.kind==='prey'&&p.attention.id===a.id&&p.attention.until>ctx.time;
+  const size=i<0?1.62:Math.max(p.len??2*(p.size??0),p.width||0,p.height||0)*scale;
+  const flying=!!(span||p.bipedRig||p.airborne);
+  if(!hunting&&!flying&&size<2.4*length)continue;
+  // Use the extent of the standing observer for distance, and a visible
+  // portion above the beach for sight. An overhead spectator is not a player.
+  const dy=(i<0?clamp(eye.y,p.y-1.62,p.y):p.y)-eye.y;
+  const distance=Math.hypot(dx,dy,dz);
+  if(distance>range)continue;
+  const u=(p.vx||0)-(a.vx||0),v=(p.vy||0)-(a.vy||0),w=(p.vz||0)-(a.vz||0);
+  const time=clamp(-(dx*u+dy*v+dz*w)/(u*u+v*v+w*w||1),0,.28);
+  const approach=Math.hypot(dx+time*u,dy+time*v,dz+time*w);
+  const radius=profile.alarmRange*(flying?1.18:1)+Math.min(.94,.68*Math.max(size,span));
+  const strength=1-approach/(hunting?range:radius);
+  if(strength<0||.34+.66*strength<=risk||obscured(ctx.land,eye,p.x,p.y,p.z))continue;
+  let hidden=false;
+  for(const t of [.25,.5,.75]){
+   if(ctx.land.height(eye.x+dx*t,eye.z+dz*t)>eye.y+(p.y-eye.y)*t){hidden=true;break;}
+  }
+  if(!hidden){source=p;risk=.34+.66*strength;}
+ }
+ if(!source)return;
+ const id=source===player?'player':source.id,kind=source===player?'player':'predator';
+ notice(a,id,kind,source.x,source.y,source.z,risk+.65,ctx.time,profile.retention);
+ return {threat:risk,threatX:source.x,threatZ:source.z};
+}

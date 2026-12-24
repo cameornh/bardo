@@ -1,5 +1,7 @@
 import {feetExposed,stanceGrip,stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 import {articulatedStride,driveWalker} from '../ground-stride.js';
+import {sketchById} from '../sketch-fauna/residents.js';
+import {swimMantle,waterline} from '../mantle-motion.js';
 import {flightless} from '../wildlife-locomotion.js';
 import {power,advanceAlarm,prepareResponse,support,response} from '../wildlife-defence.js';
 import {barriers,blocked} from '../wildlife-barriers.js';
@@ -23,7 +25,8 @@ export function startEscape(a,angle,source,scale=1,kind='hand',time=0,id){
  }
  if(a.swimY!=null)a.swimY=a.y;
  // Contact-driven walkers have to regain purchase before accelerating.
- if(!a.walk&&!a.stride&&!a.spine?.body){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
+ if(a.mantle){a.mantle.rest=false;a.mantle.level=null;}
+ if(!a.walk&&!a.stride&&!a.spine?.body&&!a.mantle){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
  Object.assign(a,{prevSimX:a.x,prevSimY:a.y,prevSimZ:a.z,
   state:r.fly?'flushing':'escaping',stateLabel:r.fly?'taking flight':'fleeing'});
  if(r.bird)Object.assign(a,{airborne:r.fly,preening:false,tucked:false,probing:false,distraction:0});
@@ -102,7 +105,7 @@ export function stepEscape(a,dt,ctx){
  const r=prepareResponse(a,a.releaseAlarm),{motor:m,age}=r;
  const {land,time,seaLevel}=ctx;
  const height=Math.max(.001,(a.height??.25*m.length)*(a.sizeScale??1)),clearance=height*.52;
- const water=()=>ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
+ const water=()=>a.mantle?waterline(a,ctx):ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  const surfaceHere=water(),ground=floorBelow(land,a.x,a.z,a.y);
  const wet=surfaceHere-ground>clearance;
  const effort=power(a),gait=support(m,a.y,ground,surfaceHere,height);
@@ -110,6 +113,14 @@ export function stepEscape(a,dt,ctx){
  const field=barriers(land),radius=bodyClearance(a);
  const ox=a.x,oz=a.z;
  const contact=m.water&&wet?surfaceHere:ground+clearance;
+ const swimmer=m.water&&sketchById.get(a.speciesId);
+ if(swimmer?.mantle&&surfaceHere-ground>height){
+  const burst=Math.min(1,Math.sqrt(3*r.risk));
+  const speed=steer(a,r,land,surfaceHere,{swim:true},m.water*burst,dt,ground,height,field,radius);
+  swimMantle(a,swimmer,dt,ctx,surfaceHere,{heading:Math.atan2(r.z,r.x),speed,dive:true});
+  advanceAlarm(a,dt,burst);
+  return;
+ }
  if(articulatedStride(a)||a.axial){
   const burst=Math.min(1,Math.sqrt(3*r.risk));
   const speed=steer(a,r,land,surfaceHere,gait,gait.speed*effort*burst,dt,ground,height,field,radius);
