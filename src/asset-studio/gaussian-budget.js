@@ -23,7 +23,7 @@ function moments(rows,lo,hi,animal,compact){
  const key=(lo*(rows.length+1)+hi)*(compact?-1:1);
  if(rows.nodes?.has(key))return rows.nodes.get(key);
  let mass=0,x=0,y=0,z=0,xx=0,xy=0,xz=0,yy=0,yz=0,zz=0,r=0,g=0,b=0,rough=0;
- let dominant=rows[lo],largest=0,trans=0;
+ let dominant=rows[lo],largest=0,trans=0,age=0;
  let px=0,py=0,pz=0,pxy=0,pxz=0,pyz=0;
  for(let i=lo;i<hi;i++){
   const e=rows[i],a=e.ax,d=e.ay,h=e.az;
@@ -37,7 +37,7 @@ function moments(rows,lo,hi,animal,compact){
   }
   const weight=Math.max(1e-10,Math.sqrt(aa*bb+(aa+bb)*(l*l+m*m+n*n))*(e.density??1));
   if(weight>largest){largest=weight;dominant=e;}
-  if(rows.nodes)trans+=(e.trans??0)*weight;
+  if(rows.nodes){trans+=(e.trans??0)*weight;age+=(e.age??0)*weight;}
   mass+=weight;
   const t=weight/mass,dx=e.cx-x,dy=e.cy-y,dz=e.cz-z;
   x+=dx*t;y+=dy*t;z+=dz*t;
@@ -117,6 +117,7 @@ function moments(rows,lo,hi,animal,compact){
    out.density=Math.max(.065,Math.min(1.15,mass/(1.35*area)))*crownGain;
    out.soft=.52*(1-squeeze);
    out.trans=trans/mass;
+   if(dominant.age!=null)out.age=age/mass;
    out.season=dominant.season??0;
   }
   rows.nodes.set(key,out);

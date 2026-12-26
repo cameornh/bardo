@@ -18,7 +18,9 @@ export function rippleBed(seed,steps=32){
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   h[i]=(seed/4294967296-.5)*.0008;
  }
- for(let tick=0;tick<steps;tick++)h=rippleStep(h,PERIOD,GRAIN_STEP,1,0);
+ // Keep the seed bed under saved objects unchanged. Subsequent wind
+ // impacts use the local relief to redistribute flights between lengths.
+ for(let tick=0;tick<steps;tick++)h=rippleStep(h,PERIOD,GRAIN_STEP,1,0,false);
  return h;
 }
 

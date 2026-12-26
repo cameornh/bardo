@@ -1,3 +1,4 @@
+import {leafHabitat} from './coastal-leaf-life.js';
 import {submergedCoverGLSL} from './submerged-cover.js';
 import {islandGrid} from './island-shore/terrain-grid.js';
 import {packedHeightGLSL,AeolianView,islandGroundVertex,islandTerrainGLSL} from './island-shore/aeolian-view.js';
@@ -707,6 +708,7 @@ export class WetlandView{
   this.reeds.configure(assets,library.materials,placed);
   for(const s of this.reeds.placed){
    const y=land.height(s.x,s.z);
+   if(land.varyPlantTraits)s.leafSite=leafHabitat(assets[s.variant]?.speciesId,land.environment(s.x,s.z,y));
    s.bedY=y;
    s.slopeX=(land.height(s.x+0.4,s.z)-y)/0.4;
    s.slopeZ=(land.height(s.x,s.z+0.4)-y)/0.4;
@@ -844,6 +846,7 @@ export class WetlandView{
   this.uniforms.ecoStateA.value.set(ecoU.waterClarity,ecoU.duneNutrients,ecoU.swaleNutrients,ecoU.duneVigor);
   this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);
   this.reeds.succession=this.ecology.succession;
+  this.reeds.uniforms.leafNutrients.value.set(ecoU.duneNutrients,ecoU.swaleNutrients);
   this.reeds.uniforms.ecoFloraA.value.set(ecoU.duneVigor,ecoU.swaleVigor,ecoU.saltBurn,ecoU.waterStress);
   this.reeds.uniforms.ecoFloraB.value.set(ecoU.springFlush,ecoU.summerPeak,ecoU.autumnFlush,ecoU.winterDormancy);
   this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,ecoU.wrackSupply);

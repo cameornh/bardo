@@ -71,7 +71,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  const palmMembers = ['saw-palmetto', 'cabbage-palm'].map(id=>({assetId:'example-'+id, weight:1}));
  const addPalm = (species, suffix, label, options, role) => {
   const id='example-'+species+suffix;
-  const asset=growCoastalPalm(species,seed ^ (0x47d42e1*(palmMembers.length+1)),{...options,id,name:label});
+  const asset=growCoastalPalm(species,seed ^ (0x47d42e1*(palmMembers.length+1)),{...options,id,name:label,live});
   asset.ecology={...generated.get(species)?.ecology, scientificName:asset.palm.scientificName, palmRole:role, maxRenderDist:role==='recruit'?120:220};
   library.assets.push(asset);
   palmMembers.push({assetId:id,weight:1});

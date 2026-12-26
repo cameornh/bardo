@@ -418,6 +418,12 @@ ${sunDepthGLSL}
      vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+solarDaylight*vec3(.25,.26,.28)*exp(-.24*tau);
      float openSky=exp(-.53*cloudExtinction*rho*max(0.,cloudLayer.x+.82*cloudLayer.y-p.y));
      vec3 twilightAmbient=(skyZenith+vec3(.014,.022,.066))*(.13+.62*openSky);
+     #ifdef ISLAND_TWILIGHT
+      // A shaded low bank receives a larger fraction of its light from
+      // the blue hemisphere. The white sunlit edge keeps the direct beam.
+      float skylight=(1.-exp(-.49*tau))*(1.-.53*openSky);
+      diffuse=mix(diffuse,skyZenith*.48+skyHorizon*.35,skylight*.57);
+     #endif
      diffuse=mix(diffuse,twilightAmbient,dusk);
      vec3 direct=sunColor*light+dusk*grazingSun(p.y,ray.xz*t);
      vec3 irradiance=diffuse+direct*(phase*exp(-tau)+.23*exp(-.35*tau));
@@ -522,6 +528,12 @@ ${sunDepthGLSL}
    vec3 highSun=grazingSun(h,ray.xz*dist);
    vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
       +(sunColor+dusk*highSun)*(.30+.23*phase);
+   #ifdef ISLAND_TWILIGHT
+    // Light leaks through the thinner parts of the upper deck. Keep
+    // the same optical depth as the CPU and the sun-shadow pass.
+    float edge=1.-smoothstep(.025,.35,amount);
+    upperLight=mix(upperLight,skyHorizon+.22*sunColor,.28*edge*(1.-dusk));
+   #endif
    vec3 sunsetLight=mix(vec3(.08,.055,.145),vec3(.085,.12,.25),float(deck))
                     +highSun*mix(vec3(1.5,.92,.70),vec3(1.65,.48,.82),ember);
    upperLight=mix(upperLight,sunsetLight+.12*upperLight,dusk*sunward*opening);

@@ -1,3 +1,4 @@
+import {leafHabitat} from './coastal-leaf-life.js';
 import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,recruitMarsh} from './salt-marsh.js';
@@ -683,15 +684,33 @@ export class Wetland {
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
   const out = [];
-  const nearSame = (x, z, clearance) => out.some(p => (p.x-x)**2+(p.z-z)**2 < clearance*clearance);
+  // Crowns are append-only during a tile survey. For dense stands, check
+  // clearance against local roots before sampling the soil and wind.
+  let indexed=0,buckets;
+  const nearSame = (x,z,radius) => {
+   const r2=radius*radius;
+   if(!this.varyPlantTraits||out.length<64)return out.some(p=>(p.x-x)**2+(p.z-z)**2<r2);
+   buckets??=new Map();
+   while(indexed<out.length){
+    const p=out[indexed++],k=Math.floor(p.x)*256+Math.floor(p.z);
+    let row=buckets.get(k);
+    if(!row)buckets.set(k,row=[]);
+    row.push(p);
+   }
+   for(let i=Math.floor(x-radius);i<=x+radius;i++)for(let j=Math.floor(z-radius);j<=z+radius;j++){
+    const row=buckets.get(i*256+j);
+    if(row)for(const p of row)if((p.x-x)**2+(p.z-z)**2<r2)return true;
+   }
+   return false;
+  };
 
-  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5, founderEnv, cloneRandom) => {
+  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5, founderEnv, cloneRandom, single=false) => {
    const draw = cloneRandom ?? r;
    const {variant, spec} = entry;
    const [rMin, rMax] = spec.ramets;
    const denseHummock = patchVal > 0.42 && (spec.guild === 'foredune' || spec.guild === 'wetland' || spec.id === 'beach-elder');
    const maxRamets = denseHummock ? rMax + 1 : rMax;
-   const count = rMin + Math.floor(draw() * (maxRamets - rMin + 1));
+   const count = single?1:rMin + Math.floor(draw() * (maxRamets - rMin + 1));
    const orientation = draw() * Math.PI * 2;
    const colonyScale = (denseHummock ? 0.84 : 0.78) + 0.34 * draw();
    const isSward = typeof founderIdx === 'string' && founderIdx.startsWith('sward-');
@@ -704,12 +723,12 @@ export class Wetland {
                       : orientation + j * 2.39996 + .45*azimuthJitter;
     const reach = !j ? 0 : spec.spreadRadius * (saw ? (j === 3 ? .87 : .50) + .13*draw() : Math.sqrt(draw()));
     const x = cx + reach * Math.cos(angle), z = cz + reach * Math.sin(angle);
+    if (nearSame(x, z, spec.minClearance * clearScale)) continue;
     const env = j===0 && founderEnv ? founderEnv : this.environment(x, z);
     const {elevation:y,slopeX,slopeZ}=env;
     const suit = speciesSuitability(spec, env);
     if (suit < 0.07) continue;
     if (cloneRandom && j && suit*clonalGrowth(spec,this.clonalHabitat(env))<.035) continue;
-    if (nearSame(x, z, spec.minClearance * clearScale)) continue;
     const plast = phenotypicPlasticity(spec, env, draw);
     const size = Math.max(0.45, Math.min(1.45, colonyScale * plast.sizeScale));
 
@@ -725,6 +744,7 @@ export class Wetland {
      slopeX, slopeZ,
      hueShift: (draw() - 0.5) * 0.16
     });
+    if(this.varyPlantTraits)out.at(-1).leafSite=leafHabitat(spec.id,env);
    }
   };
 
@@ -863,7 +883,38 @@ export class Wetland {
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
   if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
   // Adding another plant family must not resample established individuals.
-  if(this.varyPlantTraits)varyCrowns(this.seed,out);
+  if(this.varyPlantTraits){
+   for(const s of out)if(s.speciesId==='dwarf-palmetto'||s.speciesId==='needle-palm')
+    s.leafSite=leafHabitat(s.speciesId,this.environment(s.x,s.z,s.y));
+   // One further generation at the margins of established clones. Keep the
+   // original founders and their ids, including all edits to existing crowns.
+   const parents=out.length;
+   const clones=new Map(speciesPool.map(entry=>[entry.spec.id,entry]));
+   for(let i=0;i<parents;i++){
+    const p=out[i],entry=clones.get(p.speciesId);
+    if(!entry?.spec.lateralBud)continue;
+    const spec=entry.spec,tidal=spec.guild==='wetland';
+    const draw=randomSequence(salt^Math.imul(i+1,0x34c293d));
+    if(draw()>spec.lateralBud)continue;
+    const a=draw()*Math.PI*2,reach=spec.spreadRadius*(.42+.58*draw());
+    const x=p.x+Math.cos(a)*reach,z=p.z+Math.sin(a)*reach;
+    if(Math.floor(x/REED_TILE)!==tx||Math.floor(z/REED_TILE)!==tz||nearSame(x,z,(tidal ? .59 : .74)*spec.minClearance))continue;
+    const h=this.height(x,z);
+    if(tidal&&(h<this.climate.seaLevelOffset-.26||h>this.climate.seaLevelOffset+.52))continue;
+    const cover=tidal?1:this.cloneCover(x,z)*(spec.spread.dune?this.nebkhaPatch(x,z):1);
+    if(draw()>cover)continue;
+    const env=this.environment(x,z,h),habitat=this.clonalHabitat(env);
+    const growth=tidal?habitat.tidal:clonalGrowth(spec,habitat);
+    // Root connections subsidize a daughter shoot in marginal soil.
+    if(draw()>Math.sqrt(growth*speciesSuitability(spec,env)))continue;
+    // An advancing rhizome occupies a single gap, then stops. Never
+    // recurse into the new cohort in the same generation.
+    const before=out.length;
+    emitColony(entry,x,z,'spread-'+i,cover,env,draw,true);
+    if(out.length>before)out.at(-1).parent=p.id;
+   }
+   varyCrowns(this.seed,out);
+  }
   return out;
  }
 
@@ -972,9 +1023,17 @@ export class Wetland {
    if(key==='barrier-survey')return {position:point(a+39,137,331),target:point(a,137,0)};
    return {position:point(a+15,282,67),target:point(a+drainageAxis(231),231,0)};
   }
-  if(key==='inlet'||key==='overwash'){
+  if(key==='inlet'||key==='overwash'||key==='cove'){
    if(!this.barrierRunup)return null;
    const cell=barrierCell(along0,profile[3]);
+   if(key==='cove'){
+    // Look across the mouth from the low beach on the near spit.
+    const mid=cell.inlet+inletOffset(3);
+    const position=point(mid-38,7,1.64),target=point(mid+39,9,0);
+    position[1]=Math.max(water+1.64,position[1]);
+    target[1]=water+.63;
+    return {position,target};
+   }
    if(key==='inlet')return {target:point(cell.inlet+inletOffset(105),105,1.8),position:point(cell.inlet-36,-14,32)};
    const d=32+backshoreExtension(profile,cell.fan);
    return {target:point(cell.fan,d+23,.3),position:point(cell.fan-23,d+52,14)};

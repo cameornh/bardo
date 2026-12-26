@@ -3,6 +3,7 @@ import {CELL} from '../ground-tools.js';
 import {randomSequence} from '../family.js';
 import {gulfSector} from '../wildlife-presence.js';
 import {facePlanes,projectSurface} from './rock-shape.js';
+import {propRadiusSquared} from './timber-surface.js';
 import {posedLobe} from './prop-contact.js';
 import {lightAt} from './tidal-antlers.js';
 import {moundHeight} from './support.js';
@@ -55,10 +56,33 @@ function rigidFaces(shore,b,add){
 // Existing beach materials use covariance lobes and cut faces. For a
 // clipped piece cast from inside along each test axis. For an ellipsoid
 // project its covariance onto the desired surface normal.
-function propFaces(id,st,add){
+// Do not offer a barnacle the buried face of a fork. Timber strokes
+// are orthogonal in the rigid frame, even after the stock rolls.
+function insideBranch(st,k,p){
+ for(const i of st.g.indices){
+  if(i===k)continue;
+  const e=st.tile.ellipsoids[i];
+  const x=p.x-e.cx,y=p.y-e.cy,z=p.z-e.cz;
+  if(e.spent||x*x+y*y+z*z>propRadiusSquared*e.boundR*e.boundR)continue;
+  const coord=(a,b,c)=>(x*a+y*b+z*c)/(a*a+b*b+c*c);
+  if(coord(e.ax,e.ay,e.az)**2+coord(e.bx,e.by,e.bz)**2+coord(e.nx,e.ny,e.nz)**2<propRadiusSquared)return true;
+ }
+ return false;
+}
+function propFaces(id,st,add,datum){
  const g=st.g;
  if(st.held||!st.sleeping||g.recruit||!(st.wood||g.timber||g.grain?.stone||g.shaft?.cut))return;
- for(let k=0;k<g.indices.length;k+=Math.ceil(g.indices.length/5)){
+ const wood=st.wood||g.timber;
+ // Distribute samples over the potentially flooded length. High branches
+ // and fine twigs otherwise consume all of a large crown's settlement sites.
+ const faces=[];
+ for(let k=0;k<g.indices.length;k++){
+  const e=st.tile.ellipsoids[g.indices[k]];
+  if(!wood||e.cy-Math.sqrt(propRadiusSquared)*Math.hypot(e.ay,e.by,e.ny)<datum+.4)faces.push(k);
+ }
+ const stride=Math.ceil(faces.length/(wood?14:5));
+ for(let index=0;index<faces.length;index+=stride){
+  const k=faces[index];
   const e=st.tile.ellipsoids[g.indices[k]];
   if(e.spent||e.boundR<.042)continue;
   const l=posedLobe(e,0,{}),center=new Vector3(l.cx,l.cy,l.cz);
@@ -81,7 +105,8 @@ function propFaces(id,st,add){
    }else{
     for(const a of axes)d.addScaledVector(a,a.dot(n));
     if(d.dot(n)<1e-8)continue;
-    d.multiplyScalar(1/Math.sqrt(d.dot(n)));
+    d.multiplyScalar(Math.sqrt((wood?propRadiusSquared:1)/d.dot(n)));
+    if(wood&&insideBranch(st,g.indices[k],d.clone().add(center).addScaledVector(n,.006)))continue;
    }
    if(j%2===0)broad=d.clone();
    else if(broad&&broad.distanceTo(d)<.025)continue;
@@ -194,7 +219,7 @@ export function observeSettlement(shore,dt){
   if(size)props.setRecruit(land,st,p,size);
  }
  for(const b of shore.rigidSurfaces??[])rigidFaces(shore,b,add);
- for(const [id,st] of props.dynamicGroups??[])propFaces(id,st,add);
+ for(const [id,st] of props.dynamicGroups??[])propFaces(id,st,add,datum);
  sedimentFaces(st,add);
  for(const id in sites)if(!seen.has(id)){
   // A render tile can be evicted while the stationary material still

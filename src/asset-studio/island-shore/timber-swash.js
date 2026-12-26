@@ -11,7 +11,7 @@ export class TimberSwash{
  }
  track(tile,g){
   const id=tile+':'+g.id;
-  if(!this.logs.has(id))this.logs.set(id,{id,tile,index:g.id,buoyant:g.timber,x:g.x,z:g.z,y:g.baseH,r:g.r});
+  if(!this.logs.has(id))this.logs.set(id,{id,tile,index:g.id,buoyant:g.timber,toe:g.toe??0,x:g.x,z:g.z,y:g.baseH,r:g.r});
  }
  wake(log){
   const {props,land,sim,strandBed}=this.shore;
@@ -42,7 +42,7 @@ export class TimberSwash{
   for(const log of this.logs.values()){
    const current=props.dynamicGroups.get(log.id);
    if(!log.buoyant||current?.g.spent||current?.held||current?.embedded||current?.locked)continue;
-   if(sea.height(log.x,log.z)<log.y-.04&&!current?.floating&&!current?.spin)continue;
+   if(sea.height(log.x,log.z)<log.y+log.toe-.04&&!current?.floating&&!current?.spin)continue;
    const st=current??this.wake(log);
    if(!st||st.embedded)continue;
    // Probe volume along the trunk. Different currents at its two ends
@@ -50,8 +50,11 @@ export class TimberSwash{
    let area=0,wet=0,fx=0,fz=0,spin=0;
    for(const i of st.g.indices){
     const e=st.tile.ellipsoids[i];
-    const r=Math.max(.006,Math.hypot(e.by,e.ny)),a=Math.hypot(e.ax,e.ay,e.az)*r;
-    if(a<.0002)continue;
+    const r=Math.max(.006,Math.hypot(e.by,e.ny)),length=Math.hypot(e.ax,e.ay,e.az);
+    // Frustum quadrature uses displaced volume, including near-vertical
+    // roots whose transverse axes have almost no vertical component.
+    const a=st.g.dryDensity?length*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz):length*r;
+    if(a<(st.g.dryDensity?.000001:.0002))continue;
     for(const t of [-.72,0,.72]){
      const x=e.cx+t*e.ax,z=e.cz+t*e.az,y=e.cy+t*e.ay;
      area+=a;
@@ -75,11 +78,12 @@ export class TimberSwash{
     continue;
    }
    const fraction=wet/area,k=dt*4.8*fraction;
+   const neutral=st.g.dryDensity?st.g.dryDensity/(this.shore.sim.pondDensity||1000):.68;
    if(st.sleeping&&fraction<.45&&Math.hypot(fx,fz)/area<.09)continue;
    if(st.sleeping)this.wake(log);
    st.sleeping=false;
    st.vx=(st.vx+k*fx/wet)/(1+k);st.vz=(st.vz+k*fz/wet)/(1+k);
-   st.vy=9.81*dt+(st.vy+dt*9.81*(fraction/.68-1))/(1+7*k/4);
+   st.vy=9.81*dt+(st.vy+dt*9.81*(fraction/neutral-1))/(1+7*k/4);
    st.spin=clamp(((st.spin??0)+k*spin/wet/Math.max(.035,log.r**2/3))/(1+k),-3,3);
    st.yaw=(st.yaw??0)+dt*st.spin;
   }

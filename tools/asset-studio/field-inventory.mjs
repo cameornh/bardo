@@ -23,12 +23,14 @@ const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',sc
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
-  s.id==='smooth-cordgrass'?'Forms dense stands along low, salty creek banks. Look for gaps where long submersion leaves an open tidal flat.':
+  s.id==='cabbage-palm'?'The newest fans unfold at the center. Older fans yellow from the tips as the root zone dries or nutrients run low.':
+  s.id==='needlerush'?'Stiff shoots fill gaps along brackish banks. The oldest needles fade to ochre while new shoots remain dark green.':
+  s.id==='smooth-cordgrass'?'Spreading roots knit dense stands along low, salty creek banks. Older blades turn straw-colored. Look for gaps where long submersion leaves an open tidal flat.':
   s.id==='coastal-reed'?'Forms tall stands in fresh and brackish swales. Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves.':
   s.id==='sand-pine'?'Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through.':
-  s.id==='bitter-panic'?'Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots.':
-  s.id==='saw-palmetto'?'Creeping stems form an understory in sheltered, stable dune scrub. Look for gaps near flooded swales.':
-  s.id==='sea-oats'?'Clumps spread on mobile dune sand. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
+  s.id==='bitter-panic'?'Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases.':
+  s.id==='saw-palmetto'?'Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales.':
+  s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
@@ -130,14 +132,14 @@ group('Aggregate','Animals','Seagrass & seabed',[
  ['meiofauna','Meiofauna','','Look for shallow, meandering grooves and grains pushed up along their edges. These traces show where tiny animals have disturbed the sediment.']
 ]);
 group('Beach','Plants & algae','Woodland',[
- ['needle-palm','Needle palm','Rhapidophyllum hystrix','Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump.'],
- ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray.']
+ ['needle-palm','Needle palm','Rhapidophyllum hystrix','Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump. Watch for yellowing at the ends of older fans.'],
+ ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first.']
 ]);
 group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on intertidal coquina and on submerged construction after the surface has stayed still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
+ ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[

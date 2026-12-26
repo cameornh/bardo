@@ -20,6 +20,12 @@ function crestFootprint(wave){
  return weights.map(w=>w/total);
 }
 
+// Integrate calming swash velocity. Both transported foam fragments and
+// continuous surface coverage use this distance from their own impact.
+export function foamTravel(speed,fan,age){
+ return (.48*speed+fan)*Math.log1p(.48*age)/.48;
+}
+
 export class ShoreBreak{
  constructor(sea,land){
   this.sea=sea;this.land=land;this.sites=new Map();this.soundings=new Map();
@@ -102,13 +108,23 @@ export class ShoreBreak{
   const shift=reach*Math.tanh(1.48*site.amp*(1-group)/(.78*site.bedSlope*reach));
   const peak=arrival+phaseShift/(site.omega*(.7+group))+shift/speed;
   const h=site.amp*group,width=.12+1.65*h;
-  return {peak,width,start:site.start+shift,duration:1.85+.88*Math.sqrt(width),
+  // A collapsed bore fans out more across a shallow foreshore than
+  // against a steep bank. Estimate the shoreward spreading rate from
+  // the shallow-water speed and the slope of the breaking-depth band.
+  const fan=this.land.coastVersion===1 ? .43*speed/(1+9*site.bedSlope) : 0;
+  return {peak,width,fan,start:site.start+shift,duration:1.85+.88*Math.sqrt(width),
    speed,strength:site.breakingFraction*1.17*smooth(.035,.34,h)*(.88+.13*group)};
  }
  at(e,time){
   const age=(time-e.peak)/e.duration+.46;
   const gain=e.strength*smooth(0,.43,age)*(1-smooth(.64,1,age));
-  return [e.start+(time-e.peak)*e.speed,e.width,gain,gain*(1-.86*smooth(.44,.80,age))];
+  const collapse=smooth(.44,.80,age);
+  const spread=1+Math.min(1.8,collapse*(e.fan??0)*Math.max(0,time-e.peak)/e.width);
+  // Offset is in units of width. Divide the lift twice so broadening
+  // alone gives no additional cross-sectional area. The plunging jet
+  // loses its overhang as the sheet widens. CPU and GPU share this row.
+  return [e.start+(time-e.peak)*e.speed,e.width*spread,gain/spread,
+   gain*(1-.86*collapse)/(spread*spread)];
  }
  section(i,site=this.site(i)){
   const time=this.sea.time;
@@ -185,13 +201,16 @@ export class ShoreBreak{
      const t=age-birth,vy=(1.6+2.6*r3)*Math.sqrt(w);
      const life=foam?2.6+4.1*sea.organicLoad:mist?.85+1.25*r2:2*vy/9.81;
      if(t<=0||t>=life)continue;
-     const launch=this.at({peak,start:mix('start'),duration,width:w,speed,strength},peak+birth);
+     const launch=this.at({peak,start:mix('start'),duration,width:w,speed,strength,fan:mix('fan')},peak+birth);
      const tip=spindrift?crown:jetTip;
-     const c=launch[0]+w*((spindrift?crownQ:jetQ)+launch[2]*tip[0]);
-     const lipHeight=w*launch[3]*tip[1];
-     const shoreTravel=foam?.48*speed*t:mist?.27*speed*t:(.57+.72*r1)*speed*t;
+     const c=launch[0]+launch[1]*((spindrift?crownQ:jetQ)+launch[2]*tip[0]);
+     const lipHeight=launch[1]*launch[3]*tip[1];
+     // Surface foam inherits the bore's residual motion and slows
+     // under bed friction. Airborne parcels keep their ballistic path.
+     const wash=foam?mix('fan'):0;
+     const shoreTravel=foam?(wash ? foamTravel(speed,wash,t) : .48*speed*t):mist?.27*speed*t:(.57+.72*r1)*speed*t;
      const windTime=mist?.24*t*t:foam?.025*t:.025*t*t;
-     const lateral=a+step*(hash(seed,41)-.5)+(r3-.5)*(foam?1.1:.85)*t;
+     const lateral=a+step*(hash(seed,41)-.5)+(r3-.5)*(foam?1.1+.38*wash:.85)*t;
      const x=ax*lateral+nx*(c+shoreTravel)+sea.airX*windTime,z=az*lateral+nz*(c+shoreTravel)+sea.airZ*windTime;
      const fade=1-smooth(36,54,Math.hypot(x-eye.x,z-eye.z));if(!fade)continue;
      const airborne=mist||!foam,portion=t/life;

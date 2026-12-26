@@ -8,7 +8,7 @@ export const canopyRings=[
  {stride:9,from:2340,to:3450,end:9600,fade:4500}
 ];
 export const canopyFadeGLSL=canopyRings.map(({stride,from,to,fade,end})=>
- `if(rootDelta==-${stride}.){tIn=smoothstep(${from}.,${to}.,distanceToRoot);tOut=1.-smoothstep(${fade}.,${end}.,distanceToRoot);}`
+ `if(rootLift==-${stride}.){tIn=smoothstep(${from}.,${to}.,distanceToRoot);tOut=1.-smoothstep(${fade}.,${end}.,distanceToRoot);}`
 ).join('\n');
 
 export function visibleCanopyTiles(reeds,land,camera,continuous,visit){

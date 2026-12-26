@@ -1,3 +1,4 @@
+import {weatheredTree,seatTree,strandTree} from './island-shore/weathered-tree.js';
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
 import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
@@ -1135,6 +1136,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   shoreLitter=true;strandWrack(land,x0,z0,REED_TILE,hasBay,sea,wrackCenter,litterSink);shoreLitter=false;
  }
 
+ let snagSource;
  const logs=items.filter(it=>it.materialId==='driftwood'&&it.r>=.68);
  const litterRng=randomSequence(tileHash(tx,tz,land.seed^0x7f8912a3));
  if((hasScrub||hasBlowout||logs.length)&&litterSink.remaining()>=3){
@@ -1142,6 +1144,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   // A windthrow has one root plate and an asymmetric, partly buried crown.
   // Its orientation follows the long-term wind, not the current gust.
   const tree=sites.find(site=>['sand-live-oak','sand-pine','slash-pine'].includes(site.speciesId)&&site.y>sea+.45);
+  snagSource=tree;
   if(tree&&litterRng()<.12&&litterSink.remaining()>=18){
    const angle=Math.atan2(land.windDirZ,land.windDirX)+(litterRng()-.5)*1.9;
    const dx=Math.cos(angle),dz=Math.sin(angle),len=(2.8+1.9*litterRng())*tree.size,rad=.036*len;
@@ -1580,7 +1583,65 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    activeGroup=null;
   }
  }
- return reef(tile);
+ reef(tile);
+ if(liveShore&&land.coastVersion===1){
+  // Keep all existing group, item and stroke slots stable. In particular
+  // the indices of unrelated saved cuts, shells and corals cannot move.
+  const rebuild=(g,item,shape,random,standing=false)=>{
+   const runs=weatheredTree(random,shape);
+   if(runs.length<g.indices.length)return;
+   const old=g.indices;
+   g.indices=[];
+   const emit=segmentEmitter((x,y,z,axes,r,green,b,rough,range)=>{
+    const prior=old[g.indices.length];
+    appendProp(ellipsoids,g,x,y,z,axes,r,green,b,rough,range,0);
+    if(prior!==undefined){
+     ellipsoids[prior]=ellipsoids.pop();
+     g.indices[g.indices.length-1]=prior;
+    }
+    return true;
+   });
+   seatTree(land,g,item,runs,standing,emit);
+   if(!g.woodSupport)Object.defineProperty(g,'woodSupport',{value:{g,tile:{ellipsoids}}});
+   g.timber=true;
+   coatGroup(land,g,ellipsoids);
+  };
+  for(const item of logs){
+   const g=item.anchor;
+   if(!g?.timber||item.r<.85||g.indices.length<4)continue;
+   const first=ellipsoids[g.indices[0]];
+   const random=randomSequence(tileHash(tx,tz,land.seed^Math.imul(1+g.id,0x785601)));
+   const length=item.r*1.89,heading=Math.atan2(first.az,first.ax);
+   rebuild(g,item,{length,heading,radius:length*(.024+.016*random()),
+    rooted:!!item.source||random()<.57,pine:item.source?.endsWith('pine'),
+    tilt:Math.PI*.5+.16*(random()-.5),wear:.3+.7*random()},random);
+  }
+  // Late additions have their own stream and cannot alter the litter
+  // lottery. A remnant stand can leave exposed snags as well as windthrow.
+  const place=(s,random,tree)=>{
+   const g=beginGroup(s.x,s.z);
+   const item={x:g.x,z:g.z,materialId:'driftwood',label:tree?'Standing dead tree':'Uprooted tree',source:tree?.speciesId};
+   pushItem(item);
+   rebuild(g,item,s,random,!!tree);
+  };
+  if(snagSource){
+   const random=randomSequence(tileHash(tx,tz,land.seed^0x1fd762b1));
+   const tree=snagSource,heading=Math.atan2(land.windDirZ,land.windDirX)+.8*(random()-.5);
+   const distance=2.4+3*random(),x=tree.x-distance*Math.cos(heading),z=tree.z-distance*Math.sin(heading);
+   const env=land.environment(x,z),exposure=env.saltSpray+env.sandMobility+.14*env.windExposure;
+   if(env.elevation>sea+.12&&random()<Math.min(.34,exposure*.62)){
+    const length=(3.8+2.9*random())*tree.size;
+    place({x,z,length,heading,pine:tree.speciesId.endsWith('pine'),radius:.044*length,
+     tilt:.05+random()*.55,wear:.18+.51*random()},random,tree);
+   }
+  }
+  if(hasBeach&&minH<sea+.4){
+   const random=randomSequence(tileHash(tx,tz,land.seed^0x71c1ae33));
+   const deposited=strandTree(land,x0,z0,REED_TILE,sea,random);
+   if(deposited)place(deposited,random);
+  }
+ }
+ return tile;
 }
 
 function coatGroup(land,group,ellipsoids){
@@ -1792,6 +1853,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
+   if(propEco.x==.375)vFinish=.75;
    vTimber=propEco.y>=2.&&propEco.x>=0.&&propEco.x<.5?int(propEco.y)-2:-1;
    useRay=useRay||vFinish>4.5||vTimber>=0;
   #endif
@@ -1989,7 +2051,7 @@ function uploadPropRows(mesh, rows) {
   // The first channel below .5 is unused on dry stock. The second
   // belongs to joins, mineral facets, and holdfast heights.
   if(e.etch)ecoAttr.setXY(idx,e.etch[0],e.etch[1]);
-  else ecoAttr.setXY(idx,e.anchor?.footprint?.r??e.ecoKind??0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
+  else ecoAttr.setXY(idx,e.anchor?.timber ? .375 : (e.anchor?.footprint?.r??e.ecoKind??0),e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -2251,6 +2313,21 @@ export class CoastalPropsView {
      float pore=1.-smoothstep(.29-aa,.29+aa,length(delta));
      painted*=1.-.86*pore;`}
     }
+    #ifdef SHELL_SURFACES
+    if(vFinish==.75){
+     // Axial checking in the local fibre frame. A thin, darker meniscus
+     // follows the incident wave. Capillary rise softens the tide mark.
+     vec2 fibre=raftUV*vec2(.43,2.83);
+     fibre.y+=.025*coastalMark(fibre*.23);
+     float fissure=coastalMark(fibre)+.34*coastalMark(fibre*vec2(.39,4.1));
+     float wetEdge=surface.y-benthicDatum;
+     if(abs(wetEdge)<1.2)wetEdge=surface.y-surfaceHeight(surface.xz,.05);
+     float soaked=1.-smoothstep(-.015,.15,wetEdge-.054*fissure);
+     painted*=clamp(1.+.64*fissure-.41*smoothstep(.39,.77,-fissure),.23,1.52);
+     painted*=mix(vec3(1.),vec3(.28,.24,.22),soaked);
+     rough=mix(rough,.31,soaked);
+    }
+    #endif
     if(gap<1. && surface.y<benthicDatum && vFinish==0.){
      vec2 mineral=surface.xz+surface.y*vec2(-.67,.87);
      float fleck=coastalMark(mineral*3.7+mark*.012);
@@ -2401,7 +2478,7 @@ export class CoastalPropsView {
    if(Math.abs(land.shoreDistance(x,z)-8)>27)continue;
    const key=i+','+j;
    const tile=this.tiles.get(key)??(gel&&this.cuts.has(key)?this._loadTile(key,land,this.view.sand):
-    coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true));
+    coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true,this.view.sketchWildlife));
    for(const g of tile.groups){
     if(!(gel?g.grain?.gel===kind&&g.matCenter&&presentLayer(g,this.ecology,this.view.sea?.stones):rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
     if(survey){

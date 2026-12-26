@@ -79,6 +79,22 @@ export const coastalSedimentGLSL = /* glsl */`
   float swash=wash*smoothstep(.21,.80,wetness+.22*broad);
   float dry=(1.-wetness)*smoothstep(.05,.55,mobility)*(1.-smoothstep(.08,.48,swash));
   float submerged=smoothstep(.04,.42,waterDepth);
+  #ifdef ISLAND_HORIZON
+   // On an exposed wet flat the last runup leaves a sorted skin.
+   // Laminae follow the coast, fragment around patches of coarse grains
+   // and disappear as the capillary fringe dries or the bed is flooded.
+   float exposed=swash*(1.-submerged)*(1.-smoothstep(.03,.17,span));
+   if(exposed>.001){
+    vec2 uv=vec2(dot(world,alongshore),shore);
+    vec3 washLine=sedimentNoise(uv*vec2(.61,7.2)+vec2(broad,1.62*bend.x));
+    float striae=smoothstep(.08,.65,washLine.x+.38*bend.x);
+    base*=1.-exposed*striae*vec3(.15,.17,.18);
+    normal=normalize(normal-vec3(inland.x,0.,inland.y)*(.024*washLine.z*exposed));
+   }
+   // As the tide falls the moist bed retains its oscillatory ripple
+   // slopes until the lighter, windborne dry layer covers them.
+   submerged=max(submerged,.78*exposed);
+  #endif
   float relief=clamp(grain.x/1.4,0.,2.);
   float lag=0.;
   if(swash>.001 && span<.55){
@@ -119,6 +135,9 @@ export const coastalSedimentGLSL = /* glsl */`
   // Close ripples grow in patches. Random spacing, phase and curved crests
   // prevent a single sinusoid from running the length of the beach.
   float ripple=smoothstep(-.18,.46,.62*broad+.38*bend.x)*(1.-smoothstep(.014,.063,span))*relief;
+  #ifdef ISLAND_HORIZON
+   ripple*=1.34;
+  #endif
   if(ripple*(dry+submerged)>.0001){
    vec2 axis=submerged>dry?inland:wind;
    vec2 tangent=vec2(-axis.y,axis.x);

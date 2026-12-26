@@ -1,3 +1,4 @@
+import {leafCohort,leafLifeGLSL} from './coastal-leaf-life.js';
 import {coastalStudy,usesCoastalCurves} from './coastal-curves.js';
 import {columnGLSL} from './coastal-water-column.js';
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
@@ -85,7 +86,7 @@ function covarianceGeometry(asset,materials,compact){
  g.instanceCount=0;return g;
 }
 
-export function crownGeometry(asset,materials,lod,study=null,compact=false){
+export function crownGeometry(asset,materials,lod,study=null,compact=false,live=false){
  if(lod!==0)study=null;
  let curves=0;
  if(lod===3)return horizonQuadGeometry();
@@ -110,6 +111,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
 
  for(const [index,p] of asset.parts.entries()){
   const m=reedPartMatrix(p),stem=p.stamps[0],length=2*stem.size[1];
+  const cohort=live&&leafCohort(asset,p);
   const children=asset.parts.filter(part=>part.joint?.parentId===p.id);
   const child=children.length===1?asset.parts.indexOf(children[0]):-1;
   const parent=asset.parts.findIndex(part=>part.id===p.joint?.parentId);
@@ -123,12 +125,14 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    if(axis.lengthSq()<1e-9)return;
    const across=side.clone().transformDirection(m).multiplyScalar(width);
    const center=from.lerp(to,.5),first=positions.length/3;
+   const distanceAlong=cohort&&hinge?start.distanceTo(hinge.origin)+end.distanceTo(hinge.origin):0;
+   const age=cohort?cohort(hinge?.mark,hinge?Math.min(1,distanceAlong/(2*hinge.mark.length)):T.MathUtils.clamp(.5*(start.y+end.y)/length,0,1)):0;
    const ao=coastalCrown?(.72+.24*Math.min(1,Math.max(0,center.y/crownTop))):1.0;
    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
     positions.push(...center.toArray());axes.push(...axis.toArray());sides.push(...across.toArray());
     roots.push(...(hinge?.root??[0,0,0]),hinge?.index??-1);hingeAxes.push(...(hinge?.side??[0,0,0]));
     skins.push(Math.max(0,neighbor),blend,atBase?index:Math.max(0,child),index);
-    quadLods.push(x,y,fadeAt,growTo);colors.push(...tint.toArray());optics.push(translucency,ao,thick,hinge?.season??0);
+    quadLods.push(x,y,fadeAt,growTo);colors.push(...tint.toArray());if(live)colors.push(age);optics.push(translucency,ao,thick,hinge?.season??0);
    }
    const target=coastalCrown&&lod===0&&fadeAt>0.005?secondaryIndices:indices;
    target.push(first,first+1,first+2,first,first+2,first+3);
@@ -149,6 +153,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
      skins.push(Math.max(0,other),blend,base?index:Math.max(0,child),index);
      quadLods.push(x,z,fade,1.18);
      colors.push(...tint.clone().multiplyScalar(.82+.18*t+(ringSize<=3?.06*x:0)).toArray());
+     if(live)colors.push(cohort?cohort(hinge?.mark,t):0);
      optics.push(trans,.72+.24*T.MathUtils.clamp(center.y/crownTop,0,1),ringSize<=3?-1:-2,hinge?.season??0);
      return id;
     },target);
@@ -189,7 +194,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    const side=axis.clone().cross(normal).normalize(),profile=markProfile(mark),tint=mark.color?new T.Color(mark.color):color(mark.materialId);
    const markMat=matMap.get(mark.materialId);
    const rough=markMat?.roughness??0.7;
-   const hinge={season:plantWindow(species,mark.id),index:mark.seasonHinge??j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
+   const hinge={origin:root,mark,season:plantWindow(species,mark.id),index:mark.seasonHinge??j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
    if(isDab){
     const tangent=axis.clone().addScaledVector(normal,.48*mark.curl).normalize();
     const n=side.clone().cross(tangent).normalize();
@@ -259,7 +264,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
  const primaryCount=indices.length;
  const allIndices=secondaryIndices.length?indices.concat(secondaryIndices):indices;
  const g=new T.InstancedBufferGeometry();g.setIndex(allIndices);
- for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
+ for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,live?4:3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.userData.primaryIndexCount=coastalCrown&&lod===0?primaryCount:0;
  g.userData.fullIndexCount=allIndices.length;
@@ -355,13 +360,20 @@ const poseSectionGLSL=`
  uniform highp sampler2D projectedCenter,projectedAxis,projectedWidth,projectedShape;
  #endif
  uniform vec4 marineAir;
- attribute vec3 along,sideways,tint,leafAxis;attribute vec4 foliageOptics,growthPose;
+ attribute vec3 along,sideways,leafAxis;attribute vec4 tint;attribute vec4 foliageOptics,growthPose;
  #ifndef REED_RANGE_ONLY
   uniform vec3 rootSandColor;
   varying vec4 vRootSand;varying float vDustSpan;
  #endif
  ${seasonVertex}
- attribute float rootDelta;
+ #ifdef ISLAND_GRID
+  attribute vec4 rootDelta;
+  #define leafSite rootDelta.yzw
+  #define rootLift rootDelta.x
+ #else
+  attribute float rootDelta;
+  #define rootLift rootDelta
+ #endif
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  #ifdef LIVE_FIRE
  uniform int scarCount;
@@ -387,6 +399,7 @@ const poseSectionGLSL=`
  mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
  float perceptualFade(float t){return t<=0.?0.:-log(max(.045,1.-.95*clamp(t,0.,1.)))/2.9957323;}
 ${ecoFloraGLSL}
+${leafLifeGLSL}
  void main(){
   #if defined(CURVE_STUDY) && REED_LOD == 0
    bool swept=foliageOptics.z<0.;
@@ -402,8 +415,8 @@ ${ecoFloraGLSL}
    float tIn=perceptualFade(smoothstep(220.,355.,distanceToRoot));
    float tOut=perceptualFade(1.-smoothstep(760.,1150.,distanceToRoot));
    if(continuousCanopy){
-    bool localStand=rootDelta>0.;
-    tIn=localStand?standWeight(rootDelta,distanceToRoot):skylineWeight(distanceToRoot);
+    bool localStand=rootLift>0.;
+    tIn=localStand?standWeight(rootLift,distanceToRoot):skylineWeight(distanceToRoot);
     tOut=1.-skylineWeight(distanceToRoot);
     ${canopyFadeGLSL}
    }
@@ -411,7 +424,7 @@ ${ecoFloraGLSL}
    float hIntact=clamp(horizonWind.w,.22,1.);
    float effHalfH=growthPose.y*mix(.42,1.,hIntact);
    float effRadXZ=growthPose.x*mix(.58,1.,hIntact);
-   float floorDensity=continuousCanopy&&rootDelta>0. ? .035 : .15;
+   float floorDensity=continuousCanopy&&rootLift>0. ? .035 : .15;
    float blend=organ*organ*tIn*tOut*max(floorDensity,growthPose.z)*mix(.42,1.,hIntact);
    if(blend<=.001||effRadXZ<=.00001){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec2 leanVec=vec2(siteSlope.x,siteSlope.y)+horizonWind.xy*horizonWind.z;
@@ -428,6 +441,10 @@ ${ecoFloraGLSL}
     // A remote mixed stand keeps its blades when the flower heads fade.
     if(skin.x<0.)pigment=mix(skin.yzw,pigment,organGrowth(-skin.x,site.xz));
     dCol=applyEcoFlora(pigment,site.xyz);
+    #ifdef ISLAND_GRID
+     // Distant stands span the full range of retained leaf ages.
+     dCol=(ageLeaf(dCol,.22,site.xz)+ageLeaf(dCol,.55,site.xz)+ageLeaf(dCol,.86,site.xz))/3.;
+    #endif
     optics=vec3(.26,siteTrait.x,siteSlope.z);
    #endif
   #else
@@ -508,7 +525,7 @@ ${ecoFloraGLSL}
       float effConform=siteSlope.w;
       if(latDist>.65&&relH<.45)effConform=max(effConform,smoothstep(.65,1.35,latDist)*(1.-smoothstep(.18,.45,relH)));
       if(effConform<=.01){
-       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootDelta;
+       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootLift;
       }else{
        float hSurf=landHeight(world.xz);
        world.y+=(hSurf-landHeight(site.xz))*effConform+wetlandSurfaceDelta(world.xz,hSurf);
@@ -539,7 +556,7 @@ ${ecoFloraGLSL}
     if(useWetlandSurface){
      float effConform=siteSlope.w;
       if(effConform<=.01){
-       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootDelta;
+       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootLift;
       }else{
        float hSurf=landHeight(world.xz);
        world.y+=(hSurf-landHeight(site.xz))*effConform+wetlandSurfaceDelta(world.xz,hSurf);
@@ -572,7 +589,10 @@ ${ecoFloraGLSL}
     float vit=siteTrait.x>0.?siteTrait.x:1.;
     vec3 vitShift=mix(vec3(1.06,1.00,.84),vec3(.96,1.03,.97),clamp((vit-.7)/.45,0.,1.))*clamp(vit,.80,1.14);
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
-    dCol=applyEcoFlora(tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
+    dCol=applyEcoFlora(tint.rgb*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
+    #ifdef ISLAND_GRID
+     dCol=ageLeaf(dCol,tint.w,site.xz);
+    #endif
     #ifdef LIVE_FIRE
     #if REED_LOD < 2
     if(growthPose.y>=0.){
@@ -774,6 +794,7 @@ export class WetlandReeds{
    coastalDay:{value:155},
    continuousCanopy:{value:!!this.detail},minCrownRange:{value:0},lodSpeedScale:{value:1},
    horizonWind:{value:new T.Vector4(0,0,0,1)},
+   leafNutrients:{value:new T.Vector2(.65,.55)},
    ecoFloraA:{value:new T.Vector4(1,1,0,0)},
    ecoFloraB:{value:new T.Vector4(0,0,0,0)},
    angles:{value:this.angles},
@@ -1005,7 +1026,7 @@ export class WetlandReeds{
     // secondary leaves. The closest render can still use its animated sweeps.
     const fit=this.detail&&lod===1;
     const geo=lod===2&&meta.source?horizonQuadGeometry():crownGeometry(a,materials,fit?0:lod,
-     !fit&&this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced);
+     !fit&&this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced,this.liveShore);
     if(fit&&geo.attributes.position.count){
      meta.source=crownSource(geo,true,this.detail.compactMidrange);
      meta.footprints=meta.source.layers.map(layer=>crownFootprint(geo,true,layer[0].season));
@@ -1498,7 +1519,7 @@ export class WetlandReeds{
      g.setAttribute('siteTrait',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('siteSlope',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('skin',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
-     g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(capacity),1));
+     g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(capacity*(this.liveShore?4:1)),this.liveShore?4:1));
      delete g._maxInstanceCount;
     }
     g.attributes.rootDelta.needsUpdate=true;
@@ -1532,6 +1553,7 @@ export class WetlandReeds{
      g.attributes.site.setXYZW(j,r.x,ry,r.z,r.yaw);
      g.attributes.growthPose.setXYZW(j,radXZ,halfH,dens,r.bedY+bedOffset);
      g.attributes.siteTrait.setXYZW(j,r.ao,r.rgb[0],r.rgb[1],r.rgb[2]);
+     if(this.liveShore)g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),r.leafSite?.[0]??0,r.leafSite?.[1]??0,r.leafSite?.[2]??0);
      g.attributes.siteSlope.setXYZW(j,r.leanX,r.leanZ,r.thickRatio,r.soft??0.88);
     }
     g.attributes.skin.needsUpdate=true;
@@ -1597,7 +1619,7 @@ export class WetlandReeds{
     delete g._maxInstanceCount;
    }
    if(!g.attributes.rootDelta||g.attributes.rootDelta.count<rows.length)
-    g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(g.attributes.site.count),1));
+    g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(g.attributes.site.count*(this.liveShore?4:1)),this.liveShore?4:1));
    if(!mesh.userData.rootYs||mesh.userData.rootYs.length<rows.length){
     mesh.userData.rootYs=new Float32Array(Math.max(16,rows.length));
    }
@@ -1615,7 +1637,7 @@ export class WetlandReeds{
     rootYs[j]=sy;
     if(j&&r===rows[j-1]){
      const a=g.attributes;
-     a.rootDelta.array[j]=a.rootDelta.array[j-1];
+     a.rootDelta.copyAt(j,a.rootDelta,j-1);
      copySite(a.site,j);copySite(a.growthPose,j);copySite(a.siteTrait,j);copySite(a.siteSlope,j);
      continue;
     }
@@ -1631,6 +1653,10 @@ export class WetlandReeds{
     }
     const bedY=(r.bedY??r.y)+(sandVer>0?activeSand.offset(r.x,r.z):0);
     g.attributes.growthPose.setW(j,bedY);
+    if(this.liveShore){
+     const soil=r.leafSite;
+     g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),soil?.[0]??0,soil?.[1]??0,soil?.[2]??0);
+    }
     g.attributes.siteSlope.setXYZW(j,r.slopeX??0,r.slopeZ??0,r.hueShift??0,conform);
    }
    g.attributes.site.needsUpdate=g.attributes.growthPose.needsUpdate=g.attributes.siteTrait.needsUpdate=g.attributes.siteSlope.needsUpdate=true;
@@ -1898,12 +1924,12 @@ function refreshReedRoots(meshes,sample,driftOnly){
     if(!sample.outsideDrift(site))runs.push(first,j);
     if(driftOnly)continue;
     const value=Math.fround(sample(site,lod));
-    if(value!==delta.array[first]){delta.array.fill(value,first,j);dirty=true;}
+    if(value!==delta.getX(first)){for(let k=first;k<j;k++)delta.setX(k,value);dirty=true;}
    }
   }
   if(driftOnly)for(let j=0;j<runs.length;j+=2){
    const first=runs[j],end=runs[j+1],value=Math.fround(sample(rootSites[first],lod));
-   if(value!==delta.array[first]){delta.array.fill(value,first,end);dirty=true;}
+   if(value!==delta.getX(first)){for(let k=first;k<end;k++)delta.setX(k,value);dirty=true;}
   }
   if(dirty)delta.needsUpdate=true;
  }

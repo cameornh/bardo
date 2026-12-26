@@ -1,3 +1,4 @@
+import {leafHabitat} from '../../src/asset-studio/coastal-leaf-life.js';
 import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {capProfile} from '../../src/asset-studio/night-life/porcelain.js';
@@ -163,8 +164,10 @@ export async function openField(){
  // of the ordinary seed 2187 shoreline and stays fixed when the bed moves.
  sites.set('algal-crust',{x:-831.93,y:.44,z:299.91,r:.30});
  const hammock=new Map();
- for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak']){
-  const vp=land.crownView(reeds.assets,land.transectViewpoints().scrub.target,id,reeds.placed);
+ for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush']){
+  const zone=['smooth-cordgrass','needlerush'].includes(id)?'lagoon':['sea-oats','bitter-panic'].includes(id)?'foredune':'scrub';
+  const [x,z]=worldAtShore(land,zone==='lagoon'?224:36,3);
+  const vp=land.crownView(reeds.assets,zone==='scrub'?land.transectViewpoints().scrub.target:[x,0,z],id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
  }
  const patch=seedEncrusters(land,1,worldAtShore);
@@ -220,6 +223,7 @@ export async function openField(){
    reeds.instances=[ins];
    reeds.placed=[plantedCrown(ins,reeds.assets.indexOf(asset))];
    reeds.placed[0].hueShift=specimen.hueShift;
+   reeds.placed[0].leafSite=leafHabitat(id,land.environment(sx,sz));
    reeds.placedSet=new Set(reeds.placed);
    for(const p of asset.parts){
     const m=reedPartMatrix(p);
@@ -581,7 +585,8 @@ export async function openField(){
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
   const shellCase=id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
-  if(bask||wader||shellCase){
+  const foliage=!!reeds.placed[0]?.leafSite;
+  if(bask||wader||shellCase||foliage){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
@@ -606,7 +611,7 @@ export async function openField(){
   wildlife._lastStreamKey=wildlife.streamKey(camera.position.x,camera.position.z,land);
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
-  if(nocturnal||bask||wader||shellCase)view.applyClimate(light,view.groundSurface);
+  if(nocturnal||bask||wader||shellCase||foliage)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

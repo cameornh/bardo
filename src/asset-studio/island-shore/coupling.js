@@ -10,6 +10,8 @@ import {RockContacts} from './rock-contact.js';
 import {trackRoof} from '../shelter-geometry.js';
 import {advanceEdges} from './edge-contact.js';
 import {RollingStones} from './stones.js';
+import {moveBed} from './bed-drift.js';
+import {updateSupports} from './submerged-branches.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
 import {restingWater} from './resting-water.js';
@@ -176,7 +178,9 @@ export class ShoreCoupling{
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   st.base.aeolian?.shelter(sim.stand);
   this.pools.basins=restingWater(this.land);
+  if(this.timber&&this.land?.coastVersion===1)updateSupports(this);
   this.pools.advance(this.timer,version!==this.version);
+  moveBed(this,this.timer);
   this.advanceFilm?.();
   this.bedPores.advance(this.timer);
   if(this.stones){

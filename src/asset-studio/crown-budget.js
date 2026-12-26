@@ -14,7 +14,7 @@ export function crownSource(g,seasonal=false,compact=false){
   rows.push({part:a.skin.getW(i),cx:a.position.getX(i),cy:a.position.getY(i),cz:a.position.getZ(i),
    ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:C.x,ny:C.y,nz:C.z,
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
-   trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
+   age:a.tint.itemSize===4?a.tint.getW(i):0,trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
   if(seasonal||compact)rows[rows.length-1].hinge=a.leafRoot?.getW(i)??-1;
  }
  if(!seasonal)return prepare(rows,compact);
@@ -111,7 +111,7 @@ export function writeCrownCuts(g,rows){
  const count=rows.length;
  if(!g.attributes.skin.isInstancedBufferAttribute||g.attributes.skin.count<count){
   const cap=2**Math.ceil(Math.log2(Math.max(count,16)));
-  for(const [key,n] of [['leafRoot',4],['along',3],['sideways',3],['tint',3],['foliageOptics',4],['skin',4]])
+  for(const [key,n] of [['leafRoot',4],['along',3],['sideways',3],['tint',4],['foliageOptics',4],['skin',4]])
    g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(cap*n),n));
   delete g._maxInstanceCount;
  }
@@ -129,7 +129,7 @@ export function writeCrownCuts(g,rows){
     a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,base!=null&&e.fromPart!=null?base+e.fromPart:-1);
     a.along.setXYZ(j,e.ax,e.ay,e.az);
     a.sideways.setXYZ(j,e.bx*gain,e.by*gain,e.bz*gain);
-    a.tint.setXYZ(j,e.r,e.g,e.b);
+    a.tint.setXYZW(j,e.r,e.g,e.b,e.age);
     const ratio=Math.sqrt((e.nx*e.nx+e.ny*e.ny+e.nz*e.nz)/Math.max(1e-10,e.bx*e.bx+e.by*e.by+e.bz*e.bz));
     a.foliageOptics.setXYZW(j,e.trans,e.rough,Math.min(1,ratio),e.season);
     a.skin.setXYZW(j,e.density,e.soft,base==null?0:sign*(1+base+e.part),-1-(e.fromWeight??0));

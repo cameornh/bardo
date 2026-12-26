@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {SURF_COLUMNS,SURF_STEP} from './shore-break.js';
+import {SURF_COLUMNS,SURF_STEP,foamTravel} from './shore-break.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from './coastal-climate.js';
 
 import {shoreProfileAtlas,PROFILE_SEGMENTS,PROFILE_GAIN_STEPS} from './shore-profile.js';
@@ -68,7 +68,16 @@ export class ShoreBreakView{
    if(dirty)for(let past=0;past<3;past++){
     const e=section.history[past],row=2+((section.cycle-past)%3+3)%3;
     const offset=4*(row*SURF_COLUMNS+j),impact=.15*e.duration;
-    this.data.set([e.start+impact*e.speed+.86*e.width,sea.time-e.peak-impact,e.width,e.strength],offset);
+    const age=sea.time-e.peak-impact;
+    let x=e.start+impact*e.speed+.86*e.width,w=e.width;
+    if(e.fan){
+     const t=Math.max(0,age);
+     // Encode the local runup relative to the deep-water reference
+     // used by historical beaches. Keep this texture at five rows.
+     w+=.24*e.fan*t/(1+t);
+     x+=foamTravel(e.speed,e.fan,t)-Math.sqrt(9.81*w)*.72*t/(1+.15*t);
+    }
+    this.data.set([x,age,w,e.strength],offset);
    }
    for(let k=0;k<2;k++){
     const n=4*(k*SURF_COLUMNS+j);

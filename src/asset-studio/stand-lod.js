@@ -12,7 +12,7 @@ export function crownFootprint({attributes:a},strokes=false,season){
   const vertical=a.along.getY(i)**2+a.sideways.getY(i)**2;
   area+=weight;y+=weight*h;yy+=weight*(vertical+h*h);
   xz+=weight*(a.position.getX(i)**2+a.position.getZ(i)**2+l*l+w*w-vertical);
-  for(let c=0;c<3;c++)rgb[c]+=weight*a.tint.array[3*i+c];
+  for(let c=0;c<3;c++)rgb[c]+=weight*a.tint.array[a.tint.itemSize*i+c];
   ao+=weight*a.foliageOptics.getY(i);
  }
  if(!area)return null;
@@ -46,6 +46,10 @@ export function fitStands(rows,meta){
     const tint=Math.abs(vit-1)<.001?1:v*(c===0?1.06-.1*u:c===1?1+.03*u:.84+.13*u);
     const color=f.rgb[c]*tint*(1+hue*(c===0?.55:c===1?.2:-.6));
     g.rgb[c]+=(color-g.rgb[c])*t;
+   }
+   if(r.leafSite||g.leafSite){
+    g.leafSite??=[0,0,0];
+    for(let k=0;k<3;k++)g.leafSite[k]+=((r.leafSite?.[k]??0)-g.leafSite[k])*t;
    }
    g.ao+=(f.ao-g.ao)*t;
    g.x+=dx*t;g.z+=dz*t;g.y+=dy*t;g.bedY+=(r.y-g.bedY)*t;

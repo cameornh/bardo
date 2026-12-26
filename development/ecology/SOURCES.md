@@ -317,3 +317,8 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 - [Hansen, Florida Bay seagrass plots](https://www.vcrlter.virginia.edu/thesis/Hansen_Jennifer_2013.pdf#page=91) · Chat · Shoot counts as an order-of-magnitude check for dense beds in the [tidal habitat survey](../environment/TIDAL-HABITATS.md). The sites do not calibrate Shell Island.
 - [Florida Fish and Wildlife Conservation Commission, duck identification](https://myfwc.com/hunting/waterfowl/hunt-guide/duck-id/) · Chat · Migratory ducks for the planned shallow pond and bay habitats.
 - [Ducks Unlimited, Redhead Central](https://www.ducks.org/conservation/waterfowl-habitat/redhead-central) · Chat · Wintering redheads, shoal grass rhizomes and flights to drinking water.
+
+## 2026-12-26
+
+- [UF/IFAS, potassium deficiency in palms](https://ask.ifas.ufl.edu/publication/EP269) · Chat · Age gradient and tip damage on older leaves. Shell Island uses a shared nutrient pool without diagnosing a particular deficiency.
+- [Florida DEP, salt marshes](https://floridadep.gov/rcp/rcp/content/salt-marshes) · Chat · Flooding and differences between low cordgrass banks and higher needlerush stands.

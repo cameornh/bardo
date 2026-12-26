@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "Clumps spread on mobile dune sand. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -24,7 +24,7 @@ const inventory=[
   "id": "bitter-panic",
   "name": "Bitter panicgrass",
   "latin": "Panicum amarum",
-  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots."
+  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases."
  },
  {
   "status": "Beach",
@@ -69,7 +69,7 @@ const inventory=[
   "id": "needlerush",
   "name": "Black needlerush",
   "latin": "Juncus roemerianus",
-  "note": ""
+  "note": "Stiff shoots fill gaps along brackish banks. The oldest needles fade to ochre while new shoots remain dark green."
  },
  {
   "status": "Beach",
@@ -78,7 +78,7 @@ const inventory=[
   "id": "saw-palmetto",
   "name": "Saw palmetto",
   "latin": "Serenoa repens",
-  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Look for gaps near flooded swales."
+  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales."
  },
  {
   "status": "Beach",
@@ -168,7 +168,7 @@ const inventory=[
   "id": "smooth-cordgrass",
   "name": "Smooth cordgrass",
   "latin": "Spartina alterniflora",
-  "note": "Forms dense stands along low, salty creek banks. Look for gaps where long submersion leaves an open tidal flat."
+  "note": "Spreading roots knit dense stands along low, salty creek banks. Older blades turn straw-colored. Look for gaps where long submersion leaves an open tidal flat."
  },
  {
   "status": "Beach",
@@ -177,7 +177,7 @@ const inventory=[
   "id": "cabbage-palm",
   "name": "Coastal cabbage palm",
   "latin": "Sabal palmetto",
-  "note": ""
+  "note": "The newest fans unfold at the center. Older fans yellow from the tips as the root zone dries or nutrients run low."
  },
  {
   "status": "Beach",
@@ -1097,7 +1097,7 @@ const inventory=[
   "id": "needle-palm",
   "name": "Needle palm",
   "latin": "Rhapidophyllum hystrix",
-  "note": "Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump."
+  "note": "Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump. Watch for yellowing at the ends of older fans."
  },
  {
   "status": "Beach",
@@ -1106,7 +1106,7 @@ const inventory=[
   "id": "dwarf-palmetto",
   "name": "Dwarf palmetto",
   "latin": "Sabal minor",
-  "note": "Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray."
+  "note": "Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first."
  },
  {
   "status": "Beach",
@@ -1124,7 +1124,7 @@ const inventory=[
   "id": "ivory-barnacle",
   "name": "Ivory barnacle",
   "latin": "Amphibalanus eburneus",
-  "note": "Clusters grow on intertidal coquina and on submerged construction after the surface has stayed still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach."
+  "note": "Clusters grow on intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach."
  },
  {
   "status": "Beach",

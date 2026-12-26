@@ -152,7 +152,7 @@ export function buildPalm(species, id, name, seed, options, {makeSegment, mountO
   for(let f=0;f<leaves;f++){
    const rank=(f+.5)/leaves, yaw=phase+c*1.37+f*golden+.15*(rng()-.5);
    const elev=(cabbage&&adult?-.56:-.05)+rank*(cabbage&&adult?1.97:1.44)+.15*(rng()-.5);
-   frond(host,index++,yaw,elev,size*(c?.78:1)*(.86+.21*rng()),adult&&f===0&&weathering>.38);
+   frond(host,index++,yaw,elev,size*(c?.78:1)*(.86+.21*rng()),!options.live&&adult&&f===0&&weathering>.38);
   }
  }
  if(adult)reproductiveStalk(crown,phase+.87);

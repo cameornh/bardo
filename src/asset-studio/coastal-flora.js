@@ -306,7 +306,7 @@ export function growCrown(id, name, seed, age = 0.96, vigour = 1) {
 //    Wagner (1964), Lonard et al. (2011): 1.0–2.1 m tall, arching blades, heavy nodding
 //    golden panicle of laterally compressed flat oat-like spikelets.
 // ---------------------------------------------------------------------------
-function growSeaOats(id, name, seed) {
+function growSeaOats(id, name, seed, live=false) {
  const rng = randomSequence(seed);
  const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
  const rot = rng() * TAU;
@@ -316,19 +316,19 @@ function growSeaOats(id, name, seed) {
   const base = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
   const maturity = t === 0 ? 0.96 : t === 1 ? 0.80 : 0.52;
   const height = (0.70 + 1.15 * maturity) * Math.exp(0.07 * centered(rng));
-  const radius = Math.max(0.025, 0.026 + 0.008 * maturity);
+  const radius = live ? .025 : Math.max(0.025, 0.026 + 0.008 * maturity);
   const spread = 0.14 + 0.22 * (1 - maturity);
   const lowerDir = axisVec(heading, spread);
   // Sea oats nod gracefully under the weight of their spikelet panicle.
   const archAngle = heading + 0.25 * centered(rng);
-  const upperDir = axisVec(archAngle, spread + 0.34 * maturity + 0.08 * rng());
+  const upperDir = axisVec(archAngle, spread + (live ? .48 : .34) * maturity + 0.08 * rng());
   const split = 0.56;
   const weightMoment = 390 * Math.PI * radius * radius * height * height * 9.81 * 0.5;
   const stiffness = weightMoment * 3.0 + 24 * Math.pow(radius / 0.035, 4) / height;
 
   const basal = makeSegment('base-' + t, 'Culm base ' + (t + 1), base, lowerDir, height * split, radius,
    'ground', 'dune-culm', stiffness * 1.45, 3.2 * height, 1250);
-  const upper = makeSegment('tip-' + t, 'Panicle culm ' + (t + 1), basal.tip, upperDir, height * (1 - split), 0.025,
+  const upper = makeSegment('tip-' + t, 'Panicle culm ' + (t + 1), basal.tip, upperDir, height * (1 - split), .025,
    basal.section.id, 'dune-culm', stiffness * 0.38, 1.4 * height, 920);
   asset.parts.push(basal.section, upper.section);
 
@@ -338,7 +338,7 @@ function growSeaOats(id, name, seed) {
    const el = 0.22 + 0.42 * (s / 5);
    addRibbon(basal.section, 'skirt-' + s, mountOnCapsule(basal.section, (0.04 + 0.16 * (s / 5)) * basal.length, phi),
     new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
-    UP, 0.34 + 0.20 * rng(), 0.050, -0.82, 0.80, s < 2 ? 'sea-oat-plume' : 'dune-culm', 0.78, 0.82);
+    UP, 0.34 + 0.20 * rng(), 0.050, -0.82, 0.80, !live && s < 2 ? 'sea-oat-plume' : 'dune-culm', 0.78, 0.82);
   }
 
   const leaves = 6 + Math.floor(3 * maturity);
@@ -351,7 +351,7 @@ function growSeaOats(id, name, seed) {
    const localY = (node - (inBasal ? 0 : split)) * height;
    const el = 0.32 + 0.72 * rank + 0.12 * centered(rng);
    const bladeLen = (0.36 + 0.32 * Math.sin(Math.PI * rank)) * Math.pow(height / 1.5, 0.6);
-   const mat = rank < 0.20 ? 'sea-oat-plume' : (i % 3 === 0 ? 'glaucous-blade' : 'dune-culm');
+   const mat = !live && rank < 0.20 ? 'sea-oat-plume' : (i % 3 === 0 ? 'glaucous-blade' : 'dune-culm');
    addRibbon(host.section, 'leaf-' + i, mountOnCapsule(host.section, localY, az),
     new Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)),
     UP, bladeLen, 0.044 + 0.012 * (1 - rank), -0.92 + 0.35 * rank, 0.78, mat, 0.78, 0.80);
@@ -377,7 +377,7 @@ function growSeaOats(id, name, seed) {
     const root = mountOnCapsule(upper.section, panicleStart + u * (upper.length - panicleStart), phi,
      u > 0.90 ? (1 - u) * 8 * Math.PI * 0.3 : null);
     addDab(upper.section, 'oat-' + i, root, pedicel, UP,
-     0.075 + 0.042 * Math.sin(Math.PI * u), 0.36 + 0.10 * rng(), -0.42 - 0.32 * u, 0.65,
+     (live ? .66 : 1)*(.075+.042*Math.sin(Math.PI*u)), .36+.10*rng(), -.42-.32*u, .65,
      'sea-oat-plume', 0.4 * centered(rng));
    }
   }
@@ -743,7 +743,7 @@ function growPricklyPear(id, name, seed) {
 //    dark bronze sub-apical bract clusters)
 //    Eleuterius (1976): 0.8–1.5 m upright sharp dark olive-grey pith culms.
 // ---------------------------------------------------------------------------
-function growNeedlerush(id, name, seed) {
+function growNeedlerush(id, name, seed, live=false) {
  const rng = randomSequence(seed);
  const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
  const rot = rng() * TAU;
@@ -765,7 +765,7 @@ function growNeedlerush(id, name, seed) {
    const needleLen = (0.72 + 0.48 * (1 - 0.35 * (i / culms))) * (0.88 + 0.24 * rng());
    const root = mountOnCapsule(core.section, 0.03 + 0.22 * (i / culms), phi);
    addRibbon(core.section, 'needle-' + i, root, needleDir, UP,
-    needleLen, 0.044, -0.10 - 0.14 * tilt, 0.42, i % 4 === 0 ? 'rush-tip' : 'rush-stem', 0.45, 0.88);
+    needleLen, 0.044, -0.10 - 0.14 * tilt, 0.42, !live && i % 4 === 0 ? 'rush-tip' : 'rush-stem', 0.45, 0.88);
    // Lateral sub-apical dark floral bract clusters near upper core cap
    if (i < 5) {
     addDab(core.section, 'bract-' + i, mountOnCapsule(core.section, core.length, phi, 0.35),
@@ -1492,6 +1492,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'sea-oats',
+  lateralBud: .59,
   spread:{dune:.84},
   name: 'Sea oats',
   scientificName: 'Uniola paniculata',
@@ -1518,6 +1519,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'bitter-panic',
+  lateralBud: .53,
   spread:{dune:.80},
   name: 'Bitter panicgrass',
   scientificName: 'Panicum amarum',
@@ -1640,6 +1642,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'needlerush',
+  lateralBud: .86,
   name: 'Black needlerush',
   scientificName: 'Juncus roemerianus',
   guild: 'wetland',
@@ -1665,6 +1668,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'saw-palmetto',
+  lateralBud: .83,
   spread:{understory:.52},
   name: 'Saw palmetto',
   scientificName: 'Serenoa repens',
@@ -1913,6 +1917,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'smooth-cordgrass',
+  lateralBud: .97,
   spread:{tidal:1},
   name: 'Smooth cordgrass',
   scientificName: 'Spartina alterniflora',
@@ -2113,7 +2118,8 @@ export function growCoastalSpecies(speciesId, seed, overrides = {}) {
  const spec = SPECIES_BY_ID.get(speciesId);
  if (!spec) throw Error('Unknown coastal species: ' + speciesId);
  const grow = overrides.live && speciesId==='prickly-pear' ? growDuneCactus : spec.grow;
- const asset = grow('example-' + spec.id, overrides.name ?? spec.name, seed);
+ const id='example-'+spec.id,name=overrides.name??spec.name;
+ const asset = overrides.live&&palmProfiles[speciesId]?growCoastalPalm(speciesId,seed,{id,name,live:true}):grow(id,name,seed,overrides.live);
  asset.speciesId = spec.id;
  return asset;
 }

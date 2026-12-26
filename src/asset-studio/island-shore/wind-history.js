@@ -64,7 +64,7 @@ export function responseSites(state,x0,z0,span){
 // The ripple field is a representative periodic fetch. Integrate impacts
 // in its *original* coordinates so changing wind does not rotate the bed.
 // Distribute each splash over four receivers at both flight lengths.
-export function rippleStep(h,n,step,wx,wz){
+export function rippleStep(h,n,step,wx,wz,relief=true){
  const next=h.slice(),mask=n-1;
  const tap=(i,j)=>(i&mask)+(j&mask)*n;
  const hops=[];
@@ -72,19 +72,25 @@ export function rippleStep(h,n,step,wx,wz){
   const x=wx*d,z=wz*d,a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b;
   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
    const weight=part*(i?u:1-u)*(j?v:1-v);
-   if(weight>0)hops.push({x:a+i,z:b+j,weight});
+   if(weight>0)hops.push({x:a+i,z:b+j,weight,long:d===3});
   }
  }
  const cx=.12+.05*wz*wz,cz=.12+.05*wx*wx;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const k=i+j*n,e=tap(i+1,j),s=tap(i,j+1);
   const slope=(wx*(h[e]-h[tap(i-1,j)])+wz*(h[s]-h[tap(i,j-1)]))/(2*step);
-  const splash=.00105*Math.tanh(21*slope);
+  const incidence=Math.tanh(21*slope);
+  const splash=.00105*incidence;
+  // A grain kicked from a high shoulder travels farther before hitting
+  // the bed again. Split the same load between the two hop lengths.
+  // On concave ground short flights dominate, breaking the uniform pitch.
+  const curvature=4*h[k]-h[e]-h[tap(i-1,j)]-h[s]-h[tap(i,j-1)];
+  const fraction=relief ? .44+.28*Math.tanh(3*curvature/step) : .44;
   const x=cx*(h[k]-h[e]),z=cz*(h[k]-h[s]);
   next[k]-=x+z+splash;next[e]+=x;next[s]+=z;
   for(let l=0;l<hops.length;l++){
    const r=hops[l];
-   next[tap(i+r.x,j+r.z)]+=r.weight*splash;
+   next[tap(i+r.x,j+r.z)]+=r.weight*splash*(r.long?fraction/.44:(1-fraction)/.56);
   }
  }
  return next;

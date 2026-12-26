@@ -5,6 +5,7 @@ import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
 // Untouched sea is the spectral reservoir. Only edited water columns need
 // their own volume. A shared face has one signed flux, in metres per tick.
 import {CELL,AREA,stride,key,resolvedFraction} from './hydraulic-grid.js';
+import {obstructed} from './submerged-branches.js';
 import {eddyViscosity,strainRate} from '../flow-stress.js';
 import {bankLevel,filmDepth} from './waterline.js';
 import {WakeField} from './wake.js';
@@ -224,12 +225,34 @@ export class Pools{
   }
   if(this.sites&&sites.size===this.sites.size&&[...sites.keys()].every(k=>this.sites.has(k)))return;
   this.sites=sites;
-  for(const c of this.cells.values())if(c.finite){c.wall=0;c.finite=c.shelf??0;c.lee=false;c.age=0;c.qx=c.qz=0;}
+  for(const c of this.cells.values())if(c.finite){c.wall=0;c.finite=Math.max(c.shelf??0,c.skirt??0);c.lee=false;c.age=0;c.qx=c.qz=0;}
   for(const [u,v] of sites.values()){
    const x=u*CELL+.70*ix,z=v*CELL+.70*iz;
    this.activate(x,z,1.04,{ix,iz,u,v});
   }
   this.boundary.clear();
+ }
+ // Permeable, zero-storage baffles. Change the available flow section,
+ // never the water inventory. Retire quiet columns normally on removal.
+ screens(patch){
+  this.nodes.clear();
+  for(const c of this.screenCells??[]){
+   c.spans=undefined;c.skirt=0;c.finite=Math.max(c.wall,c.shelf);
+  }
+  this.screenCells=[];
+  for(const {x,z,k,weight,spans} of patch.values()){
+   let c=this.cells.get(k);
+   if(!c){
+    const level=this.level(x,z),bed=this.ground(x,z),d=Math.max(0,level-bed);
+    this.initial+=d*AREA;
+    c=cell(x,z,k,bed,level,weight,d);
+    connect(this,c);
+   }
+   c.spans=spans;c.skirt=weight;c.weight=Math.max(c.weight,weight);
+   c.finite=Math.max(c.wall,c.shelf,weight);
+   this.screenCells.push(c);this.boundary.delete(k);project(c);
+  }
+  this.revision++;
  }
  // Replace solid elevation without changing the amount of water in an
  // already active column. Removing a lip therefore drains the pool by
@@ -246,7 +269,7 @@ export class Pools{
     connect(this,c);
    }
    c.rock=h;c.bed=bed;c.original=bed;c.shelf=weight;c.weight=Math.max(c.weight,weight);
-   c.finite=Math.max(c.wall??0,weight);c.head=bed+c.d;
+   c.finite=Math.max(c.wall??0,c.skirt??0,weight);c.head=bed+c.d;
    this.boundary.delete(k);project(c);
   }
   if(this.momentum)this.reconstruct();
@@ -603,6 +626,12 @@ export class Pools{
      const q=dx?c.tx:c.tz;
      const above=Math.max(0,c.head-sill),other=Math.max(0,head-sill);
      flux=clamp(flux+q,-.239*other,.239*above);
+     if(flux&&(c.spans||b.spans)){
+      const blocked=flux*obstructed(c.spans,b.spans,sill,flux>0?c.head:head);
+      flux-=blocked;
+      const impulse=blocked*AREA*1000*CELL/dt;
+      this.bedImpulse.x+=dx*impulse;this.bedImpulse.z+=dz*impulse;
+     }
      const discharge=Math.abs(flux)<1e-12?0:flux*CELL/dt;
      if(dx)c.qx=discharge;else c.qz=discharge;
     }else flux=clamp(flux,-.239*depth,.239*c.d);
