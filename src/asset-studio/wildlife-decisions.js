@@ -58,7 +58,8 @@ export function advanceDecisionTick({sim,eco},habitat,input,loads=[]){
   sim.stimuli.setPlayer(input.player,dt,input.aim);
   for(const a of sim.agents){a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;}
   if(input.stream){
-   const localLand=resolveEffectiveLand(land,physics);
+   const localLand=sim._proxyBase===land&&sim._proxySand===physics?.sandTerrain
+    ?sim._proxyLand:resolveEffectiveLand(land,physics);
    sim.ensureSectorsAround(input.stream.x,input.stream.z,localLand);
   }
   const ripples=[];

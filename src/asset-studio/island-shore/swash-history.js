@@ -117,7 +117,8 @@ export class SwashHistory{
   const projection=camera.projectionMatrix.elements,dy=sea.seaLevel-eye.y;
   // Unmodified ocean already has filtered whitewater. Fall back to
   // it once the 12.5 cm history sample spans less than three pixels.
-  const reach=pixels?Math.min(37,projection[5]*pixels*METRES/(6*N)+METRES):37;
+  const limit=this.ambientRange??37;
+  const reach=pixels?Math.min(limit,projection[5]*pixels*METRES/(6*N)+METRES):limit;
   const reach2=reach*reach-dy*dy;
   if(reach2<=0)return;
   const x=Math.floor(eye.x/METRES),z=Math.floor(eye.z/METRES);

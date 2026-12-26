@@ -84,7 +84,13 @@ export class CapillarySand{
     const strength=constitutive?constitutive(p,g):p.scoured?{adhesion:0,yield:0}:p.shoreWet==null?bulk:capillaryStrength(wet,g.memory);
     if(p.lastWet!==wet||constitutive&&p.adhesion!==strength.adhesion){
      const c=p.body.collider(0);
-     c.setFriction(g.material.friction+(constitutive?0:1.25*strength.adhesion));
+     // With pore forces the grain contact coefficient is intrinsic.
+     // Drying changes the bridge impulses, not the collider material.
+     const friction=g.material.friction+(constitutive?0:1.25*strength.adhesion);
+     if(!constitutive||p.contactFriction!==friction){
+      c.setFriction(friction);
+      p.contactFriction=friction;
+     }
      c.soundMaterial=g.soundMaterial;p.lastWet=wet;
     }
     p.root=p;p.contacts=0;p.group=g;

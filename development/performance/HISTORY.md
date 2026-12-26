@@ -2,6 +2,88 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 26 beach workload comparisons
+
+[Phase timings](beach-2026-12-26.csv) · [Replay tool](../../tools/asset-studio/bench-beach.mjs) · [Numerical checks](../../tests/studio-beach-experiments.test.js)
+
+The largest surprise was the difference between **stationary and rolling objects**. An open arrangement of solids could repeatedly trigger a complete search for a trapped gas volume. For 32 rolling balls the old search alone cost 11.15 seconds of main thread time per simulated second. It fell to 0.58 seconds. The moving scene is still well short of real time.
+
+### What ran
+
+Muted Chrome on the Mac, Radeon Pro 560X through ANGLE Metal, fresh world seed 2187, 1920 × 1080 scene, 85% resolution (1632 × 918), 200% LOD except where marked. The main physics loop and wildlife decisions run on CPU. The wildlife worker reported validated WebGPU for school, spine and hearing kernels, with CPU fallback. The water film used WebGL 2. The tests leave the normal presentation cap, simulation clocks and saved terrain alone.
+
+With Vite on port 5207 and a separate muted Chrome with an empty profile and a localhost debugging port, run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/beach` in recent Node with built-in WebSocket. Append scenario IDs to run a subset. Each run opens and closes a fresh test tab and writes phase counters, sampled GPU times, worker timings and a summary. The `workers` run also samples the worker stacks. Thermal limits below were read separately with `pmset -g therm`.
+
+| Scenario ID | Load and control |
+| --- | --- |
+| workers | Beach for 8 simulation seconds, then travel for 6 and stop for 4. Includes worker profiling in the first window. |
+| again, long | Seven or fourteen wet shoreline grips. Lift by 78 cm, 31 cm radius, 72 cm spacing. Include the first grab. Settling covers the first four simulated seconds after the last release, After covers seconds 4–10 and Later covers 14–22. |
+| shelf | High coquina with over 5,000 active water cells. |
+| lod | Preview at 200%, then four 3.5 s live windows at 200, 100, 100 and 200%. Pool matching windows by elapsed time. |
+| school | Add 300 independent baitfish to an existing Gulf pod in a 2 × 2 m patch. Follow normal feeding, movement and mortality. The first pair finished with 299 of those fish among 1,889 residents. |
+| grove | Look into a myrtle oak stand, traverse the scrub and then stop. |
+| night | The same beach clock set to 01:00. |
+| storm | Tropical storm with full rain, observed winds 24–26 m/s. Lightning and the inventory of moving objects vary. |
+| fire | Dry dune before ignition, then 12 nearby fuel sites heated by 900 kJ/kg each. About 470 kW of flaming power at the end of both 5 s windows. This tests local spread and smoke. |
+| optics, optics32 | 100 glass and 100 silver mirror balls in render preview. Live physics caps authored parts at 32, so the live control uses 16 of each held fixed. |
+| opticsDrop | Release the same 32 from 1.7 m above the fixed layout. Drop and Rolling are 14 and 12 **wall** seconds. Faster runs reach different physical states. |
+
+### Measurements
+
+The first pair compares `0407a9c` with the full optimization pass before the final school lookup change. Repeats include that change. Each entry is **drawn FPS / simulated seconds per wall second**. Preview has no physics. A CPU speed limit of 100% at a boundary does not guarantee the same clock speed throughout. Keep slower runs in the comparison. The observed differences include heat, different worker scheduling, different contacts and weather.
+
+| Run and phase | Before | First pass | Repeat | Repeat CPU limit % |
+| --- | ---: | ---: | ---: | ---: |
+| storm · Storm | 2.22 / 0.33× | 8.75 / 0.86× | — | — |
+| fire · Dry dune | 9.98 / 0.66× | 10.34 / 0.72× | — | — |
+| fire · Dune fire | 4.56 / 1.03× | 4.84 / 1.02× | — | — |
+| optics · Optics preview | 8.61 | 8.33 | — | — |
+| optics32 · Optics | 14.62 / 0.80× | 14.29 / 0.81× | — | — |
+| workers · Baseline | 14.73 / 0.96× | 14.73 / 0.92× | 14.69 / 0.80× | 100 → 31 |
+| workers · Moving | 12.41 / 0.96× | 12.28 / 0.93× | 8.60 / 0.72× | 100 → 31 |
+| workers · Stopped | 19.57 / 1.00× | 19.74 / 1.00× | 13.52 / 0.65× | 100 → 31 |
+| again · Unedited | 14.56 / 1.01× | 14.82 / 0.99× | 14.32 / 0.76× | 100 → 64 |
+| again · Holding | 7.96 / 0.70× | 7.88 / 0.73× | 6.26 / 0.60× | 100 → 64 |
+| again · Dropped | 10.28 / 0.89× | 8.82 / 0.79× | 7.11 / 0.67× | 100 → 64 |
+| again · Settling | 6.89 / 0.92× | 7.29 / 0.84× | 7.46 / 0.66× | 100 → 64 |
+| again · After | 6.62 / 0.88× | 6.84 / 0.81× | 4.99 / 0.69× | 100 → 64 |
+| again · Later | 12.58 / 0.97× | 7.85 / 0.78× | 7.58 / 0.77× | 100 → 64 |
+| long · Unedited | 14.65 / 1.01× | 14.61 / 0.84× | 14.71 / 0.74× | 100 → 47 |
+| long · Holding | 5.88 / 0.68× | 5.99 / 0.70× | 4.84 / 0.48× | 100 → 47 |
+| long · Dropped | 6.91 / 0.81× | 6.51 / 0.72× | 4.61 / 0.54× | 100 → 47 |
+| long · Settling | 5.24 / 0.79× | 4.78 / 0.72× | 3.04 / 0.46× | 100 → 47 |
+| long · After | 5.05 / 0.76× | 5.41 / 0.81× | 3.41 / 0.51× | 100 → 47 |
+| long · Later | 5.12 / 0.77× | 6.05 / 0.91× | 3.77 / 0.57× | 100 → 47 |
+| shelf · Shelf200 | 13.16 / 0.78× | 12.15 / 0.79× | — | — |
+| lod · Preview200 | 12.60 | 8.98 | 7.25 | 100 → 33 |
+| lod · Idle200 | 17.60 / 1.02× | 15.67 / 1.01× | 13.06 / 0.66× | 100 → 33 |
+| lod · Idle100 | 19.55 / 1.00× | 16.25 / 1.00× | 14.80 / 0.81× | 100 → 33 |
+| school · School | 14.86 / 0.80× | 14.92 / 0.78× | 14.81 / 0.55× | 100 → 100 |
+| grove · Scrub | 8.77 / 0.99× | 8.81 / 0.72× | 8.81 / 0.67× | 100 → 27 |
+| grove · Moving | 4.99 / 0.61× | 4.43 / 0.45× | 4.15 / 0.38× | 100 → 27 |
+| grove · Stopped | 9.45 / 1.00× | 9.45 / 0.62× | 6.33 / 0.47× | 100 → 27 |
+| night · Night | 14.58 / 0.96× | 14.79 / 0.74× | — | — |
+| opticsDrop · Drop | 3.94 / 0.10× | 4.65 / 0.24× | — | — |
+| opticsDrop · Rolling | 0.55 / 0.08× | 2.38 / 0.36× | — | — |
+
+In the first fourteen-edit run the final window rose from 0.77× to 0.91×. The repeat started at 0.74× even before editing, finished at 0.57× and the CPU limit fell to 47%. The seven-edit recovery, nighttime wildlife and movement through scrub were also slower in some runs. The storm changed substantially between runs. Different wind, mobile material and pressure workloads prevent attributing that entire difference to the new search. Pre-run CPU limits are left blank where they were not recorded.
+
+A later replay of the **original** school on the same warmed-up machine recorded 14.75 FPS and 0.51×, with CPU limits of 100% and 33% at its endpoints. The revised school on repeat recorded 14.81 FPS and 0.55×. These are additional controls for run-to-run variation.
+
+The CSV reports time per completed simulation second for main thread work, time per delivered decision tick for the wildlife worker and time per rendered frame for drawing. Columns are inclusive. In particular, pressure discovery is part of material work and bridge projection is part of sand work. GPU, main and worker times overlap. FPS counts completed draws. A short sampling window can include a tick of carry from the previous one.
+
+### Checks independent of whole-scene speed
+
+- **Pressure.** Alternate old and new searches over the same rigid poses, with cold discovery caches and 20 measured runs after seven warmups. Median time for 750 heat probes near three capsules went from 27.95 to 2.02 ms. Eight balls in an open row went from 14.59 to 0.35 ms. A vessel with a lid advancing 0.1 mm per step went from 0.55 to 0.46 ms. Trapped volume matched at all 27 positions. The screen uses convex wall connectivity and the existing clearance threshold. Concave or ambiguous cases still go to the grid. The grid still measures throats in half-octaves.
+- **Sand.** Connected groups solve separately. Two opposite sweeps must both settle within 10 µm/s at contacts before early exit. The normal budget remains 32 sweeps and every active group participates again on the next tick. Accumulate equal and opposite impulses before writing to the rigid solver. This changes roundoff and allows a small residual. For 200 grains on flat ground, alternating 70 measured solves after 20 warmups gave medians of 1.03 → 0.30 ms for 100 quiet pairs, 1.16 → 0.41 ms for 25 eight-grain strips with seven in motion, and 1.06 → 0.80 ms for two moving 100-grain chains. The last still used all 32 sweeps. These use inertial test bodies outside Rapier.
+- **Wildlife.** In an alternating CPU comparison of 1,054 agents over 88 ticks, positions, survival, state and energy matched. Mean decision time fell from 52.28 to 51.15 ms and mean publication time from 33.32 to 31.92 ms. Looking up the five nearest neighbors for a packed 300-fish school fell from 3.94 to 1.76 ms in Node. At 800 fish it fell from 18.49 to 5.89 ms. The fine search falls back to the full radius unless all five are closer than every excluded candidate. Sparse groups keep their ordinary index. Dense full-scene workers still exceeded the 125 ms decision budget.
+
+### Live comparisons
+
+Open **Performance experiments** at the top of the live beach controls. All sections start closed. Switch shore transport, foliage depth and projection reuse, ambient foam range, reflection frequency, decision batching, grain sweeps, convergence and local plume circulation. The default wildlife batch target is 250 ms with an idle flush. This changes delivery latency while preserving the 8 Hz decision clock. Water, sand and fire changes can affect the future trajectory. Restore defaults resets the controls. Reload a fresh world for a clean comparison. Use the same camera path, initial state and elapsed simulation time for each pass.
+
+Checked live switching in the swash view and reset during play. Projection reuse reported 4,086 splats in a coastal overview and 17,959 at the myrtle oak. Mixed meshes containing swept blades retain both original passes. Eligible Gaussian batches can be tried below the old 8,192-splat cutoff from this panel. The option remains off by default.
+
 ## December 24 live beach at 200% LOD
 
 [Raw samples](shoreline-200-2026-12-24.json) · [Seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=7&after=6) · [Fourteen edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=14&after=12) · [Water reconstruction](../physics/SHORE-WAKE.md#pools-and-partly-wet-banks)

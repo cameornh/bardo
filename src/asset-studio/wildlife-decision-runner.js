@@ -119,7 +119,7 @@ export class DecisionRunner{
    this.sentImpacts=input.impacts;
    return packet;
   });
-  this.worker.postMessage({epoch:this.epoch,ticks});
+  this.worker.postMessage({epoch:this.epoch,ticks,publicationMs:this.publicationMs});
   if(!this.flight)this.watchdog();
   this.flight=this.pending.length;
  }

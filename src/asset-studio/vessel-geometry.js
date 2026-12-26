@@ -1,3 +1,4 @@
+import {clearance} from './chamber-clearance.js';
 import {Quaternion,Vector3} from 'three';
 
 // Work on the union of nearby solid colliders. Plane coordinates keep even
@@ -35,7 +36,9 @@ function shape(c,R,origin,inverse){
   }
  }
  const bounds=half.map((w,i)=>[p.getComponent(i)-w,p.getComponent(i)+w]);
- return {bounds,aligned};
+ // Rounded segments have a cheap exact inside test in the grid frame.
+ const round=c.shapeType()===R.ShapeType.Ball||c.shapeType()===R.ShapeType.Capsule;
+ return {bounds,aligned,center:round?p:null,axis:round?axes[1]:null};
 }
 
 function planes(shapes,i){
@@ -80,79 +83,27 @@ function raster(grid,shapes){
  for(const s of shapes){
   const lo=xyz.map(i=>index(cuts[i],s.bounds[i][0]+epsilon*.5));
   const hi=xyz.map(i=>index(cuts[i],s.bounds[i][1]-epsilon*.5));
+  // At a float32 boundary defer to Rapier, including far from the origin.
+  const {center,axis}=s,tol=grid.precision;
+  const inner=Math.max(0,s.radius-tol)**2,outer=(s.radius+tol)**2;
   for(let k=lo[2];k<=hi[2];k++)for(let j=lo[1];j<=hi[1];j++)for(let i=lo[0];i<=hi[0];i++){
    const id=i+n[0]*j+stride[2]*k;
    if(!s.aligned){
     point.set((cuts[0][i]+cuts[0][i+1])/2,(cuts[1][j]+cuts[1][j+1])/2,(cuts[2][k]+cuts[2][k+1])/2);
-    if(!s.c.containsPoint(world(point)))continue;
+    let inside=false;
+    if(center){
+     const x=point.x-center.x,y=point.y-center.y,z=point.z-center.z;
+     const t=s.height?Math.max(-s.height,Math.min(s.height,x*axis.x+y*axis.y+z*axis.z)):0;
+     const r2=(x-t*axis.x)**2+(y-t*axis.y)**2+(z-t*axis.z)**2;
+     if(r2>outer)continue;
+     inside=r2<inner;
+    }
+    if(!inside&&!s.c.containsPoint(world(point)))continue;
    }
    // For overlapping material, the least permeable solid controls the seal.
    if(!solid[id]||solid[id].permeability>s.permeability)solid[id]=s;
   }
  }
-}
-
-// Morphological opening at a sequence of diameters. Rank a cell by the
-// largest empty cube that can cover it, not by the width of the cell itself.
-// Query occupancy and mark coverage in O(1) per box with corner sums.
-function clearance({cuts,n,solid}){
- const [nx,ny,nz]=n,s=nx+1,t=s*(ny+1);
- const integral=new Int32Array(t*(nz+1)),cover=new Int32Array(integral.length);
- const rank=new Int16Array(solid.length).fill(-1);
- let left=0;
- for(let z=0,k=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
-  if(solid[k])integral[x+s*y+t*z]=1;
-  else left++;
- }
- function sum(a){
-  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){
-   let row=0;
-   for(let i=s*y+t*z,end=i+nx;i<end;i++){
-    row+=a[i];
-    a[i]=row+(y?a[i-s]:0)+(z?a[i-t]:0)-(y&&z?a[i-s-t]:0);
-   }
-  }
- }
- sum(integral);
- // Use the spare row/column/plane as the zero prefix before each axis.
- for(let r=0;left&&r<=40;r++){
-  const d=2**(1-r/2);
-  const [xs,ys,zs]=cuts.map(c=>{
-   // Anchor at either wall. Otherwise a thin slice at the high end of
-   // an empty chamber could falsely become a throat across its full width.
-   const pairs=[];
-   for(let i=0;i<c.length-1;i++){
-    let j=i+1;
-    while(j<c.length&&c[j]-c[i]<d)j++;
-    if(j<c.length)pairs.push(i,j);
-    j=i;
-    while(j>=0&&c[i+1]-c[j]<d)j--;
-    if(j>=0&&c[i]-c[j]>=d)pairs.push(j,i+1);
-   }
-   return pairs;
-  });
-  if(!xs.length||!ys.length||!zs.length)continue;
-  cover.fill(0);
-  // A whole row of box queries shares four prefix rows and four
-  // difference rows. Keep the inner loop on flat numeric coordinates.
-  for(let iz=0;iz<zs.length;iz+=2)for(let iy=0;iy<ys.length;iy+=2){
-   const y=ys[iy]*s,v=ys[iy+1]*s,z=zs[iz]*t,w=zs[iz+1]*t;
-   const b=y?y-s:s*ny,c=z?z-t:t*nz,j=v-s,k=w-t;
-   const jk=j+k,bk=b+k,jc=j+c,bc=b+c;
-   for(let ix=0;ix<xs.length;ix+=2){
-    const x=xs[ix],u=xs[ix+1],a=x?x-1:nx,i=u-1;
-    if(integral[i+jk]-integral[a+jk]-integral[i+bk]-integral[i+jc]
-      +integral[a+bk]+integral[a+jc]+integral[i+bc]-integral[a+bc])continue;
-    cover[x+y+z]++;cover[u+y+z]--;cover[x+v+z]--;cover[u+v+z]++;
-    cover[x+y+w]--;cover[u+y+w]++;cover[x+v+w]++;cover[u+v+w]--;
-   }
-  }
-  sum(cover);
-  for(let z=0,k=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
-   if(rank[k]<0&&cover[x+s*y+t*z]){rank[k]=r;left--;}
-  }
- }
- return rank;
 }
 
 // Flood from wide spaces into narrow necks. A broad saddle belongs to
@@ -163,29 +114,44 @@ function partition(grid){
  const rank=clearance(grid),label=new Int32Array(rank.length).fill(-1);
  const levels=[],peak=[-Infinity],parent=[0];
  const root=k=>parent[k]===k?k:parent[k]=root(parent[k]);
- for(let i=0;i<rank.length;i++)if(!solid[i]){
-  if(rank[i]<0||n.some((m,j)=>Math.floor(i/stride[j])%m===0||Math.floor(i/stride[j])%m===m-1))label[i]=0;
-  else (levels[rank[i]]??=[]).push(i);
+ const [nx,ny,nz]=n;
+ for(let z=0,k=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
+  if(solid[k])continue;
+  if(rank[k]<0||!x||!y||!z||x===nx-1||y===ny-1||z===nz-1)label[k]=0;
+  else (levels[rank[k]]??=[]).push(k);
  }
- const steps=stride.flatMap(i=>[i,-i]);
- for(const [r,level] of levels.entries())for(const i of level??[]){
-  if(label[i]!==-1)continue;
-  const cells=[i],touch=new Set();
-  label[i]=-2;
-  for(const k of cells)for(const step of steps){
-   const j=k+step;
-   if(label[j]>=0)touch.add(root(label[j]));
-   else if(label[j]===-1&&rank[j]===r){label[j]=-2;cells.push(j);}
+ // The padded boundary already has label zero. No flood can step off
+ // the grid. Reuse the queue for every plateau and mark each adjoining
+ // root once, in encounter order, preserving ties between equal peaks.
+ const steps=stride.flatMap(i=>[i,-i]),cells=new Int32Array(rank.length);
+ const touch=[],marked=new Uint8Array(rank.length);
+ for(let r=0;r<levels.length;r++){
+  const layer=levels[r];
+  if(!layer)continue;
+  for(const i of layer){
+   if(label[i]!==-1)continue;
+   cells[0]=i;label[i]=-2;touch.length=0;
+   let count=1,id;
+   for(let t=0;t<count;t++)for(let h=0;h<6;h++){
+    const j=cells[t]+steps[h],value=label[j];
+    if(value>=0){
+     const k=root(value);
+     if(marked[k])continue;
+     marked[k]=1;touch.push(k);
+     if(id===undefined||peak[k]<peak[id])id=k;
+    }else if(value===-1&&rank[j]===r){
+     label[j]=-2;cells[count++]=j;
+    }
+   }
+   if(id===undefined){
+    id=peak.length;peak.push(r);parent.push(id);
+   }
+   for(const k of touch){
+    marked[k]=0;
+    if(r-peak[k]<=4)parent[k]=id;
+   }
+   for(let t=0;t<count;t++)label[cells[t]]=id;
   }
-  let id;
-  if(!touch.size){
-   id=peak.length;peak.push(r);parent.push(id);
-  }else{
-   for(const j of touch)if(id==null||peak[j]<peak[id])id=j;
-   // Four half-octaves = a throat one quarter of the smaller chamber.
-   for(const j of touch)if(r-peak[j]<=4)parent[j]=id;
-  }
-  for(const k of cells)label[k]=id;
  }
  for(let i=0;i<label.length;i++)if(label[i]>0)label[i]=root(label[i]);
  return label;
@@ -331,7 +297,20 @@ export function changed(grid){
 // The broad phase supplies a bounded set of candidate walls. Unrelated
 // distant assemblies get their own coordinate frames and plane budgets.
 const identity=new Quaternion();
-export function candidates(sim,records,seed){
+// For each convex obstacle, a separating plane through a free point
+// supplies one escape half-space. In 3D the intersection of at most
+// three such homogeneous half-spaces contains a ray. No local maximum
+// of clearance can be trapped there. A single concave mesh CAN enclose.
+function canConfine(parts,R){
+ if(parts.length>=4)return true;
+ const t=R.ShapeType;
+ return parts.some(({c})=>{
+  const k=c.shapeType();
+  return k!==t.Ball&&k!==t.Cuboid&&k!==t.Capsule&&k!==t.Cylinder&&k!==t.Cone&&k!==t.ConvexPolyhedron;
+ });
+}
+const origin=new Vector3();
+export function candidates(sim,records,seed,survey){
  const entries=[];
  sim.world.collidersWithAabbIntersectingAabb(seed,new Vector3(1.6,1.6,1.6),c=>{
   const record=records.get(c.parent()?.handle);
@@ -339,13 +318,34 @@ export function candidates(sim,records,seed){
   return entries.length<512;
  });
  if(!entries.length||entries.length>=512)return [];
- if(entries.length===1&&entries[0].c.shapeType()!==sim.R.ShapeType.TriMesh)return [];
+ if(!canConfine(entries,sim.R))return [];
+ // All seed points in a discovery pass see one immutable rigid pose.
+ // Cache grouping by the exact set returned by the broad phase. Still
+ // select each component by the actual test point, including near seams.
+ entries.sort((a,b)=>a.c.handle-b.c.handle);
+ const key=survey&&entries.map(e=>e.c.handle).join(',');
+ let groups=survey?.get(key);
+ if(!groups){
+  groups=groupWalls(sim,entries);
+  survey?.set(key,groups);
+ }
+ const local=[];
+ for(const {bounds,items} of groups)if(bounds.every(([a,b],i)=>{
+  const v=i===0?seed.x:i===1?seed.y:seed.z;
+  return a<=v&&b>=v;
+ }))local.push(...items);
+ if(!canConfine(local,sim.R))return [];
+ local.sort((a,b)=>Number(b.record.body.isFixed())-Number(a.record.body.isFixed())||
+  Number(b.c.shapeType()===sim.R.ShapeType.Cuboid)-Number(a.c.shapeType()===sim.R.ShapeType.Cuboid)||a.c.handle-b.c.handle);
+ return local;
+}
+
+function groupWalls(sim,entries){
  // Group overlapping bounds before spending any plane budget. A moving
  // object in the vicinity of a vessel mustn't displace its fine seams.
  const groups=[];
- entries.sort((a,b)=>a.c.handle-b.c.handle);
  for(const e of entries){
-  const a=shape(e.c,sim.R,seed,identity);
+  const a=shape(e.c,sim.R,origin,identity);
   if(!a)continue;
   const bounds=a.bounds,items=[e];
   let margin=Math.max(...bounds.map(([lo,hi])=>hi-lo))*.25;
@@ -364,11 +364,7 @@ export function candidates(sim,records,seed){
   }
   groups.push({bounds,items,margin});
  }
- const local=groups.flatMap(({bounds,items})=>bounds.every(([a,b])=>a<=0&&b>=0)?items:[]);
- if(local.length===1&&local[0].c.shapeType()!==sim.R.ShapeType.TriMesh)return [];
- local.sort((a,b)=>Number(b.record.body.isFixed())-Number(a.record.body.isFixed())||
-  Number(b.c.shapeType()===sim.R.ShapeType.Cuboid)-Number(a.c.shapeType()===sim.R.ShapeType.Cuboid)||a.c.handle-b.c.handle);
- return local;
+ return groups;
 }
 
 // A moving plane can change area and volume without opening a passage.
@@ -387,7 +383,49 @@ function samePartition(a,b){
  return true;
 }
 
-export function voids(sim,entries,previous){
+// A chamber of width D is only distinct if its way out is narrower
+// than D/4. Expand every wall by half that opening on each side.
+// To seal a void, the union of convex expanded walls needs a closed
+// surface in its intersection complex. A vertex with fewer than three
+// neighbours cannot contribute to a closed 2-cycle. Peel those walls
+// successively. This is rejection only: keep the complete original set
+// for rasterization whenever even one possible enclosure remains.
+export function possibleChamber(shapes){
+ const count=shapes.length;
+ if(count>96||shapes.some(s=>!s.center&&!s.aligned))return true;
+ if(count<4)return false;
+ // A clearance cube cannot be wider than the assembly on any grid
+ // axis. The flood measures widths in half-octaves, rounding down.
+ let width=Infinity;
+ for(const i of xyz){
+  let lo=Infinity,hi=-Infinity;
+  for(const s of shapes){lo=Math.min(lo,s.bounds[i][0]);hi=Math.max(hi,s.bounds[i][1]);}
+  width=Math.min(width,hi-lo);
+ }
+ const gap=2**(Math.floor(2*Math.log2(width))/2)/4+2*epsilon;
+ const edges=Array.from({length:count},()=>[]),degree=new Int16Array(count);
+ for(let j=1;j<count;j++)for(let i=0;i<j;i++){
+  const a=shapes[i],b=shapes[j];
+  // Boxes are already bounds. For a capsule use the bounds of the
+  // axial segment, then test the remaining Euclidean distance against
+  // the two radii. Exact for spheres and aligned boxes.
+  const r=(a.radius??0)+(b.radius??0);
+  let d2=0;
+  for(let k=0;k<3;k++){
+   const u=a.bounds[k],v=b.bounds[k];
+   const d=Math.max(0,u[0]-v[1]+r-gap,v[0]-u[1]+r-gap);
+   d2+=d*d;
+  }
+  if(d2>r*r)continue;
+  degree[i]++;degree[j]++;edges[i].push(j);edges[j].push(i);
+ }
+ const leaves=[];
+ for(let i=0;i<count;i++)if(degree[i]<3)leaves.push(i);
+ for(const i of leaves)for(const j of edges[i])if(--degree[j]===2)leaves.push(j);
+ return leaves.length<count;
+}
+
+export function voids(sim,entries,previous,discovery=false){
  const anchor=entries[0].c,origin=vec(anchor.translation());
  const q=new Quaternion().copy(anchor.rotation()).normalize(),axes=frame(q),inverse=q.clone().invert();
  // A compound has just one transform. Reuse the exact local planes and
@@ -411,11 +449,13 @@ export function voids(sim,entries,previous){
   shapes.push({...s,...localShape(c,sim.R),c,record,slot:j,sites,permeability:throughPermeability(sites)});
  }
  if(!shapes.length||shapes.some(s=>s.bounds.some(([lo,hi])=>!(hi-lo>epsilon&&Number.isFinite(hi-lo)))))return;
+ if(discovery&&!rigid&&!possibleChamber(shapes))return;
  const cuts=rigid?previous.cuts:xyz.map(i=>planes(shapes,i));
  if(!cuts.every(Boolean))return;
  const n=cuts.map(c=>c.length-1),stride=[1,n[0],n[0]*n[1]];
  const solid=rigid?previous.solid:new Array(stride[2]*n[2]);
  const grid={anchor,bodies,entries,axes,cuts,n,stride,solid,shapes,regions:[],
+  precision:1e-6*(1+origin.length()),
   world:p=>p.applyQuaternion(q).add(origin),
   local:p=>vec(p).sub(origin).applyQuaternion(inverse),
   indexOf(p){
@@ -441,8 +481,10 @@ export function voids(sim,entries,previous){
  // A surface site shared by the inside and outside of a thin wall
  // cannot be wholly assigned to the trapped gas. Only classify sites
  // with no open face as enclosed fuel. Wall heat transfer uses both sides.
- grid.exteriorSites=new Set();
- for(let i=0;i<solid.length;i++){
+ // Outside incidence is a property of the local partition. The shape
+ // validation above checks the identity of the material sites as well.
+ grid.exteriorSites=rigid?previous.exteriorSites:new Set();
+ if(!rigid)for(let i=0;i<solid.length;i++){
   const piece=solid[i];
   if(!piece||!stride.some(d=>grid.label[i+d]===0||grid.label[i-d]===0))continue;
   for(const s of piece.sites??piece.record.field?.sites??[])grid.exteriorSites.add(s);

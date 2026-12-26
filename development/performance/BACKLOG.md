@@ -4,7 +4,26 @@
 
 ## Resume here
 
-[December 24 live beach](HISTORY.md#december-24-live-beach-at-200-lod) is the latest check of the 1× goal. Replay both workloads on the current world with CPU limits logged. Separate foam sampling, mobile debris, grain support, rigid contacts and wildlife publication. Inspect motion and handoff latency at the fixed 8 Hz decision interval and watch the cost in frames per second. Keep the older runs as controls for their own world revisions.
+The [December 26 workloads](HISTORY.md#december-26-beach-workload-comparisons) cover 13 cases including storms, multi-source fires, dense fish, plant cover, moving rigid bodies and the seven and fourteen shoreline edits. The **1× goal is open**. Investigate the remaining repeated pressure searches among loose bodies and the cost of active rigid contacts and water during settling. A complete 8 Hz wildlife tick including publication needs to fit in 125 ms. Profile the crowded school and the arrival in scrub from a cold start and after a long run. Keep publication latency and capture response in the comparison. Log CPU speed limits throughout, repeat with saved terrain and on RTX, and retain the [December 24 control](HISTORY.md#december-24-live-beach-at-200-lod).
+
+### Additional paired scenarios to try
+
+Vary one cause at a time. Use recorded starting states, count the live participants and confirm the event happened. Report frame pacing, completed physics ticks, peak memory and time to recover alongside each specific measure. Keep all earlier comparisons available.
+
+| Pair | What to check |
+| --- | --- |
+| Resting shorebird colony, then a predator crosses it | Simultaneous perception, alarm propagation, takeoff poses, shadows and worker delivery latency. Compare the same number spread along a beach. |
+| One dense school vs the same fish in scattered pods, at the same depth | Candidate counts, exact fallback frequency and feeding transactions. Keep a separate unstocked control at the same location. |
+| A quiet beach at dusk vs the same view with several carcasses through dawn | Spawning, decomposition, light-dependent activity, retirement and retained memory over several nights. |
+| Stationary hand-built enclosure vs repeatedly lifted and replaced roof | Shelter access and invalidation, restricted animal movement, cost of waking rigid and sleeping contacts. |
+| Flood over an intact sand berm vs a small breach in the same berm | Wet-front growth, erosion, transport of loose grains, water mass error and recovery once flow stops. |
+| Loaded wet sand span before and after removing a support | Contact graph splits, sleeping, convergence, rigid shape swaps and maximum tick time at collapse. |
+| Sealed heated vessel, leaking lid and the same walls spread apart | Discovery versus internal flow, reusable chamber partitions, escaped mass and pressure work. |
+| Loose driftwood vs the same logs with tangled rope and algae in moving water | Self-contact pairs, bending, two-way fluid coupling and tension error. |
+| Head-on reflections vs a grazing view through overlapping glass and mirror layers | Ray depth, GPU draw time, reflection frequency and overdraw at fixed object count. |
+| Several return trips across habitat boundaries after edits vs an unedited loop | Resident counts, stale terrain, cumulative memory, load stalls and recovery after re-entering a sector. |
+
+### Prior comparisons
 
 The [articulated shorebird and worm comparison](../generality/ANIMAL-MOTION.md#shorebird-performance-comparison) separates passive link cost from full-scene timing. Repeat the control alongside every long run. The unchanged beach alone varied from 0.985× to 0.480× at the same settings. The updated beach measured 15.03 FPS and 0.955× median physics in the final run. The first wildlife view reached only 0.58×.
 

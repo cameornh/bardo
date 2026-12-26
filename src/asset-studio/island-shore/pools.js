@@ -151,6 +151,17 @@ export class Pools{
   this.capacity=substrate?retainedWater({area:1,material:substrate,melt:0})/1000:0;
   this.drainage=(substrate?.permeability??0)*1000*9.81/.001;
  }
+ // Only the indexing of the momentum stencil changes. Columns own the
+ // volume, signed face discharges, chemistry and exchange ledgers.
+ setTransport(momentum,transport){
+  if(this.momentum===momentum&&this.faceTransport===transport)return;
+  for(const c of this.cells.values()){
+   if(c[adjacent])c[adjacent].slot=0;
+   c.clock=undefined;
+  }
+  this.momentum=momentum;this.faceTransport=transport;
+  if(momentum)for(const c of this.cells.values())if(c[adjacent])momentum.add(c[adjacent],adjacent);
+ }
  // A conservative rejection bound. Retiring a cell may make the
  // bound loose, never smaller than the bilinear footprint.
  include(x,z){

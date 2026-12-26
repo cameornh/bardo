@@ -56,7 +56,7 @@ self.onmessage=({data})=>{
   solveMs+=performance.now()-start;
   // Let consecutive physics messages run while the renderer applies the
   // previous publication. Sparse inputs still get an idle-time publication.
-  if(count*data.ticks[0].dt>=.25)publish();
+  if(count*data.ticks[0].dt>=(data.publicationMs??250)/1000)publish();
   else{
    self.postMessage({epoch,solved:data.ticks.at(-1).tick});
    if(!publishTimer)publishTimer=setTimeout(publish,50);

@@ -101,7 +101,7 @@ function carriesLoad(world,p){
  });
  return seated;
 }
-// Keep the 32 sweeps on small, consistently shaped numeric records. A live
+// Keep the sweeps on small, consistently shaped numeric records. A live
 // packet also accumulates grip, erosion, sound, heat and sleep metadata.
 // None of those lookups belong in the per-contact iteration.
 function predict(p,ground,g,dt,world){
@@ -113,6 +113,7 @@ function predict(p,ground,g,dt,world){
  u.invI=w?2.5/(m*p.radius**2):0;
  u.wx=w?.x??0;u.wy=w?.y??0;u.wz=w?.z??0;
  u.rx=u.rz=0;u.normal=0;
+ u.jx=u.jy=u.jz=0;u.linked=false;
  p.bearing=0;p.loadArea=0;p.bondArea=0;
  const bed=ground(p.position.x,p.position.z,p);
  const gap=p.position.y-p.radius-bed;
@@ -131,14 +132,15 @@ function bearing(p){
  // The finite bearing can move its centre of pressure within the foot.
  // Once the moment exceeds that lever, the parcel can tip.
  const rx=p.rx-p.wx,rz=p.rz-p.wz,limit=next*p.mass*p.radius*p.invI;
- const scale=Math.min(1,limit/Math.max(1e-12,Math.hypot(rx,rz)));
+ const r2=rx*rx+rz*rz;
+ const scale=r2>limit*limit?limit/Math.sqrt(r2):1;
  p.wx+=rx*scale-p.rx;p.wz+=rz*scale-p.rz;
  p.rx=rx*scale;p.rz=rz*scale;
 }
 
 function prepare(link,dt){
  const {a,b}=link,dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,dz=b.position.z-a.position.z;
- const length=Math.hypot(dx,dy,dz);
+ const length=Math.sqrt(dx*dx+dy*dy+dz*dz);
  if(length<1e-8)return false;
  const l=link.constraint??={a:null,b:null,x:0,y:0,z:0,cap:0,mu:0,arm:0,reduced:0,
   ra:0,rb:0,tangent:0,inertia:0,bias:0,bending:false,jx:0,jy:0,jz:0,tx:0,ty:0,tz:0};
@@ -159,7 +161,7 @@ function prepare(link,dt){
  return true;
 }
 
-function project(l){
+function project(l,check){
  const {a,b,x,y,z,ra,rb}=l;
  const wx=a.wx*ra+b.wx*rb,wy=a.wy*ra+b.wy*rb,wz=a.wz*ra+b.wz*rb;
  const dx=b.vx-a.vx-wy*z+wz*y,dy=b.vy-a.vy-wz*x+wx*z,dz=b.vz-a.vz-wx*y+wy*x;
@@ -174,7 +176,10 @@ function project(l){
  l.jx+=ix;l.jy+=iy;l.jz+=iz;
  a.vx+=ix*a.inv;a.vy+=iy*a.inv;a.vz+=iz*a.inv;
  b.vx-=ix*b.inv;b.vy-=iy*b.inv;b.vz-=iz*b.inv;
- if(!l.inertia)return;
+ // Residuals use velocity at the lighter grain and surface speed at
+ // the smaller inertia. Both must settle, including pure bending.
+ const active=check&&(ix*ix+iy*iy+iz*iz)*Math.max(a.inv,b.inv)**2>check;
+ if(!l.inertia)return active;
  const mx=y*iz-z*iy,my=z*ix-x*iz,mz=x*iy-y*ix;
  a.wx+=ra*a.invI*mx;a.wy+=ra*a.invI*my;a.wz+=ra*a.invI*mz;
  b.wx+=rb*b.invI*mx;b.wy+=rb*b.invI*my;b.wz+=rb*b.invI*mz;
@@ -188,6 +193,35 @@ function project(l){
  l.tx+=ux;l.ty+=uy;l.tz+=uz;
  a.wx+=a.invI*ux;a.wy+=a.invI*uy;a.wz+=a.invI*uz;
  b.wx-=b.invI*ux;b.wy-=b.invI*uy;b.wz-=b.invI*uz;
+ return active||check&&(ux*ux+uy*uy+uz*uz)*Math.max(a.radius*a.invI,b.radius*b.invI)**2>check;
+}
+
+function solve(island,limit,tolerance){
+ const joints=island.constraints,feet=island.feet;
+ // A disconnected island cannot change this solve. Preserve the original
+ // order within each connected component, including the reverse sweep.
+ if(!joints?.length){
+  for(const p of feet)bearing(p.prediction);
+  return;
+ }
+ let settled=false;
+ for(let i=0;i<limit;i++){
+  const check=tolerance&&i%4>=2?tolerance*tolerance:0;
+  let active=false;
+  for(const p of feet){
+   const u=p.prediction;
+   const vy=u.vy,wx=u.wx,wz=u.wz;
+   bearing(u);
+   if(check&&((vy-u.vy)**2+u.radius**2*((wx-u.wx)**2+(wz-u.wz)**2)>check))active=true;
+  }
+  const inc=i%2?-1:1;
+  for(let j=inc<0?joints.length-1:0;j>=0&&j<joints.length;j+=inc){
+   if(project(joints[j],active?0:check))active=true;
+  }
+  if(check&&!active&&settled){island.sweeps=i+1;return;}
+  settled=!!check&&!active;
+ }
+ island.sweeps=limit;
 }
 
 // A saturated bond can still be in static equilibrium. The predictor
@@ -216,29 +250,28 @@ function settledUnderLoad(island,dt){
 
 export function supportLoads(capillary,ground,gravity,dt,world){
  if(!capillary.islands.some(i=>!i.cached))return;
- const links=[],constraints=[],feet=[];
+ const links=[];
+ const limit=capillary.maxSweeps??32;
+ // Stop on two opposite sweeps below 10 µm/s (0.083 µm per 120 Hz
+ // step). Re-evaluate every active component every tick, even at rest.
+ const tolerance=capillary.convergence===false?0:1e-5;
  for(const island of capillary.islands){
   if(island.cached)continue;
-  island.feet=[];island.loaded=false;
+  island.feet=[];island.loaded=false;island.constraints=null;
   for(const p of island.packets){
    predict(p,ground,gravity,dt,world);
    if(!p.body.isSleeping())island.loaded=true;
   }
-  for(const p of island.feet)feet.push(p);
  }
  for(const l of capillary.links.values()){
   if(!l.a.island.cached&&l.a.island===l.b.island&&prepare(l,dt)){
-   links.push(l);constraints.push(l.constraint);
+   links.push(l);(l.a.island.constraints??=[]).push(l.constraint);
   }
  }
- for(let i=0;i<32&&links.length;i++){
-  for(const p of feet)bearing(p.prediction);
-  if(i%2)for(let j=constraints.length-1;j>=0;j--)project(constraints[j]);
-  else for(const l of constraints)project(l);
- }
- for(const p of feet){
-  if(!links.length)bearing(p.prediction);
-  p.loadArea+=p.prediction.normal*p.mass;
+ for(const island of capillary.islands)if(!island.cached){
+  solve(island,limit,tolerance);
+  island.constraints=null;
+  for(const p of island.feet)p.loadArea+=p.prediction.normal*p.mass;
  }
  for(const link of links){
   const {a,b,constraint:l}=link;
@@ -247,6 +280,11 @@ export function supportLoads(capillary,ground,gravity,dt,world){
   link.jx=x;link.jy=y;link.jz=z;link.tx=l.tx;link.ty=l.ty;link.tz=l.tz;
   const n=x*l.x+y*l.y+z*l.z,compression=Math.max(0,-n);
   a.loadArea+=compression;b.loadArea+=compression;
+  // Sum both sides in double precision before crossing the rigid-body
+  // boundary. No world steps occur between the individual impulses.
+  const u=a.prediction,v=b.prediction;
+  u.jx+=x;u.jy+=y;u.jz+=z;v.jx-=x;v.jy-=y;v.jz-=z;
+  u.linked=v.linked=true;
   const limit=l.mu*(l.cap+compression);
   if(l.bending||n>=l.cap||x*x+y*y+z*z-n*n>limit*limit)a.island.atLimit=true;
  }
@@ -262,13 +300,9 @@ export function supportLoads(capillary,ground,gravity,dt,world){
  }
  // Wake a connected pile together so a change in one limit never causes
  // the result to depend on where that link appeared in the iteration.
- for(const {a,b,constraint:{jx:x,jy:y,jz:z}} of links){
-  if(!a.island.loaded)continue;
-  a.body.applyImpulse({x,y,z},true);
-  b.body.applyImpulse({x:-x,y:-y,z:-z},true);
- }
  for(const island of capillary.islands)if(!island.cached)for(const p of island.packets){
   const u=p.prediction;
+  if(island.loaded&&u.linked)p.body.applyImpulse({x:u.jx,y:u.jy,z:u.jz},true);
   if(u.invI&&!p.body.isSleeping())p.body.setAngvel({x:u.wx,y:u.wy,z:u.wz},false);
   const face=volume(p)/(2*p.radius);
   p.pores.pressure=p.loadArea/(dt*Math.max(face,p.bondArea+p.bearing*face));

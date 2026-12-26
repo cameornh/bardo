@@ -83,7 +83,7 @@ export class LooseMatter{
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
    const collider=world.createCollider(shape,body);collider.soundMaterial=material;collider.soundGroup=id;
    if(capillary){collider.sandPacket=p;sim.soundContacts?.watch(collider);}
-   p.body=body;
+   p.body=body;p.contactFriction=undefined;
  }
  // Only remove the physics representation. Keep the exact positions, bonds,
  // material states and surface identities for rendering and picking.
@@ -172,14 +172,14 @@ export class LooseMatter{
   // A contact, its load predictor and its immersion all see the same
   // substrate until another packet deposits. Positions can change during
   // the sleep check, so compare the coordinates as well as the packet.
-  const samples=sim.shore?.grainStrength&&this.count?new Map():null;
+  const cacheFloor=sim.shore?.grainStrength&&this.count;
+  let revision=this.floorRevision??0;
+  if(cacheFloor)this.floorRevision=++revision;
   const floorAt=(x,z,p)=>{
-   if(!samples)return this.groundHeight(sim,x,z);
-   const hit=samples.get(p);
-   if(hit&&hit.x===x&&hit.z===z)return hit.height;
-   const height=this.groundHeight(sim,x,z);
-   samples.set(p,{x,z,height});
-   return height;
+   if(!cacheFloor||!p)return this.groundHeight(sim,x,z);
+   if(p.floorRevision===revision&&p.floorX===x&&p.floorZ===z)return p.floorY;
+   p.floorRevision=revision;p.floorX=x;p.floorZ=z;
+   return p.floorY=this.groundHeight(sim,x,z);
   };
   const support=(x,z,p)=>p?.strandSeat??floorAt(x,z,p);
   this.capillary.step(this.parts.values(),dt,support,sim.shore?.grainStrength);
@@ -283,14 +283,14 @@ export class LooseMatter{
     if(floorContact&&joinsGround){
      if(p.pores)sim.shore.pools.bury(pos.x,pos.z,p.pores.water,p.pores.excessHeat);
      sim.sandTerrain.deposit(pos.x,pos.z,p.volume);
-     samples?.clear();
+     if(cacheFloor)this.floorRevision=++revision;
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
     if(floorContact){
      let bed=this.beds.get(m.id);
      if(!bed){bed=new MaterialBed(m,liquid,sim);this.beds.set(m.id,bed);}
      if(bed.add(pos.x,pos.z,p.volume,p.owner??(g.groundTool?'ground:'+m.id:g.key),g.thermal,v)){
-      samples?.clear();
+      if(cacheFloor)this.floorRevision=++revision;
       if(g.thermal){
        if(packets.length===1&&sim.materialWorld.probe===g.thermal)sim.materialWorld.probe=bed.thermalAt(pos.x,pos.z);
       }

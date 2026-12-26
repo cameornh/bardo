@@ -60,12 +60,16 @@ export class PlantProjection {
   return record;
  }
 
- prepare(renderer,camera,group){
+ prepare(renderer,camera,group,minimum=8192){
   for(const {points} of this.records.values())points.visible=false;
   let count=0;
   for(const mesh of group.children){
    if(!mesh.visible||mesh.userData.lod>=2)continue;
    const source=mesh.geometry;
+   // Each stored conic is addressed by vertex ID / 4. Live switching
+   // preserves swept leaves, which share vertices between sections.
+   // Keep those mixed meshes on the ordinary two-pass shader.
+   if(source.userData.curves||source.attributes.position.count%4||source.index.count%6||source.drawRange.start)continue;
    const {span,points}=this.records.get(mesh)??this.register(mesh);
    span.x=count;
    count+=span.y*source.instanceCount;
@@ -76,7 +80,8 @@ export class PlantProjection {
    g.setDrawRange(0,Math.min(source.drawRange.count,source.index.count)/6);
    points.visible=true;
   }
-  if(count<8192||count>524288)return false;
+  this.eligible=count;
+  if(!count||count<minimum||count>524288)return false;
   const height=2**Math.ceil(Math.log2(count/1024));
   if(!this.target){
    this.target=new T.WebGLRenderTarget(1024,height,{count:4,type:T.FloatType,depthBuffer:false,
@@ -96,7 +101,7 @@ export class PlantProjection {
 
  bind(group,depth){
   for(const [mesh,record] of this.records){
-   if(!mesh.visible||mesh.parent!==group)continue;
+   if(!record.points.visible||!mesh.visible||mesh.parent!==group)continue;
    mesh.material=(depth?this.depth:this.color)[mesh.userData.lod];
    mesh.onBeforeRender=record.bind;
   }

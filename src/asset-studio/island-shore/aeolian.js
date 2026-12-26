@@ -1,7 +1,7 @@
 import {SPECIES_BY_ID} from '../coastal-flora.js';
 import {REED_TILE,Wetland,waterSurfaceHeight,plantedCrowns} from '../wetland.js';
 import {entrainment} from '../wind-sand.js';
-import {WindHistory,direction,responseSites,layerDepth,rippleStep} from './wind-history.js';
+import {WindHistory,SECTORS,direction,responseSites,layerDepth,rippleStep} from './wind-history.js';
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ramp=x=>clamp(x)**2*(3-2*clamp(x));
 export const STEP=.1875,COUNT=REED_TILE/STEP,PERIOD=256,GRAIN_STEP=.03125;
@@ -186,8 +186,35 @@ export class AeolianBed{
   }
   return saved.field;
  }
+ response(tx,tz,k,identity='',settled=null){
+  const tile=gridKey(tx,tz);
+  const key=identity?tile+':'+k+':'+identity:tile*SECTORS+k;
+  let response=this.responses.get(key);
+  if(!response){
+   const [x,z]=direction(k);
+   response=this.solve(tx,tz,x,z,1,settled?.size?settled:null);
+   if(this.responses.size>=384)this.responses.delete(this.responses.keys().next().value);
+   this.responses.set(key,response);
+  }
+  return response;
+ }
  combine(tx,tz,initial,state){
   const {dose,weights}=state,terms=[];
+  // Before any footprint changes, every page integrates the same
+  // directional history. Keep untouched responses under numeric keys.
+  if(!state.losses.length){
+   if(this.termsAt!==state){
+    this.termsAt=state;this.decay=Math.exp(-dose);
+    this.directions=[];
+    for(let k=0;k<weights.length;k++)if(weights[k]>=1e-8)this.directions.push(k);
+   }
+   terms.push({relief:initial.relief,mobile:initial.mobile,f:this.decay});
+   for(const k of this.directions){
+    const {relief,mobile}=this.response(tx,tz,k);
+    terms.push({relief,mobile,f:weights[k]});
+   }
+   return terms;
+  }
   const add=({relief,mobile},f)=>terms.push({relief,mobile,f});
   add(initial,Math.exp(-dose));
   const {settled,nearby}=responseSites(state,tx*REED_TILE,tz*REED_TILE,REED_TILE);
@@ -201,15 +228,7 @@ export class AeolianBed{
    for(let k=0;k<weights.length;k++){
     const f=end.weights[k]*q-(previous?previous.weights[k]*p:0);
     if(f<1e-8)continue;
-    const key=gridKey(tx,tz)+':'+k+':'+identity;
-    let response=this.responses.get(key);
-    if(!response){
-     const [x,z]=direction(k);
-     response=this.solve(tx,tz,x,z,1,settled.size?settled:null);
-     if(this.responses.size>=384)this.responses.delete(this.responses.keys().next().value);
-     this.responses.set(key,response);
-    }
-    add(response,f);
+    add(this.response(tx,tz,k,identity,settled),f);
    }
    if(change){
     settled.set(change.x+','+change.z,change);

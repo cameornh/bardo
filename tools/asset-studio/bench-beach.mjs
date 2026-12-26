@@ -1,0 +1,450 @@
+// Usage with a local dev server and a separate muted, disposable Chrome
+// running with remote debugging on localhost and an empty profile:
+// node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/beach school long
+// Omit the scenario names to run the entire suite. No existing tabs are used.
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+const [server,port,output,...modes]=process.argv.slice(2);
+const suite=["storm","fire","optics","optics32","workers","again","long","shelf","lod","school","grove","night","opticsDrop"];
+assert.ok(/^\d+$/.test(server)&&/^\d+$/.test(port)&&output,'Supply Vite port, debugging port and report directory');
+const base='http://127.0.0.1:'+server;
+await mkdir(output,{recursive:true});
+const report=[];
+for(const mode of modes.length?modes:suite){
+ assert.ok(suite.includes(mode),'Unknown scenario '+mode);
+ const data=await capture(mode);
+ report.push(...rows(mode,data));
+}
+const csv=[Object.keys(report[0]),...report.map(r=>Object.values(r))].map(r=>r.join(',')).join('\n');
+await writeFile(join(output,'summary.csv'),csv+'\n');
+console.table(report.map(({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pressure_search_ms_sim_s,sand_ms_sim_s})=>
+ ({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pressure_search_ms_sim_s,sand_ms_sim_s})));
+
+async function capture(mode){
+ const target=new URL("/tests/studio-beach-edits.html?test=wetland&seed=2187&large",base);
+ const api='http://127.0.0.1:'+port+'/json/';
+ const tab=await (await fetch(api+'new?about:blank',{method:'PUT'})).json();
+ const ws=new WebSocket(tab.webSocketDebuggerUrl);
+ try{
+  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+  let next=0,worker={},started=false;
+  function command(method,params,sessionId){
+   const id=++next;
+   return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error('Timeout waiting for '+method)),60000);
+    ws.onmessage=({data})=>{
+     const message=JSON.parse(data);
+     if(message.id!==id)return;
+     clearTimeout(timeout);
+     if(message.error)reject(Error(message.error.message));
+     else resolve(message.result);
+    };
+    ws.send(JSON.stringify({id,method,params,sessionId}));
+   });
+  }
+  async function evaluate(expression){
+   const value=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+   if(value.exceptionDetails)throw Error(value.exceptionDetails.exception?.description??value.exceptionDetails.text);
+   return value.result.value;
+  }
+
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  ws.addEventListener("message",e=>{const {method,params}=JSON.parse(e.data);
+   if(method==='Runtime.exceptionThrown')console.log(params.exceptionDetails.exception?.description?.slice(0,500));
+   if(method==='Runtime.consoleAPICalled' && params.type==='error')console.log(params.args.map(a=>a.value??a.description).join(' ').slice(0,1800))});
+  ws.addEventListener("message",e=>{const m=JSON.parse(e.data);if(m.method!=='Target.attachedToTarget')return;
+  for(const name of ['wildlife-decision-worker','wind-worker'])if(m.params.targetInfo.url.includes('/'+name+'.js'))worker[name]=m.params.sessionId;});
+  await command("Target.setAutoAttach",{autoAttach:true,waitForDebuggerOnStart:false,flatten:true});
+  await command("Runtime.enable");await command("Page.addScriptToEvaluateOnNewDocument",{source:"performance.setResourceTimingBufferSize(3000)"});
+  await command("Emulation.setDeviceMetricsOverride",{width:1060,height:715,deviceScaleFactor:1,mobile:false});
+  await command('Page.navigate',{url:target.href});
+  for(let i=0;i<100;i++){
+   await wait(100);
+   if(await evaluate("!!document.querySelector('#start')?.onclick"))break;
+   if(i===99)throw Error('Missing local scene harness');
+  }
+
+  const script=bench.toString();
+  await evaluate('void ('+script+')('+JSON.stringify(mode)+').catch(e=>window.fault=e.stack)');
+  let before="";
+  for(let n=0;n<250;n++){
+   await wait(1300);
+   const p=await evaluate('({stage:window.stage,fault:window.fault,samples:window.samples?.length,meta:window.meta})');
+   if(p.fault)throw Error(p.fault);
+   if(before!==p.stage){before=p.stage;console.log(mode,p.stage);}
+   if(!started && p.stage==='profiling'){
+     console.log('worker scope',Object.keys(worker));started=true;
+     for(const sid of Object.values(worker)){
+      await command("Profiler.enable",{},sid);
+      await command('Profiler.setSamplingInterval',{interval:1500},sid);
+      await command('Profiler.start',{},sid);
+     }
+     await evaluate('window.begin=true');
+   }
+   if(started&&p.stage==='profEnd'){
+     for(const [name,sid] of Object.entries(worker)){
+      const {profile}=await command("Profiler.stop",{},sid);
+      await writeFile(join(output,mode+'-'+name+'.json'),JSON.stringify(profile));
+     }
+     started=false;await evaluate("window.end=true");
+   }
+   if(p.stage==='done'){
+    const all=await evaluate('({meta:window.meta,samples:window.samples})');
+    await writeFile(join(output,mode+'.json'),JSON.stringify(all));
+    assert.equal(all.meta.glError,0);
+    assert.deepEqual(all.meta.missing,[]);
+    if(mode==='school')assert.ok(all.samples[0].start.stocked>250);
+    if(mode==='fire')assert.ok(all.samples.at(-1).end.flame>0);
+    if(mode.startsWith('optics'))assert.equal(all.samples[0].end.objects,mode==='optics'?200:32);
+    return all;
+   }
+   if(n===249)throw Error('Scene timed out in '+before);
+  }
+ }finally{ws.close();await fetch(api+'close/'+tab.id)}
+}
+
+function rows(mode,run){
+ const windows=new Map();
+ for(const sample of run.samples){
+  const phase=sample.name.replace(/ [0-9]+$/,'');
+  if(!windows.has(phase))windows.set(phase,[]);
+  windows.get(phase).push(sample);
+ }
+ return Array.from(windows,([phase,samples])=>{
+  const sum=(a,fn)=>a.reduce((total,s)=>total+fn(s),0);
+  const seconds=sum(samples,s=>s.seconds),duration=sum(samples,s=>s.ms);
+  const counters=k=>samples.flatMap(s=>s[k]);
+  const frames=counters('frames'),ticks=counters('wild'),count=sum(ticks,t=>t[0]);
+  const at=(values,p)=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length*p)];
+  const ms=(...keys)=>sum(samples,s=>sum(keys,k=>s.incl[k]??0));
+  const cost=(...keys)=>ms(...keys)/seconds;
+  const gpu=run.meta.disjoint?[]:counters('gpu').map(v=>v.time).filter(t=>t>0);
+  const end=samples.at(-1).end;
+  const values={
+   mode,phase,lod:samples[0].lod,frames:frames.length,wall_seconds:duration/1000,simulation_seconds:seconds,
+   fps:frames.length*1000/duration,physics_rate:seconds?seconds*1000/duration:null,
+   frame_p95_ms:at(frames.map(f=>f[0]),.95),gpu_median_ms:at(gpu,.5),draw_ms_frame:ms('draw','poses')/frames.length,
+   wildlife_ticks:count,worker_solve_ms_tick:sum(ticks,t=>t[1])/count,worker_pack_ms_tick:sum(ticks,t=>t[2])/count,
+   wildlife_total_ms_tick:sum(ticks,t=>t[1]+t[2])/count,
+   physics_ms_sim_s:cost('physics'),pressure_search_ms_sim_s:cost('discover'),sand_ms_sim_s:cost('sand','terrain','grains'),
+   bridge_ms_sim_s:cost('bridges'),rigid_ms_sim_s:cost('rapier'),pools_ms_sim_s:cost('pools'),foam_ms_sim_s:cost('foam'),
+   stone_wood_ms_sim_s:cost('stones','wood'),materials_ms_sim_s:cost('materials'),ocean_ms_sim_s:cost('ocean'),
+   residents_end:end.n,extra_fish_end:end.stocked,objects_end:end.objects,active_cells_end:end.cells,
+   grain_packets_end:end.parcels,flame_kw_end:end.flame,wind_m_s_end:end.windSpeed,rain_end:end.rain
+  };
+  for(const [key,value] of Object.entries(values))if(typeof value!=='string')
+   values[key]=Number.isFinite(value)?Number(value.toFixed(3)):'';
+  return values;
+ });
+}
+
+async function bench(mode){
+ const paths=performance.getEntriesByType('resource').map(e=>e.name);
+ function asset(p){
+  let u=paths.find(u=>u.includes('/src/asset-studio/'+p+'.js'))||'/src/asset-studio/'+p+'.js';
+  return import(u);
+ }
+ const {StudioView}=await asset('view'),{startStudioApp}=await asset('main');
+ const {waterline}=await asset('island-shore/index'),{INLAND_DIR_X:ix,INLAND_DIR_Z:iz}=await asset('coastal-climate');
+ const {physicalGrip}=await asset('physical-hand'),{grabBulkMaterials}=await asset('bulk-grip'),{heldMass}=await asset('sound-work');
+ const {moveChunk,releaseChunk}=await asset('ground-interaction'),{dropBodies}=await asset('sphere-grip');
+ const frame=()=>new Promise(r=>requestAnimationFrame(r)),now=()=>performance.now(),field=k=>document.getElementById('studio-'+k);
+ document.documentElement.classList.add('large');
+ const shelf=mode==='shelf';
+ if(shelf){
+  const url=new URL(location.href);url.searchParams.set('transect','coquina-high');url.searchParams.set('solarHour','13');url.searchParams.set('dayOfYear','155');history.replaceState(null,'',url);
+ }
+ window.stage='Booting';
+ const draw=StudioView.prototype.draw;let v;
+ StudioView.prototype.draw=function(...args){v=this;return draw.apply(this,args)};
+ let spot;
+ // Add the authored assets before the collision world is prepared.
+ // The 200-object run stays in preview because live physics caps parts at 32.
+ if(mode.startsWith('optics')){
+  const {Wetland}=await asset('wetland'),rebuild=StudioView.prototype.rebuild;
+  StudioView.prototype.rebuild=function(lib,...args){
+   if(!spot){
+    const w=lib.world,ground=lib.materials.find(m=>m.id===w.groundMaterialId);
+    const land=new Wetland(w.wetlandSeed,w.climate,ground,w.coastVersion,w.barrierRunup);
+    const {x,y:z}=waterline(land,0);
+    const u=x+7*ix,q=z+7*iz;spot=[u,land.height(u,q),q];
+    for(let k=0;k<(mode==='optics'?200:32);k++){
+     const assetId='equipment-'+(k%2?'silver-mirror':'optical-glass')+'-ball';
+     const obj=lib.assets.find(a=>a.id===assetId);obj.parts[0].physics={fixed:mode!=='opticsDrop'};
+     const a=u+((k%16)-7.5)*.36,b=q+(Math.floor(k/16)-6)*.36;
+     const fall=mode==='opticsDrop'?1.7:0;
+     w.instances.push({assetId,id:'optics-bench-'+k,transform:{position:[a,land.height(a,b)+.015+fall,b],rotation:[0,0,0],scale:[.32,.32,.32]}});
+    }
+   }
+   return rebuild.call(this,lib,...args);
+  };
+ }
+ await startStudioApp();
+ while(!v)await frame();
+ if(field('sound').checked) throw Error('unexpected audio');
+ const change=(key,value)=>{const e=field(key);e.value=value;e.onchange();};
+ const slide=(key,value)=>{const e=field(key);e.value=value;e.oninput();};
+ if(shelf){change('eco-cycle','manual');change('weather-regime','steady');slide('wind-speed',6.8);slide('wind-heading',220);change('transect','coquina-high');}
+ slide('lod',200);slide('resolution',85);
+ if(mode==='storm'){change('eco-cycle','manual');change('weather-regime','tropical-storm');}
+ if(mode==='fire'){change('eco-cycle','manual');change('weather-regime','steady');slide('climate-solarHour',14);slide('wind-speed',4);}
+ if(mode==='grove')change('transect','myrtle-oak');
+ if(mode==='night'){change('eco-cycle','manual');slide('climate-solarHour',1);}
+ if(mode==='school')change('transect','school');
+ const target=v.controls.target.clone(),g=v.garden,r=v.renderer,gl=r.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+ const renderer=gl.getExtension('WEBGL_debug_renderer_info');
+ const meta=window.meta={width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,renderer:renderer?gl.getParameter(renderer.UNMASKED_RENDERER_WEBGL):'unknown',timer:!!timer,film:v.islandShore.film.label,missing:[]};
+ // Add residents to one existing pod before the first worker publication.
+ // The school then feeds, moves and loses members under ordinary rules.
+ let stock=0;
+ if(mode==='school'){
+  const sim=g.fauna.sim;
+  const src=sim.agents.filter(a=>a.guild==='baitfish'&&a.band==='gulf'&&a.podObj&&g.land.height(a.x,a.z)<-.45)
+    .sort((a,b)=>Math.hypot(a.x-target.x,a.z-target.z)-Math.hypot(b.x-target.x,b.z-target.z))[0];
+  if(!src)throw Error('Need a marine baitfish school');
+  let seed=2187;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const create=sim.residentFactory(src.sectorIdx,src.band,()=>g.land,0,new Map(),rand,rand);
+  stock=sim.nextId;
+  const {speciesId,guild,commonName,scientific,podObj,podId,color,accent,homeX,homeZ,homeAlong}=src;
+  for(let k=0;k<300;k++){
+   const x=src.x+2*rand()-1,z=src.z+2*rand()-1,len=.05+.026*rand(),bedY=g.land.height(x,z);
+   create({speciesId,guild,commonName,scientific,podObj,podId,color,accent,homeX,homeZ,homeAlong,sex:rand()<.5?'F':'M',x,z,y:Math.max(bedY+.06,Math.min(-.10,src.y+rand()*.4-.2)),bedY,rank:(k+.3)/300,len,width:len*.17,height:len*.24,state:'schooling'});
+  }
+  const y=Math.min(-.13,src.y);
+  target.set(src.x,y,src.z);v.camera.position.set(src.x+2.3,y,src.z+1.2);v.controls.update();
+ }
+ let cur=null,parent=null,last=0,sim,sea,p,sub=null,disjoint=false;
+ const samples=window.samples=[],timers=[];
+ function run(key,fn,self,args){
+  if(!cur)return fn.apply(self,args);
+  const par=parent;parent=key;
+  const t=now();
+  try{return fn.apply(self,args)}
+  finally{
+   const ms=now()-t;parent=par;
+   cur.cpu[key]=(cur.cpu[key]||0)+ms;
+   cur.incl[key]=(cur.incl[key]||0)+ms;
+   cur.calls[key]=(cur.calls[key]||0)+1;
+   if(par)cur.cpu[par]=(cur.cpu[par]??0)-ms;
+  }
+ }
+ function timed(obj,name,key){
+  const f=obj?.[name];if(!f){meta.missing.push(key);return}
+  obj[name]=function(...a){return run(key,f,this,a)};
+ }
+ // GPU queries cannot nest. Sample individual passes every fifth frame
+ // and total draw time on the others. Read queries asynchronously.
+ function gpuBegin(dest,label){
+  const q=gl.createQuery();gl.beginQuery(timer.TIME_ELAPSED_EXT,q);timers.push([q,dest,label]);
+ }
+ function gpuRead(){
+  if(!timer)return;
+  if(gl.getParameter(timer.GPU_DISJOINT_EXT))disjoint=true;
+  while(timers.length&&gl.getQueryParameter(timers[0][0],gl.QUERY_RESULT_AVAILABLE)){
+   const [q,dest,k]=timers.shift();dest[k]=(dest[k]||0)+gl.getQueryParameter(q,gl.QUERY_RESULT)*1e-6;gl.deleteQuery(q);
+  }
+ }
+ const cap=v.oceanView.capture;
+ for(const [obj,name,key] of [
+  [v,'applyPhysics','poses'],
+  [g,'update','garden'],
+  [g.props,'update','props'],
+  [g.props,'updateWash','wash'],
+  [g.props,'updateContact','contacts'],
+  [g.fauna,'update','fauna'],
+  [g.reeds,'update','plants'],
+  [g,'updateSandPatch','sandPatch'],
+  [g.sunCaustics,'update','caustics'],
+  [g.clouds,'update','sky'],
+  [v.oceanView,'update','wavesView'],
+  [v.islandShore,'update','shoreView'],
+  [cap,'prepareHeat','heat'],
+  [cap,'render','graphics']
+ ])timed(obj,name,key);
+ const realRender=r.render;
+ r.render=function(scene,camera){
+  if(!sub)return realRender.apply(this,arguments);
+  const to=r.getRenderTarget(),reeds=g.reeds;
+  let label='other';
+  if(scene===reeds.transparency?.projection?.scene||scene===reeds.group||scene===reeds.transparency?.screen)label='plants';
+  else if(scene===v.waterScene)label='surface';
+  else if(scene===v.scene)label=camera===cap.camera?'mirrorLand':camera.isOrthographicCamera?'shadowLand':'land';
+  else if(scene===v.assetScene)label='assets';
+  else if(!to)label='finish';
+  const out=sub;sub=null;gpuBegin(out,label);
+  try{return realRender.apply(this,arguments)}finally{gl.endQuery(timer.TIME_ELAPSED_EXT);sub=out}
+ };
+ v.draw=function(...args){
+  if(!cur)return draw.apply(this,args);
+  gpuRead();
+  const count=cur.frames.length,use=timer&&count%5===0;
+  if(timer){
+   const entry={};if(use){cur.passes.push(entry);sub=entry;}
+   else{cur.gpu.push(entry);gpuBegin(entry,'time');}
+  }
+  let t=now();const val=run('draw',draw,this,args);
+  if(timer&&!use)gl.endQuery(timer.TIME_ELAPSED_EXT);sub=null;
+  const end=now();cur.frames.push([end-last,end-t]);last=end;
+  return val;
+ };
+ function bindPressure(){
+  const {liquids}=sim.materialWorld,pressure=liquids.pressureSolver;
+  timed(pressure,'advance','pocketAdvance');
+  timed(pressure,'connect','vessels');
+  timed(pressure,'rebuild','rebuild');
+  timed(pressure,'discover','discover');
+  timed(liquids,'connect','liquid');
+ }
+ function bind(){
+  bindPressure();
+  const c=sim.islandClock,d=c.decisions,w=sim.stand.windRunner,sh=sim.shore;
+  for(const [obj,method,key] of [
+  [sim,'advance','physics'],
+  [sim.world,'step','rapier'],
+  [sim.stand,'step','windMain'],
+  [sim.sand,'advance','sand'],
+  [sim.sandTerrain,'advance','terrain'],
+  [sim.matter,'update','grains'],
+  [sh,'support','bridges'],
+  [sim.materialWorld,'step','materials'],
+  [sea,'advance','ocean'],
+  [sh,'step','shore'],
+  [p,'advance','pools'],
+  [p.momentum,'advance','faces'],
+  [sh.stones,'advance','stones'],
+  [sh,'advanceFilm','foam'],
+  [sh.timber,'prepare','wood'],
+  [sh.soil,'advance','soil'],
+  [sh.bedPores,'advance','pores'],
+  [d,'enqueue','enqueue'],
+  [d,'receive','receive']
+ ])timed(obj,method,key);
+  if(w)w.observeBatch=(ms,latency)=>{if(cur)cur.wind.push([ms,latency]);};
+  if(d){
+   const fn=d.receive;
+   d.receive=function(msg){
+    if(cur&&msg.count)cur.wild.push([msg.count,msg.solveMs,msg.packMs]);
+    return fn.apply(this,arguments);
+   }
+  }
+  c.observeBudget=(wall,got)=>{if(cur)cur.budgets.push([wall,got,d?.waiting,w?.queued,d?.pacing?.rate,d?.pacing?.admission,d?.pacing?.presentationHz]);};
+ }
+ const at=()=>sim?.time??0;
+ function snapshot(){
+  return {stocked:stock?g.fauna.sim.agents.filter(a=>a.id>=stock&&a.id<stock+300&&a.alive!==false).length:0,sim:at(),rain:v.wetland?.weather?.rainIntensity,windSpeed:v.wetland?.weather?.windSpeed,flame:sim?.materialWorld.fire?.snapshot()?.flameKW,objects:v.opticalParts?.length,active:sim?.matter?.activeCount,parcels:sim?.matter?.count,cells:p?.cells.size,n:g.fauna.sim.agents.length,queued:sim?.islandClock?.decisions?.waiting};
+ }
+ async function idle(seconds){
+  const t=now(),s=at();
+  do{await frame();gpuRead();}while((sim?at()-s:(now()-t)/1000)<seconds&&now()-t<30000)
+ }
+ async function sample(name,seconds,act,wall=false){
+  window.stage=name;
+  const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
+  const t=now();last=t;cur=a;
+  if(act)run('grip',act,null,[]);
+  do{
+   await frame();
+   if(now()-t>Math.max(30000,seconds*9000))throw Error('Stalled '+name);
+  }while((wall?(now()-t)*.001:at()-a.start.sim)<seconds-1e-6||!a.frames.length);
+  cur=null;
+  a.ms=now()-t;a.end=snapshot();a.seconds=a.end.sim-a.start.sim;samples.push(a);
+ }
+ if(mode==='lod'){
+  await idle(2);await sample('Preview200',3,null,true);
+ }
+ if(mode==='optics'){
+  const [x,y,z]=spot;
+  v.controls.target.set(x,y,z);v.camera.position.set(x,y+4.3,z+4.9);v.controls.update();await idle(2);
+  await sample('Optics preview',6,null,true);
+  for(let n=0;n<8&&timers.length;n++){await frame();gpuRead();}
+  Object.assign(meta,{timerLeft:timers.length,disjoint,glError:gl.getError()});window.stage='done';return;
+ }
+ window.stage='Starting physics';await field('play').onclick();if(!v.activePhysics&&field('notice').textContent.includes('did not start'))throw Error(field('notice').textContent);while(!v.activePhysics)await frame();
+ sim=v.activePhysics;sea=sim.pondSea;p=sea.pools;
+ if(shelf){sim.shore.trackShore(target.x,target.z,3);if(!p.shelves?.size)throw Error('Shelf missing');}
+ bind();
+ if(mode==='opticsDrop'){
+  const [x,y,z]=spot;
+  v.controls.target.set(x,y,z);v.camera.position.set(x,y+4.3,z+4.9);v.controls.update();
+  await sample('Drop',14,null,true);await sample('Rolling',12,null,true);
+ }else{
+  await idle(3);
+  if(mode==='school')await sample('School',7);
+  else if(mode==='night')await sample('Night',6);
+  else if(mode==='storm'){await sample('Storm',6);}
+  else if(mode.startsWith('optics')){
+   const [x,y,z]=spot;
+   v.controls.target.set(x,y,z);v.camera.position.set(x,y+4.3,z+4.9);v.controls.update();
+   await idle(1);await sample('Optics',4);
+  }
+  else if(mode==='fire'){
+   const {duneFuel}=await asset('fire-controls'),{nearbyFuel}=await asset('lightning-heat'),{activeMass,heat}=await asset('material-reactions');
+   const fuel=duneFuel(sim),p=fuel.position;
+   v.controls.target.set(p.x,p.y+.25,p.z);v.camera.position.set(p.x+3.4,p.y+2.2,p.z+1.2);v.controls.update();
+   await idle(1);
+   await sample('Dry dune',3);
+   const sites=new Set([fuel]);
+   for(const s of nearbyFuel(sim,p.x,p.z)){
+    if(sites.size>=12)break;
+    const f=sim.materialWorld.fire.admit(s);
+    if(f?.fuel>.15 && f.position.distanceToSquared(p)<6.25)sites.add(f);
+   }
+   meta.pulses=sites.size;
+   for(const site of sites)heat(site,activeMass(site)*900000);
+   await idle(.6);await sample('Dune fire',5);
+  }
+  else if(mode==='workers'||mode==='grove'){
+   if(mode==='grove')await sample('Scrub',5);
+   else{window.stage='profiling';while(!window.begin)await frame();
+   await sample('Baseline',8);window.stage='profEnd';while(!window.end)await frame();}
+   const center=target.clone(),eye=v.camera.position.clone();
+   const run=function(){
+     const d=sim.time-start;
+     const dx=iz*d*1.65,dz=-ix*d*1.65;
+     v.camera.position.copy(eye);v.camera.position.x+=dx;v.camera.position.z+=dz;
+     v.controls.target.copy(center);v.controls.target.x+=dx;v.controls.target.z+=dz;v.controls.update();
+     if(d<6)requestAnimationFrame(run);
+   };
+   const start=sim.time;run();await sample('Moving',6);
+   await idle(1);await sample('Stopped',4);
+  }
+  else if(shelf)await sample('Shelf200',7);
+  else if(mode==='lod'){
+   for(const lod of [200,100,100,200]){
+    if(+field('lod').value!==lod){slide('lod',lod);await idle(1.1)}
+    await sample('Idle'+lod,3.5);
+   }
+  }else{
+   await sample('Unedited',5);
+   const {x,y:z}=waterline(g.land,sea.seaLevel);
+   const sand=target.clone().set(x+.28*ix,0,z+.28*iz);
+   const home=sand.clone();
+   for(let k=0;k<(mode==="long"?14:7);k++){
+    // Keep the original first seven. Work outward to alternate sides from there.
+    const offset=k<7?k-3:(k%2?1:-1)*Math.ceil(k/2);
+    await sample('Holding '+(k+1),.45,()=>{
+     sand.copy(home).add(target.clone().set(offset*.72*iz,0,-offset*.72*ix));
+     sand.y=sim.matter.groundHeight(sim,sand.x,sand.z);
+     physicalGrip(sim,sand,.31,{});
+     grabBulkMaterials(sim,sea,sand,.31);
+     if(!sim.heldChunk)throw Error('Missed the ground');
+     const g=sim.sphereGrip;
+     g.mass+=heldMass(sim,sea,null,1000)-g.items.reduce((m,i)=>m+i.body.mass(),0);
+     g.target.copy(sand).add(target.clone().set(.48*ix,.78,.48*iz));
+     moveChunk(sim,g.target);
+     if(sea.held){sea.moveLift(g.target);sea.moveLift(g.target);}
+    });
+    await sample('Dropped '+(k+1),.65,()=>{
+     dropBodies(sim);releaseChunk(sim);sea.release();
+    });
+   }
+
+   await sample('Settling',4);await sample('After',6);await idle(4); await sample('Later',8);
+  }
+ }
+ for(let n=0;n<8&&timers.length;n++){await frame();gpuRead();}
+ Object.assign(meta,{timerLeft:timers.length,disjoint,stats:sim.islandClock.decisions?.stats,issue:sim.islandClock.decisions?.reason,glError:gl.getError()});
+ window.stage='done';
+}

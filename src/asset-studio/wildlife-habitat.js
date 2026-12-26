@@ -115,6 +115,15 @@ export class WildlifeHabitat {
    if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock});
    else base.aeolian=null;
    base.aeolian?.restore(input.windBed,input.impacts);
+   // The worker owns a frozen bed for exactly this input. Terrain,
+   // walkers and water all sample it. An authored/deposited bed can
+   // also be requested explicitly and must bypass the live cache.
+   if(!base.liveDrift){
+    const drift=WindSand.prototype.driftHeight.bind(base);
+    base.liveDrift=cachedSurface(drift,32768);
+    base.driftHeight=(x,z,bed)=>bed===undefined||bed===base.bed?base.liveDrift(x,z):drift(x,z,bed);
+   }
+   base.liveDrift.invalidate();
   }
   const w=input.water,sea=w&&(this.sea??=Object.create(WindSea.prototype));
   if(w){

@@ -7,6 +7,26 @@ function fishReach(length){
  return Math.min(CELL,Math.max(1.1,length*24));
 }
 
+// Both the conservative GPU mask and the fine CPU index can visit rows
+// out of order. Equal distances must have the original coarse grid's
+// order (x, then z, then most recently linked). Keep just five slots.
+function consider(sense,p,d,ordered=false){
+ const {nearest,distances}=sense,n=nearest.length;
+ if(n===5&&(d>distances[4]||ordered&&d===distances[4]))return;
+ let j=0;
+ while(j<n){
+  if(d<distances[j])break;
+  if(!ordered&&d===distances[j]){
+   const q=nearest[j],dx=Math.floor(p.x/CELL)-Math.floor(q.x/CELL),dz=Math.floor(p.z/CELL)-Math.floor(q.z/CELL);
+   if(dx<0||(!dx&&(dz<0||(!dz&&p.ordinal>q.ordinal))))break;
+  }
+  j++;
+ }
+ if(j===5)return;
+ for(let k=Math.min(4,n);k>j;k--){nearest[k]=nearest[k-1];distances[k]=distances[k-1];}
+ nearest[j]=p;distances[j]=d;
+}
+
 export class FishNeighborhood {
  constructor() {
   this.cells = new Map();
@@ -28,6 +48,7 @@ export class FishNeighborhood {
   const i = this.count++;
   const row = this.rows[i] ??= {};
   this.index.set(a,i);
+  row.ordinal=i;
   row.agent = a;
   row.reach = fishReach(clamp((a.len||.07)*(a.sizeScale??1),.035,.35));
   row.x = a.x; row.y = a.y; row.z = a.z;
@@ -41,13 +62,47 @@ export class FishNeighborhood {
  ensureCells(){
   if(this.indexed)return;
   this.cells.clear();
+  this.fine?.clear();
+  this.crowded=false;
   for(let i=0;i<this.count;i++){
    const row=this.rows[i];
    const key=Math.floor(row.x/CELL)+':'+Math.floor(row.z/CELL);
    row.next=this.cells.get(key);
    this.cells.set(key,i);
+   row.population=row.next===undefined?1:this.rows[row.next].population+1;
+   if(row.population>=32)this.crowded=true;
+  }
+  if(this.crowded){
+   const fine=this.fine??=new Map(),radius=CELL/4;
+   for(let i=0;i<this.count;i++){
+    const row=this.rows[i],key=Math.floor(row.x/radius)+':'+Math.floor(row.z/radius);
+    row.nextFine=fine.get(key);
+    fine.set(key,row);
+   }
   }
   this.indexed=true;
+ }
+
+ // A short search can certify the exact answer in a crowded school.
+ // The nine cells contain the whole horizontal disk of radius CELL/4.
+ // Five live neighbours inside that sphere beat every omitted row.
+ // Sparse groups and exposed edges still use the complete search.
+ readDense(a){
+  const radius=CELL/4,r2=radius*radius;
+  const x=Math.floor(a.x/radius),z=Math.floor(a.z/radius),{nearest,distances}=this.sense;
+  for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+   let p=this.fine.get(i+':'+j);
+   while(p){
+    if(p.agent!==a&&p.agent.alive!==false&&p.agent.speciesId===a.speciesId){
+     const d=(p.x-a.x)**2+(p.y-a.y)**2+(p.z-a.z)**2;
+     if(d<r2)consider(this.sense,p,d);
+    }
+    p=p.nextFine;
+   }
+  }
+  if(nearest.length===5)return true;
+  nearest.length=distances.length=0;
+  return false;
  }
 
  // A predator can consume a neighbor earlier in this same step. In that
@@ -78,7 +133,7 @@ export class FishNeighborhood {
  readCandidates(a,reach){
   const i=this.index.get(a),origin=this.rows[i];
   if(i===undefined||i>=this.count||origin.agent!==a||a.x!==origin.x||a.y!==origin.y||a.z!==origin.z||reach!==origin.reach)return false;
-  const {nearest,distances}=this.sense,words=Math.ceil(this.count/32);
+  const words=Math.ceil(this.count/32);
   for(let word=0;word<words;word++){
    let bits=this.candidates[i*words+word];
    while(bits){
@@ -86,20 +141,7 @@ export class FishNeighborhood {
     bits&=bits-1;
     if(row.agent.alive===false||row.agent.speciesId!==a.speciesId)continue;
     const d=(row.x-a.x)**2+(row.y-a.y)**2+(row.z-a.z)**2;
-    if(d>=reach*reach||(nearest.length===5&&d>distances[4]))continue;
-    let j=0;
-    while(j<nearest.length){
-     if(d<distances[j])break;
-     if(d===distances[j]){
-      const p=nearest[j],cellX=Math.floor(row.x/CELL)-Math.floor(p.x/CELL),cellZ=Math.floor(row.z/CELL)-Math.floor(p.z/CELL);
-      if(cellX<0||(!cellX&&(cellZ<0||(!cellZ&&index>this.index.get(p.agent)))))break;
-     }
-     j++;
-    }
-    if(j<5){
-     nearest.splice(j,0,row);distances.splice(j,0,d);
-     if(nearest.length>5){nearest.pop();distances.pop();}
-    }
+    if(d<reach*reach)consider(this.sense,row,d);
    }
   }
   return true;
@@ -133,7 +175,7 @@ export class FishNeighborhood {
   const headingX = Math.cos(a.yaw), headingZ = Math.sin(a.yaw);
   if (!(this.candidates && this.readCandidates(a,reach)) && !(this.prepared && this.readPrepared(a,reach))) {
    this.ensureCells();
-   for (let x = Math.floor((a.x - reach) / CELL); x <= Math.floor((a.x + reach) / CELL); x++) {
+   if(!(this.crowded&&this.readDense(a)))for (let x = Math.floor((a.x - reach) / CELL); x <= Math.floor((a.x + reach) / CELL); x++) {
     for (let z = Math.floor((a.z - reach) / CELL); z <= Math.floor((a.z + reach) / CELL); z++) {
      let i = this.cells.get(x + ':' + z);
      while (i !== undefined) {
@@ -142,11 +184,7 @@ export class FishNeighborhood {
       if (p.agent === a || p.agent.speciesId !== a.speciesId || p.agent.alive === false) continue;
       const dx = p.x-a.x, dy = p.y-a.y, dz = p.z-a.z;
       const d2 = dx*dx + dy*dy + dz*dz;
-      if (d2 >= reach*reach || (nearest.length === 5 && d2 >= distances[4])) continue;
-      let j = 0;
-      while (j < nearest.length && distances[j] <= d2) j++;
-      nearest.splice(j, 0, p); distances.splice(j, 0, d2);
-      if (nearest.length > 5) { nearest.pop(); distances.pop(); }
+      if(d2<reach*reach)consider(out,p,d2,true);
      }
     }
    }

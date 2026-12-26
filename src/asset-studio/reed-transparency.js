@@ -293,11 +293,11 @@ export class ReedTransparency{
   }
   // The half-float range uses MIN(z,-z). A positive high value in both
   // channels is the identity, including negative far-depth values.
-  const fixed=!!this.coastal?.compactMidrange&&!base&&!writeReedDepth&&!this.bytes;
+  const fixed=(this.compactDepth??!!this.coastal?.compactMidrange)&&!base&&!writeReedDepth&&!this.bytes;
   u.fixedDepthBands.value=fixed;
   if(hasVisible){
    if(this.shareProjection&&!this.bytes&&!this.projection)this.projection=new PlantProjection(this);
-   const cached=!fixed&&this.shareProjection&&this.projection?.prepare(renderer,camera,this.group);
+   const cached=!fixed&&this.shareProjection&&this.projection?.prepare(renderer,camera,this.group,this.projectionMinimum);
    u.reverseReedDepth.value=false;
    if(!fixed){
     clearTarget(range,0xffff00,1);

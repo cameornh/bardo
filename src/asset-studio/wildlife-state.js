@@ -19,14 +19,14 @@ export class WildlifeState {
   return index;
  }
  encode(root){
-  this.rows=[];this.count=0;this.retired=[];
+  this.rows=[];this.count=0;this.retired=[];this.visited=0;
   this.values??=new Float64Array(65536);this.fields??=new Int32Array(this.values.length*2);
   const firstKey=this.keys.length;
   this.epoch=(this.epoch??0)+1;
   const id=this.visit(root);
   // Most nodes survive each publication. Avoid allocating an [id, object]
   // pair for every rig joint and record just to find the retired ones.
-  for(const key of this.nodes.keys()){
+  if(this.visited!==this.nodes.size)for(const key of this.nodes.keys()){
    const entry=this.last[key];
    if(entry?.epoch===this.epoch)continue;
    const obj=this.nodes.get(key);
@@ -39,6 +39,7 @@ export class WildlifeState {
   if(id===undefined){id=this.free.pop()??++this.serial;this.bind(id,obj);}
   let entry=this.last[id];
   if(entry?.epoch===this.epoch)return id;
+  this.visited++;
   const fresh=!entry;
   if(fresh){
    entry={id,kind:obj instanceof Resident?'resident':kindOf(obj),old:[],keys:null,size:0,links:[]};
@@ -87,6 +88,7 @@ export class WildlifeState {
    const packed=entry.indices&&Object.values(obj);
    for(let i=0;i<names.length;i++){
     const key=names[i],value=packed?packed[entry.indices[i]]:obj[key];
+    if(value===undefined&&old[i]===undefined)continue;
     if(value!==null&&typeof value==='object'){
      if(old[i]===value&&entry.links[i]!==undefined){
       const child=entry.links[i];
@@ -108,6 +110,17 @@ export class WildlifeState {
     for(const [key,value] of obj){
      this.field(entry,size,~size,key);size++;
      this.field(entry,size,~size,value);size++;
+    }
+   }else if(kind==='array'||kind==='typed'){
+    // Rigs, histories and habitat grids are dominated by dense numeric
+    // runs. Changed numbers keep the same binary format. Reference slots
+    // must still be visited even when their object identity is unchanged.
+    const old=entry.old;
+    for(;size<obj.length;size++){
+     const value=obj[size];
+     if(typeof value==='number'){
+      if(!Object.is(value,old[size])){this.number(id,~size,value);old[size]=value;}
+     }else this.field(entry,size,~size,value);
     }
    }else for(const value of obj){this.field(entry,size,~size,value);size++;}
    for(let i=size;i<entry.size;i++)this.drop(entry,i);

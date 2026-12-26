@@ -198,7 +198,7 @@ export class WaterCapture{
    (this.frame-this.mirrorFrame>=2&&performance.now()>=this.nextReflection))){
    this.mirrorFrame=this.frame;
    this.lastSea=sea;this.lastCamera.copy(camera.matrixWorld);this.lastProjection.copy(camera.projectionMatrix);
-   const beachHz=view.balancedBeach?8:12;
+   const beachHz=view.reflectionHz??(view.balancedBeach?8:12);
    const mirrorInterval=view.garden?(view.activePhysics?1000/beachHz:250):1000/24;
    this.nextReflection=performance.now()+mirrorInterval;
    const c=this.camera;c.projectionMatrix.copy(camera.projectionMatrix);c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);

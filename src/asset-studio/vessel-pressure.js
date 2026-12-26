@@ -350,11 +350,11 @@ export class VesselPressure{
  // Cache both successes and misses. A cold finite parcel can still
  // displace air. Only heat ticks search for newly inserted obstacles.
  discover(sim,liquids,baths,sources){
-  const grids=[],seen=new Set(),old=this.grids;
+  const grids=[],seen=new Set(),old=this.grids,survey=new Map();
   if(!liquids.vessels?.size)return grids;
   const visit=point=>{
    if(grids.some(g=>g.at(point)))return;
-   const entries=candidates(sim,liquids.vessels,point);
+   const entries=candidates(sim,liquids.vessels,point,survey);
    if(!entries.length)return;
    // Adding a fixed divider to a moving assembly can change the preferred
    // wall, and even cover the old centroid. Keep the material frame while
@@ -368,7 +368,7 @@ export class VesselPressure{
    if(seen.has(key))return;
    seen.add(key);
    const cached=old.find(g=>g.key===key);
-   const grid=cached&&!changed(cached)?cached:voids(sim,entries,cached);
+   const grid=cached&&!changed(cached)?cached:voids(sim,entries,cached,true);
    if(grid){grid.key=key;grids.push(grid);}
   };
   for(const p of this.pockets)visit(p.g.center);

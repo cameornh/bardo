@@ -44,3 +44,12 @@ html,body{margin:0;width:100%;background:#202a2e;color:#e6ecec;font:13px system-
 /* A proportional digit must never wrap the footer and resize the live canvas. */
 #asset-studio #studio-time-label{flex:0 0 9ch;white-space:nowrap;font-variant-numeric:tabular-nums}
 #asset-studio #studio-play{min-width:8.5em}
+
+#asset-studio aside fieldset.studio-section{border:0;margin:0;padding:0;min-inline-size:0}
+#asset-studio .studio-section>details,#asset-studio aside.studio-sections>details{padding:0}
+#asset-studio .studio-section>details>summary,#asset-studio aside.studio-sections>details>summary{padding:10px 3px;font-weight:550}
+#asset-studio .studio-section>details[open],#asset-studio aside.studio-sections>details[open]{padding-bottom:12px}
+#asset-studio aside.studio-sections summary:hover{color:#fff;background:#29363b}
+#asset-studio #studio-performance small{display:block;margin:5px 0 10px;line-height:1.4}
+#asset-studio #studio-performance select{width:100%;margin-top:4px}
+#asset-studio #studio-performance output{float:right;font-variant-numeric:tabular-nums}
