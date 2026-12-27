@@ -1,4 +1,5 @@
-import {airObstacles} from './air-current.js';
+import {airObstacles,airVelocity} from './air-current.js';
+import {remapAir} from './current-remap.js';
 import {heat,activeMass} from './material-reactions.js';
 import {CurrentGrid} from './current-grid.js';
 import {GasTransport,buoyancy,dryAir} from './gas-transport.js';
@@ -17,7 +18,7 @@ export class FireCurrent{
   this.inJ=this.inKg=this.outJ=this.outKg=this.deliveredJ=0;
  }
  create(p,h,wind){
-  const g=this.grid=new CurrentGrid(nx,ny,nz,h,dryAir);
+  const g=this.grid=new CurrentGrid(nx,ny,nz,h,dryAir,{faceBounds:true});
   const angle=wind.heading*Math.PI/180;
   this.x=p.x-h*(nx/2-Math.cos(angle));
   this.y=p.y-1.65*h;
@@ -73,17 +74,43 @@ export class FireCurrent{
   const wind=sim.wind,p=site.position;
   const diameter=Math.sqrt((site.stock?.activeArea??site.area)*4/Math.PI);
   const h=max(.055,min(.18,diameter/4),.03*wind.speed);
+  let previous;
   if(!this.contains(p)||this.grid.h<h*.75||this.grid.h>h*1.6){
-   this.retire();this.create(p,h,wind);
+   const {grid,x,y,z,heat,smoke,locations}=this;
+   if(grid)previous={grid,x,y,z,heat,smoke,locations};
+   this.create(p,h,wind);
   }
   this.configure(sim,p);
+  if(previous)this.remap(previous);
   this.interval=dt;
+ }
+ remap(old){
+  // These are cell totals, not concentrations. Export the part outside
+  // the new fluid volume (including displaced gas) at the old location.
+  const covered=remapAir(old,this,(i,j,f)=>{
+   this.heat[j]+=f*old.heat[i];
+   this.smoke[j]+=f*old.smoke[i];
+  });
+  for(const k of old.grid.cells){
+   const f=1-covered[k];
+   if(f>0)this.returnToAir(old.locations[k],f*old.heat[k],f*old.smoke[k]);
+  }
+  // A partly emitted source still belongs to its physical surface.
+  // Recompute its support without buying another interval of fuel.
+  let n=0;
+  for(const s of this.sources){
+   s.cells=this.footprint(s.position,s.area);
+   if(s.cells)this.sources[n++]=s;
+   else{
+    this.returnToAir(s.position,s.J,s.kg);
+    this.pendingJ-=s.J;this.pendingKg-=s.kg;
+   }
+  }
+  this.sources.length=n;
  }
  configure(sim,p){
   const g=this.grid,h=g.h,obstructed=airObstacles(sim,this);
-  const wind=sim.wind,angle=wind.heading*Math.PI/180;
   const local=this.air.currents?.sample(p.x,p.y+2*h,p.z,{});
-  const u=local?.x??wind.speed*Math.cos(angle),w=local?.z??wind.speed*Math.sin(angle);
   g.configure((i,j,k)=>{
    const id=g.index(i,j,k),loc=this.locations[id];
    const blocked=obstructed(i,k,loc);
@@ -92,12 +119,12 @@ export class FireCurrent{
     this.heat[id]=this.smoke[id]=0;
    }
    return blocked;
-  },[u,0,w]);
+  },local?[local.x,0,local.z]:airVelocity(sim.wind));
  }
- deposit(s,J,kg){
-  if(!this.contains(s.position))return false;
-  const g=this.grid,h=g.h,loc=s.position;
-  const r2=max(h*h*.38,(s.stock?.activeArea??s.area)/(4*Math.PI));
+ footprint(loc,area){
+  if(!this.contains(loc))return;
+  const g=this.grid,h=g.h;
+  const r2=max(h*h*.38,area/(4*Math.PI));
   const cells=[];
   let total=0;
   // Integrate a finite source footprint over exposed cells. A moving
@@ -110,10 +137,15 @@ export class FireCurrent{
    const w=Math.exp(-.5*d-2*(dy/h-.35)**2);
    cells.push({k,w});total+=w;
   }
-  if(!total)return false;
+  if(!total)return;
   for(const c of cells)c.w/=total;
+  return cells;
+ }
+ deposit(s,J,kg){
+  const loc=s.position,area=s.stock?.activeArea??s.area,cells=this.footprint(loc,area);
+  if(!cells)return false;
   this.pendingJ+=J;this.pendingKg+=kg;this.inJ+=J;this.inKg+=kg;
-  this.sources.push({position:{x:loc.x,y:loc.y,z:loc.z},cells,J,kg,time:this.interval});
+  this.sources.push({position:{x:loc.x,y:loc.y,z:loc.z},area,cells,J,kg,time:this.interval});
   return true;
  }
  step(dt,gravity){

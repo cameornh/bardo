@@ -6,8 +6,11 @@ import {eddyViscosity,kinematic,strainRate} from './flow-stress.js';
 // An extent of one with closed sides reduces to a planar section.
 const {min,max,abs,floor}=Math;
 export class CurrentGrid{
- constructor(nx,ny,nz,spacing,material,{open=[true,true,true],mixing=true}={}){
+ constructor(nx,ny,nz,spacing,material,{open=[true,true,true],mixing=true,faceBounds=false}={}){
   this.shape=[nx,ny,nz];this.h=spacing;
+  // Opt the outdoor grids into two-sided sampling. Keep the original
+  // time steps and boundary samples for the isolated experiments.
+  this.faceBounds=faceBounds;
   this.rho=material.density;this.nu=kinematic(material);this.mixing=mixing;
   this.open=open;this.stride=[1,nx+2,(nx+2)*(ny+2)];
   const size=this.stride[2]*(nz+2);
@@ -65,7 +68,8 @@ export class CurrentGrid{
      const outlet=open&&wind[a]*sign>=0;
      if(outlet)degree++;
      const face=sign<0?k-d:k;
-     this.v[a][face]=open?wind[a]:0;
+     // A change of wind speed already translated the outgoing motion.
+     if(!this.faceBounds||!outlet||changed)this.v[a][face]=open?wind[a]:0;
      this.sides.push({a,k,n,face,sign,outlet,open});
     }
    }
@@ -100,19 +104,26 @@ export class CurrentGrid{
   }
   for(const b of this.sides)if(b.outlet)this.v[b.a][b.face]+=b.sign*p[b.k];
  }
- boundary(predict){
+ boundary(predict,dt){
   for(const {a,k,n,face,sign,outlet} of this.sides){
    const d=this.stride[a];
    // Only extrapolate *outgoing* momentum. A roll crossing the edge
    // can draw fluid in. Copying an inward jet feeds it its own momentum
    // indefinitely. Incoming fluid belongs to the exterior reservoir.
+   const normal=this.v[a];
    if(predict&&outlet&&this.fluid[k-sign*d]){
     const u=this.v[a][face-sign*d];
-    this.v[a][face]=sign*u>0?u:this.wind[a];
+    if(this.faceBounds){
+     // Convect the normal component one Courant fraction per step.
+     // Copying the whole neighbour makes exchange faster at smaller dt.
+     const v=normal[face],upwind=sign*v>0?u:this.wind[a];
+     normal[face]+=min(1,abs(v)*dt/this.h)*(upwind-v);
+    }else normal[face]=sign*u>0?u:this.wind[a];
    }
-   const incoming=sign*this.v[a][face]<0;
    for(let j=0;j<3;j++)if(j!==a){
-    // Ghost value for the tangential component.
+    // A tangential face straddles two normal samples. Use the same
+    // direction of transport here and in the dual volume flux.
+    const incoming=sign*(normal[face]+(this.faceBounds?normal[face+this.stride[j]]:0))<0;
     const v=this.v[j];
     v[n]=incoming?2*this.wind[j]-v[k]:v[k];
    }
@@ -164,7 +175,18 @@ export class CurrentGrid{
    this.boundary();
    const {cells,v:[u,v,w],h}=this;
    let speed=0;
-   for(let i=0;i<cells.length;i++){
+   // Bound both incoming and outgoing volume per cell. Their maximum
+   // is half the absolute flux sum plus half the absolute imbalance.
+   // This also bounds transport on the averaged momentum faces without
+   // combining unrelated peaks on opposite sides of the cell.
+   if(this.faceBounds){
+    const [,y,z]=this.stride;
+    for(let i=0;i<cells.length;i++){
+     const k=cells[i];
+     const l=u[k-1],r=u[k],b=v[k-y],t=v[k],f=w[k-z],a=w[k];
+     speed=max(speed,.5*(abs(l)+abs(r)+abs(b)+abs(t)+abs(f)+abs(a)+abs((r-l)+(t-b)+(a-f))));
+    }
+   }else for(let i=0;i<cells.length;i++){
     const k=cells[i];speed=max(speed,abs(u[k])+abs(v[k])+abs(w[k]));
    }
    const rate=speed/h+6*this.viscosity()/(h*h);
@@ -180,7 +202,7 @@ export class CurrentGrid{
    }
    this.previousDt=dt;
    const prev=this.prev;this.prev=this.rhs;this.rhs=prev;
-   this.boundary(true);this.project(sweeps);
+   this.boundary(true,dt);this.project(sweeps);
    afterProjection?.(dt);
    duration-=dt;steps++;
   }

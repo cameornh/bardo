@@ -22,7 +22,60 @@ The [air grid](../../src/asset-studio/current-grid.js) stores velocities on face
 
 The [shared stress law](../../src/asset-studio/flow-stress.js) adds kinematic viscosity equal to (0.12 × spacing)² times the magnitude of local strain. Each discretization uses the derivatives it can resolve. Rigid rotation contributes no strain in the full tensor. This is an estimate of mixing below the grid scale. The coarse velocity transport also dissipates energy numerically. Unresolved kinetic energy leaves the mechanical model without being converted to a measurable temperature change.
 
-The surrounding atmosphere and offshore spectrum supply boundary velocity. Small volumes fade back into that reservoir and can lose history when replaced. Freely moving solids receive air drag. Only resolved fixed obstacles and surface heights supply the air boundary. The 1 m gas transport and near-field heat exchange cannot resolve narrow barriers or airtight seals. The open beach flame has a finite reaction lifetime and source rise velocity. Smoke persists in the same air after the flame cools.
+The surrounding atmosphere and offshore spectrum supply boundary velocity. Small air volumes fade back into that reservoir at the edges and retain motion in the overlap when they move. Freely moving solids receive air drag. Only resolved fixed obstacles and surface heights supply the air boundary. The 1 m gas transport and near-field heat exchange cannot resolve narrow barriers or airtight seals. The open beach flame has a finite reaction lifetime and source rise velocity. Smoke persists in the same air after the flame cools.
+
+### Moving air and fire
+
+December 27, 2026 · [Grid transfer](../../src/asset-studio/current-remap.js) · [Numerical checks](../../tests/studio-current-handoff.test.js) · [Measurement script](../../tools/asset-studio/bench-air-currents.mjs)
+
+Run `node tools/asset-studio/bench-air-currents.mjs` to reproduce the CPU checks below. The optional argument sets the number of seconds for each fire run. The small pressure grids exchange state with the material simulation between steps. These measurements exclude drawing, beach generation, weather and other physics.
+
+**Moving a grid.** The two outdoor air volumes first keep their existing sources, then match replacements to unused volumes by shared space. Each old grid supplies at most one replacement. For each velocity component, intersect the old and new staggered volumes in world space, including half cells at open exits. Mix the velocity relative to the surrounding wind by volume at constant reference density. Newly exposed space starts with the wind deflected by the new obstacles. Inlets prescribe inflow and fixed walls take the blocked normal impulse. Solve pressure again before sampling. A closed roll moved by two whole cells retains its kinetic energy. Fractional shifts and changes of spacing smooth it. Circulation leaving the local grids returns to the prescribed atmosphere with no regional momentum or heat recovery.
+
+At 6 m/s, a passive tracer selected a 50 cm grid beside a fixed 90 cm diameter cylinder. After two seconds the grid moved 2 m downstream. Across 812 shared internal faces, the RMS change was **0.69 m/s** against **1.98 m/s** for a fresh solve with the same boundaries. RMS speed relative to the wind fell from 1.87 to 1.51 m/s. The earlier implementation at `31817fb` restarted the flow and went from 1.54 to 0.82 m/s. The changed outlet condition also affects the wake before the move.
+
+**Moving a fire.** Each old cell hands off its joules and kilograms of soot in proportion to the volume covered by new fluid cells. Uncovered and blocked shares return to the metre air grid at the donor location. Gas that cannot enter a full outer grid leaves the resolved system. Partly emitted sources keep their original surface location, area, remaining amount and release time. If they no longer fit, the balance goes to the outer air. In the refinement control, a new edge excludes a quarter of an 800 J cell and a solid excludes another eighth. The new fine grid keeps 500 J and 50 mg of soot. The surrounding air gets 300 J and 30 mg. Moving to a separate fire or dousing returns the rest once.
+
+**Sustained cost.** Three 1.2 kg wood samples started at 800 K in 1.35 m/s wind beside a fixed bank. In the moving run the largest travelled 1.4 m either side of centre every four seconds. All three burned for the full 120 s. The strongest plume changed grids 448 times. Across all updates, the maximum discrepancy between fine inputs and stored, pending, transferred and exported quantities stayed below 0.1 µJ and 10⁻¹⁵ kg. This checks the local transfer budget before regional ventilation. There is still only one fine fire grid.
+
+| Wood sources | Previous median / p95, ms | Current median / p95, ms |
+| --- | ---: | ---: |
+| One stationary | 3.78 / 4.74 | 4.42 / 5.85 |
+| Three stationary | 3.80 / 4.92 | 4.61 / 5.63 |
+| Three with one moving | 5.46 / 7.13 | 5.66 / 6.97 |
+
+Each row measures 944 material updates of 125 ms after two seconds of warm-up on x86-64, Node 22.22.2. The same script ran against the three solver files from `31817fb`. Timings include air, surface reactions and plume particles. The paths evolve differently. For example the two outdoor volumes overlapped for 33.38 s in the moving run and 16.25 s previously. These timings do not isolate the cost of a single transfer.
+
+In the [live dune fire](../../tests/studio-dune-fire.html) at 200% LOD, the light wind trial reached 29.25 kW and the crosswind trial reached 28.76 kW. Both dropped to zero flame power after dousing. The light wind run still had trace smoke and a fine grid four seconds later. In crosswind the grid had retired by six seconds after dousing.
+
+### Gusts through gaps
+
+On the live outdoor grids the open edges now advect normal velocity by the distance travelled during each step. Incoming flow samples the exterior. Tangential transport uses both adjacent normal faces. The time step bounds the larger of total incoming and outgoing volume per cell. Exact quarter turns keep zero crosswind components so a rounding error cannot turn an open boundary into a prescribed inlet.
+
+Two 50 cm thick walls span the 3 m height of a 25 cm grid. A three-second gust ramps from 1 to 3 m/s and back. The table gives the peak area-averaged speed and signed flow through the centre plane. The measurement window stays 50 cm wide when walls are removed.
+
+| Opening | Mean speed at peak, m/s | Volume flow, m³/s |
+| --- | ---: | ---: |
+| 1 m | 3.22 | 9.67 |
+| 50 cm | 3.57 | 5.36 |
+| 50 cm, one wall removed | 3.14 | 4.71 |
+| Both removed | 3.00 | 4.50 |
+| 50 cm, reversed wind | −3.58 | −5.37 |
+| 50 cm, still air | 0 | 0 |
+
+Narrowing the opening accelerates the air passing through it while more air escapes elsewhere. No flow crossed the solid cells. A quarter turn preserved the peak to within 0.001 m/s. Splitting each 125 ms update into eight equal intervals changed the peak from 3.572 to 3.569 m/s. The earlier grid gave 7.169 and 7.932 m/s respectively. This checks response to time subdivision. The two-cell gap remains a coarse spatial approximation.
+
+### Plume entrainment
+
+In still air over a floor, release 20 mg/s of tracer with either 3 kW or zero heating on the same 10 cm fire grid. Measure the last two of four seconds. At each height sum incoming side flux from the floor up and measure upward flow across the horizontal section. Concentration is weighted by upward volume flux. The oxygen column uses the concentration available in the surrounding air at each inlet.
+
+| Height | Side inflow, L/s | Upward flow, L/s | Tracer, mg/m³ | Available oxygen, g/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 20 cm | 38.1 | 44.9 | 441 | 10.5 |
+| 50 cm | 75.9 | 77.5 | 256 | 20.9 |
+| 80 cm | 106.2 | 107.2 | 193 | 29.2 |
+
+Some air also descends through each section. Including that return flow and side outflow, the volume imbalance stayed below 0.00005 L/s. The unheated control had no updraft or side intake. Halving ambient oxygen halved the available supply at unchanged heat input. This diagnostic measures oxygen available across the boundary. The outdoor surface reaction still spends oxygen from metre cells. The fine grid carries heat and soot and cannot predict local oxygen starvation.
 
 ## Fire and sealed vessels
 

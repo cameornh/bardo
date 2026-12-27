@@ -1,4 +1,5 @@
 import {CurrentGrid} from './current-grid.js';
+import {remapAir,sharedVolume} from './current-remap.js';
 import {AIR_CAPACITY} from './material-air.js';
 import {dryAir,buoyancy as lift} from './gas-transport.js';
 
@@ -7,6 +8,13 @@ import {dryAir,buoyancy as lift} from './gas-transport.js';
 const air={...dryAir,viscosity:.000018};
 const n=8,ny=12;
 const {abs,max,min,floor,round}=Math;
+// The sign selects pressure vs prescribed inflow on each side. An
+// exact quarter turn must not close a side due to sin(pi) roundoff.
+export function airVelocity(wind){
+ const angle=wind.heading*Math.PI/180;
+ const component=x=>wind.speed*(Number.isInteger(wind.heading/90)?round(x):x);
+ return [component(Math.cos(angle)),0,component(Math.sin(angle))];
+}
 // Rasterise the same impermeable boundaries on any outdoor air grid.
 // Moving bodies already receive drag and cannot also act as fixed walls.
 export function airObstacles(sim,{grid,x,y,z}){
@@ -29,21 +37,23 @@ export function airObstacles(sim,{grid,x,y,z}){
 }
 
 class AirVolume{
- constructor(p,h,wind){
-  this.grid=new CurrentGrid(n,ny,n,h,air);
+ static at(p,h,wind,previous){
   // Keep ~2/3 of the volume downstream. Snap to the scalar grid so
   // successive metre faces use the same set of velocity samples.
   const speed=Math.hypot(...wind)||1;
-  this.x=round(p.x-h*(n/2-wind[0]/speed));
-  this.y=round(p.y-4*h);
-  this.z=round(p.z-h*(n/2-wind[2]/speed));
+  const x=round(p.x-h*(n/2-wind[0]/speed)),y=round(p.y-4*h),z=round(p.z-h*(n/2-wind[2]/speed));
+  return previous.find(v=>v.h===h&&v.x===x&&v.y===y&&v.z===z)??new AirVolume(x,y,z,h);
+ }
+ constructor(x,y,z,h){
+  this.grid=new CurrentGrid(n,ny,n,h,air,{faceBounds:true});
+  this.x=x;this.y=y;this.z=z;
   this.h=h;this.idle=0;
  }
  margin(x,y,z){
   const l=n*this.h;
   return min(x-this.x,this.x+l-x,y-this.y,this.y+ny*this.h-y,z-this.z,this.z+l-z);
  }
- advance(sim,gas,wind,dt){
+ advance(sim,gas,wind,dt,previous){
   const {grid:g,h,x,y,z}=this,l=n*h,height=ny*h;
   const blocked=airObstacles(sim,this);
   const gravity=-(sim?.world?.gravity?.y??-9.81);
@@ -61,6 +71,7 @@ class AirVolume{
    g.accel[1][g.index(i,j,k)]=buoyancy[(floor(Z)*height+floor(Y))*l+floor(X)];
    return blocked(i,k,{x:x+X,y:y+Y,z:z+Z});
   },wind);
+  if(previous)remapAir(previous,this);
   return g.advance(dt);
  }
  sample(x,y,z,out){
@@ -74,8 +85,7 @@ class AirVolume{
 export class AirCurrents{
  constructor(){this.volumes=[];this.steps=0;this.backend='CPU';}
  advance(dt,gas,wind,sim){
-  const heading=wind.heading*Math.PI/180;
-  const flow=[wind.speed*Math.cos(heading),0,wind.speed*Math.sin(heading)];
+  const flow=airVelocity(wind);
   const points=[];
   for(const c of gas.cells.values()){
    const heat=abs(c.heat)/AIR_CAPACITY;
@@ -97,12 +107,25 @@ export class AirCurrents{
    if(chosen.some(v=>v.margin(p.x,p.y,p.z)>-v.h))continue;
    const h=wind.speed>11 ? 1 : wind.speed>5 ? .5 : .25;
    let v=this.volumes.find(v=>v.margin(p.x,p.y,p.z)>v.h&&v.h>=h&&v.h<=2*h);
-   if(!v)v=new AirVolume(p,h,flow);
+   if(!v)v=AirVolume.at(p,h,flow,this.volumes);
    v.idle=0;chosen.push(v);
   }
-  for(const v of this.volumes)if(chosen.length<2&&!chosen.includes(v)&&(v.idle+=dt)<1)chosen.push(v);
+  // Reserve volumes still serving a source. Match the remaining grids
+  // by overlap before stepping any of them. A replaced volume must not
+  // also linger as an idle copy of the same wake.
+  const unused=this.volumes.filter(v=>!chosen.includes(v)),moves=[];
+  for(const v of chosen)if(!this.volumes.includes(v))for(const old of unused){
+   const volume=sharedVolume(old,v);
+   if(volume)moves.push({v,old,volume});
+  }
+  const previous=new Map();
+  for(const {v,old} of moves.sort((a,b)=>b.volume-a.volume)){
+   if(previous.has(v)||!unused.includes(old))continue;
+   previous.set(v,old);unused.splice(unused.indexOf(old),1);
+  }
+  for(const v of unused)if(chosen.length<2&&(v.idle+=dt)<1)chosen.push(v);
   this.volumes=chosen;
-  for(const v of chosen)this.steps+=v.advance(sim,gas,flow,dt);
+  for(const v of chosen)this.steps+=v.advance(sim,gas,flow,dt,previous.get(v));
  }
  diagnostics(){
   return {backend:this.backend,steps:this.steps,spacing:this.volumes.map(v=>v.h)};
