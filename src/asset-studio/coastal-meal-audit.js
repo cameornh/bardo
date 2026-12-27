@@ -43,7 +43,7 @@ function shoreView(k,b){
 function consumers(e,prey){
  if(prey==='dragonlets')return {};
  if(isFlier(prey))return {...e.duneHunterBudgets,ghostCrabs:e.ghostCrabBudget,dragonlets:e.flierBudgets.dragonlets};
- if(prey==='racerunners')return {};
+ if(prey==='racerunners')return e.origins?{snakes:e.duneBudgets.snakes}:{};
  if(prey==='tigerBeetles')return {ghostCrabs:e.ghostCrabBudget,racerunners:e.duneHunterBudgets.racerunners};
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='beachHoppers')return {ghostCrabs:e.ghostCrabBudget,...e.duneHunterBudgets,

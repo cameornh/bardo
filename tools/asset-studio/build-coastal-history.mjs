@@ -9,7 +9,7 @@ import {DEFAULT_COASTAL_CLIMATE as base,seasonalRegime} from '../../src/asset-st
 import {CoastalWeatherSim} from '../../src/asset-studio/coastal-weather.js';
 
 const live={briefSquid:true,barrierWildlife:true,sketchWildlife:true,shoreGels:true,naturalOrigins:true};
-export const seeds=[733,3191,842,4253],years=7;
+export const seeds=[733,3191,842,4253],years=15;
 export const first=-30,spacing=15,last=330;
 export const destination=new URL('../../src/asset-studio/island-shore/coastal-history.json',import.meta.url);
 

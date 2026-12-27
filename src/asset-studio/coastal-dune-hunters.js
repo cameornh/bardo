@@ -3,6 +3,16 @@ import {crabRates,startCrabBudget} from './coastal-crab-budget.js';
 export const duneHunters=['tigerBeetles','racerunners'];
 export const isDuneHunter=k=>k==='tigerBeetles'||k==='racerunners';
 export const duneYield=.4,duneCost=.16;
+export const racerunnerActivityFloor=.25;
+// The same exposed foraging window governs a lizard chasing prey and
+// another hunter encountering it in the open.
+export function racerunnerForaging(air,sand,activity){
+ return air>=21.5&&sand<=43&&activity>=racerunnerActivityFloor;
+}
+export function racerunnerExposed(eco,air,animal){
+ const sand=eco&&Math.abs((eco.airTempC??air)-air)<2?eco.sandTempC:air+3;
+ return racerunnerForaging(air,sand,animal.activity??1);
+}
 export const startDuneHunters=eco=>Object.fromEntries(duneHunters.map(k=>[k,startCrabBudget(eco,k)]));
 
 // Estimated hourly rates in normalized biomass units. Activity limits search,

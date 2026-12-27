@@ -43,8 +43,9 @@ const habitats={
  'Dune scrub':['racerunner']
 };
 const fieldNotes={
- 'laughing-gull':'Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs.',
- 'royal-tern':'Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface.',
+ racerunner:'Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot.',
+ 'laughing-gull':'Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood.',
+ 'royal-tern':'The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface.',
  'ghost-crab':'During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops.',
  sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand.',
  'wilsons-plover':'Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
@@ -83,10 +84,10 @@ function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
 group('Beach','Animals','Foredune',[
- ['bees','Leafcutter bee','Megachile sp.','Visits open dune flowers.'],
- ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle.'],
+ ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
+ ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Burrows in dry, rooted sand give mice a better chance of escaping a coachwhip.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
- ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head.'],
+ ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[

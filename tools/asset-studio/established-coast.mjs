@@ -14,7 +14,9 @@ const worst=e=>Math.max(...Object.values(residuals(e)));
 function read(e){
  const {bedWorms,sedimentFood,epiphytes}=e.resources;
  return {...e.succession.cover,bedWorms,hermits:e.guilds.hermitCrabs,sedimentFood,epiphytes,
-  lens:e.cycles.freshwaterLens,seeds:e.dunes.seeds,mice:e.dunes.mice};
+  lens:e.cycles.freshwaterLens,seeds:e.dunes.seeds,mice:e.dunes.mice,lizards:e.guilds.racerunners,
+  bees:e.dunes.bees,beeAdults:e.beeNest.bees,provisions:e.beeNest.provisions,pupae:e.beeNest.pupae,
+  snakes:e.dunes.snakes,snakeAdults:e.coachwhipNest.snakes,clutch:e.coachwhipNest.eggs,young:e.coachwhipNest.young};
 }
 function generate(seed,c,storm=0){
  const e=world();
@@ -49,12 +51,17 @@ function control(seed,c,extraDays){
  assert.ok(worst(e)<1e-7);
  return read(e);
 }
-function stats(values){
+function stats(values,first,second){
  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
- const x=values.map(v=>v.bedWorms),y=values.map(v=>v.hermits);
+ const x=values.map(v=>v[first]),y=values.map(v=>v[second]);
  const sd=a=>Math.sqrt(mean(a.map(v=>(v-mean(a))**2)));
- return {worms:mean(x),wormSD:sd(x),hermits:mean(y),hermitSD:sd(y),
-  correlation:mean(x.map((v,i)=>(v-mean(x))*(y[i]-mean(y))))/(sd(x)*sd(y))};
+ const scale=sd(x)*sd(y);
+ return {first,mean:mean(x),sd:sd(x),second,otherMean:mean(y),otherSD:sd(y),
+  correlation:scale?mean(x.map((v,i)=>(v-mean(x))*(y[i]-mean(y))))/scale:null};
+}
+function compare(a,b){
+ const pairs=[['bedWorms','hermits'],['bees','provisions'],['snakes','lizards'],['mice','snakes']];
+ console.table(pairs.flatMap(keys=>[{path:'load',...stats(a,...keys)},{path:'long',...stats(b,...keys)}]));
 }
 const generated=[],reference=[],previous=[];
 for(const dayOfYear of [31,155,295]){
@@ -75,10 +82,10 @@ for(const dayOfYear of [31,155,295]){
   }
  }
  console.log('Day',dayOfYear);
- console.table({generated:stats(generated.slice(-4)),reference:stats(reference.slice(-4))});
+ compare(generated.slice(-4),reference.slice(-4));
  console.table(results.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(5):v]))));
 }
-console.table({generated:stats(generated),reference:stats(reference)});
+compare(generated,reference);
 const errors={};
 for(const k of Object.keys(generated[0])){
  const diffs=group=>group.map((r,i)=>Math.abs(r[k]-reference[i][k]));
@@ -87,6 +94,6 @@ for(const k of Object.keys(generated[0])){
 }
 console.log('Absolute differences from the longer replay');
 console.table(errors);
-for(const key of ['pioneer','foredune','scrub','bedWorms','hermits']){
+for(const key of ['pioneer','foredune','scrub','bedWorms','hermits','bees','snakes']){
  assert.ok(errors[key].generatedMean<errors[key].previousMean,key);
 }

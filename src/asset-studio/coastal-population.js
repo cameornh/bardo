@@ -246,7 +246,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // An old survey of thin-striped crabs says nothing about a species
  // introduced later. Keep the first census of each new species, including
  // its unoccupied shells. A surveyed but empty population stays empty.
- const previousHermits=sim.hermitColonies.get(key);
+ const previousHermits=sim.hermitColonies?.get(key);
  const surveyed=saved?.hermitSpecies??previousHermits?.sites.map(s=>s.speciesId)??['hermit-crab'];
  const firstSurvey=a=>a.guild==='hermitCrabs'&&!surveyed.includes(a.speciesId);
  if(hermits){

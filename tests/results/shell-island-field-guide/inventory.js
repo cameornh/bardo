@@ -280,7 +280,7 @@ const inventory=[
   "id": "myrtle-oak",
   "name": "Myrtle oak",
   "latin": "Quercus myrtifolia",
-  "note": "Short evergreen crowns knit together on stable backdunes, leaving openings in mobile sand and damp swales. Look for acorns among the short sprays of leaves in autumn."
+  "note": "Acorns take root in gaps between established plants on stable backdunes. Short evergreen thickets break up around damp swales and shifting sand. Look for acorns among the short sprays of leaves in autumn."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
+  "note": "Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
  },
  {
   "status": "Beach",
@@ -397,7 +397,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
+  "note": "The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
  },
  {
   "status": "Beach",
@@ -521,7 +521,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six pale stripes on the adult as its back bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six pale stripes on the adult as its back bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -890,7 +890,7 @@ const inventory=[
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
-  "note": "Visits open dune flowers. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight. Look for the small body just above the flower head."
+  "note": "Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight. Look for the small body just above the flower head."
  },
  {
   "status": "Beach",
@@ -899,7 +899,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Burrows in dry, rooted sand give mice a better chance of escaping a coachwhip. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -917,7 +917,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",

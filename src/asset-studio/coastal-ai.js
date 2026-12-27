@@ -24,7 +24,7 @@ import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shoreYield,shoreMouths,bedMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
-import {isDuneHunter} from './coastal-dune-hunters.js';
+import {isDuneHunter,racerunnerActivityFloor,racerunnerExposed} from './coastal-dune-hunters.js';
 import {hopperAccessible,hopperContact,probingHopper,shelterHopper,hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {tending,relieving} from './shorebird-families.js';
@@ -884,7 +884,7 @@ function crabSearchDistance2(crab,prey){
  return (crab.x-prey.x)**2+(crab.z-prey.z)**2+rise*rise;
 }
 
-const beetleActivityFloor=.22,racerunnerActivityFloor=.25;
+const beetleActivityFloor=.22;
 // Each active hunter represents one of the reference mouths in a stretch.
 const duneMouths={racerunners:2,tigerBeetles:5};
 
@@ -3840,10 +3840,8 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    a.threatX = sense.threatX; a.threatZ = sense.threatZ;
   }
   const airTRace = land.climate?.airTemperature ?? 27;
-  const sandTRace = ecology && Math.abs((ecology.airTempC ?? airTRace) - airTRace) < 2 ? ecology.sandTempC : airTRace + 3;
-  const tempOk = airTRace >= 21.5 && sandTRace <= 43.0;
   const blowoutMultRace = 1 + 0.16 * clamp(1 - duneStab, 0, 0.6);
-  const thermalOk = tempOk && (a.activity ?? 1) >= racerunnerActivityFloor;
+  const thermalOk = racerunnerExposed(ecology,airTRace,a);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: thermalOk ? 0.82 : 0.15}, {wSafe: 2.8, wForage: 1.30, wRest: 1.30, satiatedRest: 0.65, hysteresis: 0.16});
 
   const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel??0;

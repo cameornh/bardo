@@ -7,7 +7,8 @@ import {stepStride,sampleStride,mouseFrame} from './ground-stride.js';
 import {notice,obscured} from './animal-attention.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,power,observeDanger,respondToCue} from './wildlife-defence.js';
-import {localStock} from './coastal-food.js';
+import {localStock,reserve} from './coastal-food.js';
+import {racerunnerExposed} from './coastal-dune-hunters.js';
 import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
@@ -78,11 +79,12 @@ export function seedDuneSites(land,atShore,mid,rng){
 // Short ground-level sight lines only. A dune crest or flooded run cuts
 // off pursuit even in an otherwise open sector.
 function clearRun(a,b,d,land,seaLevel){
- if(Math.abs(a.bed-b.bed)>d+.04)return false;
+ const start=a.bed??a.bedY,end=b.bed??b.bedY;
+ if(Math.abs(start-end)>d+.04)return false;
  const n=Math.max(2,Math.ceil(d/.25));
  for(let i=1;i<n;i++){
   const t=i/n,bed=land.height(a.x+t*(b.x-a.x),a.z+t*(b.z-a.z));
-  if(bed<=seaLevel+.08||bed>a.bed+t*(b.bed-a.bed)+.04)return false;
+  if(bed<=seaLevel+.08||bed>start+t*(end-start)+.04)return false;
  }
  return true;
 }
@@ -141,7 +143,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  if(!eco?.dunes)return;
  const {solarHour:hour=12,airTemperature:temp=23,dayOfYear:day=155}=land.climate??{};
  const sun=hour>=6&&hour<19,activity=duneActivity(hour,temp);
- const exposure=activity.overlap?duneExposure(eco.succession.patches[key]??eco.succession.background,
+ const exposure=activity.overlap||ctx.runners?.length?duneExposure(eco.succession.patches[key]??eco.succession.background,
   localStock(eco,'duneFloraVigor',key)):1;
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
@@ -261,6 +263,22 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
    best=d;target=b;
   }
+  // The regional prey withdrawal uses the same patch as the actual
+  // encounter. No second credit is due when the dead agent is pruned.
+  if(snake&&prey&&ctx.runners?.length&&eco.origins&&eco.foodAt('racerunners',key)>reserve('racerunners')){
+   for(const b of ctx.runners){
+    if(!b.emerged||b.alive===false||b.carried||b.isPlaced||b.foodSector!==key||
+       b.state==='sheltered'||b.state==='wind-sheltering'||b.refuge?.gap!=null||
+       b.bedY<=seaLevel+.08||b.y-b.bedY>huntingHeight||!racerunnerExposed(eco,temp,b))continue;
+    const d=Math.hypot(a.x-b.x,a.z-b.z);
+    if(d>=reach*exposure||!clearRun(a,b,d,land,seaLevel)||!canSee(land,eyes?.eye??a,b))continue;
+    if(dt>0&&d<1.2&&canSee(land,b,eyes?.eye??a)){
+     const seen=observeDanger(b,'predator',a.id,eyes?.eye??a,1-d/1.2,ctx.time);
+     respondToCue(b,seen,ctx.time,.35);
+    }
+    if(d<best){best=d;target=b;}
+   }
+  }
   const hunt=mouse && mouseCricketReady(eco,key) && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
    localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
   if(hunt||(spider&&spiderReady(eco,key,'cricket')))for(const b of crickets){
@@ -283,10 +301,13 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(dt>0&&!flee&&!memory&&(!eyes||contact)&&withinStrike(a,target,ctx,contact)){
    a.state='resting';
    if(target||bee||mouse){
-    const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind,day,temp);
+    const lizard=target?.guild==='racerunners';
+    const kind=lizard?'lizard':target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind;
+    const eaten=duneMeal(eco,key,kind,day,temp);
     if(eaten){
      a.state=bee?'pollinating':mouse?(target?'eating cricket':'eating seeds'):'feeding';
-     if(target){target.present=false;target.vacantUntil=bioHours+6;}
+     if(lizard){target.alive=false;target.visibility=0;target.deathCause='predation';}
+     else if(target){target.present=false;target.vacantUntil=bioHours+6;}
     }
    }
    if(walking)restStride(a,dt,ctx);

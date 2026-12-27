@@ -1,0 +1,72 @@
+# Bees and coachwhips across seasons
+
+The old regional coast was running out of both species. With the same four depleted coasts and the same next year of weather, both stocks now grow in all four. A new coast draws the whole food web from a longer history. Loading an existing coast retains its own losses.
+
+## What changed
+
+**Leafcutter bees.** The old model could lose occupied cavities when the leaves died back. Rooted foredune and scrub cover now stand in for hollow stems. A plant can lose its leaves while its stems still shelter young. Short days slow development before pupation, so a warm winter afternoon need not empty the nest. Burial reduces capacity. Overwash damages the flooded fraction and direct sand disturbance still affects the nest.
+
+A successful flower visit takes nectar and a limited pollen load. Pollen draws from the flowering plants' tissue above their reserve. Adult growth, provisioning, respiration and litter divide the intake. Fruit set draws separately from the remaining plant tissue. The model estimates pollen dry mass from nectar collected, with no separate pollen inventory. The choice of stems and winter stage follows [UC IPM's account of leafcutting bees](https://ipm.ucanr.edu/home-and-landscape/leafcutting-bees/). Local development rates and day length response are estimates.
+
+**Eastern coachwhips.** Previously, the only prey were mice, active mostly while snakes rested. The [Florida Museum](https://www.floridamuseum.ufl.edu/florida-snake-id/snake/eastern-coachwhip/) describes a daytime hunter that eats lizards and small mammals. A hunting coachwhip can now encounter exposed racerunners during warm daylight. Air temperature, hot sand and activity limit that opportunity. Mice still overlap the hunt at dawn and dusk. Rooted dry ground offers nearby burrows, and vegetation screens prey. Egg survival depends on shelter and disturbance.
+
+A snake has one search budget. A visible catch requires perception, a clear approach and a strike within reach. A racerunner can see the snake and flee. A catch debits the local prey once and offsets further background demand for up to 48 hours. The model estimates one racerunner meal at half a mouse meal by tissue. Over the final five years, racerunners supplied **93.8%** of modeled coachwhip prey mass. That share needs calibration. The food web currently has only these two prey choices.
+
+## Does a depleted coast recover?
+
+Each row starts at the same January checkpoint from the [old seven-year archive](https://github.com/cameornh/bardo/tree/b8d7195/src/asset-studio/island-shore). The endpoints use that run's eighth year of weather and tides. Values are normalized stocks including young in adult equivalents. They describe relative biomass within a species. A small positive value represents a surviving regional population at this resolution.
+
+| Seed | Bees at start | Old end | Revised end | Coachwhips at start | Old end | Revised end |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 733 | 0.00004654 | 0.00001524 | 0.00012114 | 0.006015 | 0.003624 | 0.009495 |
+| 3191 | 0.00007137 | 0.00002066 | 0.00016369 | 0.006108 | 0.003471 | 0.008878 |
+| 842 | 0.00008857 | 0.00002736 | 0.00021288 | 0.006994 | 0.004108 | 0.011253 |
+| 4253 | 0.00003521 | 0.00001024 | 0.00007576 | 0.005403 | 0.003102 | 0.007831 |
+
+The improvement starts from survivors. In the [empty population control](../../tests/studio-dune-seasons.test.js), flowers and prey alone produce neither bees nor snakes. There is no automatic restocking. The model cannot predict the fate of a last individual or immigration from outside the region.
+
+## How long does the starting population matter?
+
+![January stocks over 20 years and differences between paired starts under identical weather and tides](dune-seasons.png)
+
+The left panel tracks uninterrupted runs. For each seed, the right panel compares that run to a second start with the established January food web from the next seed in the table, wrapping at the end. Each pair shares its calendar, tide and weather. The right panel measures the absolute difference within each pair before averaging. The shaded ranges at left cover four seeds and give no confidence bounds.
+
+| Mean absolute difference on January 1 | After 7 years | After 15 years |
+| --- | ---: | ---: |
+| Bees | 0.0230 | 0.000614 |
+| Coachwhips | 0.0336 | 0.00244 |
+| Mice | 0.00679 | 0.000293 |
+| Wolf spiders | 0.00282 | 0.0000452 |
+| Scrub cover, fraction | 0.00669 | 0.000102 |
+
+Across all 100 saved dates the average gaps were 0.000618 for bees and 0.00221 for coachwhips. The live sample now uses 15 years of offline regional history. This substantially reduces sensitivity to the two starting conditions tested. The continuous runs still vary. January means rose from 0.321 to 0.382 for bees and 0.513 to 0.607 for snakes between years 15 and 20. In every one of those five years all four runs produced new adults of both species. Annual emergence ranged from 0.746 to 0.942 for bees and 0.0318 to 0.0407 for coachwhips in the same units as stock. The largest sampled cumulative balance error in the continuous runs was below 10⁻⁷.
+
+## Does a newly loaded coast agree with a longer local history?
+
+The [arrival comparison](../generality/WORLD-HISTORY.md#2-succession-and-food-supply) brings each coast to the same date under matching conditions, with the reference following 30 extra days of local weather. These are means across four seeds per date.
+
+| Day | Bees on load | Longer history | Coachwhips on load | Longer history |
+| ---: | ---: | ---: | ---: | ---: |
+| 31 | 0.290 | 0.290 | 0.502 | 0.503 |
+| 155 | 0.466 | 0.461 | 0.440 | 0.438 |
+| 295 | 0.455 | 0.436 | 0.567 | 0.550 |
+
+Across all 12 arrivals, the bee mean and standard deviation were 0.404 ± 0.088 on load and 0.396 ± 0.084 with the longer history. The corresponding figures for snakes were 0.503 ± 0.058 and 0.497 ± 0.053. Autumn shows the largest differences in means.
+
+Relationships between populations can differ even where their means agree. For example, the day 155 correlation of coachwhips with racerunners was 0.21 on load and 0.03 with longer local history. Four observations per date give very uncertain correlations. These checks measure specific discrepancies and sensitivity to initial conditions. They cannot establish [invariance or ergodicity](../generality/WORLD-HISTORY.md#what-should-a-seed-guarantee).
+
+The separate [checkpoint test](../../tools/asset-studio/dune-years.mjs) replays all 96 intervals under the original regional forcing. It found a lost meal between a gull raid and the next step's brood calculation. After preserving that information and [pending shell transfers](../../tests/studio-coastal-continuity.test.js), the largest absolute difference from any stored field was 2.90 × 10⁻¹¹ or less. That comparison tests continuity within the four histories. It cannot determine how representative those four histories are.
+
+## Reproduction
+
+Run from the project root. The chronological CPU runs use a 365-day year with a continuous lunar clock, two-hour atmosphere updates and quarter-hour ecology steps. The long experiments accept an optional regional seed to run separately. Checkpoint comparisons test the 24 successive 15-day intervals per seed with the original forcing. The recorded paired sensitivity run predates the correction that retains a gull's last meal across an opening checkpoint.
+
+```sh
+node --test tests/studio-dune-seasons.test.js tests/studio-coastal-continuity.test.js tests/studio-ecology-history.test.js
+node tools/asset-studio/dune-years.mjs
+node tools/asset-studio/dune-years.mjs --mature
+node tools/asset-studio/dune-years.mjs --checkpoints
+node tools/asset-studio/established-coast.mjs
+```
+
+For the depleted control, use the seven-year [generator](https://github.com/cameornh/bardo/blob/b8d7195/tools/asset-studio/build-coastal-history.mjs) with each revision's ecology. Decode the third sample in each old archive row from base64 and gzip. Supply the resulting state to `run(seed, visit, {state, from: 0, until: 365})` with an empty visitor. This retains the original weather sequence and the old cohort sizes. Changing the number of years in that comparison would advance the weather stream to a different year.

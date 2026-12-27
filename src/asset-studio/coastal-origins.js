@@ -32,9 +32,10 @@ function losses(b){
  return total;
 }
 
-// Rebase the accounts after the coast's four-day spin-up without
-// resetting any living stock, weathered finds or drifting rafts.
-export function startOrigins(e,prior){
+// Keep the living stocks, weathered finds and drifting rafts across
+// checkpoints. Migrating predators can eat after this step's shell drift.
+// Their empty shells enter the next step even if we reopen the books first.
+export function startOrigins(e,prior,priorMollusks){
  const bed={},drift={};
  for(const id in feeders){
   const mass=prior?.bed[id].mass??feeders[id].initial;
@@ -50,7 +51,9 @@ export function startOrigins(e,prior){
   const fresh=prior?.drift[id].fresh??loose*mobility/(age+.04);
   const settled=prior?.drift[id].settled??fresh*age/burial;
   const reference=prior?.drift[id].reference??(settled||input);
-  drift[id]={loose,fresh,settled,reference,opening:loose+fresh+settled,
+  const old=prior?.drift[id];
+  const uncounted=old&&priorMollusks?.[source]?Math.max(0,losses(priorMollusks[source])-old.paid):0;
+  drift[id]={loose,fresh,settled,reference,opening:loose+fresh+settled,pending:(old?.pending??0)+uncounted,
    input:0,exported:0,paid:bed[source]?0:losses(e.molluskBudgets[source])};
  }
  const {offshore=3,approach=1.2,along=0,inland=0,stranded=Math.max(0,e.resources.wrack-.02)*.8}=prior?.rafts??{};
@@ -132,7 +135,8 @@ export function advanceOrigins(e,h,f,q){
  for(const id in paths){
   const [source,,mobility,age,burial]=paths[id],p=s.drift[id];
   const total=s.bed[source]?.deaths??losses(e.molluskBudgets[source]);
-  const input=Math.max(0,total-p.paid);
+  const input=(p.pending??0)+Math.max(0,total-p.paid);
+  p.pending=0;
   p.paid=total;p.input+=input;
   // Move only material present at the start of this interval. Storms
   // dislodge more shells but can also sweep deposits beyond the shelf.

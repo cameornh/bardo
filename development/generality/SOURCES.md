@@ -4,6 +4,8 @@
 
 ## 2026-12-27
 
+- [University of Utah notes on ergodicity, Theorem 1](https://www.math.utah.edu/~chaika/Section%202-Ergodicity.pdf#page=2) explain the distinction between an invariant probability measure and typical time averages. [The arrival tests](WORLD-HISTORY.md) compare distributions at matching phases. The simulation has no ergodicity proof.
+
 - The user asked that natural systems already have the histories expected under sustained operation, using permanent driftwood staining as a check. [Project rule](../../AGENTS.md#an-ongoing-world) and [driftwood evidence](../ecology/HISTORY.md#driftwood-weathering).
 - [Finding 17](WORLD-HISTORY.md) compares the same [probes](../../tools/asset-studio/history-audit.mjs) on the original audit revision `c887efd` and `90b3383`. All five gaps predate the new timber model. The follow-up uses [clock and moisture checks](../../tests/studio-world-history.test.js), [wind checks](../../tests/studio-wind-history.test.js) and [seasonal runs](../../tools/asset-studio/seasonal-history.mjs). The [regional runs](../../tools/asset-studio/build-coastal-history.mjs) provide the shared ecological histories. [Predecessor and disturbance checks](../../tests/studio-ecology-history.test.js) and a [survey across seasons](../../tools/asset-studio/established-coast.mjs) test the live generator.
 

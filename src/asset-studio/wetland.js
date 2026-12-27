@@ -884,7 +884,6 @@ export class Wetland {
   }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
-  if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
   // Adding another plant family must not resample established individuals.
   if(this.varyPlantTraits){
    for(const s of out)if(s.speciesId==='dwarf-palmetto'||s.speciesId==='needle-palm')
@@ -916,8 +915,11 @@ export class Wetland {
     emitColony(entry,x,z,'spread-'+i,cover,env,draw,true);
     if(out.length>before)out.at(-1).parent=p.id;
    }
-   varyCrowns(this.seed,out);
   }
+  // The rooted margins belong to the established stands. Only the gaps
+  // they leave are available to the next generation of dispersed seed.
+  if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
+  if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }
 

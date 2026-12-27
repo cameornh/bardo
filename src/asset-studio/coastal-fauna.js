@@ -2345,7 +2345,7 @@ export class CoastalFaunaSim {
     } else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') {
      pushBucket('dunePrey', sk, a);
     } else if (sp === 'racerunner') {
-     pushBucket('dunePredators', sk, a);
+     pushBucket('dunePredators', ecology?.origins?a.foodSector:sk, a);
     }
    }
 
@@ -2380,6 +2380,7 @@ export class CoastalFaunaSim {
     }
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
+    insectCtx.runners=ecology?.origins?this._buckets.dunePredators.get(key):null;
     if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
     if(sector.duneSites)stepDuneSites(sector.duneSites,dt,insectCtx,sector.callSites);
     for(const a of sector.callSites)if(a.present&&!a.carried&&!a.hop&&!a.sheltered&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);

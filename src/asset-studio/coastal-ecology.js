@@ -283,8 +283,9 @@ export class CoastalEcologySim {
   this.hopperBudget=startHoppers(this);
   this.shoreCrabBudgets=startShoreCrabs(this);
   this.fishBudgets=startFish(this);
+  const priorMollusks=this.molluskBudgets;
   this.molluskBudgets=startMollusks(this);
-  if(this.origins!==undefined)this.origins=startOrigins(this,this.origins);
+  if(this.origins!==undefined)this.origins=startOrigins(this,this.origins,priorMollusks);
   this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
   this.shrimpBudget.audit=startPreyAudit(this,'seagrassShrimp',this.shrimpBudget);

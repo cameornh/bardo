@@ -339,3 +339,8 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 ### Giltjaw mask
 
 - [Johnson and Christy (1972), Optical Constants of the Noble Metals](https://doi.org/10.1103/PhysRevB.6.4370) and the [tabulated Au measurements](https://refractiveindex.info/?shelf=main&book=Au&page=Johnson) supply three samples of the complex refractive index for the pupil and tooth coating. The skull families and feeding behavior are imagined.
+
+### Dune survival across seasons
+
+- [UC IPM on leafcutting bees](https://ipm.ucanr.edu/home-and-landscape/leafcutting-bees/) describes pollen and nectar provisioned in hollow stems and other cavities, larvae overwintering inside cells and later pupation. The [Florida extension account](https://ask.ifas.ufl.edu/publication/in619) describes Florida leafcutters. The simulation uses these as life history cues. It estimates the mass ratio and seasonal response for an unspecified Megachile species.
+- The [Florida Museum account linked above](https://www.floridamuseum.ufl.edu/florida-snake-id/snake/eastern-coachwhip/) supports daytime hunting of lizards as well as small mammals. A racerunner represents available lizard prey in this web. Local catch rates, prey masses and burrow protection are model assumptions. See the [seasonal comparisons](DUNE-SEASONS.md).

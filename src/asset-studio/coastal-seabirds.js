@@ -61,8 +61,11 @@ export function startSeabirds(eco,prior){
  const budgets={};
  for(const k of birdGuilds){
   const eggs=prior?.[k]?.eggs??0,chicks=prior?.[k]?.chicks??0;
+  // Food from a raid has already entered the adult stock. The next
+  // brood step still needs its provisioning signal across a checkpoint.
+  const pending=eco.origins?(prior?.[k]?.pending??0):0;
   budgets[k]={opening:eco.guilds[k]-.02,openingEggs:eggs,openingChicks:chicks,
-   eggs,chicks,observed:{},background:{},pending:0,laid:0,hatched:0,fledged:0,
+   eggs,chicks,observed:{},background:{},pending,laid:0,hatched:0,fledged:0,
    carcasses:0,sediment:0,eggsTaken:0,chicksTaken:0,eggLoss:0,chickLoss:0,respiration:0,mortality:0,predation:0,waste:0,guano:0,litter:0,overflow:0};
  }
  const away=prior?.shorebirds?.away??0;

@@ -2,7 +2,7 @@
 // new understory does not reshuffle older stands or their saved edits.
 export const myrtleOak={
  id:'myrtle-oak',name:'Myrtle oak',scientificName:'Quercus myrtifolia',
- note:'Short evergreen crowns knit together on stable backdunes, leaving openings in mobile sand and damp swales. Look for acorns among the short sprays of leaves in autumn.'
+ note:'Acorns take root in gaps between established plants on stable backdunes. Short evergreen thickets break up around damp swales and shifting sand. Look for acorns among the short sprays of leaves in autumn.'
 };
 const ramp=t=>t<0?0:t>1?1:t*t*(3-2*t);
 export function scrubSeedbed(e){
