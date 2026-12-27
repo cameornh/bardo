@@ -3,7 +3,7 @@ import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
 import {openNursery,takeYoung} from './coastal-fish-nursery.js';
 import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
 import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
-import {sketches,sketchDiets} from './sketch-fauna/residents.js';
+import {shoreSketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
 import {advanceMarsh,startMarsh,restoreMarsh,noteScrapes} from './coastal-marsh.js';
 import {strandBudget,recordMeal,recordSwashMeal,recordCrabMix,startPreyAudit,auditBedMeals} from './coastal-meal-audit.js';
@@ -168,7 +168,7 @@ export class CoastalEcologySim {
    rays: 1.0,
    coastalSharks: 1.0
   };
-  if(this.sketchWildlife)for(const s of sketches)this.guilds[s.guild]=.51;
+  if(this.sketchWildlife)for(const s of shoreSketches)this.guilds[s.guild]=.51;
   if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,

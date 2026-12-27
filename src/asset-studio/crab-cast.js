@@ -1,3 +1,5 @@
+import {crabMolts} from './crab-development.js';
+import {clubFrame} from './sketch-fauna/eyed-crab.js';
 import {clawPose,crabForms} from './crab-form.js';
 import {createCrabRig} from './coastal-kinematics.js';
 
@@ -24,7 +26,18 @@ export function crabCast(c,bed,rows){
   patch(turn(0,h*(.1+.52*cos(t)),w*.49*sin(t)),turn(l*(.31+.19*cos(t)),-h*.115,0),
    turn(0,-h*.118*sin(t),w*.111*cos(t)),w*.017,.94+.09*cos(t*3));
  }
- if(fork){
+ if(crabMolts[c.speciesId]?.clubbed){
+  const frame=clubFrame(c);
+  for(const leg of frame.feet){
+   const [x,,z]=turn(leg.hip,0,leg.hipZ),[u,,v]=turn(leg.f,0,leg.z);
+   tube(x,z,u,v,.043*l);
+  }
+  for(const side of [-1,1]){
+   const [x,,z]=turn(.285*l,0,side*.412*l),[u,,v]=turn(.285*l+.94*frame.tailSpan,0,side*(.412*l+.34*frame.tailSpan));
+   tube(x,z,u,v,.052*l);
+   patch([u,0,v],turn(frame.padLength,0,0),turn(0,0,frame.tailRadius),.061*l,.88);
+  }
+ }else if(fork){
   for(const s of [-1,1])for(let i=-1;i<=1;i++){
    const [x,,z]=turn(i*.21*l,0,s*.32*w),[u,,v]=turn(i*.45*l,0,s*.56*w);
    tube(x,z,u,v,.04*w);

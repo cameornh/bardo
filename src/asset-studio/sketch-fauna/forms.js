@@ -1,3 +1,4 @@
+import {drawEyedCrab} from './eyed-crab.js';
 import {hasChelae} from '../crab-form.js';
 import {pupil,arm} from './nautilus.js';
 import {skipperSkin,starSkin,proboscisSkin} from './skin.js';
@@ -15,6 +16,7 @@ const tint=(color,k)=>color.map(c=>Math.min(1,c*k));
 // All sculpt coordinates are in body lengths, forward/up/side. Articulate
 // around the physical centre. LOD changes only the emitted covariances.
 export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=detail,layered=false){
+ if(a.clubbed)return drawEyedCrab(a,out,ellipsoid,segment,density,mid,detail);
  const id=a.speciesId,spec=sketchById.get(id),water=spec.swims&&!a.ashore?1:0;
  const F=cos(a.yaw),Z=sin(a.yaw),C=spec.color;
  const struggling=a.carried||a.releaseAlarm,t=struggling?2.5*a.phase:a.gait,move=struggling?1:Math.min(1,(a.speed??0)/spec.pace);

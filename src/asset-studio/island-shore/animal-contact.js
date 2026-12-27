@@ -49,7 +49,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
   const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
   // Reject distant slots before resolving local stock or touching scenery.
-  const extent=Math.max(1.5*(a.hermit?.home?.len??0),
+  const extent=Math.max(a.stride?.extent??0,1.5*(a.hermit?.home?.len??0),
    Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
   if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||
      !(a.loose?!a.carried&&occupied(a,sim.ecology):available(a,sim.ecology)))return;

@@ -678,6 +678,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "eyed-crab",
+  "name": "Eyed crab",
+  "latin": "Imagined species",
+  "note": "On damp sand, look for two black pupils in white, dark-rimmed eyes. This ivory crab grazes among washed-up plants. Its eyes follow you or a passing animal as it sidesteps. The long arms end in two blunt clubs that rise when it is startled. The young already have clubs and leave pale casts as they molt. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+ },
+ {
+  "status": "Beach",
   "kind": "Decomposers",
   "habitat": "Island litter",
   "id": "ink-horn",

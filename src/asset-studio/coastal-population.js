@@ -6,7 +6,7 @@ import {nightById,nightCohort,nightId,restingRoot,rootSite} from './night-life/r
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
-import {setCrabStage,growCrab,development} from './crab-development.js';
+import {setCrabStage,growCrab,crabMolts} from './crab-development.js';
 import {advanceMolt,restoreHatches} from './horseshoe-life.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
@@ -158,7 +158,7 @@ export function rememberSector(sim, key, away=false) {
  });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
- return {bases,encrusters,biodeposits,hermitSpecies,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bases,encrusters,biodeposits,hermitSpecies,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -291,6 +291,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // settlers once, without resurrecting deaths from a recorded cohort.
  const cohort=Number(saved.bedResidents??0);
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||a.vault&&!saved.vaultSurvey||
+  (!saved.tidalSurvey&&bedById.get(a.speciesId)?.intertidal)||
   (a.decomposer&&(nightById.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
   (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
@@ -319,7 +320,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   }
   // A migrant can outlive the meadow or settle on an unsurveyed shore.
   // Restore the individual without making its destination a nursery.
-  if(saved.bedResidents&&sim.smallBedWildlife&&bedById.has(id)){
+  if(saved.bedResidents&&sim.smallBedWildlife&&bedById.get(id)?.bed){
    if(age+elapsed>=maxAge)continue;
    const s=bedById.get(id);
    const pose=awaySeconds==null?(row[24]?.walk||row[24]?.spine?structuredClone(row[24]):row[24]):returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
@@ -686,7 +687,7 @@ function advanceColony(c,hour,shells,eco){
    releaseShell(a,c.vacantShells);
    returnSnailShell(a,shells);
   }
-  if(a.age<a.maxAge&&eco?.crabCuticle&&(a.hermit||development[a.speciesId])){
+  if(a.age<a.maxAge&&eco?.crabCuticle&&(a.hermit||crabMolts[a.speciesId])){
    growCrab(a,elapsed,eco);
   }else if(a.guild!=='hermitCrabs' && !a.dependent && a.lifeStage==='juvenile' && a.growth<1 && a.energy>.5){
    growJuvenile(a,elapsed,eco);

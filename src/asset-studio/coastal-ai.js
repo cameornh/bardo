@@ -3,7 +3,7 @@ import {billLandmarks} from './beach-birds.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
-import {sketchById} from './sketch-fauna/residents.js';
+import {shoreSketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
 import {feedingContact} from './sketch-fauna/posture.js';
 import {observeDanger,respondToCue} from './wildlife-defence.js';
@@ -3076,7 +3076,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
 function plungeVisible(bird,p,land,surface,maxDepth,tracking=false){
  const depth=surface-p.y;
  if(depth>maxDepth)return false;
- if(!sketchById.get(p.speciesId)?.swims)return depth>=(tracking?-.025:.015);
+ if(!shoreSketchById.get(p.speciesId)?.swims)return depth>=(tracking?-.025:.015);
  const r=.5*p.height*(p.sizeScale??1);
  return depth>-r&&surface>p.bedY&&!obscured(land,bird,p.x,p.y,p.z);
 }
@@ -4066,10 +4066,10 @@ export function updateAgentAI(a,dt,ctx,isPlaced=false){
   respondToCue(a,a.attention,ctx.time);
  }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(!escaping&&!a.worm&&!a.stride?.reptile&&!a.stride?.biped&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&!a.worm&&!a.clubbed&&!a.stride?.reptile&&!a.stride?.biped&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
- if(!a.worm&&!a.stride?.reptile&&!a.stride?.biped)advanceGaze(a,dt,ctx.time);
+ if(!a.worm&&!a.clubbed&&!a.stride?.reptile&&!a.stride?.biped)advanceGaze(a,dt,ctx.time);
 }
 
 function runAgentAI(a, dt, ctx, isPlaced) {
@@ -4089,7 +4089,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  if (a.alive === false) return;
 
  const drive=a.worm?{heading:a.yaw,speed:0,tolerance:a.len*.12}:a.stride?.reptile?{heading:a.yaw,speed:0,tolerance:a.stride.length*.062}:null;
- if(!sketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
+ if(!shoreSketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
    a.feedTimer<=0&&a.satiation<.55,drive)){
   if(drive)driveWalker(a,dt,ctx,drive);
   if(a.hermit){
@@ -4112,7 +4112,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   stepEscape(a,dt,ctx);return;
  }
  if(a.handMemory&&watchLanding(a,dt,ctx))return;
- if(sketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
+ if(shoreSketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);
  const ecoC = ecology?.cycles;

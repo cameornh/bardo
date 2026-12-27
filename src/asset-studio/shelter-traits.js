@@ -7,6 +7,7 @@ const profiles=new Map();
 function register(ids,run,range,water,interior=false,strand=0){
  for(const id of ids.split(' '))profiles.set(id,{run,range,water,interior,strand});
 }
+register('eyed-crab',.34,1.3,.05);
 register('mudbean',.39,1.8,.06,false,.24);
 register('petal-mite',.19,1.1,.003,true,.65);
 register('pink-thread',.087,.68,.003,true,.54);

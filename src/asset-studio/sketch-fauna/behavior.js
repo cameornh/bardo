@@ -1,12 +1,13 @@
 import {waterline,surfaceRest,settleMantle,swimMantle} from '../mantle-motion.js';
 import {driveWalker,initPair} from '../ground-stride.js';
-import {notice,surfaceThreat} from '../animal-attention.js';
+import {eyeSocket} from './eyed-crab.js';
+import {notice,surfaceThreat,watchNeighbors} from '../animal-attention.js';
 import {eyePoint} from './nautilus.js';
 import {stepAxial} from '../axial-motion.js';
 import {withinStrike} from '../shelter-traits.js';
 import {gatherTarget} from './shingle.js';
 import {feedingContact} from './posture.js';
-import {sketchById} from './residents.js';
+import {shoreSketchById} from './residents.js';
 
 const {sin,cos}=Math;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -64,10 +65,11 @@ function eat(a,s,ctx,prey,consume){
  // Grazing pays for a small bite from an existing resource. Animal
  // prey can only be caught via the visible contact transaction above.
  if(a.worm&&!a.spine.body.nodes[0].normal)return;
- const submerged=ctx.seaLevel>a.bedY;
+ const submerged=(s.intertidal?waterline(a,ctx):ctx.seaLevel)>a.bedY;
  let source,weight=0;
  for(const key in s.food){
   if(!Object.hasOwn(eco.resources,key))continue;
+  if(s.intertidal&&key==='benthicAlgae'&&!submerged)continue;
   if((key==='phytoplankton'||key==='bedWorms'&&s.swims)&&!submerged)continue;
   if(key==='bedWorms'&&a.y-a.bedY>a.len*.8)continue;
   const score=s.food[key]*((eco.foodAt(key,sector)??0)-.02);
@@ -258,11 +260,12 @@ function lookout(a,s,dt,ctx,p,looking,fleeing,forage,prey,gravel){
 
 export function stepSketch(a,dt,ctx,placed,consume){
  if(!dt)return;
- const s=sketchById.get(a.speciesId),{time,land,seaLevel,stimuli}=ctx;
+ const s=shoreSketchById.get(a.speciesId),{time,land,seaLevel,stimuli}=ctx;
  const watch=s.id==='violet-lookout',shell=s.id==='hobbleshell';
  if((watch||shell)&&!a.stride?.biped)initPair(a,land);
- const level=s.mantle?waterline(a,ctx):seaLevel;
+ const level=s.mantle||s.intertidal?waterline(a,ctx):seaLevel;
  let sense=stimuli?.senseThreat?.(a,null,seaLevel);
+ if(s.clubbed)watchNeighbors(a,eyeSocket(a,0),ctx);
  if(s.mantle&&level>a.bedY&&a.refuge?.gap==null){
   const eye=eyePoint(a);
   if(eye.y>level-.36*a.len*a.sizeScale){
@@ -287,7 +290,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
- const drive=a.worm||watch||shell?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
+ const drive=a.worm||watch||shell||s.clubbed?{heading:a.yaw,speed:0,tolerance:.12*a.len}:null;
  // Let the jet clear the surface before choosing a route along the bottom.
  const sounding=s.mantle&&fleeing&&a.y>a.bedY+a.height*a.sizeScale&&!a.coverGoal;
  if(!sounding&&ctx.shelters?.step(a,dt,time,fleeing,hungry,drive)){
@@ -315,7 +318,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
   if(forage&&!a.onPerch&&!a.jumping)eat(a,s,ctx,prey,consume);
   return;
  }
- const range=s.swims?1.8:shell?1.14:.24;
+ const range=s.swims?1.8:shell?1.14:s.clubbed?.71:.24;
  const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey,level):null;
  const target=trip??prey??(timber&&!fleeing?
   s.id==='pink-thread'&&a.shelterX!=null?{x:a.shelterX,z:a.shelterZ}:a.perch?.read?.():null);
@@ -323,6 +326,27 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const dx=(target?.x??a.homeX+range*Math.sin(.23*time+rhythm))-a.x;
  const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*rhythm))-a.z;
  const heading=fleeing&&!(s.amphibious&&a.grounded&&trip)?a.fleeHeading:angle(dx,dz);
+ if(s.clubbed){
+  // Keep an approaching object in view while pushing away. In quiet
+  // water the foraging bearing and the body's bearing come back together.
+  const L=a.len*a.sizeScale,focus=a.attention;
+  const watching=focus&&focus.until>time;
+  // Keep the eyes free to scan across the front of the shell. Only
+  // reorient the body when a subject nears the limit of that sweep.
+  const bearing=watching?angle(focus.x-a.x,focus.z-a.z):a.yaw;
+  const delta=bearing-a.yaw;
+  const beyond=Math.atan2(sin(delta),cos(delta));
+  const deep=level-a.bedY> -s.tidalRange[0]&&!fleeing;
+  const course=deep?angle(a.homeX-a.x,a.homeZ-a.z):heading;
+  const distance=deep?Math.hypot(a.homeX-a.x,a.homeZ-a.z):Math.hypot(dx,dz);
+  const facing=watching?bearing-clamp(beyond,-.51,.51):fleeing||distance<.1*L?a.yaw:course;
+  const pace=s.pace*Math.sqrt(a.sizeScale);
+  const speed=fleeing?pace*2.65:Math.min(pace,distance*4);
+  driveWalker(a,dt,ctx,{heading:course,facing,speed});
+  a.state=a.stateLabel=fleeing?'scurrying away':watching?'watching':'foraging';
+  if(forage&&a.stride.contacts&&a.y-a.bedY<.5*L)eat(a,s,ctx,null,consume);
+  return;
+ }
  if(shell){
   graze(a,s,dt,ctx,heading,fleeing);
   if(forage&&!a.jumping)eat(a,s,ctx,null,consume);

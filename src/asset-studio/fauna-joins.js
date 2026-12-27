@@ -20,8 +20,18 @@ export function connectActor(rows,start,a,eye,scale){
 // plumage, markings and translucent membranes. Limit the work on dense coats.
 export function connectPose(rows,first,length){
  const parts=[];
+ // An explicit joint links to its parent in this pose. A crossing
+ // limb, a separate eye or a missing parent at lower LOD cannot fuse.
  for(let i=first;i<rows.length&&parts.length<96;i++){
   const e=rows[i];
+  if(e.eye||e.iris?.sclera)continue;
+  if(e.skinParent!==undefined){
+   if(e.skinParent){
+    const parent=rows.indexOf(e.skinParent,first);
+    if(parent>=first&&parent<i)e.mate=e.skinParent;
+   }
+   continue;
+  }
   if(e.nx!=null||carriesSurface(e)||e.veil||e.mottle||e.plumage||e.trans||e.retroreflection||e.soft>.21||e.rough<.17||e.r+e.g+e.b<.055)continue;
   const a=Math.hypot(e.ax,e.ay,e.az),b=Math.hypot(e.sx,e.sy,e.sz),c=b*e.thirdRatio;
   if(Math.min(a,b,c)<length*.011||Math.max(a,b,c)<length*.042)continue;

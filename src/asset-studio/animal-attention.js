@@ -1,3 +1,4 @@
+import {eyeSocket,eyeOffset} from './sketch-fauna/eyed-crab.js';
 import {skipperPose,worldPoint} from './sketch-fauna/posture.js';
 import {billLandmarks} from './beach-birds.js';
 import {posture} from './night-life/anatomy.js';
@@ -25,7 +26,7 @@ register('shroud-worm black-worm coal-grub forktail cowl-slug','shore',1.7,.45,1
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
-register('ghost-crab fiddler-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
+register('ghost-crab fiddler-crab eyed-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
 register('pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel','water',3.6,1.4,1.7);
@@ -63,17 +64,54 @@ export function notice(a,id,kind,x,y,z,score,time,retention=1){
 export function advanceGaze(a,dt,time){
  const f=a.attention;
  if(!f)return;
- const dx=f.x-a.x,dz=f.z-a.z,dist=Math.hypot(dx,dz);
+ const eye=a.clubbed?eyeSocket(a,0):a;
+ const dx=f.x-eye.x,dz=f.z-eye.z,dist=Math.hypot(dx,dz);
  const delta=wrap(Math.atan2(dz,dx)-(a.yaw||0));
  // Birds inspect a large nearby animal using a lateral eye. Feeding and landing
  // line up the bill with a point ahead instead.
- const aside=f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
- const gain=-Math.expm1(-7*dt);
- a.gazeYaw=(a.gazeYaw||0)+gain*(clamp(delta-aside,-1.40,1.40)-(a.gazeYaw||0));
- a.gazePitch=(a.gazePitch||0)+gain*(clamp(Math.atan2(f.y-a.y,Math.max(.04,dist)),-.62,.68)-(a.gazePitch||0));
+ const aside=!a.clubbed&&f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
+ const gain=-Math.expm1(-(a.clubbed?13:7)*dt);
+ const yawLimit=a.clubbed?1.02:1.40;
+ a.gazeYaw=(a.gazeYaw||0)+gain*(clamp(delta-aside,-yawLimit,yawLimit)-(a.gazeYaw||0));
+ a.gazePitch=(a.gazePitch||0)+gain*(clamp(Math.atan2(f.y-eye.y,Math.max(.04,dist)),-.62,a.clubbed?1.18:.68)-(a.gazePitch||0));
  const confidence=clamp((f.until-time)/f.duration*2,0,1)*clamp(f.score*1.8,0,1);
  a.gazeWeight=(a.gazeWeight||0)+gain*(confidence-(a.gazeWeight||0));
- if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;}
+ if(a.clubbed){
+  // Converge on a close object. Limit medial rotation and relax both
+  // eyes gradually when the last visible position is forgotten.
+  const offset=eyeOffset*a.len*a.sizeScale;
+  const inward=Math.min(.32,Math.atan2(offset*Math.cos(a.gazeYaw),dist))*confidence;
+  a.vergence=(a.vergence||0)+gain*(inward-(a.vergence||0));
+ }
+ if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
+}
+
+// Apparent size and movement across the visual field attract a glance
+// even when there is no danger. Only visible observations refresh memory.
+export function watchNeighbors(a,eye,ctx){
+ const {time,land}=ctx,{range,retention}=senses(a);
+ let best,score=0;
+ for(const bucket of ['silhouettes','smallSilhouettes']){
+  const bodies=ctx.nearList?.(bucket,a);
+  if(!bodies)continue;
+  for(const p of bodies){
+   if(p===a||p.alive===false||p.emerged===false||p.visibility<=.05||p.hidden>0||p.sessile)continue;
+   const dx=p.x-eye.x,dz=p.z-eye.z;
+   if(Math.abs(dx)>range||Math.abs(dz)>range)continue;
+   const dy=p.y-eye.y,d=Math.hypot(dx,dy,dz);
+   const size=Math.max(p.len||0,p.width||0,p.height||0)*(p.sizeScale??1);
+   if(!(d<range&&size>.018*d))continue;
+   const movement=Math.hypot((p.vx||0)-a.vx,(p.vy||0)-a.vy,(p.vz||0)-a.vz);
+   const interest=(1-d/range)*(.22+.46*size/(size+.24*d)+.22*Math.min(1,movement/(.1+d)));
+   if(interest<=score||obscured(land,eye,p.x,p.y,p.z))continue;
+   let hidden=false;
+   for(const t of [.25,.5,.75]){
+    if(land.height(eye.x+dx*t,eye.z+dz*t)>eye.y+dy*t){hidden=true;break;}
+   }
+   if(!hidden){best=p;score=interest;}
+  }
+ }
+ if(best)notice(a,best.id,'animal',best.x,best.y,best.z,score,time,retention);
 }
 
 export function perceivePlayer(a,field,seaLevel){
@@ -95,7 +133,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- const source=a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
+ const source=a.clubbed?eyeSocket(a,0):a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
  if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){

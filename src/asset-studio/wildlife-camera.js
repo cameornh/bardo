@@ -1,7 +1,7 @@
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
 import {nightById} from './night-life/residents.js';
-import {sketchById} from './sketch-fauna/residents.js';
+import {shoreSketchById} from './sketch-fauna/residents.js';
 import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
@@ -77,7 +77,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 
 // The survey spans both bespoke forms and imagined species sharing the
 // locomotion and demography of a native guild.
-export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...sketchById,[beadHermit.id,beadHermit],...nightById]);
+export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightById]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
@@ -183,14 +183,14 @@ function seat(sim,land,key,subject,displayBed){
  }
  if(sketch){
   const L=subject.len*subject.sizeScale;
-  const d=Math.max(.069,L*(key==='violet-lookout'?2.56:1.91));
-  const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
+  const d=Math.max(.069,L*(subject.clubbed?2.88:key==='violet-lookout'?2.56:1.91));
+  const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'||subject.clubbed?.39:1.14);
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   const bed=cameraBed(land,displayBed,ex,ez);
   const cy=subjectHeight(subject,subject,sim.land??land,bed);
   const high=subject.hermit||['milk-star','blue-veilfin'].includes(key);
   const timber=key==='pink-thread'||key==='petal-mite';
-  const eye=Math.max(cy+d*(subject.underTimber?.52:timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
+  const eye=Math.max(cy+d*(subject.clubbed?.83:subject.underTimber?.52:timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};
  }
  if(barrierTraits[key]||key==='racerunner'){

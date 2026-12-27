@@ -179,9 +179,9 @@ function restoreLimbs(limbs,keys,saved){
 
 export function restoreCheckpointPose(sim,a,pose){
  if(pose.mantle)return Object.assign(a,structuredClone(pose));
- if(a.stride?.biped||pose.stride?.biped){
+ if(a.clubbed||a.stride?.biped||pose.stride?.biped){
   Object.assign(a,structuredClone(pose));
-  if(!pose.stride?.biped)sim._initAgentRig(a,sim.land);
+  if(a.clubbed?!pose.stride?.walker:!pose.stride?.biped)sim._initAgentRig(a,sim.land);
   return a;
  }
  if(a.bipedRig?.motion){
@@ -245,6 +245,10 @@ export function checkpointPose(a){
  if(articulatedStride(a)){
   const {stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}=a;
   Object.assign(pose,structuredClone({stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}));
+ }
+ if(a.clubbed){
+  const {gait,state,stateLabel,bed,fear,alertStage,fleeUntil,fleeHeading,homeX,homeZ,feedTimer,lastMeal,vergence}=a;
+  Object.assign(pose,{gait,state,stateLabel,bed,fear,alertStage,fleeUntil,fleeHeading,homeX,homeZ,feedTimer,lastMeal,vergence});
  }
  if(a.stride?.biped){
   const {gait,state,stateLabel,fear,alertStage,fleeUntil,fleeHeading,jumping,onPerch,nextPerch,restYaw,

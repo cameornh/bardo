@@ -1,3 +1,5 @@
+import {crabMolts} from './crab-development.js';
+
 // Same half-width units as the live cheliped segments. A male fiddler
 // carries a larger palm and a shorter stroke on one side only.
 const walking={arm:.22*.78,palm:.22*.90,finger:.22*.44,hinge:.35,overhang:.08};
@@ -20,7 +22,7 @@ export const chelaRadius=(halfWidth,side)=>halfWidth*.14*chelaLength(side);
 export const toeRadius=halfWidth=>halfWidth*.085;
 
 // Hermits retain chelipeds through every molt. Legacy rigs have no staged claws.
-export const hasChelae=a=>a.crabStage==null||a.lifeStage==='adult';
+export const hasChelae=a=>!crabMolts[a.speciesId]?.clubbed&&(a.crabStage==null||a.lifeStage==='adult');
 
 // Without chelipeds the mouth must reach the prey's near surface.
 export function strikeRadius(a,prey,sweep){

@@ -12,6 +12,9 @@ export const development={
  'fiddler-crab':  {steps:5,ratio:1.22,days:6},
  mudbean:         {steps:4,ratio:1.26,days:3}
 };
+// Club-bearing arms grow with the shell throughout life. Only the five
+// delayed-chela species above acquire pincers at the terminal molt.
+export const crabMolts={...development,'eyed-crab':{steps:5,ratio:1.21,days:5,clubbed:true}};
 const {max,min,floor,cos,sin}=Math;
 const unit=x=>max(0,min(1,x));
 // In species without a terminal molt, maturity and final size are
@@ -25,7 +28,7 @@ export const scale=(p,i)=>p.first!=null?p.first*p.ratio**i:p.ratio**(i-p.steps);
 export const hours=(p,i)=>24*p.days*p.ratio**i;
 
 export function setCrabStage(a,progress){
- const p=development[a.speciesId];
+ const p=crabMolts[a.speciesId];
  if(!p)return;
  // Retain the continuous fraction of the interval for archived residents.
  // Only a completed molt can change reach, limb anatomy or body size.
@@ -48,7 +51,7 @@ export function depositCast(life,cast){
 }
 
 function shell(a,i){
- const s=scale(a.hermit?hermitGrowth(a):development[a.speciesId],i);
+ const s=scale(a.hermit?hermitGrowth(a):crabMolts[a.speciesId],i);
  const {speciesId,color}=a;
  return {speciesId,stage:i,len:a.len*s,width:a.width*s,height:a.height*s,color};
 }
@@ -58,7 +61,7 @@ function shell(a,i){
 export function surveyCast(a,life,land){
  const i=a.hermit?.stage??a.crabStage;
  if(!(i>0)||!life||!a.hermit&&a.lifeStage==='adult')return;
- const p=a.hermit?hermitGrowth(a):development[a.speciesId];
+ const p=a.hermit?hermitGrowth(a):crabMolts[a.speciesId];
  // Terminal adults no longer have a running intermolt clock.
  if(i===p.steps)return;
  const age=hours(p,i)*(a.hermit?.progress??(a.growth*p.steps-i));
@@ -72,7 +75,7 @@ export function surveyCast(a,life,land){
 // already part of the body, not a meal drawn from the plankton ledger.
 // Away cohorts accrue the same costs and stages without storing positions.
 export function growCrab(a,elapsed,eco,land,water){
- const molt=a.hermit,p=molt?hermitGrowth(a):development[a.speciesId];
+ const molt=a.hermit,p=molt?hermitGrowth(a):crabMolts[a.speciesId];
  if(!p||!eco?.crabCuticle)return false;
  if(!molt&&a.crabStage==null)setCrabStage(a);
  if(!(elapsed>0)||a.carried||a.falling)return false;

@@ -8,6 +8,7 @@ import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
 import {meadowSite} from './submerged-cover.js';
+import {SHADOW_NEAR_RADIUS} from './coastal-shadows.js';
 import {jointExtent} from './wildlife-anatomy.js';
 import {pigmentAnimal} from './individual-traits.js';
 import {bindReef} from './island-shore/reef-feeding.js';
@@ -42,7 +43,7 @@ import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
 import {drawCoquina,coquinaGLSL} from './coquina.js';
-import {sketchById,seedSketches} from './sketch-fauna/residents.js';
+import {shoreSketchById,seedSketches} from './sketch-fauna/residents.js';
 import {leaveShell} from './sketch-fauna/shell-remains.js';
 import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
 import {establishCrescents} from './sketch-fauna/shingle.js';
@@ -110,7 +111,7 @@ import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
-import {development,setCrabStage,surveyCast,growCrab} from './crab-development.js';
+import {crabMolts,setCrabStage,surveyCast,growCrab} from './crab-development.js';
 import {crabForms,cheliped,hasChelae} from './crab-form.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
@@ -536,6 +537,7 @@ export class CoastalFaunaSim {
    moleCrabs: 'crab-chitin',
    beachHoppers: 'crab-chitin',
    ghostCrabs: 'crab-chitin',
+   eyedCrabs: 'crab-chitin',
    fiddlerCrabs: 'crab-chitin',
    swimmingCrabs: 'crab-chitin',
    hermitCrabs: 'crab-chitin',
@@ -556,7 +558,7 @@ export class CoastalFaunaSim {
   };
  }
 
- _initAgentRig(agent, land) {
+ _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
   if(agent.vault){
    agent.stride=null;
@@ -576,6 +578,12 @@ export class CoastalFaunaSim {
    return;
   }
   if(this.smallBedWildlife)setCrabStage(agent);
+  if(agent.clubbed){
+   if(seat)agent.y=agent.bedY+.5*agent.height*agent.sizeScale;
+   agent.stride=null;
+   driveWalker(agent,0,{land});
+   return;
+  }
   if(sp==='horseshoe-crab'){
     agent.walk??=createWalker(agent);
     agent.sex??=agent.len<.405?'M':'F';
@@ -1165,7 +1173,7 @@ export class CoastalFaunaSim {
     _wLand: null, _wSandVer: 0, _wDirX: 0, _wDirZ: 0, _wx: 1e9, _wz: 1e9, _wExp: 1,
    }, spec);
    // The first hard shell can cover less than 20% of the growth clock.
-   initAgentDrives(a, rng, this.smallBedWildlife&&development[a.speciesId]?0:undefined);
+   initAgentDrives(a, rng, this.smallBedWildlife&&crabMolts[a.speciesId]?0:undefined);
    if(a.guild==='hermitCrabs'){
     if(this.smallBedWildlife)houseHermit(a,land);
     else a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
@@ -1188,7 +1196,7 @@ export class CoastalFaunaSim {
     const p=lookoutSeat(a);
     if(p)mountLookout(a,p,land);
    }
-   this._initAgentRig(a, land);
+   this._initAgentRig(a, land, true);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
     const breeding = a.brood && broodStage(a.brood,land.climate?.dayOfYear??155).phase==='eggs';
@@ -2147,7 +2155,7 @@ export class CoastalFaunaSim {
 
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
    const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
-   if(this.sketchWildlife)kinds.push('sketchPrey','silhouettes');
+   if(this.sketchWildlife)kinds.push('sketchPrey','silhouettes','smallSilhouettes');
    if(this.smallBedWildlife)kinds.push('bedPrey','spawners');
    if (!this._buckets) {
     this._buckets = {};
@@ -2239,7 +2247,7 @@ export class CoastalFaunaSim {
     if(a.decomposer){
      lightResponse(a,localActivity(a,night,this),dt);
      if(a.matKey)films.set(a.matKey,a.nightGrowth);
-     if(this.sketchWildlife&&a.emerged&&!a.sessile&&a.len>.2)pushBucket('silhouettes',a.foodSector,a);
+     if(this.sketchWildlife&&a.emerged&&!a.sessile)pushBucket(a.len>.2?'silhouettes':'smallSilhouettes',a.foodSector,a);
      if(a.emerged&&!a.sessile&&!a.stride&&!a.spine)driveWalker(a,0,{land:activeLand});
      if(night&&a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
      continue;
@@ -2254,7 +2262,7 @@ export class CoastalFaunaSim {
     counts.set(sk, (counts.get(sk) || 0) + 1);
 
     let frac = guildFraction.get(a.guild) ?? 1.0;
-    if(this.sketchWildlife&&sketchById.has(a.speciesId)&&ecology){
+    if(this.sketchWildlife&&shoreSketchById.has(a.speciesId)&&ecology){
      frac=clamp(((openingStock(a.guild,sk)??0)-.02)/.49,0,1);
     }
     if(barrierTraits[a.speciesId] && ecology){
@@ -2281,8 +2289,9 @@ export class CoastalFaunaSim {
     if(a.bedAnimal&&bedPrey.has(a.guild))pushBucket('bedPrey',sk,a);
     if(a.walk&&a.lifeStage==='adult')pushBucket('spawners',sk,a);
     if(this.sketchWildlife){
-     if(a.wingSpan||a.bipedRig||Math.max(a.len,a.width,a.height)*(a.sizeScale??1)>.2)pushBucket('silhouettes',a.foodSector,a);
-     const sketch=sketchById.get(sp);
+     const large=a.wingSpan||a.bipedRig||Math.max(a.len,a.width,a.height)*(a.sizeScale??1)>.2;
+     if(large||!a.sessile)pushBucket(large?'silhouettes':'smallSilhouettes',a.foodSector,a);
+     const sketch=shoreSketchById.get(sp);
      if(sketch){
       pushBucket('sketchPrey',sk,a);
       if(sketch.swims&&checkFishSurface(a))pushBucket('fishSurface',a.foodSector,a);
@@ -2404,7 +2413,7 @@ export class CoastalFaunaSim {
    }
 
    const neighbors = (kind, agent) => {
-    const sk = kind==='silhouettes'?agent.foodSector??agent.sectorKey:agent.sectorKey??agent.foodSector;
+    const sk = kind==='silhouettes'||kind==='smallSilhouettes'?agent.foodSector??agent.sectorKey:agent.sectorKey??agent.foodSector;
     const nMap = this._nearBySector[kind];
     if (nMap && sk && sectorMeta.has(sk)) {
      const cached = nMap.get(sk);
@@ -2439,7 +2448,7 @@ export class CoastalFaunaSim {
     const sk = parent.sectorKey || `${parent.band || 'gulf'}:${parent.sectorIdx || 0}`;
     const counts = secSpeciesCounts.get(parent.speciesId);
     const curN = counts.get(sk) || 0;
-    const sketch=sketchById.has(parent.speciesId);
+    const sketch=shoreSketchById.has(parent.speciesId);
     const rate = sketch?1:(SP_PER_SECTOR_MAP.get(parent.speciesId)??2);
     if (curN >= Math.max(2, Math.ceil(rate * 1.45)) || (this.agents.length + newBirths.length) >= 1800) return null;
     counts.set(sk, curN + 1);
@@ -2506,7 +2515,7 @@ export class CoastalFaunaSim {
       houseHermit(child,activeLand);
      }else child.shellFit=child.len*child.sizeScale*1.06;
     }
-    this._initAgentRig(child, activeLand);
+    this._initAgentRig(child, activeLand, true);
     newBirths.push(child);
     return child;
    };
@@ -2659,7 +2668,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
+     if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!shoreSketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
     if(a.bipedRig?.intent)finishBird(a,dt,ctx);
@@ -2778,7 +2787,7 @@ function pushSegment(out, x0, y0, z0, x1, y1, z1, radius, r, g, b, density, soft
  sx = (sx / sl) * radius;
  sy = (sy / sl) * radius;
  sz = (sz / sl) * radius;
- pushEllipsoid(
+ return pushEllipsoid(
   out,
   (x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5,
   ax * extent, ay * extent, az * extent,
@@ -3096,14 +3105,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    drawNight(a,out,pushEllipsoid,pushSegment,dens,dist,displayBed);
    return;
   }
-  if(sketchById.has(a.speciesId)){
+  if(shoreSketchById.has(a.speciesId)){
    const begin=out.length;
    // At a few pixels across the covariance of the entire animal fits
    // in one stroke. Avoid baking a whole shell for a distant speck.
    if(dist>26){
     const c=a.color;
     pushEllipsoid(out,a.x,a.y,a.z,fx*dimensions.len*.41,0,fz*dimensions.len*.41,lx*dimensions.width*.41,0,lz*dimensions.width*.41,
-     dimensions.height/dimensions.width,...c,dens,.11,+!!sketchById.get(a.speciesId).swims);
+     dimensions.height/dimensions.width,...c,dens,.11,+!!shoreSketchById.get(a.speciesId).swims);
     return;
    }
    drawSketch(a,dimensions.len,dens,dist<3.5,dist<13,out,pushEllipsoid,pushSegment,dist<1.5,sim.smallBedWildlife);
@@ -3624,7 +3633,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
  // Zero brush marks sub-centimetre detail. Its covariance needs finer tolerances.
  dstTint[i4 + 3] = e.mottle ? -.002 : e.veil ? -.001 : e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
- dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
+ dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.skinParent!==undefined?-e.soft:e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
@@ -3640,7 +3649,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.iris){
   const l=Math.hypot(e.ax,e.az),w=Math.hypot(e.sx,e.sz);
   core.set([e.iris.f,e.iris.h,e.iris.side,-3.375],i4);
-  buffers.mate[i4]=e.iris.round?1:0;
+  buffers.mate[i4]=e.iris.sclera?2:e.iris.round?1:0;
   axis.set([e.ax/l,e.az/l,1/l,1/w],i4);
  }
  if(e.aggregate){
@@ -3820,7 +3829,7 @@ export class CoastalFaunaView {
     float xx = dot(px, px) + 0.28, yy = dot(py, py) + 0.28, xy = dot(px, py);
     float a = sqrt(xx), b = xy / a;
     float minor = sqrt(max(0.005, yy - b * b));
-    float softC = clamp(instProps.z, 0.0, 1.0);
+    float softC = clamp(abs(instProps.z), 0.0, 1.0);
     float cutoff = mix(1.65, 2.25, softC)+(instCore.w>0.?.40:0.);
     #ifdef COASTAL_AGGREGATES
      cutoff=3.;
@@ -3840,6 +3849,13 @@ export class CoastalFaunaView {
     vec3 front=gaussianFront(gradients,vFrontW);
     vRimNormal=gradients*(sNorm*cutoff);
     vDomeNormal=gradients*front;
+    if(instProps.z<0.){
+     // Recover the gradient magnitude as well as the direction. A
+     // normalized step along a long limb can span many limb widths.
+     float invVolume=1./max(1.e-18,abs(dot(instAxis,gradients[0])));
+     vRimNormal*=invVolume;
+     vDomeNormal*=invVolume;
+    }
     vec3 faceN = cLen > (instTint.a==0.0 ? 1e-15 : 1e-6) ? (-crossAS / cLen) : vFrontW;
     vFlatN = faceforward(faceN, -vFrontW, faceN);
     vFlatBlend = clamp((1. - smoothstep(0.14, 0.45, instProps.x)) * 0.55, 0.0, 0.65);
@@ -3877,12 +3893,24 @@ export class CoastalFaunaView {
      // Preserve integrated extinction when the pixel filter widens small grains.
      vDensity*=min(1.,length(cross(px,py))/(a*minor));
     #endif
-    vSoft = softC;
+    // Explicit joint chains use one common contour for the solved
+    // surface and for their neighbour, including at glancing angles.
+    vSoft = instProps.z<0.?-softC:softC;
     vUnderwater = instProps.w<0. ? -1.-instProps.w : instProps.w;
    }
   `;
 
   const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+   vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
+    vec2 r=vec2(sqrt(radial+t*t),length(q));
+    if(connected){
+     // First-order distance in metres at each surface. Using only the
+     // minor radius makes a blend bulge past the ends of slender bones.
+     vec2 slope=vec2(length(grad)/1.21,length(q*invR));
+     scale=max(scale,r/max(slope,vec2(.0001)));
+    }
+    return (r-1.)*scale;
+   }
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3900,7 +3928,8 @@ export class CoastalFaunaView {
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
    void main() {
     if (vDensity <= 0.005) discard;
-    float softC = clamp(vSoft, 0.0, 1.0);
+    bool connected=vSoft<0.;
+    float softC = clamp(abs(vSoft), 0.0, 1.0);
     float g2 = dot(vGaussian, vGaussian);
     float cut = mix(1.65, 2.25, softC);
     if (g2 > (cut+.4)*(cut+.4)) discard;
@@ -3908,52 +3937,74 @@ export class CoastalFaunaView {
     float pigmentDome=sqrt(max(0.,1.-g2/mix(1.75,cut*cut,softC)));
     float bristle=coastalMark(edgeUV+vBrushFront*vec2(9.,23.)*pigmentDome);
     vec3 vFrontW=normalize(cameraPosition-vCenter);
-    g2/=1.+.48*bristle*vBrush.w*vBrush.w;
+    if(!connected)g2/=1.+.48*bristle*vBrush.w*vBrush.w;
     float k = mix(0.84, 0.22, softC);
     float surf = exp(-0.5 * g2 - 0.5 * k * g2 * g2) * vDensity;
     float dome = sqrt(max(0.0, 1.0 - g2 / mix(1.75, cut * cut, softC)));
     vec3 rim=vCenter+vRimWorld;
+    vec3 rimGradient=vRimNormal,domeGradient=vDomeNormal;
+    float thick=vThick;
+    if(connected){
+     // In unit covariance space the projected sample is perpendicular
+     // to the centre ray. Re-centre its chord on the actual pixel ray
+     // so the two halves of a joint agree on depth and surface normal.
+     float eye=length(cameraPosition-vCenter)/max(vThick,1.e-7);
+     float invSpan=inversesqrt(eye*eye+g2);
+     float shift=g2*invSpan;
+     vFrontW=normalize(cameraPosition-rim);
+     thick=length(cameraPosition-rim)*invSpan;
+     rim+=vFrontW*(shift*thick);
+     domeGradient=(eye*vDomeNormal-vRimNormal)*invSpan;
+     rimGradient+=shift*domeGradient;
+     g2=max(0.,g2-shift*shift);
+    }
     float joinWeight=0.;
     bool paired=vCore.w>0. && vFrame.w<0.;
     vec3 forward=paired?normalize(vFrame.xyz):vec3(vFrame.x,0.,vFrame.y);
     vec3 side=paired?vMate.xyz:vec3(-vFrame.y,0.,vFrame.x);
     vec3 vert=paired?normalize(cross(forward,side)):vec3(0.,1.,0.);
-    vec3 radii=paired?vec3(length(vFrame.xyz),vCore.w,-vFrame.w)*vec3(1.15,1.15,1.):vec3(vFrame.z,vCore.w,vFrame.w);
+    vec3 radii=paired?vec3(length(vFrame.xyz),vCore.w,-vFrame.w)*(connected?vec3(1.1):vec3(1.15,1.15,1.)):vec3(vFrame.z,vCore.w,vFrame.w);
     vec3 invR=1./max(radii,vec3(.00001));
     ${isOpaque ? `
     float aa=clamp(fwidth(surf),.002,.025);
     bool covered=surf>=.24-aa*.35;
+    if(connected){
+     covered=g2<=1.21&&vDensity>.24;
+     dome=sqrt(max(0.,1.21-g2));
+    }
     if(vCore.w>0. && vJoinRadius>.0001){
      vec3 offset=rim-vCore.xyz;
      vec3 coreRay=vec3(dot(vFrontW,forward),dot(vFrontW,side),dot(vFrontW,vert))*invR;
      vec3 coreBase=vec3(dot(offset,forward),dot(offset,side),dot(offset,vert))*invR;
      float coreScale=min(radii.x,min(radii.y,radii.z));
-     float width=paired?.94*min(vJoinRadius,coreScale):vJoinRadius*mix(.56,1.15,vBrush.w);
+     vec2 scale=vec2(vJoinRadius,coreScale);
+     float width=paired?(connected?1.36:.94)*min(vJoinRadius,coreScale):vJoinRadius*mix(.56,1.15,vBrush.w);
      // Solve the two local distance fields along the viewing ray. The ordinary
      // Gaussian supplies the rest of the limb. Only the transition can write
      // an additional hit, including on rays beyond the old limb silhouette.
      float iso=max(.05,(-1.+sqrt(max(1.,1.+8.*k*log(max(1.,vDensity/.24)))))/(2.*k));
-     float radial=g2/iso, reach=1.+width/vJoinRadius;
+     float radial=connected?g2/1.21:g2/iso, reach=1.+width/vJoinRadius;
+     float chord=connected?1.1*thick:thick;
      float top=sqrt(max(0.,reach*reach-radial));
-     float centerB=-dot(coreBase,coreRay)/max(.00001,dot(coreRay,coreRay)*vThick);
+     float centerB=-dot(coreBase,coreRay)/max(.00001,dot(coreRay,coreRay)*chord);
      float inner=clamp(centerB,0.,top);
      // A ray outside the expanded torso cannot see a joint. The first
      // candidate is the nearest point on this ray to the torso.
-     if(radial<reach*reach && length(coreBase+coreRay*(inner*vThick)) < 1.+width/coreScale)
+     if(radial<reach*reach && length(coreBase+coreRay*(inner*chord)) < 1.+width/coreScale)
      for(int i=0;i<2;i++){
       float t=i==0?0.:inner;
-      vec2 d=vec2((sqrt(radial+t*t)-1.)*vJoinRadius,(length(coreBase+coreRay*(t*vThick))-1.)*coreScale);
+      vec2 d=skinFields(radial,t,coreBase+coreRay*(t*chord),scale,connected,rimGradient+domeGradient*(1.1*t),invR);
       if(skinDistance(d,width)>0. )continue;
       float lo=t,hi=top;
       for(int j=0;j<7;j++){
        float m=.5*(lo+hi);
-       d=vec2((sqrt(radial+m*m)-1.)*vJoinRadius,(length(coreBase+coreRay*(m*vThick))-1.)*coreScale);
+       d=skinFields(radial,m,coreBase+coreRay*(m*chord),scale,connected,rimGradient+domeGradient*(1.1*m),invR);
        if(skinDistance(d,width)>0.)hi=m;else lo=m;
       }
       float front=.5*(hi+lo);
-      d=vec2((sqrt(radial+front*front)-1.)*vJoinRadius,(length(coreBase+coreRay*(front*vThick))-1.)*coreScale);
+      d=skinFields(radial,front,coreBase+coreRay*(front*chord),scale,connected,rimGradient+domeGradient*(1.1*front),invR);
       if(abs(d.x-d.y)<width && max(d.x,d.y)<width && hi<top-.0001){
-       dome=max(covered?dome:0.,front);covered=true;
+       dome=max(covered?dome:0.,connected?1.1*front:front);covered=true;
        joinWeight=clamp(.5+.5*(d.x-d.y)/width,0.,1.);break;
       }
      }
@@ -3983,7 +4034,7 @@ export class CoastalFaunaView {
      }else if(vCore.w == -4.)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
                                  vec2(vFrame.w,vMate.w),vCore.x,false,dome,formTint,formNormal);
     #endif
-    vec3 pSurf=rim+vFrontW*(vThick*dome);
+    vec3 pSurf=rim+vFrontW*(thick*dome);
     #ifdef ISLAND_FORMS
      if(vCore.w< -4.5)pSurf=vCenter+formOffset;
     #endif
@@ -3997,7 +4048,7 @@ export class CoastalFaunaView {
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
     bool feathered=vBrush.w>.8;
-    if(feathered||vBrush.w<=0.||paired)nSurf=normalize(vRimNormal+vDomeNormal*dome);
+    if(feathered||vBrush.w<=0.||paired||connected)nSurf=normalize(rimGradient+domeGradient*dome);
     if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 offset=pSurf-vCore.xyz;
@@ -4034,9 +4085,15 @@ export class CoastalFaunaView {
       iris=mix(vec3(.489,.394,.259),pigment,smoothstep(.56,.85,rad))+ray;
       iris*=1.-.84*smoothstep(.8,.96,rad);
      }
+     if(vMate.x>1.5){
+      // A pale sclera bounded by a slate limbus on the forward hemisphere.
+      float ring=smoothstep(.80-aa,.93+aa,rad);
+      iris=mix(pigment+.18*ray,vec3(.076,.123,.134),max(ring,step(dot(local,pole),0.)));
+     }
      float disk=length(uv*vec2(1.,1.+.2*light))-.642;
      float flap=uv.y+.12-.98*uv.x*uv.x-.93*(1.-light);
-     float aperture=max(roundPupil?rad-(.695-.104*light):max(disk,flap),-dot(local,pole));
+     float pupilRadius=vMate.x>1.5?.688-.064*light:.695-.104*light;
+     float aperture=max(roundPupil?rad-pupilRadius:max(disk,flap),-dot(local,pole));
      pigment=mix(vec3(.006,.009,.012),iris,smoothstep(-aa,aa,aperture));
     }
     if(vCore.w == -3.125)pigment=aperturePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment);
@@ -4170,7 +4227,10 @@ export class CoastalFaunaView {
      attribute vec4 instCore;
     #endif
     varying vec2 vG;
+    varying float vCap;
+    uniform vec2 viewport;
     void main() {
+     vCap=0.;
      if (instProps.y <= 0.05 || instProps.z >= 0.42 || instMat.w < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vG = vec2(9.0);
@@ -4189,32 +4249,56 @@ export class CoastalFaunaView {
      vec3 av = mat3(modelViewMatrix) * instAxis;
      vec3 bv = mat3(modelViewMatrix) * instSide;
      vec3 cv = mat3(modelViewMatrix) * third;
-     float xx = av.x * av.x + bv.x * bv.x + cv.x * cv.x + 0.000025;
-     float yy = av.y * av.y + bv.y * bv.y + cv.y * cv.y + 0.000025;
+     float pad=0.000025;
+     #ifdef ISLAND_FORMS
+      bool macro=projectionMatrix[3][3]>.5&&projectionMatrix[0][0]>1./${SHADOW_NEAR_RADIUS};
+      if(macro){
+       float filterRadius=.68/(viewport.x*projectionMatrix[0][0]);
+       pad=filterRadius*filterRadius;
+      }
+     #endif
+     float xx = av.x * av.x + bv.x * bv.x + cv.x * cv.x + pad;
+     float yy = av.y * av.y + bv.y * bv.y + cv.y * cv.y + pad;
      float xy = av.x * av.y + bv.x * bv.y + cv.x * cv.y;
-     float a = sqrt(xx), b = xy / a, minor = sqrt(max(0.000004, yy - b * b));
+     float a = sqrt(xx), b = xy / a, minor = sqrt(max(min(0.000004,pad), yy - b * b));
      vG = position.xy * 1.25;
      vec2 off = vec2(a * vG.x, b * vG.x + minor * vG.y);
      float depth=cV.z;
      #ifdef ISLAND_FORMS
-      if(instCore.w <= -8.){
+      if(macro||instCore.w <= -8.){
        // A small animal’s centre plane can lie within the beach shadow bias.
        // Cast from the sunward cap, including the depth slope of its
        // projected covariance on the bank.
        vec3 u=vec3(av.x,bv.x,cv.x)/a;
        vec3 v=(vec3(av.y,bv.y,cv.y)-b*u)/minor;
        vec3 z=vec3(av.z,bv.z,cv.z);
-       depth+=dot(z,u*vG.x+v*vG.y)+.89*abs(dot(z,cross(u,v)));
-       // Recover most of the constant .00045 receiver offset. Keep the
-       // slope bias and cap the correction in the far cascade.
-       depth+=min(.04,.00072/abs(projectionMatrix[2][2]));
-       vG*=1.16;
+       depth+=dot(z,u*vG.x+v*vG.y);
+       float cap=abs(dot(z,cross(u,v)));
+       if(macro){
+        // Reconstruct the front surface at each shadow texel. One
+        // normalized depth unit spans the entire orthographic frustum.
+        vCap=-.5*projectionMatrix[2][2]*cap;
+       }else{
+        depth+=.89*cap;
+        // Keep the slope bias and cap the correction in the far cascade.
+        depth+=min(.04,.00072/abs(projectionMatrix[2][2]));
+        vG*=1.16;
+       }
       }
      #endif
      gl_Position = projectionMatrix * vec4(cV.xy + off, depth, 1.0);
     }
    `,
-   fragmentShader: 'varying vec2 vG; void main(){ if(dot(vG, vG) > 1.45) discard; gl_FragColor = vec4(0.0); }',
+   fragmentShader: `varying vec2 vG;
+    varying float vCap;
+    void main(){
+     float r2=dot(vG,vG);
+     if(r2>1.45)discard;
+     #ifdef ISLAND_FORMS
+      gl_FragDepth=gl_FragCoord.z-vCap*sqrt(max(0.,1.-r2/1.45));
+     #endif
+     gl_FragColor=vec4(0.);
+    }`,
   });
 
   this.geometry = g;

@@ -5,13 +5,13 @@ import {fluidImpulse,pressure} from './animal-water.js';
 const {min,max,cos,sin,hypot,abs}=Math;
 const fraction=x=>max(0,min(1,x));
 export function localWater(ctx,a,frame){
- if(!frame.webArea)return;
+ if(!frame.webArea&&!frame.wade)return;
  const surface=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,a.x,a.z)??ctx.seaLevel??-Infinity;
  if(surface<a.y-frame.reach-frame.base)return;
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
  const y=.5*(max(a.bed,a.y-.5*frame.depth)+min(surface,a.y+.5*frame.depth));
  const c=ctx.exchange?.point(a.x,y,a.z,surface,a.bed,flow);
- return {surface,flow,cell:c,exchange:ctx.exchange,density:1.035,resistance:15};
+ return {surface,flow,cell:c,exchange:ctx.exchange,density:frame.wade?(a.densityKgM3??1000)/1003:1.035,resistance:15};
 }
 
 export function immerse(a,s,frame,medium,h,walk,turn){
@@ -19,7 +19,7 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  const weight=medium?fraction(.5+(medium.surface-a.y)/frame.depth):0;
  const afloat=fraction((a.y-a.bed-frame.base)/(.10*L));
  s.immersion=weight;
- s.paddling=min(afloat,weight);
+ s.paddling=frame.webArea?min(afloat,weight):0;
  if(!weight||a.carried)return 0;
  const {flow,cell}=medium;
  const x=(cell?.u??flow.x)-a.vx,z=(cell?.w??flow.z)-a.vz,y=(cell?.v??flow.y??0)-a.vy;
@@ -33,6 +33,7 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  fluidImpulse(a,s.mass,cell,x*r,y*vertical/(1+vertical),z*r,max(r,vertical/(1+vertical)));
  pressure(cell,buoyancy*s.mass*h);
  s.rate*=Math.exp(-weight*1.7*h);
+ if(!frame.webArea)return buoyancy;
  const effort=hypot(walk,turn*L*.27,s.dive*L)/L;
  s.stroke=(s.stroke??0)+min(27,effort*20)*h;
  return buoyancy;

@@ -3,7 +3,7 @@ import {aquaticSpecies} from './wildlife-metabolism.js';
 import {shorebirdForms} from './shorebird-form.js';
 import {crabForms} from './crab-form.js';
 import {profile} from './shelter-traits.js';
-import {sketchById} from './sketch-fauna/residents.js';
+import {shoreSketchById} from './sketch-fauna/residents.js';
 import {bedById} from './coastal-bed-stocks.js';
 
 // Long-range movement uses the same habitat and anatomy as a short burst.
@@ -24,14 +24,14 @@ export function travelMode(a){
  const id=idOf(a);
  if(a.bedAnimal||bottom.has(id))return 'bottom';
  if(flies.has(id)||shorebirdForms[id]&&!a.downy&&!a.natalSite&&!a.dependent||a.airborne)return 'air';
- if(swash.has(id))return 'shore';
+ if(swash.has(id)||bedById.get(id)?.intertidal)return 'shore';
  if(drifting.has(id))return 'drift';
  if(aquaticSpecies.has(id)||id==='brief-squid')return 'swim';
  return 'land';
 }
 
 export function travelSpeed(a,mode){
- return a.pace??pace[idOf(a)]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
+ return a.pace??pace[idOf(a)]??bedById.get(idOf(a))?.pace??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
 }
 
 // Additional effectors with no joint rig. These describe motor patterns.
@@ -48,7 +48,7 @@ export const flightless=a=>!!(a.downy||a.dependent||a.targetAge!=null&&
  a.plumageAge<(a.natalSite?.plan?.flight??a.natalSite?.plan?.young)-.05);
 
 export function locomotion(a){
- const id=idOf(a),form=effectors[id]??{},sketch=sketchById.get(id);
+ const id=idOf(a),form=effectors[id]??{},sketch=shoreSketchById.get(id);
  const bed=bedById.get(id),mode=travelMode(a);
  const bird=!!(shorebirdForms[id]||a.bipedRig);
  const length=bodyLength(a)*(a.sizeScale??1),stride=Math.sqrt(9.81*length);

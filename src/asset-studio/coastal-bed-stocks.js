@@ -36,7 +36,14 @@ export const antlerCoral={
 // Swales have their own nutrient, oxygen and recruitment pools.
 export const swaleLarva={id:'swale-larvae',name:'Swale insect larvae',form:'Midge larva',pool:'swaleLarvae',
  half:.65,span:.012,bed:true,swale:true,width:.088,height:.073,speed:.007,cohort:4};
-export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral].map(s=>[s.id,s]));
+// These bottom grazers follow the moving water's edge. They can walk
+// on exposed sand, so they share shore routes and wrack with strand fauna.
+export const intertidalGrazers=[
+ {id:'eyed-crab',name:'Eyed crab',guild:'eyedCrabs',length:.081,width:1.45,height:.63,pace:.129,
+  intertidal:true,tidalRange:[-.035,.26],clubbed:true,densityKgM3:1150,food:{wrack:.68,benthicAlgae:.32},color:[.955,.819,.624],zone:'Open beach',
+  note:'On damp sand, look for two black pupils in white, dark-rimmed eyes. This ivory crab grazes among washed-up plants. Its eyes follow you or a passing animal as it sidesteps. The long arms end in two blunt clubs that rise when it is startled. The young already have clubs and leave pale casts as they molt.'}
+];
+export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral,...intertidalGrazers].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
 export function bedPlots(s,sand,level){

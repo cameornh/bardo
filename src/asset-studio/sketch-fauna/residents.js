@@ -1,3 +1,5 @@
+import {intertidalGrazers} from '../coastal-bed-stocks.js';
+
 // Fictional additions to the live beach. Lengths are metres. The food
 // ledger uses the same units as the other resident guilds.
 export const nose={bridge:[.195,.29,0],bend:[.237,.223,0],end:[.252,.124,0],
@@ -21,8 +23,11 @@ export const sketches=[
  {id:'milk-star',name:'Milk star',guild:'milkStars',length:.032,width:.92,height:.42,pace:.044,
   food:{phytoplankton:1},color:[.796,.736,.611],zone:'Shallows',note:'A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts.'}
 ];
+// Keep the original sketch survey available without staged crab development.
 export const sketchById=new Map(sketches.map(s=>[s.id,s]));
-export const sketchDiets=Object.fromEntries(sketches.map(s=>[s.guild,s.food]));
+export const shoreSketches=[...sketches,...intertidalGrazers];
+export const shoreSketchById=new Map(shoreSketches.map(s=>[s.id,s]));
+export const sketchDiets=Object.fromEntries(shoreSketches.map(s=>[s.guild,s.food]));
 
 // Sample a narrow cross-shore section, sharing a strand between the tiny
 // scavengers and their lookout. Never create an animal without a suitable bed.
@@ -45,10 +50,10 @@ export function seedSketches(land,point,along,index,rng,add,bay=false,stages=fal
    }
   }
  }
- for(const s of sketches){
+ for(const s of stages?shoreSketches:sketches){
   const id=s.id,watch=id==='violet-lookout',shell=id==='hobbleshell';
   const site=sites[s.swims?(id==='checker-curl'?3:4):id==='milk-star'?2:
-   id==='mudbean'?1:0];
+   id==='mudbean'||s.intertidal?1:0];
   if(site.x==null)continue;
   const n=watch?2:!shell&&!s.swims&&rng()<.36?2:1;
   for(let j=0;j<n;j++){
@@ -56,12 +61,13 @@ export function seedSketches(land,point,along,index,rng,add,bay=false,stages=fal
    const spread=shell?3.4:s.amphibious?.18:s.swims?.74:watch?.32:1.08;
    const x=site.x+(2*rng()-1)*spread,z=site.z+(2*rng()-1)*spread;
    const bed=land.height(x,z),depth=sea-bed;
-   if(s.swims?depth<height*1.45:id==='milk-star'?(depth<.025||depth>.37):bed>sea+1.24||depth>-.034)continue;
+   if(s.tidalRange?(-depth<s.tidalRange[0]||-depth>s.tidalRange[1]):s.swims?depth<height*1.45:id==='milk-star'?(depth<.025||depth>.37):bed>sea+1.24||depth>-.034)continue;
    const y=s.swims?bed+Math.min(.57*depth,id==='checker-curl'?.14:.64):bed+height*.5;
    add({speciesId:id,guild:s.guild,commonName:s.name,scientific:'Imagined species',rank:.05+.22*rng(),
     len,width:len*s.width,height,wingSpan:0,color:[...s.color],accent:[.97,.84,.73],skipNursery:true,
-    x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:stages&&id==='mudbean'?undefined:'adult',maxAge:24*(s.length>.09?940:150),
+    x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:stages&&(id==='mudbean'||s.clubbed)?undefined:'adult',maxAge:24*(s.length>.09?940:150),
     ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0,retracted:true,stateLabel:'resting'}:{}),
+    ...(s.intertidal?{clubbed:s.clubbed,densityKgM3:s.densityKgM3}:{}),
     ...(s.mantle?{densityKgM3:s.mantle.density}:{}),
     ...(s.amphibious?{shoreX:sites[1].x,shoreZ:sites[1].z}:{}),
     ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:watch?site.x:x,perchZ:watch?site.z:z,seatSide:j?1:-1}:{}),

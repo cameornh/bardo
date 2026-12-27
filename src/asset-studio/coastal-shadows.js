@@ -8,6 +8,16 @@ export const SHADOW_NEAR_RADIUS = 7.5;
 export const SHADOW_FAR_RADIUS = 44.0;
 export const SHADOW_ASSET_RADIUS = 1.6;
 
+// Cover the subject and the ground around it with the same 1024² map.
+// A close orbit or narrow lens can resolve millimetres on a small animal.
+// The far cascade still covers the rest of the beach.
+export function focusShadowRadius(camera,target){
+ if(!target||!camera.isPerspectiveCamera)return SHADOW_NEAR_RADIUS;
+ const m=camera.projectionMatrix.elements;
+ const halfView=camera.position.distanceTo(target)/Math.min(m[0],m[5]);
+ return Math.min(SHADOW_NEAR_RADIUS,Math.max(.48,3.2*halfView));
+}
+
 /**
  * Shared directional shadow sampling GLSL block. Safe in both vertex and fragment
  * shaders in WebGL 2 (no derivatives or gl_FragCoord references). Assumes
@@ -49,6 +59,14 @@ float sampleCascadePCF(highp sampler2DShadow map, mat4 vp, vec3 pBias, float dep
       + mid.y*shadowRow(map,x,weight,at.y,z)
       + right.y*shadowRow(map,x,weight,hi.y,z);
 }
+// A fixed normalized depth offset can swallow a small caster entirely.
+// Scale it in world units with the near texel, allowing for the change
+// in orthographic depth range (6 * radius + 60, less the .5 near plane).
+float nearDepthScale(){
+ float r=shadowParams.y;
+ if(shadowParams.z<=r+1. || r>=${SHADOW_NEAR_RADIUS})return 1.;
+ return r*${(SHADOW_NEAR_RADIUS*6+59.5)/SHADOW_NEAR_RADIUS}/(r*6.+59.5);
+}
 float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(shadowParams.x < 0.5) return 1.0;
  vec3 l = normalize(sunDirection);
@@ -64,11 +82,11 @@ float sampleSolidShadow(vec3 worldPos, vec3 n){
  float vis = 1.0;
  if(!hasFar){
   if(edge0 < 0.98){
-   float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale);
+   float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, (0.00045 + 0.00095 * slopeScale)*nearDepthScale());
    vis = mix(v0, 1.0, smoothstep(0.82, 0.98, edge0));
   }
  } else if(edge0 < 0.95){
-  float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale);
+  float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, (0.00045 + 0.00095 * slopeScale)*nearDepthScale());
   if(edge0 > 0.78){
    vec3 pBias1 = worldPos + n * (shadowTexel.y * (1.0 + 1.8 * slopeScale)) + l * (shadowTexel.y * 0.55);
    float v1 = sampleCascadePCF(shadowMapFar, shadowVP1, pBias1, 0.00055 + 0.0011 * slopeScale);
@@ -111,11 +129,11 @@ float sampleSolidShadowFast(vec3 worldPos, vec3 n){
  float vis = 1.0;
  if(!hasFar){
   if(edge0 < 0.98){
-   float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, 0.0005 + 0.001 * slopeScale);
+   float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, (0.0005 + 0.001 * slopeScale)*nearDepthScale());
    vis = mix(v0, 1.0, smoothstep(0.82, 0.98, edge0));
   }
  } else if(edge0 < 0.95){
-  float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, 0.0005 + 0.001 * slopeScale);
+  float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, (0.0005 + 0.001 * slopeScale)*nearDepthScale());
   if(edge0 > 0.78){
    vec3 pBias1 = worldPos + n * (shadowTexel.y * (1.0 + 1.8 * slopeScale)) + l * (shadowTexel.y * 0.55);
    float v1 = sampleCascadeFast(shadowMapFar, shadowVP1, pBias1, 0.0006 + 0.0012 * slopeScale);
@@ -520,7 +538,8 @@ export class CoastalShadowSystem {
   view.uniforms.viewport.value.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
 
   const isWorld = view.mode === 'world';
-  const nearRadius = isWorld ? SHADOW_NEAR_RADIUS : SHADOW_ASSET_RADIUS;
+  const nearRadius = !isWorld?SHADOW_ASSET_RADIUS:view.islandShore&&!view.firstPerson?
+   focusShadowRadius(camera,view.controls?.target):SHADOW_NEAR_RADIUS;
   const farRadius = isWorld ? SHADOW_FAR_RADIUS : 0;
 
   let nearCX = 0, nearCY = 0.25, nearCZ = 0;
@@ -557,7 +576,7 @@ export class CoastalShadowSystem {
   this._lastMode = view.mode;
 
   this._nearFrameIdx++;
-  const nearCamMoved = !this._hasNear || !camera.matrixWorldInverse.equals(this._lastNearCam);
+  const nearCamMoved = !this._hasNear || this.nearCamera.right!==nearRadius || !camera.matrixWorldInverse.equals(this._lastNearCam);
   const nearCenterMoved = Math.hypot(nearCX - this._lastNearCenter.x, nearCY - this._lastNearCenter.y, nearCZ - this._lastNearCenter.z) > 0.02;
   const nearSunChanged = Math.hypot(sun.x - this._lastNearSun.x, sun.y - this._lastNearSun.y, sun.z - this._lastNearSun.z) > 1e-4;
   const nearSandChanged = sandVer !== this._lastNearSandVer;

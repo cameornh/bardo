@@ -37,7 +37,7 @@ export function recordBedAbsence(saved,land,level,now){
  if(!saved.bedResidents||saved.bedAwaySince!=null)return;
  saved.bedAwaySince=now;
  for(const row of saved.rows){
-  if(!row[24]||!bedById.has(row[0]))continue;
+  if(!row[24]||!bedById.get(row[0])?.bed)continue;
   const {x,z,y}=row[24];
   const half=.5*row[10]*(row[14]??1);
   const anchor=extendedProbe({x,z,y,len:row[8],width:row[9],height:row[10],sizeScale:row[14]},land,'bottom',

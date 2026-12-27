@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
 import {smallBed,bedById,crownCoral,antlerCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {decomposers} from '../../src/asset-studio/night-life/residents.js';
-import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
+import {shoreSketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
@@ -70,7 +70,7 @@ add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
  'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
 add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note);
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
-for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
+for(const s of shoreSketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of decomposers){
  const role=s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
   s.pedal?'Glides over litter at night on ripples of muscular contraction.':
@@ -210,9 +210,9 @@ for(const r of records){
  if(fishProfiles[r.id])r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
- if(r.kind==='Animals'&&r.status==='Beach'&&(note||sketches.some(s=>s.id===r.id)||bedById.has(r.id))){
+ if(r.kind==='Animals'&&r.status==='Beach'&&(note||shoreSketches.some(s=>s.id===r.id)||bedById.has(r.id))){
   const gait=locomotion({speciesId:r.id});
-  const response=gait.fixed||gait.passive?'':bedById.has(r.id)?
+  const response=gait.fixed||gait.passive?'':bedById.get(r.id)?.bed?
    'After sinking back to the bottom, a tired animal makes a slower retreat.':
    gait.bird?'A close pursuer can turn the escape. Struggling in a grip shortens the first burst.':
    gait.dig?'Digging starts on contact with the bed and slows with fatigue.':

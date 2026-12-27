@@ -1,6 +1,6 @@
 import {leafHabitat} from '../../src/asset-studio/coastal-leaf-life.js';
 import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
-import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
+import {crabMolts as development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {capProfile} from '../../src/asset-studio/night-life/porcelain.js';
 import {nightById} from '../../src/asset-studio/night-life/residents.js';
 import {stepStride,driveReptile,driveWalker} from '../../src/asset-studio/ground-stride.js';
@@ -13,7 +13,7 @@ import {stepBird,beginBird,finishBird} from '../../src/asset-studio/shorebird-mo
 import {stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
-import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
+import {shoreSketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
 import {bindPair,shoreCare} from '../../src/asset-studio/shorebird-families.js';
 import {registerNursery} from '../../src/asset-studio/coastal-nurseries.js';
@@ -189,7 +189,6 @@ export async function openField(){
  reeds.configure([...plants.values()],library.materials,[]);
  land.crowns=()=>[];
  const wildlife=fauna.sim;
- wildlife.land=land;
  wildlife.carcasses=[];
  let allowProps=true;
  const update=props.update.bind(props);
@@ -198,6 +197,7 @@ export async function openField(){
   if(!allowProps){props.mesh.visible=false;props.softMesh.visible=false;}
  };
  function take(id){
+  wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
   const wader=id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
   const light=land.climate;
@@ -205,7 +205,8 @@ export async function openField(){
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
   const nocturnal=nightById.get(id);
   const bask=id==='diamondback-terrapin';
-  const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
+  const subject=animals.get(id)?.a;
+  const [sx,sz]=hammock.get(id)??(subject?.clubbed?worldAtShore(land,14,1):worldAtShore(land,subject?.walk?4:bask?17:14,3));
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
   const margin=id==='bead-hermit'?1.43:id==='racerunner'?1.36:young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
@@ -260,11 +261,17 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=sketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
+   const wet=shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
    const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
-   const bed=land.height(x,z);
+   // Settle the staged walkers on the sand at the survey point, including
+   // wind drift under each foot and the far ends of the club arms.
+   if(a.clubbed){
+    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
+    wildlife.land=props.contact;
+   }
+   const bed=wildlife.land.height(x,z);
    const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
-   let y=(a.onPerch||a.underTimber)&&timber?a.y:bed+(a.height??.02)*(sketchById.has(id)?.5:.75);
+   let y=(a.onPerch||a.underTimber)&&timber?a.y:bed+(a.height??.02)*(shoreSketchById.has(id)?.5:.75);
    if(a.vault){
     y=bed+.5*a.height;
     Object.assign(a,{phase:0,energy:.5,emerged:true,sizeScale:1,alive:true,vault:{...a.vault}});
@@ -295,6 +302,10 @@ export async function openField(){
      for(let i=1;i<=15;i++)advanceGaze(a,1/60,i/60);
     }
    }
+   function watchVisitor(crab){
+    notice(crab,'visitor','player',x+.68,y+.59,z+.308,.65,0,1);
+    for(let i=1;i<=24;i++)driveWalker(crab,1/60,{land:wildlife.land,seaLevel:sea.seaLevel,time:i/60});
+   }
    if(a.walk){
     a.walk.yaw=a.yaw;
     a.y=bed+.5*a.height*a.sizeScale;
@@ -311,7 +322,8 @@ export async function openField(){
     if((a.hermit||young.has(id))&&a.crabRig)a.y=bed+(a.hermit?.58*a.sizeScale:.92)*a.height;
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
-    wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    wildlife._initAgentRig(a,wildlife.land);wildlife.agents=[a];
+    if(a.clubbed)watchVisitor(a);
     if(id==='violet-lookout'){
      notice(a,'shore','prey',x-.11,y+.018,z+.062,.82,0,1);
      a.restYaw=a.yaw;
@@ -371,13 +383,14 @@ export async function openField(){
     if(young.has(id)){
      const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
      const lizard=id==='racerunner',bead=id==='bead-hermit';
-     const x1=x+(lizard?-.20*a.len:(bead?1.33:a.hermit?.82:.45)*w);
-     const z1=z+(lizard?.32*a.len:(bead?-1.54:id==='mudbean'?.98:1.69)*w),h=land.height(x1,z1);
-     Object.assign(p,{x:x1,z:z1,bedY:h,yaw:lizard||bead?0:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
+     const x1=x+(lizard?-.20*a.len:(bead?1.33:a.hermit||a.clubbed?.82:.45)*w);
+     const z1=z+(lizard?.32*a.len:(bead?-1.54:a.clubbed?1.54:id==='mudbean'?.98:1.69)*w),h=wildlife.land.height(x1,z1);
+     Object.assign(p,{x:x1,z:z1,bedY:h,yaw:lizard||bead?0:a.clubbed?.13:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
      setCrabStage(p);
      p.y=h+p.height*p.sizeScale*(p.hermit?.58:p.crabRig?.92:.5);
      if(p.hermit){p.hermit={...p.hermit,extension:1,resting:false};p.retracted=false;}
-     wildlife._initAgentRig(p,land);
+     wildlife._initAgentRig(p,wildlife.land);
+     if(p.clubbed)watchVisitor(p);
      if(lizard){
       p.y=h+.068*p.len*p.sizeScale;p.stride=null;
       notice(p,'bank','prey',x1+.25,p.y+.02,z1+.065,.75,0,1);
@@ -540,6 +553,7 @@ export async function openField(){
   }
   if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
   if(id==='milk-star')dir.set(.95,1.46,.48);
+  if(id==='eyed-crab')dir.set(1,1.16,.54);
   if(id==='mudbean')dir.set(1,.37,.10);
   if(id==='brief-squid')dir.set(.255,.725,1);
   if(id===lantern.id)dir.set(1,.4,.84);
@@ -584,7 +598,7 @@ export async function openField(){
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
-  const shellCase=id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
+  const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   const foliage=!!reeds.placed[0]?.leafSite;
   if(bask||wader||shellCase||foliage){
    view.headlamp=false;
@@ -600,7 +614,7 @@ export async function openField(){
   if(grasses.has(id))view.headlampIntensity=.42;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
-  if(shellCase){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}
+  if(shellCase&&id!=='eyed-crab'){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}
   if(id==='checker-curl')view.headlampIntensity=.37;
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
