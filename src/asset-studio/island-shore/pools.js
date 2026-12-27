@@ -143,7 +143,7 @@ export class Pools{
   this.sea=sea;this.ground=ground;this.nodes=new Map();this.blocks=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
   this.evaporated=0;this.absorbed=0;
-  this.grainUptake=0;this.recoveredFilm=0;this.grainEvaporation=0;this.buriedWater=0;
+  this.grainUptake=0;this.surfaceUptake=0;this.recoveredFilm=0;this.grainEvaporation=0;this.buriedWater=0;
   this.bedHeat=0;this.evaporatedHeat=0;
   this.reservoirImpulse={x:0,z:0};this.bedImpulse={x:0,z:0};
   // Keep only water that actually infiltrated a perched column. This
@@ -359,8 +359,8 @@ export class Pools{
   return true;
  }
  // Transfer actual volume to the moving pore inventory. At the analytic
- // boundary the reservoir supplies exactly the water that enters the grains.
- imbibe(c,demand){
+ // boundary the reservoir supplies exactly the water entering the pores.
+ imbibe(c,demand,surface=false){
   const v=c?Math.min(demand,c.d*AREA):demand;
   if(c){
    if(!v)return 0;
@@ -368,7 +368,8 @@ export class Pools{
    c.d=Math.max(0,c.d-v/AREA);
    project(c);this.revision++;
   }else this.exchange+=v;
-  this.infiltration+=v;this.grainUptake+=v;
+  this.infiltration+=v;
+  if(surface)this.surfaceUptake+=v;else this.grainUptake+=v;
   return v;
  }
  liftFilm(x,z,area,capacity){

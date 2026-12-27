@@ -10,6 +10,7 @@ import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
 import {wear,splitStock} from './island-shore/stock-heat.js';
 import {solveStock,drawCord,refineCord} from './island-shore/stock-contact.js';
 import {pigmentBed} from './individual-traits.js';
+import {TimberWeather} from './island-shore/timber-weather.js';
 import {TimberJoins,timberSurfaceGLSL,propRadiusSquared} from './island-shore/timber-surface.js';
 import {charFibres} from './island-shore/fibre-heat.js';
 import {coralSite,growCrown,originalBed,withdrawn} from './island-shore/crown-coral.js';
@@ -2217,14 +2218,21 @@ export class CoastalPropsView {
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
     float rough=vRough;
+    vec2 grainOrigin=vBrushUV.xy;
     #ifdef SHELL_SURFACES
+     vec2 patina=vec2(0.);
      vec3 shellPigment=vBaseCol,shellNormal=vec3(0.);
      vec3 grain=vec3(0.,1.,rough);
      if(vTimber>=0){
       vec3 grad;
-      bool joined=timberSurface(closest,toEye,r2,surfaceDepth,shellPigment,grad,grain);
+      int addr=int(woodData(vTimber).y);
+      if(addr>0)grainOrigin=woodData(addr-1).yz;
+      bool joined=timberSurface(closest,toEye,r2,surfaceDepth,shellPigment,grad,grain,patina);
       if(joined)r2=min(r2,1.);
-      else grad=closest+toEye*surfaceDepth;
+      else{
+       grad=closest+toEye*surfaceDepth;
+       patina=woodHistory(addr,grad);
+      }
       shellNormal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*grad);
       rough=grain.z;
      }else if(vFinish>=10.){
@@ -2239,11 +2247,11 @@ export class CoastalPropsView {
      }
     #endif
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
-    float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,rough));
+    float mark=coastalMark(grainOrigin+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,rough));
     #ifdef SHELL_SURFACES
      if(vTimber>=0)mark=grain.x+grain.y*mark;
     #endif
-    vec2 raftUV=vBrushUV.xy+grainOffset*vBrushUV.zw;
+    vec2 raftUV=grainOrigin+grainOffset*vBrushUV.zw;
     if(vFinish==2.){
      // Cross the two brush directions so lobes read as a loose tangle.
      raftUV*=vec2(1.8,.62);
@@ -2327,7 +2335,11 @@ export class CoastalPropsView {
      float level=benthicDatum;
      if(abs(surface.y-level)<1.2)level=surfaceHeight(surface.xz,.05);
      float groove=smoothstep(.14,.77,-fissure);
-     float soaked=woodWetness(surface.y,level,groove);
+     float soaked=max(woodWetness(surface.y,level,groove),sqrt(clamp(patina.x,0.,1.)));
+     // The same mass of extractives gives a higher optical depth in
+     // checks. Dry stain absorbs light without the gloss of a water film.
+     float stain=patina.y*(.82+.78*groove-.27*fissure);
+     painted*=exp(-vec3(1.72,2.10,2.42)*stain);
      painted*=clamp(1.+.64*fissure-.41*smoothstep(.39,.77,-fissure),.23,1.52);
      painted*=mix(vec3(1.),vec3(.28,.24,.22),soaked);
      // In a wet check, some diffuse rays hit the opposite wall again
@@ -2754,7 +2766,8 @@ export class CoastalPropsView {
   p.displayOffset=()=>displayShift(current());
  }
 
- configure() {
+ configure(land) {
+  if(this.view.islandShore&&land)this.timberWeather=new TimberWeather({props:this,sea:this.view.sea},land);
   this.lastCasing={shell:0,exuvia:0,carapace:0};
   this.sensoryGrains?.clear();
   this.movingRows=[];this.gelRows=[];
@@ -3044,6 +3057,7 @@ export class CoastalPropsView {
      st.sleeping = false;
     }
    }
+   this.timberWeather?.bind(key,tile);
   }
   return tile;
  }
@@ -3611,6 +3625,7 @@ export class CoastalPropsView {
   }
   camera.updateMatrixWorld();
   u.propEye?.value.copy(camera.position);
+  this.uniforms.timberJoins?.refresh();
   const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
   const medium=scale?waterDetail(this.view,camera.position):null;
   const level=medium?Math.round(medium.level*10):0;
@@ -3789,7 +3804,7 @@ export class CoastalPropsView {
    this.carvings.update(carvings,eye);
    if(carvings.length)this.mesh.visible=true;
   }
-  this.uniforms.timberJoins?.upload(this.mesh.geometry,rows,eye,scale);
+  this.uniforms.timberJoins?.upload(this.mesh.geometry,rows,eye,scale,this.timberWeather);
   this.view.islandShore?.rocks?.upload(this.mesh.geometry,rows);
   for(const part of this.gelRows)softRows.push(part.source);
   uploadPropRows(this.softMesh, softRows);

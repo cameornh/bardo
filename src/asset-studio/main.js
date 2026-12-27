@@ -550,8 +550,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!garden)return;
     try{
      const state=garden.fauna.sim.populationSnapshot();
-     localStorage.setItem(key,JSON.stringify({state,ecoDayCarry,ecoCycleMode,baseSeaLevelOffset}));
-     notice('Saved the local census, food web and calendar for this island.');
+     const timber=garden.props?.timberWeather?.snapshot();
+     localStorage.setItem(key,JSON.stringify({state,ecoDayCarry,ecoCycleMode,baseSeaLevelOffset,timber}));
+     notice(timber?'Saved the local census, food web, calendar and driftwood history.':'Saved the local census, food web and calendar for this island.');
     }catch(error){notice('Could not save ecology. '+error.message);}
    };
    $('load-eco').onclick=()=>{
@@ -567,7 +568,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      $('eco-cycle').onchange();
      ecoDayCarry=saved.ecoDayCarry;
      updateClimateField('seaLevelOffset',saved.baseSeaLevelOffset);
-     notice('Restored the local census, food web and calendar.');
+     garden.props?.timberWeather?.restore(saved.timber);
+     notice('Restored the local census, food web and calendar.'+(saved.timber?' Restored driftwood history.':''));
     }catch(error){notice('Could not restore ecology. '+error.message);}
    };
   }

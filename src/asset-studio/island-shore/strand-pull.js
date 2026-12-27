@@ -1,3 +1,4 @@
+import {sliceSkin} from './timber-weather.js';
 import {divideRings} from './timber-sections.js';
 import {Vector3} from 'three';
 import {noteColony} from './reef-feeding.js';
@@ -104,6 +105,7 @@ function clip(e,lo,hi){
  const t=(lo+hi)/2,s=(hi-lo)/2;
  const c={...e,cx:e.cx+t*e.ax,cy:e.cy+t*e.ay,cz:e.cz+t*e.az,ax:e.ax*s,ay:e.ay*s,az:e.az*s};
  c.boundR=length(c,'a')+length(c,'b')+length(c,'n');
+ if(e.patina)c.patina=sliceSkin(e,lo,hi);
  if(c.dryKg)c.dryKg*=s;
  if(c.deposit)c.deposit=[s*c.deposit[0],...c.deposit.slice(1)];
  return c;
@@ -130,7 +132,8 @@ function partition(st,point,anchor,plane){
    const half=b.clone().multiplyScalar(-n.dot(dir)/r).addScaledVector(n,b.dot(dir)/r);
    for(const sign of [-1,1]){
     const width=.5*(1+sign*d/r),c=mid(e).addScaledVector(u,sign*(1-width));
-    sides[sign>0?1:0].push({...e,dryKg:e.dryKg&&e.dryKg*width,cx:c.x,cy:c.y,cz:c.z,bx:u.x*width,by:u.y*width,bz:u.z*width,nx:half.x,ny:half.y,nz:half.z});
+    const patina=e.patina&&sliceSkin(e,-1,1,width,Math.atan2(n.dot(dir),b.dot(dir))*2/Math.PI);
+    sides[sign>0?1:0].push({...e,patina,dryKg:e.dryKg&&e.dryKg*width,cx:c.x,cy:c.y,cz:c.z,bx:u.x*width,by:u.y*width,bz:u.z*width,nx:half.x,ny:half.y,nz:half.z});
    }
   }else if(Math.abs(a)>(plane ? .007 : .028)&&Math.abs(d)<(plane ? .93 : .77)*Math.abs(a)){
    sides[a>0?0:1].push(clip(e,-1,-d/a));
@@ -190,6 +193,8 @@ function separateFibres(props,st,cut){
  else sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
  sim.shore?.strandBed?.remove(st.key);
  sim.shore?.timber?.logs.delete(st.key);
+ props.timberWeather?.replace(key,tile,g);
+ props.timberWeather?.replace(key,tile,child);
  let edits=props.cuts.get(key);
  if(!edits)props.cuts.set(key,edits=[]);
  edits.push(cut);props.sensoryGrains?.delete(key);

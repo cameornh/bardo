@@ -1,5 +1,6 @@
 // Spatial discretisation lives on the wood, independent of render LOD.
 // Partition the real Gaussian strokes only when heat first reaches a log.
+import {sliceSkin,surfaceReservoir} from './timber-weather.js';
 import {sharePatch} from '../particle-heat.js';
 import {shareTreatment} from '../surface-film.js';
 import {Vector3} from 'three';
@@ -13,6 +14,7 @@ function shorten(e,a,b){
   q['c'+k]+=t*e['a'+k];
   q['a'+k]*=s;
  }
+ if(e.patina)q.patina=sliceSkin(e,a,b);
  q.boundR=norm(q,'a')+norm(q,'b')+norm(q,'n');
  return q;
 }
@@ -50,6 +52,7 @@ export function sectionLog(tile,g,props,key){
  g.indices=ids;g.rings=true;g.dryMass=g.mass;
  if(st){st.origEllipsoids=orig;st.bodyState=null;}
  if(props){
+  props.timberWeather?.replace(key,tile,g);
   const edits=props.cuts.get(key)??[];
   edits.push({sectionLog:g.id});props.cuts.set(key,edits);
   props.signature=undefined;
@@ -76,6 +79,10 @@ export function ringSources(sim,key,tile,g){
   w.spans.push({i,lo:-1,hi:1,area:w.area});
  }
  for(const b of bands.values()){
+  if(sim.shore?.props?.timberWeather){
+   const patches=b.stock.spans.map(s=>tile.ellipsoids[s.i].patina).filter(Boolean);
+   if(patches.length)b.stock.film=surfaceReservoir(patches,sim.shore.props.timberWeather.budget);
+  }
   b.position.divideScalar(b.stock.mass);
   b.position.y+=g.shift??0;
   b.offset=b.position.y-sim.matter.groundHeight(sim,b.position.x,b.position.z);
@@ -107,6 +114,7 @@ export function updateRings(sim){
    if(!node)continue;
    node.position.copy(b.position);node.offset=b.offset;
    node.stock.spans=b.stock.spans;
+   node.stock.film=b.stock.film;
    node.stock.activeArea=Math.min(node.area,b.stock.area);
    if(node.t<345&&!node.burning)continue;
    for(const id of [b.stock.band-1,b.stock.band+1]){

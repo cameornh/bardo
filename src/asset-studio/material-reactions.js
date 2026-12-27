@@ -126,11 +126,14 @@ export function react(s,air,cell,dt,windSpeed,fire){
  // Liquid on a hot face can flash to steam even in saturated air. Take the
  // latent heat from the substrate, including energy stored in phase changes.
  const filmK=s.filmK??(s.pressurePa?waterSaturationK(s.pressurePa):373.15);
- if(s.water>0&&s.t>filmK){
+ if(s.t>filmK&&(s.water>0||s.stock?.film)){
   const excess=mass*(s.h-enthalpyAt(m,filmK));
-  const steam=Math.min(s.water,Math.max(0,excess)/WATER_LATENT);
+  const capacity=Math.max(0,excess)/WATER_LATENT;
+  const film=s.stock?.film?.vaporize(capacity,WATER_LATENT)??0;
+  const pores=Math.min(s.water,Math.max(0,capacity-film));
+  const steam=pores+film;
   vaporized+=steam;
-  s.water-=steam;cell.water+=steam;heat(s,-steam*WATER_LATENT);
+  s.water-=pores;cell.water+=steam;heat(s,-steam*WATER_LATENT);
  }
  const roomWet=gas.water/saturation(s.t),wet=s.water/poreMass(s);
  // Free film evaporates; pores retain water according to affinity. At the

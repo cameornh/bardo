@@ -108,6 +108,7 @@ function moments(rows,lo,hi,animal,compact){
   // A fitted cluster has a new tangent frame. Its averaged pigment
   // survives, but the local curvature and grain belong to one patch.
   if(out.etch)out.etch=out.shellBend=undefined;
+  if(out.patina)out.woodPatches=rows.slice(lo,hi).map(e=>e.patina).filter(Boolean);
   rebase(out,dominant);
  }
  if(rows.nodes){

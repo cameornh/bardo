@@ -59,6 +59,7 @@ export function habitatInput(view,physics,wind){
   water={...pick(sea,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
    bands:sea.bands.map(b=>pick(b,['cos','sin','metres','mix','hz','frames','swell','swellAmplitude','orbitalGain'])),
    pools:sea.pools?.snapshot(),stones:sea.stones?.snapshot(),breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
+  if(sea.shoreBreak)water.bands[1].incidentWind=sea.shoreBreak.incidentWind();
  }
  const perches=[];
  for(const a of fauna.sim.agents)if(a.perch?.read){

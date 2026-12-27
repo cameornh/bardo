@@ -100,6 +100,17 @@ export class ShoreBreak{
   if(this.soundings.size>=544)this.soundings.delete(this.soundings.keys().next().value);
   this.soundings.set(i,result);return result;
  }
+ // Only the resolved incident trains need to cross the worker boundary.
+ // Their phases and amplitudes stay valid until the wind spectrum changes.
+ incidentWind(){
+  const band=this.sea.bands[1];
+  if(band.incidentWind)return band.incidentWind;
+  if(this.spectrum!==band.modes||!this.incident){
+   this.spectrum=band.modes;
+   this.incident=band.incidentModes(nx,nz,SURF_STEP).sort((a,b)=>b.weight-a.weight).slice(0,20);
+  }
+  return this.incident;
+ }
  site(i){
   const sea=this.sea,band=sea.bands[1],amp=band.swellAmplitude,tide=sea.seaLevel,w=band.swell[0];
   // Refresh the whole footprint together. A moving bar offshore can change
@@ -109,7 +120,7 @@ export class ShoreBreak{
   if(live&&(this.wind!==band.modes||this.swell!==band.swell||this.amp!==amp)){
    this.wind=band.modes;this.swell=band.swell;
    // Keep the energetic wind components the section grid can resolve.
-   const wind=band.incidentModes(nx,nz,SURF_STEP).sort((a,b)=>b.weight-a.weight).slice(0,20);
+   const wind=this.incidentWind();
    // Split the nominal breaking height among trains at fixed mean square
    // amplitude. Share the spectrum across sites, even as the tide changes.
    const norm=Math.sqrt(band.swell.reduce((sum,v)=>sum+v.weight*v.weight,0));

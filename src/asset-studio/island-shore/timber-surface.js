@@ -1,4 +1,5 @@
-import {waterDensity,wettingPressure} from './grain-bridges.js';
+import {timberBands,wickingHeight} from './timber-weather.js';
+export {wickingHeight};
 import {DataTexture,FloatType,Matrix3,RGBAFormat,Vector3} from 'three';
 
 // Each primitive contributes only within its projected splat. At a surface
@@ -33,9 +34,41 @@ function part(e,index){
 // Group by the actual post-fracture owner. Numeric ids repeat across tiles,
 // and the two halves of a tear can be coincident, even after save/reload.
 export class TimberJoins{
- constructor(){this.value=atlas(1);}
+ constructor(){this.value=atlas(1);this.skins=[];}
+ // One header and two RGBA texels per section. Channels run around
+ // the wood in material order +B, +N, -B, -N. Only water and fixed
+ // pigment are optical. Solution and remaining stock stay on the CPU.
+ refresh(){
+  const data=this.value.image.data;
+  let dirty=false;
+  for(const part of this.skins){
+   const {skin,background,e,address}=part;
+   if(background&&skin.revision!==background.revision)background.sample(e,skin);
+   // A fitted LOD cluster has no single original frame. Filter the
+   // source patches by area instead of rotating one child's stain.
+   const patches=e.woodPatches;
+   let revision=skin.revision,wet=0,fixed=0,area=0;
+   if(patches){
+    revision=0;
+    for(const p of patches)revision+=p.revision;
+   }
+   if(part.revision===revision)continue;
+   if(patches)for(const p of patches){
+    for(let k=0;k<p.data.length;k+=3){
+     area+=p.area;wet+=p.data[k]*p.area;fixed+=p.data[k+2]*p.area;
+    }
+   }
+   for(let j=0;j<timberBands;j++)for(let f=0;f<4;f++){
+    const dst=address*4+j*8+f,src=j*12+f*3;
+    data[dst]=area?wet/area:skin.data[src];data[dst+4]=area?fixed/area:skin.data[src+2];
+   }
+   part.revision=revision;dirty=true;
+  }
+  if(dirty)this.value.needsUpdate=true;
+ }
  dispose(){this.value.dispose();}
- upload(geometry,rows,eye,pixels){
+ upload(geometry,rows,eye,pixels,weather){
+  this.skins.length=0;
   const groups=new Map();
   for(let i=0;i<rows.length;i++){
    const e=rows[i],g=e.anchor;
@@ -53,6 +86,23 @@ export class TimberJoins{
   const ids=geometry.attributes.propEco;
   const relative=new Matrix3(),offset=new Vector3();
   let used=0,data=this.value.image.data;
+  const reserve=n=>{
+   if(used+n<=data.length)return;
+   const next=atlas(this.value.image.height*2);
+   next.image.data.set(data);this.dispose();this.value=next;data=next.image.data;
+  };
+  for(const group of groups.values())for(const p of group){
+   if(!p.e.anchor.timber)continue;
+   p.skin=p.e.patina;
+   if(!p.skin&&weather){p.background=weather;p.skin=weather.sample(p.e);}
+   if(!p.skin)continue;
+   const n=4+8*timberBands;
+   reserve(n);
+   p.address=1+used/4;
+   data[used]=p.e.rough;data[used+1]=p.skin.u;data[used+2]=p.skin.v;
+   this.skins.push(p);used+=n;
+  }
+  this.refresh();
   for(const group of groups.values())for(const a of group){
    const base=used;
    for(const b of group){
@@ -64,20 +114,21 @@ export class TimberJoins{
     const m=relative.multiplyMatrices(b.inverse,a.axes).elements;
     offset.applyMatrix3(b.inverse);
     if(used===base)used+=4;
-    if(used+20>data.length){
-     const next=atlas(this.value.image.height*2);
-     next.image.data.set(data);this.dispose();this.value=next;data=next.image.data;
-    }
+    reserve(20);
     for(let j=0;j<9;j++)data[used+j]=m[j];
     data[used+9]=offset.x;data[used+10]=offset.y;data[used+11]=offset.z;
     const pigment=1-.058*(b.e.char??0);
     data[used+12]=b.e.r*pigment;data[used+13]=b.e.g*pigment;data[used+14]=b.e.b*pigment;
-    data[used+15]=b.e.rough;
-    data[used+16]=b.e.cx*.37;data[used+17]=b.e.cz*.37;
+    data[used+15]=b.address?-b.address:b.e.rough;
+    data[used+16]=b.skin?.u??b.e.cx*.37;data[used+17]=b.skin?.v??b.e.cz*.37;
     data[used+18]=b.u;data[used+19]=b.v;
     used+=20;
    }
-   if(used===base)continue;
+   if(used===base){
+    if(!a.address)continue;
+    reserve(4);used+=4;
+   }
+   data[base+1]=a.address??0;
    data[base]=(used-base-4)/20;
    // Positive tags above the blade coverage range are reserved for wood.
    ids.setY(a.index,base/4+2);
@@ -86,10 +137,9 @@ export class TimberJoins{
  }
 }
 
-// Optical equilibrium only. Use the reference wetting pressure against
+// Instantaneous film in addition to retained pore water. Use pressure against
 // gravity for a connected pore. The effective radii represent open grain
 // and fine pores on the walls of a check, in metres.
-export const wickingHeight=radius=>wettingPressure(0,.62,radius)/(waterDensity*9.81);
 export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
  uniform highp sampler2D timberJoins;
  flat varying int vTimber;
@@ -101,6 +151,18 @@ export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
   return max(1.-smoothstep(-.01,.01,height),fed*(1.-smoothstep(0.,reach,height)));
  }
  vec4 woodData(int i){return texelFetch(timberJoins,ivec2(i%${width},i/${width}),0);}
+ vec2 woodHistory(int addr,vec3 point){
+  if(addr==0)return vec2(0.);
+  float s=clamp((point.x*.5+.5)*${timberBands}.-.5,0.,${timberBands-1}.);
+  int i=addr+2*min(int(s),${timberBands-2});
+  float t=s-float((i-addr)/2);
+  vec4 face=max(vec4(point.yz,-point.yz),vec4(0.));
+  // A cut end sees all four sectors as the radial coordinate vanishes.
+  face=face*face+vec4(.015);
+  face/=dot(face,vec4(1.));
+  return vec2(dot(face,mix(woodData(i),woodData(i+2),t)),
+              dot(face,mix(woodData(i+1),woodData(i+3),t)));
+ }
  mat3 woodFrame(int i,out vec3 shift){
   vec4 a=woodData(i),b=woodData(i+1),c=woodData(i+2);
   shift=c.yzw;
@@ -122,7 +184,7 @@ export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
   }
   return sum;
  }
- bool timberSurface(vec3 closest,vec3 eye,float r2,inout float depth,inout vec3 tint,out vec3 gradient,inout vec3 grain){
+ bool timberSurface(vec3 closest,vec3 eye,float r2,inout float depth,inout vec3 tint,out vec3 gradient,inout vec3 grain,out vec2 history){
   float side=woodLimit-r2;
   if(side<=0.)return false;
   float hi=sqrt(side),lo=depth;
@@ -167,6 +229,7 @@ export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
   gradient=point*total;
   tint*=total;
   grain*=total;
+  history=woodHistory(int(woodData(vTimber).y),point)*total;
   for(int i=0;i<count;i++){
    float w=woodWeight(rays[i],depth);
    if(w<=0.)continue;
@@ -176,6 +239,11 @@ export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
    vec3 local=basis*point+shift;
    gradient+=w*(local*basis);
    vec4 pigment=woodData(index+3),uv=woodData(index+4);
+   if(pigment.w<0.){
+    int addr=int(-pigment.w);
+    history+=w*woodHistory(addr,local);
+    pigment.w=woodData(addr-1).x;
+   }
    tint+=w*pigment.rgb;
    // Keep each branch's own grain direction, including around bends.
    float mark=textureGrad(grainMap,uv.xy+local.xy*uv.zw,(basis*dx).xy*uv.zw,(basis*dy).xy*uv.zw).a*2.-1.;
@@ -183,7 +251,7 @@ export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
    total+=w;
   }
   tint/=total;
-  grain/=total;
+  grain/=total;history/=total;
   return true;
  }
 `;

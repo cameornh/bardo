@@ -1,6 +1,7 @@
 import {sharePatch} from '../particle-heat.js';
 import {Vector3} from 'three';
 
+import {surfaceReservoir} from './timber-weather.js';
 import {sectionLog,nearestRing,finishRing} from './timber-sections.js';
 
 // Subdivide substantial timber on first heating. Thin strokes expose more
@@ -9,7 +10,11 @@ export function woodFuel(sim,key,tile,g,hit){
  const index=g.itemIndices[0],p=tile.items[index],material=sim.materialWorld.palette.get(p.materialId);
  if(!material?.fuelEnergy||g.spent)return;
  const position=new Vector3(p.x,p.y,p.z);
- if(g.timber)sectionLog(tile,g,sim.shore.props,key);
+ const weather=sim.shore?.props?.timberWeather;
+ if(g.timber){
+  weather?.track(key,g,tile);
+  sectionLog(tile,g,sim.shore.props,key);
+ }
  if(g.rings)return nearestRing(sim,key,tile,g,hit??position);
  let area=0,nearest=Infinity,seed=0,u=0;
  for(const i of g.indices){
@@ -22,10 +27,11 @@ export function woodFuel(sim,key,tile,g,hit){
  }
  const mass=g.dryMass??g.mass;
  const active=tile.ellipsoids[seed];
+ const film=g.timber&&weather?surfaceReservoir(g.indices.map(i=>tile.ellipsoids[i].patina),weather.budget):undefined;
  position.set(active.cx+u*active.ax,active.cy+u*active.ay,active.cz+u*active.az);
  return {key:'litter/'+key+'/'+index,material,position,r:p.r,
   offset:p.y-sim.matter.groundHeight(sim,p.x,p.z),
-  stock:{timber:true,key,index,seed,u,mass,area,fuel:g.fuel??1,charFuel:g.charFuel??0}};
+  stock:{timber:true,key,index,seed,u,mass,area,film,fuel:g.fuel??1,charFuel:g.charFuel??0}};
 }
 
 // Short twigs and blades fit within one thermal sample. The burning

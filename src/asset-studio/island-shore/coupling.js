@@ -12,6 +12,7 @@ import {advanceEdges} from './edge-contact.js';
 import {RollingStones} from './stones.js';
 import {moveBed} from './bed-drift.js';
 import {updateSupports} from './submerged-branches.js';
+import {TimberWeather} from './timber-weather.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
 import {restingWater} from './resting-water.js';
@@ -84,6 +85,11 @@ export class ShoreCoupling{
    this.stones.motion.rocks=new RockContacts(this);
    this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
    this.timber=this.stones.motion.timber=new TimberSwash(this);
+   if(this.props.view?.islandShore){
+    this.timber.weather=this.props.timberWeather??=new TimberWeather(this,land);
+    this.timber.weather.shore=this;
+    this.props.signature=undefined;
+   }
   }
   this.tiles=new Set();this.land=land;
   this.trackShore(x,z,12);
@@ -196,6 +202,14 @@ export class ShoreCoupling{
  }
  dispose(){
   this.releaseAnimals();
+  if(this.props?.timberWeather?.shore===this){
+   const props=this.props;
+   for(const tile of props.tiles.values())for(const g of tile.groups)if(g.timber){
+    for(const i of g.indices)delete tile.ellipsoids[i].patina;
+   }
+   props.timberWeather=new TimberWeather({props,sea:this.sea},this.land);
+   props.signature=undefined;
+  }
   for(const row of this.stones?.motion.rocks?.marks.rows??[])delete row.e.scratch;
   if(this.sea.parkedHand===this.sim.beachHands?.parked)delete this.sea.parkedHand;
   if(this.sea.stones===this.stones)delete this.sea.stones;

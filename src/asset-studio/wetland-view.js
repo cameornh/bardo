@@ -716,7 +716,7 @@ export class WetlandView{
   this.props.crownsForTile=(tx,tz,habitat=land)=>plantedCrowns(habitat,tx,tz,assets,this.reeds.placed);
   this.fauna.sim.marshCrowns=this.props.crownsForTile;
   this.fauna.sim.marshAssets=assets;
-  this.props.configure();
+  this.props.configure(land);
   if(this._faunaSeed!==land.seed){
    this.ecology.reset(land.seed,climate);
    this.weather.reset(land.seed,this.weather.mode);

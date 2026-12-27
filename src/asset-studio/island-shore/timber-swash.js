@@ -1,3 +1,4 @@
+import {retainedWater} from './timber-weather.js';
 import {solveSurface} from './swash-surface.js';
 import {drawCord} from './stock-contact.js';
 import {key} from './pools.js';
@@ -11,7 +12,9 @@ export class TimberSwash{
  }
  track(tile,g){
   const id=tile+':'+g.id;
-  if(!this.logs.has(id))this.logs.set(id,{id,tile,index:g.id,buoyant:g.timber,toe:g.toe??0,x:g.x,z:g.z,y:g.baseH,r:g.r});
+  if(this.logs.has(id))return;
+  this.weather?.track(tile,g);
+  this.logs.set(id,{id,tile,index:g.id,buoyant:g.timber,toe:g.toe??0,x:g.x,z:g.z,y:g.baseH,r:g.r});
  }
  wake(log){
   const {props,land,sim,strandBed}=this.shore;
@@ -39,6 +42,7 @@ export class TimberSwash{
     }
    }
   }
+  this.weather?.step(dt);
   for(const log of this.logs.values()){
    const current=props.dynamicGroups.get(log.id);
    if(!log.buoyant||current?.g.spent||current?.held||current?.embedded||current?.locked)continue;
@@ -47,9 +51,10 @@ export class TimberSwash{
    if(!st||st.embedded)continue;
    // Probe volume along the trunk. Different currents at its two ends
    // contribute opposite torques. Use implicit drag for a thin stick.
-   let area=0,wet=0,fx=0,fz=0,spin=0;
+   let area=0,wet=0,fx=0,fz=0,spin=0,water=0;
    for(const i of st.g.indices){
     const e=st.tile.ellipsoids[i];
+    if(e.patina)water+=retainedWater(e.patina);
     const r=Math.max(.006,Math.hypot(e.by,e.ny)),length=Math.hypot(e.ax,e.ay,e.az);
     // Frustum quadrature uses displaced volume, including near-vertical
     // roots whose transverse axes have almost no vertical component.
@@ -78,7 +83,10 @@ export class TimberSwash{
     continue;
    }
    const fraction=wet/area,k=dt*4.8*fraction;
-   const neutral=st.g.dryDensity?st.g.dryDensity/(this.shore.sim.pondDensity||1000):.68;
+   // Absorbed water rides in existing pores. Displaced volume and
+   // combustible dry mass are unchanged.
+   const load=st.g.mass>0?1+water/st.g.mass:1;
+   const neutral=load*(st.g.dryDensity?st.g.dryDensity/(this.shore.sim.pondDensity||1000):.68);
    if(st.sleeping&&fraction<.45&&Math.hypot(fx,fz)/area<.09)continue;
    if(st.sleeping)this.wake(log);
    st.sleeping=false;
