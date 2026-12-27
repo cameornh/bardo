@@ -24,7 +24,7 @@ export const bodyLength=a=>a.len??(a.size==null?sites[a.kind]?.[0]??.023:a.kind?
 
 // A conservative search radius only. Actual contact still uses posed parts.
 export function contactReach(a){
- return Math.max(a.stride?.extent??0,1.5*(a.hermit?.home?.len??0),
+ return Math.max(a.stride?.extent??0,a.bell?.extent??0,1.5*(a.hermit?.home?.len??0),
   Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
 }
 

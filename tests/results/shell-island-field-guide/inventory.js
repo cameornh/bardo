@@ -835,7 +835,7 @@ const inventory=[
   "id": "giltjaw",
   "name": "Giltjaw",
   "latin": "Imagined species",
-  "note": "A midnight-blue scavenger in a turquoise skull mask. Some have long faces and swept cheekbones, others wear broad scalloped crowns. Its gold pupils turn toward movement. It lumbers along the bottom, quickens after a failing animal and folds down to feed with its gold teeth. Active on submerged beds after dark.",
+  "note": "A midnight-blue scavenger with a turquoise skull. Look for long mournful faces, low brows over a broad bite, or a split crown above a curling grin. Gold coats the moving pupils and the cutting edges of the teeth. It stoops to feed and quickens after failing prey. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": true
  },
@@ -846,7 +846,7 @@ const inventory=[
   "id": "pearl-rake",
   "name": "Pearl rake",
   "latin": "Imagined species",
-  "note": "Eight little feet brace against the current while a train of opal plates trails behind. A pair of gold hooks combs the bottom for organic scraps. Several rakes can feed from the same fall. Active on submerged beds after dark.",
+  "note": "A low scavenger under a flared, ribbed shield. Two ivory combs sweep down to the mouth. Eight pointed feet brace against the current and a tapered, flexible fan trails behind. Several rakes can feed from the same fall. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": true
  },
@@ -857,7 +857,7 @@ const inventory=[
   "id": "dusk-cup",
   "name": "Dusk cup",
   "latin": "Imagined species",
-  "note": "A wine-purple fungus that opens like a flute from the sediment. A ring of pale spore pearls follows the fluted lip. The cup dwindles when the tide exposes its bed. Active on submerged beds after dark.",
+  "note": "A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. Light passes through the folded rim. The cup dwindles when the tide exposes its bed. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -871,6 +871,17 @@ const inventory=[
   "note": "Colonies of bacteria spread along branching veins on the seabed. Silver-blue beads mark the growing ends of the film. A thin violet stain fades back into the sand by morning. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": false
+ },
+ {
+  "status": "Beach",
+  "kind": "Decomposers",
+  "habitat": "Water column",
+  "id": "mourning-bell",
+  "name": "Mourning bell",
+  "latin": "Imagined species",
+  "note": "A midnight-blue swimmer with a fluted mantle and two trailing feelers. It squeezes water through its skirt, coasts between strokes and intercepts sinking carrion with a small forward mouth. Active after dark in the gulf and bay.",
+  "group": "Night decomposers",
+  "animal": true
  },
  {
   "status": "Beach",

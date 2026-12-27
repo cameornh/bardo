@@ -1,3 +1,4 @@
+import {carryBell} from './night-life/bell.js';
 import {rebaseBird} from './shorebird-motion.js';
 import {articulatedStride,rebaseStride} from './ground-stride.js';
 import {barriers,blocked} from './wildlife-barriers.js';
@@ -156,7 +157,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  else a.bed=bed;
  // A new location needs new plant points, even when the initial pose
  // was built on the same patch of beach.
- if(articulatedStride(a)||a.axial||a.crabRig||a.bipedRig?.motion)sim._initAgentRig(a,land);
+ if(a.jet||articulatedStride(a)||a.axial||a.crabRig||a.bipedRig?.motion)sim._initAgentRig(a,land);
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
@@ -180,7 +181,7 @@ function restoreLimbs(limbs,keys,saved){
 export function restoreCheckpointPose(sim,a,pose){
  if(pose.recoil){sim.hasRecoil=true;pose={...pose,recoil:{...pose.recoil}};}
  else delete a.recoil;
- if(pose.mantle)return Object.assign(a,structuredClone(pose));
+ if(pose.mantle||pose.bell)return Object.assign(a,structuredClone(pose));
  if(a.clubbed||a.stride?.biped||pose.stride?.biped){
   Object.assign(a,structuredClone(pose));
   if(a.clubbed?!pose.stride?.walker:!pose.stride?.biped)sim._initAgentRig(a,sim.land);
@@ -237,6 +238,10 @@ export function checkpointPose(a){
  }
  if(a.axial)Object.assign(pose,structuredClone({spine:a.spine,phase:a.phase,attention:a.attention,
    gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight,bed:a.bed}));
+ if(a.jet){
+  const {bell,phase,attention,gazeYaw,gazePitch,gazeWeight,releaseAlarm}=a;
+  Object.assign(pose,structuredClone({bell,phase,attention,gazeYaw,gazePitch,gazeWeight,releaseAlarm}));
+ }
  if(a.decomposer){
   const {nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass}=a;
   Object.assign(pose,{nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass});
@@ -344,7 +349,8 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   }
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  if(a.jet)carryBell(a,x,Math.max(y,bed),z);
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

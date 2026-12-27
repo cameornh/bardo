@@ -1,3 +1,5 @@
+import {swimBell} from './bell.js';
+import {carrionAxes} from '../immersed-body.js';
 import {driveWalker} from '../ground-stride.js';
 import {notice,obscured,perceivePlayer} from '../animal-attention.js';
 import {stepEscape} from '../island-shore/release-response.js';
@@ -36,7 +38,7 @@ export function localActivity(a,night,sim){
  const range=detectionRange(nightCommunity.get(a.speciesId));
  for(const list of [sim.carcasses,sim.hiddenRemains])for(const car of list){
   if(!!a.subtidal!==!!car.subtidal)continue;
-  const d=(car.x-a.x)**2+(car.z-a.z)**2;
+  const d=(car.x-a.x)**2+(car.z-a.z)**2+(car.subtidal?(car.y-a.y)**2:0);
   if(d<range*range&&car.nutrition>0)
    scent+=Math.sqrt(car.nutrition)*(1-Math.sqrt(d)/range);
  }
@@ -55,7 +57,7 @@ export function lightResponse(a,night,dt){
   // Light shuts down feeding before the last visible tissue recedes.
   a.nightGrowth=tissue*exp(-dt*(a.sessile?.27:.42));
   label(a,'dormant',a.sessile?'withering':'retreating into dormancy');
-  if(!a.carried&&!(a.subtidal&&a.releaseAlarm))a.vx=a.vy=a.vz=0;
+  if(!a.jet&&!a.carried&&!(a.subtidal&&a.releaseAlarm))a.vx=a.vy=a.vz=0;
  }else if(!a.sessile){
   a.nightGrowth=tissue+(night-tissue)*(-Math.expm1(-dt*.62));
  }
@@ -102,13 +104,17 @@ function seek(a,s,ctx){
   const d=hypot(t.x-a.x,t.z-a.z);
   if(d>range+a.len)return;
   head??=posture(a,s).head;
-  const sensed=hypot(t.x-head.x,t.z-head.z);
+  const sensed=hypot(t.x-head.x,t.z-head.z,s.subtidal&&!live?t.y-head.y:0);
   if(sensed>range)return;
   const bed=ctx.land.height(t.x,t.z);
   if(live&&t.y>bed+t.height+.08)return;
   if(!live&&!!s.subtidal!==!!t.subtidal)return;
   if(s.subtidal?ctx.seaLevel<=bed||live&&t.y>=ctx.seaLevel:bed<ctx.seaLevel-.03)return;
-  const y=live?t.y:bed+min(.12,(t.height??.04)*.25);
+  const y=live||t.subtidal?t.y:bed+min(.12,(t.height??.04)*.25);
+  if(t.subtidal&&!live){
+   const {r}=carrionAxes(t);
+   if(y-r>=ctx.seaLevel||!a.jet&&y-r>bed+a.height) return;
+  }
   const score=(live?1-t.energy/.055:1)*min(1,size*6)/(1+sensed);
   if(score<=best||obscured(ctx.land,head,t.x,y,t.z))return;
   goal={x:t.x,y,z:t.z,d,r:min(.15,size*.32),live,source:t};best=score;
@@ -139,9 +145,34 @@ function reach(a,s,goal){
  return {bend:probe.stoop,r:hypot(p.x-a.x,p.z-a.z)};
 }
 
+function waterMeal(a,dt,ctx,s){
+ const searching=a.emerged&&!a.carried&&!a.releaseAlarm&&a.activity>0;
+ if(searching&&ctx.stimuli?.player&&!a.handMemory)perceivePlayer(a,ctx.stimuli,ctx.seaLevel);
+ const appetite=clamp((1-a.energy)*5);
+ const target=searching&&appetite>.05?seek(a,s,ctx):null;
+ if(target)notice(a,'carrion','food',target.x,target.y,target.z,1,ctx.time,1.5);
+ swimBell(a,dt,ctx,target);
+ if(a.carried||!a.emerged)return;
+ a.energy=max(0,a.energy-dt*(.0003+.0005*a.bell.effort));
+ if(a.releaseAlarm){label(a,'fleeing','jetting away');return;}
+ if(!target){label(a,'searching','searching the water column');return;}
+ label(a,'approaching','intercepting carrion');
+ const mouth=posture(a).mouth;
+ if(mouth.y>=ctx.seaLevel||obscured(ctx.land,mouth,target.x,target.y,target.z))return;
+ const car=target.source,{l,w,r}=carrionAxes(car),lip=.08*a.height;
+ const dx=mouth.x-car.x,dz=mouth.z-car.z,c=cos(car.yaw??0),t=sin(car.yaw??0);
+ if(hypot((dx*c+dz*t)/(l+lip),(dz*c-dx*t)/(w+lip),(mouth.y-car.y)/(r+lip))>1)return;
+ const fed=meal(a,ctx,dt,a.activity*appetite*.000003,car);
+ if(fed){
+  a.energy=min(1,a.energy+fed*.094/.000003);
+  label(a,'feeding','feeding on carrion');
+ }
+}
+
 export function stepNight(a,dt,ctx){
  const s=nightCommunity.get(a.speciesId);
  if(!dt)return;
+ if(a.jet)return waterMeal(a,dt,ctx,s);
  if(a.carried){
   if(a.subtidal&&!a.sessile)driveWalker(a,dt,ctx);
   if(a.axial)driveWalker(a,dt,ctx,{heading:a.yaw,speed:s.pace*a.activity*(a.spine?.body?.pin?.drive??0)});

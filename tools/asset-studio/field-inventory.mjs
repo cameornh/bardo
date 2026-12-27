@@ -73,10 +73,10 @@ add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' Broad, nearly level faces on submerged stone can support a colony in offshore water. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of shoreSketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of nightCommunity.values()){
- const role=s.subtidal?'Active on submerged beds after dark.':s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
+ const role=s.jet?'Active after dark in the gulf and bay.':s.subtidal?'Active on submerged beds after dark.':s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
   s.pedal?'Glides over litter at night on ripples of muscular contraction.':
   s.pace?'Crawls over litter at night and retreats after a grab.':'Grows and feeds only at night.';
- add(s.aggregate?'Aggregate':'Beach','Decomposers',s.subtidal?'Subtidal seabed':'Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
+ add(s.aggregate?'Aggregate':'Beach','Decomposers',s.jet?'Water column':s.subtidal?'Subtidal seabed':'Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
  Object.assign(records.at(-1),{group:'Night decomposers',animal:!!s.pace});
 }
 function group(status,kind,place,rows){

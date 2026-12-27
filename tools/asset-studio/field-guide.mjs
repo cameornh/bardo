@@ -55,6 +55,16 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   // Keep one full animal in the roster and compare the three skull
+   // families under identical lighting in the ecology notes.
+   if(id==='giltjaw'){
+    for(const [name,rank] of [['long',.15],['brow',.49],['grin',.88]]){
+     const shot=await evaluate('field.take("giltjaw",'+rank+')');
+     assert.ok(shot.data.startsWith('data:image/webp;base64,'));
+     const image=new URL('../../development/ecology/giltjaw-'+name+'.webp',import.meta.url);
+     await writeFile(image,Buffer.from(shot.data.split(',')[1],'base64'));
+    }
+   }
   }
  }finally{
   ws.close();

@@ -1,6 +1,7 @@
-import {marineCover} from './night-life/subtidal.js';
+import {driftCarrion} from './immersed-body.js';
+import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
-import {advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
+import {FAUNA_SECTOR_M,advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
 import {guanoShare} from './coastal-seabirds.js';
 import {crabFeedingCost} from './coastal-ghost-crabs.js';
 import {feedingCost} from './coastal-hoppers.js';
@@ -132,7 +133,7 @@ export function noteShoreLevel(eco,tide){
  else if(peaks.length<242)peaks.push({time,level});
 }
 
-export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDatumM,activity){
+export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDatumM,activity,water){
  const visible=sim.carcasses, reserve=sim.hiddenRemains;
  const eco=sim.ecology,peaks=eco?.carrionBudget?.peaks;
  if(!visible.length && !reserve.length && !peaks?.length)return;
@@ -152,7 +153,19 @@ export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDa
     return false;
    }
   }
-  const covered=car.subtidal&&Number.isFinite(level-bed)?marineCover(car.height||.04,level-bed):1;
+  let covered=1;
+  if(car.subtidal&&Number.isFinite(level-bed)&&car.nutrition>0){
+   covered=driftCarrion(car,Math.min(dt,car.ttl),water??{land:sim.land,seaLevel:level});
+   const band=car.foodSector?.split?.(':')[0];
+   if(band==='bay'||band==='gulf'){
+    const k=Math.floor((car.x*ALONG_DIR_X+car.z*ALONG_DIR_Z)/FAUNA_SECTOR_M);
+    const key=band+':'+k;
+    if(key!==car.foodSector){
+     car.foodSector=key;
+     if(eco?.foodPatches)trackHabitat(eco,'sedimentFood',key);
+    }
+   }
+  }
   return advancePile(car,eco,dt,hours,car.subtidal?(activity??0)*covered:activity);
  }
  for(const list of [visible,reserve]){

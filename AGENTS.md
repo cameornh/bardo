@@ -20,7 +20,7 @@ Previous tests are development snapshots. Do not change their behavior or implem
 
 This is a local engine experiment. Keep the interface limited to functional test controls and diagnostics; avoid branding, promotional copy, and decorative UI.
 
-Use actual covariance-projected Gaussian primitives, with spherical harmonics for directional environment response. Keep simulation independent of camera motion and visual LOD. Preserve the user's saved clay and terrain edits when adding isolated test scenes.
+Use actual covariance-projected Gaussian primitives, with spherical harmonics for directional environment response. Model eye reflections and other highlights through the interaction of light with surface geometry and materials. Never bake shine, reflected light or shadows into color, decals or extra geometry. Keep simulation independent of camera motion and visual LOD. Preserve the user's saved clay and terrain edits when adding isolated test scenes.
 
 Use available GPU compute for suitable parallel workloads in new tests, not only for drawing. Keep an explicit CPU reference/fallback, report the active backend, and validate GPU results numerically. Be clear about simulations that still run on the CPU. Camera coarsening must stay proportional to speed, with an early, gentle onset and gradual completion.
 

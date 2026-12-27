@@ -335,3 +335,7 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 - [Texas A&M, planehead filefish](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Stephanolepis+hispida) · Chat · Sloping head, dorsal spine and dark flank markings.
 - [Texas A&M, Sargassum swimming crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Portunus+sayi) · Chat · Floating habitat, pale spotting, lateral spines and flattened last legs. The beach exaggerates the orange.
 - [Caldwell, Biology of the pinfish](https://ufdcimages.uflib.ufl.edu/AA/00/03/46/46/00001/biologyofpinfish00cald.pdf#page=47) · Chat · Possible shelter under floating weed by young pinfish motivates a secondary cover choice.
+
+### Giltjaw mask
+
+- [Johnson and Christy (1972), Optical Constants of the Noble Metals](https://doi.org/10.1103/PhysRevB.6.4370) and the [tabulated Au measurements](https://refractiveindex.info/?shelf=main&book=Au&page=Johnson) supply three samples of the complex refractive index for the pupil and tooth coating. The skull families and feeding behavior are imagined.

@@ -1,4 +1,6 @@
-import {oceanBody,oceanColony,goldEye,gold} from './sea-forms.js';
+import {bellShape} from './marine-anatomy.js';
+import {gold,wetGold} from './sea-surface.js';
+import {oceanBody,oceanColony} from './sea-forms.js';
 import {collar,cowlShell} from './cowl.js';
 import {capProfile} from './porcelain.js';
 import {spinePose,links} from '../serpentine.js';
@@ -16,6 +18,7 @@ const between=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t})
 // The same pose supplies the material axes for the renderer and the
 // contact ellipsoids for picking. Distances in this file are in metres.
 export function nightShape(a,oval,link,detail=true,surface=false){
+ if(a.jet)return bellShape(a,posture(a),oval,link,surface);
  const s=nightCommunity.get(a.speciesId),c=a.color,H=a.height;
  if(a.axial){
   let last;
@@ -66,7 +69,7 @@ export function nightShape(a,oval,link,detail=true,surface=false){
   }
   return;
  }
- if(s.subtidal)oceanBody(a,s,pose,frame,oval,link,detail);
+ if(s.subtidal)oceanBody(a,s,pose,frame,oval,link,detail,surface);
  else if(s.hip){
   const stout=s.form==='crest',slim=s.form==='hook',round=s.form==='round';
   const T=(f,h,w=0)=>trunk(f,h,w);
@@ -174,7 +177,7 @@ export function nightShape(a,oval,link,detail=true,surface=false){
  }
  for(const f of rig.feet){
   const hip={x:f.hx,y:f.hy,z:f.hz},knee={x:f.kx,y:f.ky,z:f.kz};
-  const r=H*(s.leg??.072),leg=s.hip?c:soot;
+  const r=H*(s.leg??.072),leg=s.hip||s.form==='rake'?c:soot;
   link(hip,knee,r,leg);link(knee,f,.93*r,leg);
   ball(knee,r,leg);
   oval(f,1.45*r,.91*r,.94*r,leg,f.yaw);
@@ -283,7 +286,7 @@ export function drawFilm(car,bed,hl,hw,ht,yaw,out,ell,fade,distance){
  const s=nightCommunity.get(car.subtidal?'star-lace':'black-mat'),len=2*Math.min(hl,hw/.68);
  const a={speciesId:s.id,color:s.color,sessile:true,x:car.x,z:car.z,bedY:bed,
   yaw,rank:car.subtidal?Math.abs(car.x*.83+car.z*.45)%1:car.x*.83+car.z*.45,len,width:len*.68,height:len*s.height/s.length,nightGrowth:car.film,
-  substrate:(x,z)=>ht*(.25+Math.sqrt(max(0,1-(x/hl)**2-(z/hw)**2)))};
+  substrate:(x,z)=>ht*((car.subtidal?0:.25)+Math.sqrt(max(0,1-(x/hl)**2-(z/hw)**2)))};
  drawNight(a,out,ell,null,car.film*fade,distance);
 }
 
@@ -295,10 +298,10 @@ export function drawNight(a,out,ell,segment,density,distance,bed,level=0){
   const start=out.length;
   const f=cos(roll)*x;
   ell(out,p.x,p.y,p.z,f*cos(yaw),x*sin(roll),f*sin(yaw),-sin(yaw)*z,0,cos(yaw)*z,
-   y/z,...c,density*alpha,soft,s.subtidal&&p.y<level?1:0,
-   c===tapetum||c===goldEye?.19:c===gold?.34:.54,c===silver||c===gold?.38:0);
+   y/z,...(c===gold&&p.y<level?wetGold:c),density*alpha,soft,s.subtidal&&p.y<level?1:0,
+   c===tapetum?.19:c===gold?.248:.54,c===gold?1:c===silver?.38:0);
   if(out.length===start)return;
-  if(c===tapetum||c===goldEye)out.at(-1).retroreflection=c===goldEye?.4:.52;
+  if(c===tapetum)out.at(-1).retroreflection=.52;
   return out.at(-1);
  }
  function link(p,q,r,c){
@@ -332,6 +335,6 @@ export function drawNight(a,out,ell,segment,density,distance,bed,level=0){
    a={...a,substrate:(x,z)=>u*x+v*z};
   }
   colony(a,oval,link,detail,distance>17);
- }else if(a.stride||a.spine)nightShape(a,oval,link,detail,true);
+ }else if(a.stride||a.spine||a.jet)nightShape(a,oval,link,detail,true);
  for(let i=first;i<out.length;i++)out[i].micro=true;
 }

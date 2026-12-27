@@ -21,6 +21,7 @@ function register(names,medium,range,alarmRange,retention){
 }
 register('violet-lookout hobbleshell','shore',7,2.25,2.8);
 register('giltjaw','water',9,2,2);
+register('mourning-bell','water',3.5,.55,1.4);
 register('pearl-rake','water',1.6,.3,1);
 register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
 register('wedge belfry crook hollow-cheek','shore',14,3,2);
@@ -70,7 +71,7 @@ export const fixationWeight=score=>clamp(score*1.8,0,1);
 export function advanceGaze(a,dt,time){
  const f=a.attention;
  if(!f)return;
- const eye=a.clubbed?eyeSocket(a,0):a.subtidal&&a.stride?.night?posture(a).head:a;
+ const eye=a.clubbed?eyeSocket(a,0):a.subtidal&&(a.jet||a.stride?.night)?posture(a).head:a;
  const confidence=clamp((f.until-time)/f.duration*2,0,1)*fixationWeight(f.score);
  aimEyes(a,eye,f,confidence,dt,a);
  if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
@@ -148,7 +149,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- const source=a.clubbed?eyeSocket(a,0):a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
+ const source=a.clubbed?eyeSocket(a,0):a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.jet||a.stride?.night?posture(a).head:a;
  if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){

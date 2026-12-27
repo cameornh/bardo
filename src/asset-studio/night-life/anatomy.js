@@ -1,4 +1,5 @@
 import {incisor,maskProfile,toothRadius} from './subtidal.js';
+import {bellPose} from './bell-pose.js';
 import {nightCommunity} from './residents.js';
 import {axisPoint} from '../reptile-anatomy.js';
 
@@ -32,6 +33,7 @@ function hood(a){
 // Coordinates in standing heights. A flexing trunk carries both shoulders.
 // The head can look away from the direction of travel.
 export function posture(a,s=nightCommunity.get(a.speciesId)){
+ if(a.jet)return bellPose(a);
  const H=a.height,tilt=a.stoop??0,angle=a.yaw;
  if(a.axial){
   const head=a.spine?.body?.nodes[0]??{x:a.x,y:a.y+.5*H,z:a.z};

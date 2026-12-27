@@ -143,7 +143,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return out;
  }
- if(a.decomposer&&(a.stride||a.spine)){
+ if(a.decomposer&&(a.stride||a.spine||a.jet)){
   const v=p=>new V(p.x,p.y,p.z);
   nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0)=>{
    const x=new V(Math.cos(yaw)*Math.cos(tilt),Math.sin(tilt),Math.sin(yaw)*Math.cos(tilt));

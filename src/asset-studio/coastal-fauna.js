@@ -1,9 +1,11 @@
 import {sampleSpine} from './serpentine.js';
-import {seedNight,seedSubtidal,darkness} from './night-life/residents.js';
+import {startBell,primeBell,carryBell} from './night-life/bell.js';
+import {seedNight,seedSubtidal,seedWaterColumn,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
 import {drawVault} from './lantern-form.js';
 import {articulatedStride,driveWalker,initPair} from './ground-stride.js';
+import {seaSurfaceGLSL} from './night-life/sea-surface.js';
 import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
@@ -87,6 +89,7 @@ import {startWorm,wormPlans} from './vermiform.js';
 import {advanceRecoil,separateRecoil} from './wildlife-recoil.js';
 import {openRaftHabitat,rehomeSwimmers,swimPatch} from './raft-fauna.js';
 import {drawSwimmers} from './raft-forms.js';
+import {carrionAxes} from './immersed-body.js';
 import {WaterExchange} from './animal-water.js';
 import {stepAxial} from './axial-motion.js';
 import {drawWorm} from './worm-skin.js';
@@ -569,6 +572,7 @@ export class CoastalFaunaSim {
    if(!agent.sessile)driveWalker(agent,0,{land});
    return;
   }
+  if(agent.jet){startBell(agent,land);return;}
   if(agent.decomposer){
    if(!agent.sessile&&agent.emerged){agent.stride=null;if(agent.axial)agent.spine=null;driveWalker(agent,0,{land});}
    return;
@@ -1203,6 +1207,7 @@ export class CoastalFaunaSim {
     if(p)mountLookout(a,p,land);
    }
    this._initAgentRig(a, land, true);
+   if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
     const breeding = a.brood && broodStage(a.brood,land.climate?.dayOfYear??155).phase==='eggs';
@@ -1329,6 +1334,9 @@ export class CoastalFaunaSim {
    }
    if(this.subtidalLife&&land.barrierRunup)
     seedSubtidal(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+67153)),pushAgent,band==='bay',this.ecology,secKey,this.swaleLevel??this.ecology?.tide?.effectiveDatumM??seaLevel);
+   if(this.pelagicNight&&this.subtidalLife&&land.barrierRunup)
+    seedWaterColumn(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+71221)),
+     pushAgent,band==='bay',this.swaleLevel??this.ecology?.tide?.effectiveDatumM??seaLevel);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
@@ -2103,7 +2111,10 @@ export class CoastalFaunaSim {
    const night=nocturnal?darkness(activeLand.climate,weather):0;
    const films=this._films??=new Map();
    films.clear();
-   advanceRemains(this,dt,elapsedHours,seaLevel,nocturnal?night:undefined);
+   const water={land:activeLand,sea,seaLevel,physics};
+   if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds||this.subtidalLife||this.marineCarrion||ecology?.origins))
+    water.exchange=new WaterExchange(water,dt,physics?.pendingWater);
+   advanceRemains(this,dt,elapsedHours,seaLevel,nocturnal?night:undefined,water);
    this.bioHours+=elapsedHours;
    if(this.nestCare&&dt>0&&elapsedHours>0)for(const rec of this.sectorRecords.values()){
     for(const site of rec.nurseries??[])attendClutch(site,elapsedHours,ecology);
@@ -2258,7 +2269,7 @@ export class CoastalFaunaSim {
      lightResponse(a,localActivity(a,night,this),dt);
      if(a.matKey)films.set(a.matKey,a.nightGrowth);
      if(this.sketchWildlife&&a.emerged&&!a.sessile)pushBucket(a.len>.2?'silhouettes':'smallSilhouettes',a.foodSector,a);
-     if(a.emerged&&!a.sessile&&!a.stride&&!a.spine)driveWalker(a,0,{land:activeLand});
+     if(a.emerged&&!a.sessile&&!a.jet&&!a.stride&&!a.spine)driveWalker(a,0,{land:activeLand});
      if(night&&a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
      continue;
     }
@@ -2542,7 +2553,7 @@ export class CoastalFaunaSim {
     return this.agents[r.index];
    };
    // Do not attract shore consumers to a submerged meal.
-   const strand=this.subtidalLife&&this.carcasses.some(c=>c.subtidal)?
+   const strand=this.carcasses.some(c=>c.subtidal)?
     this.carcasses.filter(c=>!c.subtidal):this.carcasses;
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
@@ -2570,9 +2581,9 @@ export class CoastalFaunaSim {
      const bedAtDead = activeLand.height(dead.x, dead.z);
      const terrestrial = bedAtDead >= seaLevel - 0.02;
      const sector=dead.foodSector??dead.sectorKey;
-     // Marine mortality can leave a finite, settled fraction on the
-     // bottom. Intertidal wash and freshwater recycling stay separate.
-     const subtidal=this.subtidalLife&&!terrestrial&&dead.y<seaLevel&&
+     // Submerged remains inherit the dying animal's motion. Intertidal
+     // wash and freshwater recycling stay separate.
+     const subtidal=(this.marineCarrion||this.subtidalLife)&&!terrestrial&&dead.y<waterHeightAt(sea,activeLand,dead.x,dead.z)&&
       dead.guild!=='sheepsheadMinnows'&&!dead.natalSite;
      const request=(terrestrial||subtidal) && cause!=='predation'
       ?(exposedShare(dead.guild)??clamp((dead.len||.08)*3.5,.25,.8)):0;
@@ -2580,15 +2591,15 @@ export class CoastalFaunaSim {
      const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
       : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request,dead.speciesId,youngStage(ecology,dead),subtidal)??request;
      if (nutrition>0) {
-      const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
       addRemains(this,{
        x: dead.x,
-       y: supY + 0.008,
+       y: subtidal?dead.y:groundSupportHeight(activeLand,dead.x,dead.z,.04)+.008,
        z: dead.z,
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
-       ...(nocturnal?{len:(dead.len??.08)*(dead.sizeScale??1),width:(dead.width??.04)*(dead.sizeScale??1),
+       ...(nocturnal||subtidal?{len:(dead.len??.08)*(dead.sizeScale??1),width:(dead.width??.04)*(dead.sizeScale??1),
         height:(dead.height??.04)*(dead.sizeScale??1),yaw:dead.yaw??0}:{}),
-       ...(subtidal?{subtidal:true}:{}),
+       ...(subtidal?{subtidal:true,vx:dead.vx??0,vy:dead.vy??0,vz:dead.vz??0,
+        densityKgM3:dead.densityKgM3??1060}:{}),
        ...carcassPortions(request,nutrition),
        foodSector:chick?dead.natalSite.parent.sectorKey:sector,
        ttl: 120,
@@ -2598,7 +2609,7 @@ export class CoastalFaunaSim {
     },
    };
 
-   if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds||ecology?.origins))ctx.exchange=new WaterExchange(ctx,dt,physics?.pendingWater);
+   ctx.exchange=water.exchange;
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
@@ -3002,6 +3013,14 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const fade = dist > maxDist * 0.72 ? clamp(1 - (dist - maxDist * 0.72) / (maxDist * 0.28), 0, 1) : 1;
    if (fade <= 0.03) continue;
    const nut = clamp(car.nutrition ?? 0.5, 0.08, 1.0);
+   if(car.subtidal){
+    const {l,w,r}=carrionAxes(car),yaw=car.yaw??0,c=Math.cos(yaw),s=Math.sin(yaw);
+    const col=car.color??[.56,.52,.48];
+    pushEllipsoid(out,car.x,car.y,car.z,l*c,0,l*s,-w*s,0,w*c,r/w,
+     col[0]*.82,col[1]*.78,col[2]*.74,(.72+.20*nut)*fade,.18,1,.69,0);
+    if(car.film>.03)drawFilm(car,car.y,l,w,r,yaw,out,pushEllipsoid,fade,dist/(l+w)*.24);
+    continue;
+   }
    const hl = Math.max(0.018, (car.len || 0.10) * 0.42 * (0.55 + 0.45 * nut));
    const hw = Math.max(0.014, (car.width || 0.07) * 0.42 * (0.55 + 0.45 * nut));
    const ht = Math.max(0.008, (car.height || 0.04) * 0.34 * (0.5 + 0.5 * nut));
@@ -3666,6 +3685,12 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.cowl)core.set(e.cowl,i4);
+ if(e.seaForm){
+  const {tag,frame,aux}=e.seaForm;
+  core.set(tag,i4);
+  if(frame)axis.set(frame,i4);
+  if(aux)buffers.mate.set(aux,i4);
+ }
  if(e.porcelain){
   core.set(e.porcelain.shape,i4);
   buffers.mate.set(e.porcelain.slit,i4);
@@ -3734,6 +3759,8 @@ export class CoastalFaunaView {
   this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.subtidalLife=this.sim.sketchWildlife&&!!view.islandShore;
+  this.sim.pelagicNight=this.sim.subtidalLife;
+  this.sim.marineCarrion=!!view.islandShore;
   this.sim.joinAnimals=!!view.liveStudio;
   if(view.liveStudio)this.visibility=new PoseVisibility();
   this.sim.alignNests=!!view.islandShore;
@@ -3933,7 +3960,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+seaSurfaceGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4049,6 +4076,7 @@ export class CoastalFaunaView {
     if(!covered)discard;`
     : `float alpha=clamp(surf,0.,1.);if(alpha<.03)discard;`}
     #ifdef ISLAND_FORMS
+     float wallTransmission=0.;
      vec3 formTint=vTint,formNormal,formOffset;
      if(vCore.w< -4.5){
       mat3 axes=mat3(vRimNormal,vDomeNormal,normalize(cross(vRimNormal,vDomeNormal)));
@@ -4056,7 +4084,8 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
+      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,wallTransmission);
+      else if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
@@ -4182,15 +4211,23 @@ export class CoastalFaunaView {
     vec4 material=vec4(vMat.x,vMat.y,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
     // attached as a wing turns through edge-on and reveals its underside.
+    float scattering=feathered?vFlatBlend*1.45:0.;
+    #ifdef ISLAND_FORMS
+     scattering+=wallTransmission;
+    #endif
     #ifdef STUDIO_RETRO
     vec3 lit=shadeCoating(painted,feathered?nSurf:faceforward(nSurf,pSurf-cameraPosition,nSurf),pSurf,material,sunVis,
-                          feathered?vFlatBlend*1.45:0.,(vMat.z >= -1.?max(0.,-vMat.z):0.));
+                          scattering,(vMat.z >= -1.?max(0.,-vMat.z):0.));
     #else
     vec3 lit=feathered?shadeOriented(painted,nSurf,pSurf,material,sunVis,vFlatBlend*1.45)
                       :shadeLit(painted,nSurf,pSurf,material,sunVis);
     #endif
 
-    ${view.spectralOptics?`if(vMat.z < -1.5){
+    ${view.spectralOptics?`if(vCore.w == -16.){
+     vec3 normal=faceforward(nSurf,pSurf-cameraPosition,nSurf);
+     lit=coatSurface(lit,vec2(3.,.984),pSurf-vCenter,pSurf,normal,vRimNormal,sunVis);
+    }
+    if(vMat.z < -1.5){
      vec2 coat=vMat.z < -2.5?vec2(7.,-vMat.z-2.):vec2(5.,.98);
      vec3 outward=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 iridescent=coatSurface(lit,coat,pSurf,pSurf,outward,vec3(1.,0.,0.),sunVis);
@@ -4205,11 +4242,45 @@ export class CoastalFaunaView {
     }
 
     float ao = clamp(0.66 + 0.34 * smoothstep(0.0, 0.045, vMat.w), 0.65, 1.0);
+    #ifdef ISLAND_FORMS
+    // For conductors the tint is reflectance, never a diffuse fill.
+    // Retain the scene lamp response. Replace the coaxial lamp's
+    // Phong lobe with a normalized microfacet distribution.
+    if(vMat.y>.999){
+     vec3 n=faceforward(nSurf,pSurf-cameraPosition,nSurf);
+     vec3 v=normalize(cameraPosition-pSurf),l=normalize(sunDirection);
+     float r=vMat.x,ex=mix(160.,3.,r*r);
+     vec3 spec;
+     studioIrradiance(pSurf,n,v,r,spec);
+     vec3 lampSpec,unused;
+     vec3 lamp=cameraIrradiance(pSurf,n,v,r,lampSpec,0.,unused);
+     spec=max(vec3(0.),spec-lampSpec);
+     vec3 lightDir=normalize(studioEyeOrigin-pSurf);
+     float nh=clamp(dot(n,normalize(lightDir+v)),0.,1.);
+     float nv=max(.001,dot(n,v)),nl=max(.001,dot(n,lightDir));
+     float a2=r*r;
+     float b=1.+(a2-1.)*nh*nh;
+     float mask=nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2);
+     float response=a2/(6.283185*b*b*mask);
+     spec+=sunColor*sunVis*max(0.,dot(n,l))*pow(max(0.,dot(n,normalize(l+v))),ex);
+     vec3 fresnel=mix(painted,vec3(1.),pow(1.-clamp(dot(n,v),0.,1.),5.));
+     lit=fresnel*(mix(env(reflect(-v,n),0.),env(n,1.),r*r)+spec*((ex+8.)/25.13274)+lamp*response);
+    }else if(vCore.w<=-14.){
+     // The thin wall also accepts illumination on the reverse side.
+     if(scattering>0.){
+      vec3 spec;
+      vec3 n=faceforward(nSurf,pSurf-cameraPosition,nSurf),v=normalize(cameraPosition-pSurf);
+      vec3 back=studioIrradiance(pSurf,-n,v,vMat.x,spec);
+      vec3 front=studioIrradiance(pSurf,n,v,vMat.x,spec);
+      lit+=painted*(back-front)*(.5*scattering);
+     }
+    }else
+    #endif
     lit = lit * ao + vTint * vec3(0.86, 0.80, 0.68) * max(0.0, -nSurf.y) * 0.14 * ao;
 
     #ifdef COASTAL_FOCUS
     float footprint=length(fwidth(pSurf));
-    if(!clipWaves && vUnderwater>.005){
+    if(!clipWaves && vUnderwater>.005 && vMat.y<.999){
      vec3 sun=normalize(sunDirection);
      float focus=suspendedSunlight(pSurf,footprint,sun);
      float wrap=max(0.,.32+.68*dot(nSurf,sun));
@@ -4660,6 +4731,7 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
+   if(animal.jet)carryBell(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
    animal.x=point.x+offset.x;animal.y=point.y+offset.y;animal.z=point.z+offset.z;
    if(item.pose)item.pose();
    else if(animal.stride?.feet)carryStride(animal);

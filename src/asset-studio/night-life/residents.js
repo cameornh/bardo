@@ -1,6 +1,6 @@
 // Imagined litter community. Metres, seconds and linear reflectance.
 // Rooted colonies, crawlers and scavengers share one light response.
-import {subtidal,bedSupply,marineCover,standingCrop,extension} from './subtidal.js';
+import {subtidal,pelagicNight,bedSupply,marineCover,standingCrop,extension} from './subtidal.js';
 import {blocked,barriers} from '../wildlife-barriers.js';
 import {nightLight} from '../coastal-climate.js';
 import {wrackCenter} from '../coastal-props.js';
@@ -42,8 +42,9 @@ export const decomposers=[
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
 export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));
 // Keep the original land survey independent of the subtidal census.
-export const nightCommunity=new Map([...nightById,...subtidal.map(s=>[s.id,s])]);
+export const nightCommunity=new Map([...nightById,...subtidal.map(s=>[s.id,s]),[pelagicNight.id,pelagicNight]]);
 export const marineCohort=Math.max(...subtidal.map(s=>s.cohort));
+export const waterCohort=pelagicNight.cohort;
 export const nightId=id=>id==='indigo-film'?'black-mat':id;
 export const darkness=nightLight;
 
@@ -92,6 +93,7 @@ export function growthConditions(patch,bed,level,climate,film){
 export function restingRoot(a){
  const {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass}=a;
  return {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass,
+  ...(a.jet?{y:a.y,phase:a.phase,station:a.station}:{}),
   ...(!a.sessile?{homeX:a.homeX,homeZ:a.homeZ,roam:a.roam}:{})};
 }
 
@@ -100,13 +102,13 @@ function body(s,x,z,bed,height,homeAlong){
   decomposer:true,axial:s.axial,pace:s.pace,sessile:!s.pace,skipNursery:true,
   lifeStage:'adult',age:0,wingSpan:0,x,y:bed+(s.axial?0:.5*height),z,bedY:bed,
   homeX:x,homeZ:z,homeAlong,height,accent:[.61,.65,.71],densityKgM3:s.density??(s.hip?185:610),
-  ...(s.subtidal?{subtidal:true}:{})};
+  ...(s.jet?{jet:true}:{}),...(s.subtidal?{subtidal:true}:{})};
 }
 
 export function rootSite(id,root,land,height,level=land.climate.seaLevelOffset){
  const {x,z,homeAlong}=root,bed=land.height(x,z);
  const site={...body(nightCommunity.get(id),x,z,bed,height,homeAlong),...root,...microhabitat(land,x,z,bed)};
- site.activity=site.subtidal?bedActivity(site,darkness(land.climate),level-bed):excitation(site,darkness(land.climate));
+ site.activity=site.subtidal?bedActivity(site,darkness(land.climate),level-(site.jet?site.y-.5*height:bed)):excitation(site,darkness(land.climate));
  if(site.subtidal){
   site.visibility=site.nightGrowth;
   site.emerged=!!site.activity&&site.visibility>.035;
@@ -231,5 +233,23 @@ export function seedSubtidal(land,point,mid,rng,add,bay,eco,key,level=land.clima
     state:growth?s.pace?'searching':'feeding':'dormant',
     stateLabel:growth?s.pace?'searching the seabed':'mineralizing sediment':'dormant'});
   }
+ }
+}
+
+export function seedWaterColumn(land,point,mid,rng,add,bay,level=land.climate.seaLevelOffset){
+ const s=pelagicNight,night=darkness(land.climate);
+ for(let i=0;i<3;i++){
+  const along=mid+46*(rng()-.5),d=(i+rng())/3;
+  const [x,z]=point(land,bay?230+59*d:-7-112*d,along);
+  const bed=land.height(x,z),scale=.71+.64*rng(),height=s.height*scale;
+  const span=level-bed-2*height;
+  if(span<height)continue;
+  const station=rng()**2,y=bed+height+span*station,phase=rng()*2*Math.PI,yaw=rng()*2*Math.PI;
+  const a={...body(s,x,z,bed,height,along),...microhabitat(land,x,z,bed),y,phase,yaw,station,
+   rank:rng(),threshold:.04+.9*rng(),len:s.length*scale,width:s.width*scale,color:s.color.slice()};
+  const activity=bedActivity(a,night,level-y+.5*height);
+  add({...a,activity,visibility:activity,nightGrowth:activity,emerged:activity>.035,
+   state:activity?'searching':'dormant',
+   stateLabel:activity?'searching the water column':'dormant'});
  }
 }
