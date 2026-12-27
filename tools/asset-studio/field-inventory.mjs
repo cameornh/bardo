@@ -7,7 +7,7 @@ import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
 import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
 import {smallBed,bedById,crownCoral,antlerCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
-import {decomposers} from '../../src/asset-studio/night-life/residents.js';
+import {nightCommunity} from '../../src/asset-studio/night-life/residents.js';
 import {shoreSketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {raftSpecies} from '../../src/asset-studio/raft-fauna.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
@@ -72,11 +72,11 @@ add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
 add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note+' A deep enough patch of stable limestone or coquina can shelter a young colony.');
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' Broad, nearly level faces on submerged stone can support a colony in offshore water. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of shoreSketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
-for(const s of decomposers){
- const role=s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
+for(const s of nightCommunity.values()){
+ const role=s.subtidal?'Active on submerged beds after dark.':s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
   s.pedal?'Glides over litter at night on ripples of muscular contraction.':
   s.pace?'Crawls over litter at night and retreats after a grab.':'Grows and feeds only at night.';
- add(s.aggregate?'Aggregate':'Beach','Decomposers','Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
+ add(s.aggregate?'Aggregate':'Beach','Decomposers',s.subtidal?'Subtidal seabed':'Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
  Object.assign(records.at(-1),{group:'Night decomposers',animal:!!s.pace});
 }
 function group(status,kind,place,rows){

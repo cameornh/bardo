@@ -1,6 +1,6 @@
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
-import {nightById} from './night-life/residents.js';
+import {nightCommunity} from './night-life/residents.js';
 import {shoreSketchById} from './sketch-fauna/residents.js';
 import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
@@ -77,7 +77,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 
 // The survey spans both bespoke forms and imagined species sharing the
 // locomotion and demography of a native guild.
-export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightById]);
+export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightCommunity]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
@@ -174,11 +174,13 @@ function seat(sim,land,key,subject,displayBed){
  if(subject.decomposer){
   const d=Math.max(.049,(sketch.hip?1.38:1.66)*Math.max(subject.len,subject.height)*
    (subject.sessile?Math.sqrt(subject.nightGrowth):1));
-  const az=yaw+(subject.sessile?.63:1.16);
+  const az=yaw+(sketch.form==='mask'?.24:subject.sessile?.63:1.16);
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   const bed=cameraBed(land,displayBed,ex,ez);
   const cy=subjectHeight(subject,subject,sim.land??land,bed);
-  const eye=Math.max(cy+d*(sketch.hip?.63:subject.sessile?.53:.5),bed.height(ex,ez)+.04);
+  const level=sim.swaleLevel??land.climate?.seaLevelOffset??0;
+  const desired=cy+d*(sketch.hip?sketch.subtidal?.11:.63:subject.sessile?.53:.5);
+  const eye=Math.max(sketch.subtidal?Math.min(level-.032,desired):desired,bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
  }
  if(sketch){

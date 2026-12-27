@@ -1340,9 +1340,9 @@ export class CoastalEcologySim {
   return 0;
  }
 
- recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0, crabId,stage) {
+ recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0, crabId,stage,retainOnBed=false) {
   this.energyFlow.deaths++;
-  const share=terrestrial?Math.min(.8,Math.max(0,nutrition)):0;
+  const share=terrestrial||retainOnBed?Math.min(.8,Math.max(0,nutrition)):0;
   const local=sector && GUILD_KEYS.includes(guild);
   let request=.008;
   if(local){
@@ -1350,7 +1350,7 @@ export class CoastalEcologySim {
    request=this._adultLoss(guild,stock)/(PATCH_COUNT*(localCounts[guild]??1));
   }
   if(stage)request=this.foodAt(stage,sector)/(PATCH_COUNT*localCounts[guild]);
-  const amount=request*this.transfer(guild,null,request,0,stage,sector,share,false,!terrestrial && exposedShare(guild)!=null,crabId);
+  const amount=request*this.transfer(guild,null,request,0,stage,sector,share,false,!terrestrial && (retainOnBed||exposedShare(guild)!=null),crabId);
   if(local && !stage && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
   const fraction=amount/.008;
   if(share && fraction)this.energyFlow.carcassRecycle++;
@@ -1369,19 +1369,30 @@ export class CoastalEcologySim {
   return amount;
  }
 
- decompose(sector,request,car){
-  if(!(request>0&&sector))return 0;
+ decompose(sector,request,car,subtidal=false){
+  if(!(request>0&&sector)||car&&!!car.subtidal!==!!subtidal)return 0;
+  if(subtidal){
+   const oxygen=Math.max(0,this.foodAt('marineOxygen',sector)-.02)/PATCH_COUNT;
+   request=Math.min(request,oxygen/.26);
+   if(!(request>0))return 0;
+  }
   const amount=car?this.withdrawRemains(car,request/(car.unitMass??.008)):
-   -changeFood(this,'detritusPool',sector,-request);
+   -changeFood(this,subtidal?'sedimentFood':'detritusPool',sector,-request);
   if(!(amount>0))return 0;
   const f=this.energyFlow;
   if(!car){
-   this.shoreBudget.litterMeals+=amount;
+   if(subtidal)this.marineBudget.bedMeals+=amount;
+   else this.shoreBudget.litterMeals+=amount;
    f.withdrawn+=amount;
   }
-  // Use the same dune/swale partition as the regional litter pathway.
-  // The remainder covers respiration and any nutrient overflow.
-  const nutrients=this._credit(this.cycles,'duneNutrients',.52*amount,sector)+
+  // The same mineral yield returns to the surrounding medium. Oxygen
+  // is a separate saturation index, not part of the nutrient currency.
+  let nutrients;
+  if(subtidal){
+   nutrients=this._credit(this.resources,'marineNutrients',.74*amount,sector);
+   this.marineBudget.excretion+=nutrients;
+   this.marineBudget.oxygenUse-=changeFood(this,'marineOxygen',sector,-.26*amount);
+  }else nutrients=this._credit(this.cycles,'duneNutrients',.52*amount,sector)+
    this._credit(this.cycles,'swaleNutrients',.22*amount,sector);
   f.recycled+=nutrients;f.exported+=amount-nutrients;
   f.nightMeals=(f.nightMeals??0)+amount;
@@ -1389,13 +1400,14 @@ export class CoastalEcologySim {
  }
 
  consumeRemains(car,request,guild,washed=false){
+  if(car.subtidal&&guild)return 0;
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(finiteColony(guild) && this.foodAt(guild,car.foodSector)<=.02)return 0;
   const amount=this.withdrawRemains(car,request);
   if(!amount)return 0;
   const bite=amount/(car.unitMass??.008);
-  this._distribute(amount,guild,guild ? .32 : 0,car.foodSector,0,washed);
+  this._distribute(amount,guild,guild ? .32 : 0,car.foodSector,0,washed||car.subtidal);
   if(washed)this.energyFlow.washedCarrion+=amount;
   return bite;
  }

@@ -3,7 +3,7 @@ import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {houseTraits,vacate} from './lantern-hermit.js';
 import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
 import {lightResponse} from './night-life/forage.js';
-import {nightById,nightCohort,nightId,restingRoot,rootSite} from './night-life/residents.js';
+import {nightCommunity,nightCohort,marineCohort,nightId,restingRoot,rootSite} from './night-life/residents.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -128,7 +128,9 @@ export function rememberSector(sim, key, away=false) {
     const {empty,seed,form,major,offshore,inbound,rest,berm}=a.vault;
     row[17]={x,z,bedY,yaw,homeAlong,vault:{empty,seed,form,major,offshore,inbound,rest,berm}};
    }
-   if(a.decomposer&&a.sessile)row[17]={root:restingRoot(a)};
+   // A changed bed may no longer pass the original depth survey.
+   // Keep the individual's home and sensitivity even if the site is lost.
+   if(a.decomposer&&(a.sessile||a.subtidal))row[17]={root:restingRoot(a)};
    if(!away)row[24]=checkpointPose(a);
    else if(!a.vault&&!colonies[colonyKey(a)]){
     const pocket=travelPocket(a,sim.land,swaleWater(sim));
@@ -160,7 +162,7 @@ export function rememberSector(sim, key, away=false) {
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
  const pelagic=rec.raftAnimals&&rememberSwimmers(rec,sim.land,sim.ecology,away);
- return {...pelagic,bases,encrusters,biodeposits,hermitSpecies,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {...pelagic,bases,encrusters,biodeposits,hermitSpecies,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?marineCohort:nightCohort):undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -294,7 +296,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  const cohort=Number(saved.bedResidents??0);
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||a.vault&&!saved.vaultSurvey||
   (!saved.tidalSurvey&&bedById.get(a.speciesId)?.intertidal)||
-  (a.decomposer&&(nightById.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
+  (a.decomposer&&(nightCommunity.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
   (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
  rec.nurseries=[];
@@ -347,14 +349,14 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    if(!row[19]||!site||!abandon({...site,hermit:structuredClone(row[19])},sim.ecology?.crabCuticle))
     rec.vacantShells?.push(row[17]);
   }
-  const root=row[17]?.root&&nightById.has(id)?row[17].root:null;
+  const root=row[17]?.root&&nightCommunity.has(id)?row[17].root:null;
   if(root){
-   if(!sim.sketchWildlife||!sim.smallBedWildlife)continue;
+   if(!sim.sketchWildlife||!sim.smallBedWildlife||nightCommunity.get(id).subtidal&&!sim.subtidalLife)continue;
   }else if(!sites?.length||replace.has(sites[0].guild))continue;
   // The regional solver already settled mortality during the absence.
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
-  const spec=root?rootSite(id,root,sim.land,height):sites[(slot??0)%sites.length];
+  const spec=root?rootSite(id,root,sim.land,height,swaleWater(sim)):sites[(slot??0)%sites.length];
   const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
    :id==='bonnethead-shark'?{shortageHours:row[17]??0,skipNursery:cycle!=null||growth<1}
@@ -398,10 +400,12 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(sim.habitatTravel){
    // No offscreen feeding transactions. Preserve the rooted tissue in
    // darkness and estimate withering from exposure on return.
-   if(root&&saved.awaySince!=null)lightResponse(a,a.activity,travelClock(sim,saved));
-   else if(saved.awaySince!=null&&cycle==null&&!a.sessile)
-    placeReturn(sim,key,a,slot,travelClock(sim,saved),row[24]?.pocket,swaleWater(sim));
-   else if(row[24]?.x!=null)restoreCheckpointPose(sim,a,row[24]);
+   if(saved.awaySince!=null){
+    const seconds=travelClock(sim,saved);
+    if(root)lightResponse(a,a.activity,seconds);
+    if(cycle==null&&!a.sessile&&(!a.subtidal||a.emerged))
+     placeReturn(sim,key,a,slot,seconds,row[24]?.pocket,swaleWater(sim));
+   }else if(row[24]?.x!=null)restoreCheckpointPose(sim,a,row[24]);
   }
   if (cycle!=null) dependent.push({a,cycle,natalIndex,pose:sim.habitatTravel&&saved.awaySince==null&&row[24]?.x!=null});
  }

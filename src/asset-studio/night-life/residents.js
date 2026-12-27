@@ -1,5 +1,6 @@
 // Imagined litter community. Metres, seconds and linear reflectance.
 // Rooted colonies, crawlers and scavengers share one light response.
+import {subtidal,bedSupply,marineCover,standingCrop,extension} from './subtidal.js';
 import {blocked,barriers} from '../wildlife-barriers.js';
 import {nightLight} from '../coastal-climate.js';
 import {wrackCenter} from '../coastal-props.js';
@@ -40,6 +41,9 @@ export const decomposers=[
 ];
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
 export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));
+// Keep the original land survey independent of the subtidal census.
+export const nightCommunity=new Map([...nightById,...subtidal.map(s=>[s.id,s])]);
+export const marineCohort=Math.max(...subtidal.map(s=>s.cohort));
 export const nightId=id=>id==='indigo-film'?'black-mat':id;
 export const darkness=nightLight;
 
@@ -83,24 +87,30 @@ export function growthConditions(patch,bed,level,climate,film){
  return wet*substrate*clamp((climate?.relativeHumidity??.72)*1.48);
 }
 
-// Root identity outlasts a visit to the sector. Retain its position,
+// Night residents outlast a visit to the sector. Retain position,
 // substrate and tissue without archiving any terrain or lighting caches.
 export function restingRoot(a){
  const {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass}=a;
- return {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass};
+ return {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass,
+  ...(!a.sessile?{homeX:a.homeX,homeZ:a.homeZ,roam:a.roam}:{})};
 }
 
 function body(s,x,z,bed,height,homeAlong){
  return {speciesId:s.id,commonName:s.name,scientific:'Imagined species',guild:'decomposers',
   decomposer:true,axial:s.axial,pace:s.pace,sessile:!s.pace,skipNursery:true,
   lifeStage:'adult',age:0,wingSpan:0,x,y:bed+(s.axial?0:.5*height),z,bedY:bed,
-  homeX:x,homeZ:z,homeAlong,height,accent:[.61,.65,.71],densityKgM3:s.hip?185:610};
+  homeX:x,homeZ:z,homeAlong,height,accent:[.61,.65,.71],densityKgM3:s.density??(s.hip?185:610),
+  ...(s.subtidal?{subtidal:true}:{})};
 }
 
-export function rootSite(id,root,land,height){
+export function rootSite(id,root,land,height,level=land.climate.seaLevelOffset){
  const {x,z,homeAlong}=root,bed=land.height(x,z);
- const site={...body(nightById.get(id),x,z,bed,height,homeAlong),...root,...microhabitat(land,x,z,bed)};
- site.activity=excitation(site,darkness(land.climate));
+ const site={...body(nightCommunity.get(id),x,z,bed,height,homeAlong),...root,...microhabitat(land,x,z,bed)};
+ site.activity=site.subtidal?bedActivity(site,darkness(land.climate),level-bed):excitation(site,darkness(land.climate));
+ if(site.subtidal){
+  site.visibility=site.nightGrowth;
+  site.emerged=!!site.activity&&site.visibility>.035;
+ }
  return site;
 }
 
@@ -170,6 +180,56 @@ export function seedNight(land,point,mid,rng,add,bay,eco,key){
    if(a?.matKey&&rng()<.32+.38*site.habitat.shade){
     seed(horn,site,x+a.width*.24*(rng()-.5),z+a.width*.24*(rng()-.5),a);
    }
+  }
+ }
+}
+
+// Extinction through the water column supplements terrain shadow.
+// The astronomical gate still closes even in very deep water.
+export function bedActivity(a,night,depth,scent=0){
+ if(!night||depth<=0)return 0;
+ const shade=1-(1-(a.shade??0))*Math.exp(-.24*depth);
+ return excitation({...a,shade},night,scent)*marineCover(a.height,depth);
+}
+
+export function seedSubtidal(land,point,mid,rng,add,bay,eco,key,level=land.climate.seaLevelOffset){
+ const datum=land.climate.seaLevelOffset,night=darkness(land.climate);
+ const supply=bedSupply(eco,key);
+ // Stratify by cross-shore distance. Datum sets the locations of
+ // persistent beds. The moving tide controls their activity.
+ const sites=[];
+ for(let i=0;i<12;i++){
+  const along=mid+46*(rng()-.5),u=(i+rng())/12;
+  const [x,z]=point(land,bay?230+59*u:-7-112*u,along);
+  const bed=land.height(x,z),depth=datum-bed;
+  if(depth<.25)continue;
+  const patch=microhabitat(land,x,z,bed);
+  const weight=.33+patch.shade+patch.organic;
+  sites.push({x,z,bed,along,patch,depth,weight});
+ }
+ if(!sites.length)return;
+ for(const s of subtidal){
+  const count=s.hip?1:s.pace?2:3;
+  for(let i=0;i<count;i++){
+   const scale=s.hip?.74+.56*rng():.66+.79*rng(),height=s.height*scale;
+   // Weighted sampling without snapping points onto dry shoals.
+   let site,best=Infinity;
+   for(const p of sites){
+    if(p.depth<height+.12)continue;
+    const score=-Math.log(1-rng())/p.weight;
+    if(score<best){best=score;site=p;}
+   }
+   if(!site)continue;
+   const x=site.x+1.9*(rng()-.5),z=site.z+1.9*(rng()-.5),bed=land.height(x,z);
+   if(datum-bed<height+.06)continue;
+   const rank=rng(),tint=.88+.22*rng(),threshold=.04+.93*rng();
+   const a={...body(s,x,z,bed,height,site.along),...microhabitat(land,x,z,bed),
+    rank,threshold,len:s.length*scale,width:s.width*scale,color:s.color.map(v=>v*tint)};
+   const activity=bedActivity(a,night,level-bed);
+   const growth=s.pace?activity:standingCrop(extension*activity*supply/Math.cbrt(scale));
+   add({...a,activity,visibility:growth,nightGrowth:growth,emerged:growth>.035,
+    state:growth?s.pace?'searching':'feeding':'dormant',
+    stateLabel:growth?s.pace?'searching the seabed':'mineralizing sediment':'dormant'});
   }
  }
 }

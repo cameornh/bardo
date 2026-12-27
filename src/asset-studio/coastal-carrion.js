@@ -1,3 +1,4 @@
+import {marineCover} from './night-life/subtidal.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
 import {guanoShare} from './coastal-seabirds.js';
@@ -63,7 +64,7 @@ export function prioritizeRemains(sim){
 }
 
 export function addRemains(sim,car){
- if(sim.ecology?.foodPatches && car.foodSector)trackHabitat(sim.ecology,'wrack',car.foodSector);
+ if(sim.ecology?.foodPatches && car.foodSector)trackHabitat(sim.ecology,car.subtidal?'sedimentFood':'wrack',car.foodSector);
  car.deathOrder=sim.ecology?.energyFlow?.deaths??0;
  if(sim.carcasses.length<visibleLimit){
   sim.carcasses.push(car);
@@ -101,14 +102,15 @@ function advancePile(car,eco,dt,hours,activity){
  car.pendingTime=(car.pendingTime??0)+elapsed+Math.min(0,car.ttl);
  while(car.pendingTime>=1-1e-9 && car.nutrition>0){
   car.pendingTime-=1;
-  if(eco?.consumeRemains && eco.foodAt){
+  if(!car.subtidal && eco?.consumeRemains && eco.foodAt){
    const shares=portions(car,eco);
    for(const guild of scavengers)if(shares[guild]>0)eco.consumeRemains(car,shares[guild],guild);
    delete car.portions;
   }
   const decay=microbialLoss*(car.litterActivity??1);
   const before=car.nutrition;
-  if(eco?.consumeRemains)eco.consumeRemains(car,decay);
+  if(car.subtidal&&eco?.decompose)eco.decompose(car.foodSector,decay*(car.unitMass??.008),car,true);
+  else if(eco?.consumeRemains)eco.consumeRemains(car,decay);
   else car.nutrition=Math.max(0,car.nutrition-decay);
   // The microbial share already went through the mass ledger. Film
   // coverage tracks that consumption, never a second withdrawal.
@@ -137,7 +139,7 @@ export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDa
  function survives(car){
   const bed=Number.isFinite(car.x)&&Number.isFinite(car.z)&&sim.land?.height
    ?sim.land.height(car.x,car.z):undefined;
-  if(Number.isFinite(bed) && eco?.consumeRemains){
+  if(!car.subtidal && Number.isFinite(bed) && eco?.consumeRemains){
    const peak=peaks?.find(p=>p.level>bed+.02);
    if(peak || level>bed+.02){
     // A batched tide can rise and fall before the next visit. Settle
@@ -150,7 +152,8 @@ export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDa
     return false;
    }
   }
-  return advancePile(car,eco,dt,hours,activity);
+  const covered=car.subtidal&&Number.isFinite(level-bed)?marineCover(car.height||.04,level-bed):1;
+  return advancePile(car,eco,dt,hours,car.subtidal?(activity??0)*covered:activity);
  }
  for(const list of [visible,reserve]){
   for(let i=list.length-1;i>=0;i--)if(!survives(list[i]))list.splice(i,1);

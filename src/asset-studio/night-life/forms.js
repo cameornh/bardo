@@ -1,8 +1,9 @@
+import {oceanBody,oceanColony,goldEye,gold} from './sea-forms.js';
 import {collar,cowlShell} from './cowl.js';
 import {capProfile} from './porcelain.js';
 import {spinePose,links} from '../serpentine.js';
 import {axisPoint} from '../reptile-anatomy.js';
-import {nightById} from './residents.js';
+import {nightCommunity} from './residents.js';
 import {nightFrame,posture} from './anatomy.js';
 
 const {cos,sin,PI,max,min}=Math;
@@ -15,7 +16,7 @@ const between=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t})
 // The same pose supplies the material axes for the renderer and the
 // contact ellipsoids for picking. Distances in this file are in metres.
 export function nightShape(a,oval,link,detail=true,surface=false){
- const s=nightById.get(a.speciesId),c=a.color,H=a.height;
+ const s=nightCommunity.get(a.speciesId),c=a.color,H=a.height;
  if(a.axial){
   let last;
   for(let i=0;i<=links;i++){
@@ -65,7 +66,8 @@ export function nightShape(a,oval,link,detail=true,surface=false){
   }
   return;
  }
- if(s.hip){
+ if(s.subtidal)oceanBody(a,s,pose,frame,oval,link,detail);
+ else if(s.hip){
   const stout=s.form==='crest',slim=s.form==='hook',round=s.form==='round';
   const T=(f,h,w=0)=>trunk(f,h,w);
   const F=(f,h,w=0)=>face(f,h,w);
@@ -209,7 +211,7 @@ function porcelain(a,p,oval,link,H,W){
 }
 
 function colony(a,oval,link,detail,far){
- const s=nightById.get(a.speciesId),t=a.nightGrowth;
+ const s=nightCommunity.get(a.speciesId),t=a.nightGrowth;
  const H=a.height*t,W=a.len*Math.sqrt(t),c=a.color;
  const yaw=a.yaw;
 
@@ -219,6 +221,7 @@ function colony(a,oval,link,detail,far){
   return pt;
  };
  const bud=(q,r)=>oval(q,r*.84,r*1.2,r*.84,chalk,yaw);
+ if(s.subtidal)return oceanColony(a,s,p,oval,link,H,W,detail);
  if(s.form==='cap'){
   porcelain(a,p,oval,link,H,W);
  }else if(s.form==='horn'){
@@ -277,28 +280,29 @@ function colony(a,oval,link,detail,far){
 
 // The same expanding stain follows the top of a shrinking carcass.
 export function drawFilm(car,bed,hl,hw,ht,yaw,out,ell,fade,distance){
- const s=nightById.get('black-mat'),len=2*Math.min(hl,hw/.68);
+ const s=nightCommunity.get(car.subtidal?'star-lace':'black-mat'),len=2*Math.min(hl,hw/.68);
  const a={speciesId:s.id,color:s.color,sessile:true,x:car.x,z:car.z,bedY:bed,
-  yaw,rank:car.x*.83+car.z*.45,len,width:len*.68,height:len*s.height/s.length,nightGrowth:car.film,
+  yaw,rank:car.subtidal?Math.abs(car.x*.83+car.z*.45)%1:car.x*.83+car.z*.45,len,width:len*.68,height:len*s.height/s.length,nightGrowth:car.film,
   substrate:(x,z)=>ht*(.25+Math.sqrt(max(0,1-(x/hl)**2-(z/hw)**2)))};
  drawNight(a,out,ell,null,car.film*fade,distance);
 }
 
-export function drawNight(a,out,ell,segment,density,distance,bed){
+export function drawNight(a,out,ell,segment,density,distance,bed,level=0){
  if(distance>144)return;
- const first=out.length,detail=distance<6,s=nightById.get(a.speciesId);
+ const first=out.length,detail=distance<6,s=nightCommunity.get(a.speciesId);
  if(a.sessile&&bed)a={...a,bedY:bed.height(a.x,a.z)};
  function oval(p,x,y,z,c,yaw=0,roll=0,alpha=1,soft=.103){
   const start=out.length;
   const f=cos(roll)*x;
   ell(out,p.x,p.y,p.z,f*cos(yaw),x*sin(roll),f*sin(yaw),-sin(yaw)*z,0,cos(yaw)*z,
-   y/z,...c,density*alpha,soft,0,c===tapetum?.19:.54,c===silver?.38:0);
+   y/z,...c,density*alpha,soft,s.subtidal&&p.y<level?1:0,
+   c===tapetum||c===goldEye?.19:c===gold?.34:.54,c===silver||c===gold?.38:0);
   if(out.length===start)return;
-  if(c===tapetum)out.at(-1).retroreflection=.52;
+  if(c===tapetum||c===goldEye)out.at(-1).retroreflection=c===goldEye?.4:.52;
   return out.at(-1);
  }
  function link(p,q,r,c){
-  segment(out,p.x,p.y,p.z,q.x,q.y,q.z,r,...c,density,.093,0);
+  segment(out,p.x,p.y,p.z,q.x,q.y,q.z,r,...c,density,.093,s.subtidal&&p.y+q.y<2*level?1:0);
  }
  // At less than nine projected pixels, retain orientation and extent.
  // Even at this scale a stain must stay optically soft.

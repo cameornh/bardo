@@ -20,6 +20,8 @@ function register(names,medium,range,alarmRange,retention){
  for(const name of names.split(' '))profiles.set(name,{medium,range,alarmRange,retention});
 }
 register('violet-lookout hobbleshell','shore',7,2.25,2.8);
+register('giltjaw','water',9,2,2);
+register('pearl-rake','water',1.6,.3,1);
 register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
 register('wedge belfry crook hollow-cheek','shore',14,3,2);
 register('shroud-worm black-worm coal-grub forktail cowl-slug','shore',1.7,.45,1);
@@ -68,7 +70,7 @@ export const fixationWeight=score=>clamp(score*1.8,0,1);
 export function advanceGaze(a,dt,time){
  const f=a.attention;
  if(!f)return;
- const eye=a.clubbed?eyeSocket(a,0):a;
+ const eye=a.clubbed?eyeSocket(a,0):a.subtidal&&a.stride?.night?posture(a).head:a;
  const confidence=clamp((f.until-time)/f.duration*2,0,1)*fixationWeight(f.score);
  aimEyes(a,eye,f,confidence,dt,a);
  if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
@@ -81,7 +83,7 @@ export function aimEyes(a,eye,f,confidence,dt,eyes){
  const delta=wrap(Math.atan2(dz,dx)-(a.yaw||0));
  // Birds inspect a large nearby animal using a lateral eye. Feeding and landing
  // line up the bill with a point ahead instead.
- const aside=!a.clubbed&&f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
+ const aside=!a.clubbed&&!a.subtidal&&f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
  const gain=gazeGain(a,dt);
  const yawLimit=a.clubbed?1.02:1.40;
  eyes.gazeYaw=(eyes.gazeYaw||0)+gain*(clamp(delta-aside,-yawLimit,yawLimit)-(eyes.gazeYaw||0));

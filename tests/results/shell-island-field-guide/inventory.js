@@ -830,6 +830,50 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Decomposers",
+  "habitat": "Subtidal seabed",
+  "id": "giltjaw",
+  "name": "Giltjaw",
+  "latin": "Imagined species",
+  "note": "A midnight-blue scavenger in a turquoise skull mask. Some have long faces and swept cheekbones, others wear broad scalloped crowns. Its gold pupils turn toward movement. It lumbers along the bottom, quickens after a failing animal and folds down to feed with its gold teeth. Active on submerged beds after dark.",
+  "group": "Night decomposers",
+  "animal": true
+ },
+ {
+  "status": "Beach",
+  "kind": "Decomposers",
+  "habitat": "Subtidal seabed",
+  "id": "pearl-rake",
+  "name": "Pearl rake",
+  "latin": "Imagined species",
+  "note": "Eight little feet brace against the current while a train of opal plates trails behind. A pair of gold hooks combs the bottom for organic scraps. Several rakes can feed from the same fall. Active on submerged beds after dark.",
+  "group": "Night decomposers",
+  "animal": true
+ },
+ {
+  "status": "Beach",
+  "kind": "Decomposers",
+  "habitat": "Subtidal seabed",
+  "id": "dusk-cup",
+  "name": "Dusk cup",
+  "latin": "Imagined species",
+  "note": "A wine-purple fungus that opens like a flute from the sediment. A ring of pale spore pearls follows the fluted lip. The cup dwindles when the tide exposes its bed. Active on submerged beds after dark.",
+  "group": "Night decomposers",
+  "animal": false
+ },
+ {
+  "status": "Aggregate",
+  "kind": "Decomposers",
+  "habitat": "Subtidal seabed",
+  "id": "star-lace",
+  "name": "Star lace",
+  "latin": "Imagined species",
+  "note": "Colonies of bacteria spread along branching veins on the seabed. Silver-blue beads mark the growing ends of the film. A thin violet stain fades back into the sand by morning. Active on submerged beds after dark.",
+  "group": "Night decomposers",
+  "animal": false
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
   "id": "bees",

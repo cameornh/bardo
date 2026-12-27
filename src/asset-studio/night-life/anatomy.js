@@ -1,4 +1,5 @@
-import {nightById} from './residents.js';
+import {incisor,maskProfile,toothRadius} from './subtidal.js';
+import {nightCommunity} from './residents.js';
 import {axisPoint} from '../reptile-anatomy.js';
 
 const {cos,sin}=Math;
@@ -30,7 +31,7 @@ function hood(a){
 
 // Coordinates in standing heights. A flexing trunk carries both shoulders.
 // The head can look away from the direction of travel.
-export function posture(a,s=nightById.get(a.speciesId)){
+export function posture(a,s=nightCommunity.get(a.speciesId)){
  const H=a.height,tilt=a.stoop??0,angle=a.yaw;
  if(a.axial){
   const head=a.spine?.body?.nodes[0]??{x:a.x,y:a.y+.5*H,z:a.z};
@@ -46,8 +47,21 @@ export function posture(a,s=nightById.get(a.speciesId)){
   const u=H*(cos(pitch)*f-sin(pitch)*y);
   return {x:neck.x+u*cos(yaw)-H*w*sin(yaw),y:neck.y+H*(sin(pitch)*f+cos(pitch)*y),z:neck.z+u*sin(yaw)+H*w*cos(yaw)};
  };
- let mouth;
- if(s.bill){
+ let mouth,head=neck;
+ if(s.form==='mask'){
+  const mask=maskProfile(a.rank);
+  head=face(.121,mask.eyeHeight);
+  // Projecting the curved row onto vertical leaves a quadratic in t.
+  // The lowest tooth is either the nearest to centre or at the rim.
+  const rim=cos(pitch)*mask.rise<sin(pitch)*mask.sweep;
+  mouth=face(...incisor(mask,rim?0:Math.floor((mask.count-1)/2)));
+  mouth.y-=H*toothRadius;
+ }else if(s.form==='rake'){
+  head=face(.701,.122);
+  mouth=face(.79,-.532);
+  // The flexible tips close against the bottom during a downward stroke.
+  mouth.y=Math.max(a.bedY??-Infinity,mouth.y);
+ }else if(s.bill){
   // Lowest point of the actual pitched bill ellipsoid, including the
   // change in which part touches the ground as the neck bends.
   const [x,y,r,v,,t]=s.bill,down=sin(pitch+t),up=cos(pitch+t);
@@ -60,7 +74,7 @@ export function posture(a,s=nightById.get(a.speciesId)){
   const prev=nodes?.at(-2)??neck;
   return {face,trunk,head,mouth:head,yaw:Math.atan2(head.z-prev.z,head.x-prev.x),pitch};
  }else mouth=face(s.form==='worm'?.58:.79,-.28);
- return {face,trunk,mouth,yaw,pitch,head:neck};
+ return {face,trunk,mouth,yaw,pitch,head};
 }
 
 // Flex the knees as the torso folds. A standing-height pose and the
@@ -89,11 +103,11 @@ function probe(a,h=0){
 }
 
 function shoulder(a,side){
- const s=nightById.get(a.speciesId);
+ const s=nightCommunity.get(a.speciesId);
  const H=a.height,tilt=a.stoop??0,arm=s.shoulder-s.hip;
  const root=axisPoint(a,H*(-.011*cos(tilt)+sin(tilt)*arm),
-  H*(s.hip-.5+cos(tilt)*arm+.011*sin(tilt)),side*a.width*.48);
- const c=cos(a.yaw),u=sin(a.yaw),out=side*.81;
+  H*(s.hip-.5+cos(tilt)*arm+.011*sin(tilt)),side*a.width*(s.subtidal?.17:.48));
+ const c=cos(a.yaw),u=sin(a.yaw),out=side*(s.subtidal?.61:.81);
  return {root,dir:{x:-u*out,y:-Math.sqrt(1-out*out),z:c*out}};
 }
 
@@ -102,7 +116,7 @@ function shoulder(a,side){
 export function nightFrame(a){
  const old=frames.get(a);
  if(old?.length===a.len&&old.height===a.height)return old;
- const s=nightById.get(a.speciesId),H=a.height,L=a.len,W=a.width;
+ const s=nightCommunity.get(a.speciesId),H=a.height,L=a.len,W=a.width;
  if(s.pedal){
   // Two rows of pressure samples on a single sole. A full wavelength
   // fits on the foot so the impulse is independent of starting phase.
@@ -125,7 +139,7 @@ export function nightFrame(a){
   const i=pairs===1?0:j/(pairs-1)-.5;
   const fore=tall?0:H*(s.form==='fork'?1.69:s.form==='worm'?.54:1.05)*i;
   const span=tall?hip*.544:Math.hypot(hip,W*.29)*.595;
-  feet.push({side,f:tall?-side*hip*.09:fore,z:side*W*(tall?.36:.62),hip:fore*.86,hipZ:side*W*.31,
+  feet.push({side,f:tall?-side*hip*.09:fore,z:side*W*(tall?.36:.62),hip:fore*.86,hipZ:side*W*(s.subtidal&&tall?.148:.31),
    up:hip-H*.5,l1:span,l2:span,pole:tall?1:-.46,outward:side*(tall?.04:1),pair:j%2?-side:side});
  }
  const frame={feet,night:true,hip:s.hip,variableCadence:true,solverHz:60,length:L,height:H,base:H*.5,bodyRadius:W*.38,sole,
@@ -137,7 +151,9 @@ export function nightFrame(a){
   lift:-H*.115,tailSpan:tall?s.arm*H:s.form==='grub'?H*.22:L*.61,
   tailRadius:tall?H*s.leg:H*(s.form==='fork'?.24:.195),
   ...(s.form==='fork'?{socket:probe,massFraction:.082,drag:16,tailProfile:(t,r)=>r*(1+.32*t)}:{}),
-  ...(tall?{paired:shoulder,tailProfile:(t,r)=>r*(1-.16*t)}:{})};
+  ...(s.subtidal?{wade:true,depth:H,frontalArea:W*H*(tall?.47:.7),planArea:L*W*.62}:{}),
+  ...(s.form==='rake'?{tailProfile:(t,r)=>r*(1.36-.85*t)}:{}),
+  ...(tall?{paired:shoulder,tailProfile:(t,r)=>(s.subtidal?H*s.leg:r)*(1-.16*t)}:{})};
  frames.set(a,frame);
  return frame;
 }

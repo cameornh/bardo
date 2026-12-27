@@ -2,7 +2,7 @@ import {leafHabitat} from '../../src/asset-studio/coastal-leaf-life.js';
 import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
 import {crabMolts as development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {capProfile} from '../../src/asset-studio/night-life/porcelain.js';
-import {nightById} from '../../src/asset-studio/night-life/residents.js';
+import {nightCommunity} from '../../src/asset-studio/night-life/residents.js';
 import {stepStride,driveReptile,driveWalker} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {barnacle,seedEncrusters,stepEncrusters} from '../../src/asset-studio/ivory-barnacle.js';
@@ -93,7 +93,7 @@ export async function openField(){
  bottom.spawnSector(-2,land,'bay');
  const youngCrab=bottom.agents.find(a=>a.walk&&a.sectorKey==='bay:-2'&&a.lifeStage==='juvenile');
  const young=new Map();
- bottom.sketchWildlife=true;
+ bottom.sketchWildlife=true;bottom.subtidalLife=true;
  for(let i=1;i<=5;i++)for(const band of ['gulf','bay'])bottom.spawnSector(i,land,band);
  for(const id of Object.keys(development)){
   const residents=bottom.agents.filter(a=>a.speciesId===id);
@@ -185,7 +185,7 @@ export async function openField(){
  const colony=patch.encrusters.filter(a=>a.plume>.6).sort((a,b)=>b.len-a.len)[0]??patch.encrusters[0];
  animals.set(barnacle,{a:colony});
  for(const a of bottom.agents)if(a.decomposer&&!animals.has(a.speciesId))animals.set(a.speciesId,{a});
- for(let i=-1;i>=-12&&[...nightById.keys()].some(id=>!animals.has(id));i--){
+ for(let i=-1;i>=-12&&[...nightCommunity.keys()].some(id=>!animals.has(id));i--){
   bottom.spawnSector(i,land,'gulf');
   for(const a of bottom.agents)if(a.decomposer&&!animals.has(a.speciesId))animals.set(a.speciesId,{a});
  }
@@ -193,6 +193,9 @@ export async function openField(){
   const a=findVault(sim,land,id,{x:0,z:0});
   if(a)animals.set(id,{a});
  }
+ // Keep the full span of this tall resident within the lamp's near field.
+ const masked=bottom.agents.filter(a=>nightCommunity.get(a.speciesId)?.form==='mask').sort((a,b)=>a.height-b.height);
+ if(masked.length)animals.set(masked[0].speciesId,{a:masked[0]});
  const rafts=[],habitat={land,sea,seaLevel:sea.seaLevel,ecology:g.ecology,time:0,worldAtShoreFn:worldAtShore};
  for(let sectorIdx=-3;sectorIdx<4;sectorIdx++){
   const rec={sectorIdx};
@@ -223,7 +226,7 @@ export async function openField(){
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
-  const nocturnal=nightById.get(id);
+  const nocturnal=nightCommunity.get(id);
   const bask=id==='diamondback-terrapin';
   const subject=animals.get(id)?.a;
   const [sx,sz]=hammock.get(id)??(subject?.clubbed?worldAtShore(land,14,1):worldAtShore(land,subject?.walk?4:bask?17:14,3));
@@ -287,8 +290,8 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
-   const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
+   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
+   const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
    if(a.clubbed){
@@ -395,7 +398,8 @@ export async function openField(){
      }
     }
     if(nocturnal&&!a.sessile){
-     notice(a,'strand','food',x+a.len,y-.08*a.height,z+.27*a.len,.61,0,1);
+     if(nocturnal.form==='mask')notice(a,'observer','player',x+a.len,y+.39*a.height,z+.12*a.len,.72,0,1);
+     else notice(a,'strand','food',x+a.len,y-.08*a.height,z+.27*a.len,.61,0,1);
      const moving=nocturnal.pairs||nocturnal.axial||nocturnal.pedal;
      if(moving)a.yaw=-.46;
      for(let i=1;i<=36;i++)driveWalker(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60},
@@ -561,7 +565,10 @@ export async function openField(){
   else if(young.has(id)&&id!=='mudbean'&&id!=='racerunner')dir.set(1,1.05,-.35);
   else if(id==='ghost-crab')dir.set(1,.82,.51);
   if(nocturnal){
-   if(nocturnal.hip)dir.set(.49,.162,1);
+   if(nocturnal.form==='mask')dir.set(1,.184,.498);
+   else if(nocturnal.form==='rake')dir.set(.62,.56,1);
+   else if(nocturnal.form==='cup')dir.set(.87,.53,.43);
+   else if(nocturnal.hip)dir.set(.49,.162,1);
    else if(nocturnal.form==='horn')dir.set(-1,.267,.11);
    else if(nocturnal.pedal)dir.set(.07,.13,1);
    else if(nocturnal.form==='cap')dir.set(1,.49,0);
@@ -615,7 +622,7 @@ export async function openField(){
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
   const portrait=animals.get(id)?.portrait;
-  const range=portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=nocturnal?.subtidal?height*(nocturnal.hip?1.16:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
@@ -636,7 +643,7 @@ export async function openField(){
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
   if(nocturnal){
-   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?1.06:1.68;
+   view.headlampIntensity=nocturnal.subtidal?nocturnal.hip?3.6:.55:nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?1.06:1.68;
    view.applyClimate({...light,solarHour:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
   if(grasses.has(id))view.headlampIntensity=.42;

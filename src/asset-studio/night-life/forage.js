@@ -1,9 +1,10 @@
 import {driveWalker} from '../ground-stride.js';
 import {notice,obscured,perceivePlayer} from '../animal-attention.js';
 import {stepEscape} from '../island-shore/release-response.js';
-import {power,exert} from '../wildlife-defence.js';
+import {power,exert,advanceAlarm} from '../wildlife-defence.js';
 import {PATCH_COUNT} from '../coastal-food.js';
-import {nightById,microhabitat,excitation,growthConditions} from './residents.js';
+import {nightCommunity,microhabitat,excitation,growthConditions,bedActivity} from './residents.js';
+import {bedSupply,loss,extension,feedingArea} from './subtidal.js';
 import {posture,stanceHeight} from './anatomy.js';
 
 const {max,min,hypot,sin,cos,atan2,exp}=Math;
@@ -15,7 +16,7 @@ const label=(a,state,description)=>{a.state=state;a.stateLabel=description;};
 // returns the actual mass, including a partial last ration.
 function meal(a,ctx,dt,rate,car){
  if(!(rate>0)||!ctx.ecology?.decompose)return 0;
- const mass=ctx.ecology.decompose(car?.foodSector??a.foodSector,rate*dt,car);
+ const mass=ctx.ecology.decompose(car?.foodSector??a.foodSector,rate*dt,car,a.subtidal);
  a.mealMass=(a.mealMass??0)+mass;
  return mass;
 }
@@ -32,11 +33,18 @@ export function localActivity(a,night,sim){
   a.surveyAt=sim.time+1.35+.65*a.rank;
  }
  let scent=0;
- const range=detectionRange(nightById.get(a.speciesId));
+ const range=detectionRange(nightCommunity.get(a.speciesId));
  for(const list of [sim.carcasses,sim.hiddenRemains])for(const car of list){
+  if(!!a.subtidal!==!!car.subtidal)continue;
   const d=(car.x-a.x)**2+(car.z-a.z)**2;
   if(d<range*range&&car.nutrition>0)
    scent+=Math.sqrt(car.nutrition)*(1-Math.sqrt(d)/range);
+ }
+ if(a.subtidal){
+  const level=sim.swaleLevel??sim.land.climate.seaLevelOffset;
+  const bed=sim.land.height(a.x,a.z);
+  const base=a.sessile?bed:max(bed,a.y-.5*a.height);
+  return bedActivity(a,night,level-base,min(1,scent));
  }
  return excitation(a,night,min(1,scent));
 }
@@ -47,7 +55,7 @@ export function lightResponse(a,night,dt){
   // Light shuts down feeding before the last visible tissue recedes.
   a.nightGrowth=tissue*exp(-dt*(a.sessile?.27:.42));
   label(a,'dormant',a.sessile?'withering':'retreating into dormancy');
-  if(!a.carried)a.vx=a.vy=a.vz=0;
+  if(!a.carried&&!(a.subtidal&&a.releaseAlarm))a.vx=a.vy=a.vz=0;
  }else if(!a.sessile){
   a.nightGrowth=tissue+(night-tissue)*(-Math.expm1(-dt*.62));
  }
@@ -61,20 +69,21 @@ function fruit(a,s,dt,ctx){
  const bed=a.bedY=land.height(a.x,a.z);
  a.y=bed+a.height*.5;
  const film=a.onFilm?ctx.films?.get(a.onFilm)??0:undefined;
- const exposed=growthConditions(a,bed,seaLevel,land.climate,film);
+ const exposed=s.subtidal?bedSupply(ctx.ecology,a.foodSector):growthConditions(a,bed,seaLevel,land.climate,film);
  // Crop area controls access. A dormant inoculum can start a new
  // flush. Saturation limits display height, depleted patches regress.
  const area=a.len*a.width;
  const sizeCost=Math.max(.54,a.height/s.height);
  // The food ledger stores the regional share of a local withdrawal.
  const rate=.00065*area*Math.pow(sizeCost,2/3)/PATCH_COUNT;
- const feed=meal(a,ctx,dt,rate*a.activity*exposed*(.18+.82*a.nightGrowth));
+ const feed=meal(a,ctx,dt,rate*a.activity*exposed*feedingArea(a.nightGrowth));
  // Larger fruiting bodies cost more per unit of rooted area.
  const gross=feed/rate/Math.cbrt(sizeCost);
- a.nightGrowth=clamp(a.nightGrowth+gross*.39*(1-a.nightGrowth)-dt*.053*a.nightGrowth);
+ a.nightGrowth=clamp(a.nightGrowth+gross*extension*(1-a.nightGrowth)-dt*loss*a.nightGrowth);
  a.visibility=a.nightGrowth;
  a.emerged=!!(a.activity&&a.visibility>.035);
- label(a,gross?'feeding':'dormant',gross?s.aggregate?'mineralizing litter':'fruiting on damp litter':'resting spores');
+ const feeding=s.subtidal?'mineralizing sediment':s.aggregate?'mineralizing litter':'fruiting on damp litter';
+ label(a,gross?'feeding':'dormant',gross?feeding:'resting spores');
 }
 
 export function failing(a){
@@ -96,13 +105,15 @@ function seek(a,s,ctx){
   const sensed=hypot(t.x-head.x,t.z-head.z);
   if(sensed>range)return;
   const bed=ctx.land.height(t.x,t.z);
-  if(bed<ctx.seaLevel-.03||live&&t.y>bed+t.height+.08)return;
+  if(live&&t.y>bed+t.height+.08)return;
+  if(!live&&!!s.subtidal!==!!t.subtidal)return;
+  if(s.subtidal?ctx.seaLevel<=bed||live&&t.y>=ctx.seaLevel:bed<ctx.seaLevel-.03)return;
   const y=live?t.y:bed+min(.12,(t.height??.04)*.25);
   const score=(live?1-t.energy/.055:1)*min(1,size*6)/(1+sensed);
   if(score<=best||obscured(ctx.land,head,t.x,y,t.z))return;
   goal={x:t.x,y,z:t.z,d,r:min(.15,size*.32),live,source:t};best=score;
  }
- for(const car of ctx.carcasses)consider(car,false);
+ for(const car of ctx.remains??ctx.carcasses)consider(car,false);
  if(ctx.hiddenRemains)for(const car of ctx.hiddenRemains)consider(car,false);
  if(s.hip)for(const other of ctx.failing)consider(other,true);
  return goal;
@@ -115,7 +126,7 @@ function reach(a,s,goal){
   const {mouth}=posture(a,s);
   return {r:hypot(mouth.x-a.x,mouth.z-a.z),bend:0};
  }
- const probe={x:a.x,y:a.y,z:a.z,height:a.height,yaw:a.yaw,gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight};
+ const probe={x:a.x,y:a.y,z:a.z,height:a.height,rank:a.rank,yaw:a.yaw,gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight};
  if(s.pedal)Object.assign(probe,{len:a.len,stride:a.stride});
  let lo=0,hi=s.pedal?1.02:2.65;
  for(let i=0;i<8;i++){
@@ -129,13 +140,22 @@ function reach(a,s,goal){
 }
 
 export function stepNight(a,dt,ctx){
- const s=nightById.get(a.speciesId);
+ const s=nightCommunity.get(a.speciesId);
  if(!dt)return;
  if(a.carried){
+  if(a.subtidal&&!a.sessile)driveWalker(a,dt,ctx);
   if(a.axial)driveWalker(a,dt,ctx,{heading:a.yaw,speed:s.pace*a.activity*(a.spine?.body?.pin?.drive??0)});
   return;
  }
- if(!a.activity)return;
+ // The motor goes quiet when lifted clear of the water or at dawn.
+ // A displaced body still falls, drifts and makes contact on release.
+ if(!a.activity||!a.emerged){
+  if(a.subtidal&&a.stride&&a.releaseAlarm){
+   driveWalker(a,dt,ctx);
+   if(a.stride.contacts)advanceAlarm(a,dt,0);
+  }
+  if(!a.activity)return;
+ }
  if(a.sessile){fruit(a,s,dt,ctx);return;}
  if(!a.emerged)return;
  if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
@@ -162,7 +182,7 @@ export function stepNight(a,dt,ctx){
   // the occupied strand after wandering inland or reaching the surf.
   a.roam=(a.roam??a.rank*12)+dt;
   const dist=hypot(a.x-a.homeX,a.z-a.homeZ);
-  const home=dist>(s.hip?8:1.3)||a.bedY<ctx.seaLevel+.06;
+  const home=dist>(s.hip?8:1.3)||(s.subtidal?ctx.seaLevel-a.bedY<a.height+.04:a.bedY<ctx.seaLevel+.06);
   heading=home?atan2(a.homeZ-a.z,a.homeX-a.x):(a.spine?.course??a.yaw)+.54*sin(.71*a.roam)+.31*sin(1.35*a.roam);
   if(s.form==='fork'){
    // Footfall bursts alternate with casting the head in place.
@@ -171,7 +191,8 @@ export function stepNight(a,dt,ctx){
    if(rise>a.height*.43)heading+=sin(a.stride?.scan??0)>0?-1.1:1.1;
    speed*=1.33*clamp(2.7*(sin(7.7*a.roam)+.37+.36*sin(3*a.roam)));
   }else if(!home&&cos(.69*a.roam)>.57)speed=0;
-  label(a,speed?'searching':'listening',speed?'searching the strand':'inspecting litter');
+  const search=s.subtidal?'searching the seabed':'searching the strand';
+  label(a,speed?'searching':'listening',speed?search:s.subtidal?'inspecting sediment':'inspecting litter');
   if(!speed)notice(a,'litter','food',a.x+cos(a.yaw+.72)*a.len,a.bedY,a.z+sin(a.yaw+.72)*a.len,.46,ctx.time,.7);
  }
  speed*=power(a)*a.activity;
@@ -194,7 +215,8 @@ export function stepNight(a,dt,ctx){
    }else fed=meal(a,ctx,dt,a.activity*appetite*(s.hip?.00016:.000003),target.source);
    label(a,'feeding',target.live?'biting weakened prey':'feeding on carrion');
   }
- }else if(!s.hip&&(a.stride?.contacts||a.contacts)&&a.bedY>=ctx.seaLevel){
+ }else if(!s.hip&&(a.stride?.contacts||a.contacts)&&
+  (s.subtidal?posture(a,s).mouth.y<=a.bedY+.036*a.height:a.bedY>=ctx.seaLevel)){
   fed=meal(a,ctx,dt,.00000034*a.activity*appetite);
  }
  if(fed)a.energy=min(1,a.energy+fed*.094/(s.hip?.00016:.000003));

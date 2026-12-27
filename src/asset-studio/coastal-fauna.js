@@ -1,5 +1,5 @@
 import {sampleSpine} from './serpentine.js';
-import {seedNight,darkness} from './night-life/residents.js';
+import {seedNight,seedSubtidal,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
 import {drawVault} from './lantern-form.js';
@@ -1327,6 +1327,8 @@ export class CoastalFaunaSim {
     const site=vaultSite(land,sectorIdx,this.seed);
     if(site)pushAgent(site);
    }
+   if(this.subtidalLife&&land.barrierRunup)
+    seedSubtidal(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+67153)),pushAgent,band==='bay',this.ecology,secKey,this.swaleLevel??this.ecology?.tide?.effectiveDatumM??seaLevel);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
@@ -2539,6 +2541,9 @@ export class CoastalFaunaSim {
     if(this.agents[r.index]?.id!==id)r.index=this.agents.findIndex(p=>p.id===id);
     return this.agents[r.index];
    };
+   // Do not attract shore consumers to a submerged meal.
+   const strand=this.subtidalLife&&this.carcasses.some(c=>c.subtidal)?
+    this.carcasses.filter(c=>!c.subtidal):this.carcasses;
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
     films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
@@ -2549,7 +2554,7 @@ export class CoastalFaunaSim {
     fiddlers: this._flat.fiddlers, swimmingCrabs: this._flat.swimmingCrabs, scallops: this._flat.scallops,
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
     fishSurface: this._flat.fishSurface, shrimp: this._flat.shrimp, snails: this._flat.snails,
-    dunePrey: this._flat.dunePrey, dunePredators: this._flat.dunePredators, carcasses: this.carcasses,
+    dunePrey: this._flat.dunePrey, dunePredators: this._flat.dunePredators, carcasses: strand, remains:this.carcasses,
     fishNeighborhood, baitPodLists: this._baitPodLists,
     baitPods: this.baitPods, gnatClouds: this.gnatClouds, swaleBasins: this.swaleBasins,
     wrackDAt, wrackCenterFn: wrackCenter, alongWorldFn: (_land, x, z) => alongFromWorld(x, z),
@@ -2565,11 +2570,15 @@ export class CoastalFaunaSim {
      const bedAtDead = activeLand.height(dead.x, dead.z);
      const terrestrial = bedAtDead >= seaLevel - 0.02;
      const sector=dead.foodSector??dead.sectorKey;
-     const request=terrestrial && cause!=='predation'
+     // Marine mortality can leave a finite, settled fraction on the
+     // bottom. Intertidal wash and freshwater recycling stay separate.
+     const subtidal=this.subtidalLife&&!terrestrial&&dead.y<seaLevel&&
+      dead.guild!=='sheepsheadMinnows'&&!dead.natalSite;
+     const request=(terrestrial||subtidal) && cause!=='predation'
       ?(exposedShare(dead.guild)??clamp((dead.len||.08)*3.5,.25,.8)):0;
      const chick=dead.natalSite?.plan.type==='nest' && dead.natalSite.phase==='young';
      const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
-      : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request,dead.speciesId,youngStage(ecology,dead))??request;
+      : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request,dead.speciesId,youngStage(ecology,dead),subtidal)??request;
      if (nutrition>0) {
       const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
       addRemains(this,{
@@ -2579,6 +2588,7 @@ export class CoastalFaunaSim {
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
        ...(nocturnal?{len:(dead.len??.08)*(dead.sizeScale??1),width:(dead.width??.04)*(dead.sizeScale??1),
         height:(dead.height??.04)*(dead.sizeScale??1),yaw:dead.yaw??0}:{}),
+       ...(subtidal?{subtidal:true}:{}),
        ...carcassPortions(request,nutrition),
        foodSector:chick?dead.natalSite.parent.sectorKey:sector,
        ttl: 120,
@@ -2979,7 +2989,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
  }
 
- // Terrestrial scavenged carcasses returned to detritus/wrack cycle
+ // Scavenged carcasses on the strand and submerged beds.
  if (sim.carcasses?.length) {
   for (const car of sim.carcasses) {
    if (out.length >= MAX_FAUNA_ELLIPSOIDS) break;
@@ -3116,7 +3126,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   const detailMid = !cameraPos || dist < 24;
 
   if(a.decomposer){
-   drawNight(a,out,pushEllipsoid,pushSegment,dens,dist,displayBed);
+   drawNight(a,out,pushEllipsoid,pushSegment,dens,dist,displayBed,sim.swaleLevel);
    return;
   }
   if(shoreSketchById.has(a.speciesId)){
@@ -3723,6 +3733,7 @@ export class CoastalFaunaView {
   this.sim.articulatedBirds=this.sim.articulatedWorms=!!view.islandShore;
   this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
+  this.sim.subtidalLife=this.sim.sketchWildlife&&!!view.islandShore;
   this.sim.joinAnimals=!!view.liveStudio;
   if(view.liveStudio)this.visibility=new PoseVisibility();
   this.sim.alignNests=!!view.islandShore;
