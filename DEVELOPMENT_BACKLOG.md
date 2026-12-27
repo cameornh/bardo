@@ -28,6 +28,7 @@ Apply the [simulation first principle](AGENTS.md#first-principle-for-every-chang
 
 ## Constraints and preferences to preserve
 
+- **Shell Island Beach.** Keep the southeastern US coast as the broad ecological model. Use [Sapelo Island, Georgia](development/environment/TIDAL-HABITATS.md#sapelo-island-georgia) alongside the Florida Panhandle to check how habitats meet and respond to exposure.
 - **One connected world.** Many environments should coexist in a single traversable world. Climate, geology and living communities vary across it. Carry materials, organisms and constructions between regions with their state intact. Use shared physical laws everywhere. Snow, ice, ore processing and advanced construction may be possible elsewhere while local conditions or resources rule them out on Shell Island. No promise that any one region supplies every capability.
 
 - **Emergent construction.** Let players earn new capabilities through finite materials, geometry, work and physical changes. A knot, kiln, engine or unfamiliar hybrid must work or fail through the same laws. Keep named devices as experiments only. Never bind keys to material recipes, automatic winding or target-specific joints. Derive a rope or knot from actual strand geometry, work and contact even when this requires building intermediate tools. Separate results achieved by hand on the beach from those with supplied stock, joints or power.

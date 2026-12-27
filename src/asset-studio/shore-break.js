@@ -13,11 +13,44 @@ const hash=(k,n)=>{let v=Math.imul(k^n,0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f
 // Average the breaking-depth crossings over one incident wavelength of crest.
 // A raised cosine gives the central sounding most of the weight and tapers
 // smoothly to zero at half a wavelength on either side.
-function crestFootprint(wave){
- const radius=Math.PI/Math.hypot(wave.kx,wave.kz),width=Math.ceil(radius/SURF_STEP)-1;
+function crestFootprint(wave,depth=Infinity){
+ // As the wave slows over a bar, soundings several metres apart no
+ // longer share the full offshore wavelength. Bound c by sqrt(g d).
+ const radius=Math.min(Math.PI/Math.hypot(wave.kx,wave.kz),Math.PI*Math.sqrt(9.81*depth)/wave.omega);
+ const width=Math.ceil(radius/SURF_STEP)-1;
  const weights=Array.from({length:2*width+1},(_,j)=>1+Math.cos(Math.PI*(j-width)*SURF_STEP/radius));
  const total=weights.reduce((a,b)=>a+b,0);
  return weights.map(w=>w/total);
+}
+
+// The envelope survives a shift of the crest relative to the dominant
+// train. Use the quadrature to estimate phase delay near that crest.
+// Bound travel and delay inside the cycle so the two rows meet at zero lift.
+function breakingPacket(site,arrival){
+ let inPhase=site.amp*site.carrier,quadrature=0;
+ for(const w of site.group){
+  const phase=w.kx*site.x+w.kz*site.z+w.phase-w.omega*arrival;
+  inPhase+=w.weight*Math.cos(phase);
+  quadrature+=w.weight*Math.sin(phase);
+ }
+ const h=Math.hypot(inPhase,quadrature);
+ const speed=Math.sqrt(9.81*(.12+1.25*h)),width=.12+1.65*h;
+ const duration=Math.min(1.85+.88*Math.sqrt(width),.73*tau/site.omega);
+ const margin=Math.PI/site.omega-.54*duration;
+ const delay=quadrature/(site.omega*Math.max(.04,h));
+ const shoal=1.48*(site.amp-h)/(.78*site.bedSlope*speed);
+ const travel=.46*margin*Math.tanh(shoal/(.46*margin));
+ const peak=arrival+travel+.54*margin*Math.tanh(delay/(.54*margin));
+ // Fraction of the local breaking depth occupied by the incident
+ // excursion. Weak, cancelling trains can cross the bar without plunging.
+ const loading=1.48*h/(.08+1.48*site.amp);
+ // Smooth the spilling to plunging transition around a surf similarity
+ // of 0.4. A gentle bed spreads the bore with much less horizontal curl.
+ const similarity=site.bedSlope*Math.sqrt(tau*9.81/(site.omega**2*Math.max(.01,1.48*h)));
+ const curl=.16+.84*smooth(.22,.64,similarity);
+ const strength=site.breakingFraction*1.44*smooth(.035,.23,h)*loading**2/(.62**2+loading**2);
+ return {peak,width,speed,duration,strength,curl,start:site.start+speed*travel,
+  fan:.43*speed/(1+9*site.bedSlope)};
 }
 
 // Integrate calming swash velocity. Both transported foam fragments and
@@ -72,13 +105,26 @@ export class ShoreBreak{
   // Refresh the whole footprint together. A moving bar offshore can change
   // the first crossing even when the depth at yesterday's crest is identical.
   const epoch=sea.bedHeight?Math.floor(sea.time):0;
+  const live=this.land.coastVersion===1;
+  if(live&&(this.wind!==band.modes||this.swell!==band.swell||this.amp!==amp)){
+   this.wind=band.modes;this.swell=band.swell;
+   // Keep the energetic wind components the section grid can resolve.
+   const wind=band.incidentModes(nx,nz,SURF_STEP).sort((a,b)=>b.weight-a.weight).slice(0,20);
+   // Split the nominal breaking height among trains at fixed mean square
+   // amplitude. Share the spectrum across sites, even as the tide changes.
+   const norm=Math.sqrt(band.swell.reduce((sum,v)=>sum+v.weight*v.weight,0));
+   this.carrier=w.weight/norm;
+   this.trains=band.swell.slice(1).map(v=>({...v,weight:v.weight*amp/norm})).concat(wind);
+   this.sites.clear();this.weights=null;
+  }
   if(this.epoch!==epoch||this.tide!==tide||this.amp!==amp||this.bed!==sea.bedHeight){
    this.soundings.clear();this.sites.clear();
+   if(this.amp!==amp)this.weights=null;
    this.epoch=epoch;this.tide=tide;this.amp=amp;this.bed=sea.bedHeight;
   }
   const cached=this.sites.get(i);
   if(cached)return cached;
-  const weights=this.weights??=crestFootprint(w),half=(weights.length-1)/2;
+  const weights=this.weights??=crestFootprint(w,live?(.08+amp*1.48)/.78:Infinity),half=(weights.length-1)/2;
   let mass=0,moment=0,slope=0;
   for(let j=0;j<weights.length;j++){
    const probe=this.sounding(i+j-half),weight=weights[j]*probe.mass;
@@ -87,7 +133,8 @@ export class ShoreBreak{
   const start=mass>1e-6?moment/mass:this.sounding(i).start;
   const bedSlope=mass>1e-6?slope/mass:.035,a=i*SURF_STEP,x=ax*a+nx*start,z=az*a+nz*start;
   const site={start,amp,bedSlope,breakingFraction:mass,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
-   group:band.swell.slice(1).map(v=>({phase:v.kx*x+v.kz*z+v.phase,omega:v.omega,weight:v.weight})),rows:[null,null]};
+   x,z,carrier:this.carrier,rows:[null,null],group:live?this.trains:
+    band.swell.slice(1).map(v=>({phase:v.kx*x+v.kz*z+v.phase,omega:v.omega,weight:v.weight}))};
   if(this.sites.size>=512)this.sites.delete(this.sites.keys().next().value);
   this.sites.set(i,site);return site;
  }
@@ -95,6 +142,7 @@ export class ShoreBreak{
   // The leading spectral train supplies the arrival time. Crossing trains
   // modulate plunge strength and where along the same front collapse starts.
   const arrival=(tau*cycle+site.phase)/site.omega;
+  if(site.carrier!==undefined)return site.history?.[site.cycle-cycle]??breakingPacket(site,arrival);
   let group=1,phaseShift=0;
   for(const w of site.group){
    const phase=w.phase-w.omega*arrival;
@@ -123,7 +171,7 @@ export class ShoreBreak{
   // Offset is in units of width. Divide the lift twice so broadening
   // alone gives no additional cross-sectional area. The plunging jet
   // loses its overhang as the sheet widens. CPU and GPU share this row.
-  return [e.start+(time-e.peak)*e.speed,e.width*spread,gain/spread,
+  return [e.start+(time-e.peak)*e.speed,e.width*spread,gain*(e.curl??1)/spread,
    gain*(1-.86*collapse)/(spread*spread)];
  }
  section(i,site=this.site(i)){
@@ -131,8 +179,9 @@ export class ShoreBreak{
   if(site.time===time)return site;
   const cycle=Math.floor((site.omega*time-site.phase)/tau+.5),row=cycle&1;
   if(site.cycle!==cycle){
-   site.cycle=cycle;site.event=this.event(site,cycle);
+   site.event=this.event(site,cycle);
    site.history=[site.event,this.event(site,cycle-1),this.event(site,cycle-2)];
+   site.cycle=cycle;
   }
   site.rows[row]=this.at(site.event,time);site.rows[1-row]=null;site.time=time;
   return site;
@@ -187,9 +236,9 @@ export class ShoreBreak{
     const peak=mix('peak'),duration=mix('duration'),w=mix('width'),speed=mix('speed'),strength=mix('strength');
     const age=sea.time-peak;
     if(strength<.05||age<-.28*duration||age>7.5)continue;
-    const id=key^Math.imul(k,19349663);
+    const id=key^Math.imul(k,19349663),curl=left.curl===undefined?1:mix('curl');
     if(air&&age>.16*duration&&Math.abs(a-center)<13){
-     const c=mix('start')+.16*duration*speed+w*(jetQ+strength*jetTip[0]);
+     const c=mix('start')+.16*duration*speed+w*(jetQ+strength*curl*jetTip[0]);
      air(id,ax*a+nx*c,az*a+nz*c,age-.16*duration,strength*Math.min(1.4,w*1.5),nx*speed*.46,nz*speed*.46,step);
     }
     for(let n=0;n<30&&count<SURF_PARTICLES;n++){
@@ -201,7 +250,7 @@ export class ShoreBreak{
      const t=age-birth,vy=(1.6+2.6*r3)*Math.sqrt(w);
      const life=foam?2.6+4.1*sea.organicLoad:mist?.85+1.25*r2:2*vy/9.81;
      if(t<=0||t>=life)continue;
-     const launch=this.at({peak,start:mix('start'),duration,width:w,speed,strength,fan:mix('fan')},peak+birth);
+     const launch=this.at({peak,start:mix('start'),duration,width:w,speed,strength,curl,fan:mix('fan')},peak+birth);
      const tip=spindrift?crown:jetTip;
      const c=launch[0]+launch[1]*((spindrift?crownQ:jetQ)+launch[2]*tip[0]);
      const lipHeight=launch[1]*launch[3]*tip[1];
@@ -218,7 +267,7 @@ export class ShoreBreak{
      // aloft after the heavier ballistic droplets fall back through the lip.
      const y=foam?.025:sea.baseHeight(x,z)+(mist?lipHeight+.12*w+(.45+.65*r3)*t:lipHeight*(1-portion)+vy*t-4.905*t*t);
      const size=foam?w*(.17+.24*r2)*(1+.7*portion):mist?(.075+.12*r1+.32*t)*Math.sqrt(w):(.018+.048*r2)*Math.sqrt(w);
-     const alpha=stripping*strength*fade*smooth(0,.11,portion)*(1-smooth(.40,1,portion))*(foam?.72:mist?.16:.78);
+     const alpha=stripping*strength*(airborne?curl:1)*fade*smooth(0,.11,portion)*(1-smooth(.40,1,portion))*(foam?.72:mist?.16:.78);
      if(alpha<.006)continue;
      visit(x,y,z,size,foam?ax:mist?sea.airX+.001:nx*speed,foam?0:mist?.7:vy-9.81*t,
       foam?az:mist?sea.airZ:nz*speed,foam?2.5+2*r3:mist?1.65:1.6,alpha,airborne,foam?2+sea.organicLoad:0);

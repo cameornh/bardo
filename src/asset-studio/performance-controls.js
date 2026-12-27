@@ -1,3 +1,4 @@
+import {setAntialias} from './beach-antialias.js';
 import {FireCurrent} from './fire-current.js';
 import {FaceMomentum} from './island-shore/face-momentum.js';
 import {staggered} from './island-shore/centered-transport.js';
@@ -23,6 +24,13 @@ export function collapseControls(aside){
 const slider=(key,label,min,max,step)=>`<label>${label} <output for="studio-perf-${key}"></output>
  <input id="studio-perf-${key}" type="range" min="${min}" max="${max}" step="${step}"></label>`;
 export const performanceControls=`<fieldset id="studio-performance"><legend>Performance experiments</legend>
+ <label>Anti-aliasing<select id="studio-perf-aa">
+  <option value="off">Off</option>
+  <option value="fxaa">FXAA · fast edge smoothing</option>
+  <option value="smaa">SMAA 1× · edge patterns</option>
+  <option value="ssaa">SSAA 4× · four samples per pixel</option>
+ </select></label>
+ <small>SSAA doubles the render width and height. Lower Resolution under Rendering if needed.</small>
  <label>Shore water solver<select id="studio-perf-water">
   <option value="shared">Shared face momentum</option>
   <option value="centered">Centered transport</option>
@@ -67,7 +75,7 @@ export function applySimulationOptions(sim,options){
 
 export function bindPerformance($,view,params){
  const panel=$('performance');
- const defaults={water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
+ const defaults={aa:'off',water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
   publication:250,sweeps:32,settle:true,fire:true};
  const units={mirror:' Hz',foam:' m',publication:' ms',sweeps:''};
  const options={...defaults};
@@ -99,6 +107,7 @@ export function bindPerformance($,view,params){
    reeds.shareProjection=options.plants==='shared';
   }
   read();
+  setAntialias(view,options.aa);
   view.reflectionHz=options.mirror;
   view.islandShore.history.ambientRange=options.foam;
   applySimulationOptions(sim,options);

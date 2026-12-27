@@ -137,3 +137,9 @@ The December 12 live studio and beach pass added these material references.
 - [INAH, Tula](https://lugares.inah.gob.mx/es/node/4360) · Warrior columns, headdresses and butterfly breastplates for the [turquoise pillars](HISTORY.md#carved-turquoise-pillars). Chat, five relief photographs.
 - [Alba Guadalupe Mastache and Robert H. Cobean, Ancient Tollan: The Sacred Precinct](https://www.latinamericanstudies.org/toltecs/Tula.pdf) · Placement of processions, animal profiles, mirrors and serpent imagery in the architecture of Tula. Chat, turquoise pillars.
 - [Digital Florentine Codex, Book 3, folio 23r](https://florentinecodex.getty.edu/book/3/folio/23r) · A later account of Quetzalcoatl’s voyage on a raft of snakes inspired the crossing scene. Chat, turquoise pillars.
+
+## 2026-12-26
+
+- [Applied Optics, Why some things are darker when wet](https://opg.optica.org/ao/abstract.cfm?uri=ao-27-7-1278) · Chat · Repeated absorption beneath a film on a rough surface.
+- [Wood and Fiber Science, moisture and wood colour](https://wfs.swst.org/index.php/wfs/article/download/2721/2526/7428#page=1) · Chat · How capillary moisture and species affect the optical response of wood.
+- [USDA Forest Products Laboratory, Finishing of Wood](https://www.fpl.fs.usda.gov/documnts/fplgtr/fplgtr113/ch15.pdf#page=8) · Chat · Distinguish weathering and staining from reversible wetting in the supplied driftwood photograph.

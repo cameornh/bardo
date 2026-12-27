@@ -27,7 +27,7 @@ export class OceanView{
   fillFoamDetail(this.foamTexture.image.data,N);
   this.uniforms={environment,strikeFoot:{value:new THREE.Vector4()},islandHorizon:{value:false},
    coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineFlash:{value:0},cloudBelow:{value:0},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
-   windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
+   regionalSurf:{value:false},windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    ...shadowUniforms,
@@ -122,7 +122,8 @@ export class OceanView{
      vec2 ripple=filteredRippleSlope(surface.xz,surface.y,span);
      n=normalize(n-vec3(ripple.x,0.,ripple.y)*n.y);
     }
-    vec3 radiance=opticalSurface(surface,n,-1.,air);
+    // Resolve local aeration only once, together with the bubble rafts.
+    vec3 radiance=opticalSurface(surface,n,-1.,regionalSurf?0.:air);
     if(coastalWater.x>.5){
      vec3 aerated=seaRadiance(radiance,surface,slope,dShore,span,air,n);
      // A repeating patch of whitecaps becomes visible across many kilometres.
@@ -184,6 +185,7 @@ export class OceanView{
   this.lastSea=sea;
   const u=this.uniforms;
   const land=sea.coastal?.land,history=sea.foamHistory;
+  u.regionalSurf.value=land?.coastVersion===1;
   if(land&&history){
    const climate=land.climate;
    const concentration=bloomConcentration(land.seed,climate?.dayOfYear??155,climate?.solarHour??12);

@@ -185,3 +185,8 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - [National Park Service, Gulf Islands National Seashore geologic resources inventory](https://irma.nps.gov/DataStore/FileSource/Get/2266058?filename=GUIS_GRI_Report_2019_508.pdf#page=37) · Chat · Barrier landforms and flood and ebb shoals on the two sides of an inlet. See the [tidal habitat survey](TIDAL-HABITATS.md).
 - [Encyclopedia of Geomorphology, quicksand](https://courses.ess.washington.edu/ess-306/links/Goudie_Encyclopedia_of_Geomorphology.pdf#page=868) · Chat · Upward hydraulic gradient as a possible cause of effective stress loss. See the [bearing and drainage model](../physics/QUICKSAND.md).
 - Chat · Aerial photograph with dark beds on each side of a barrier, two diagrams and an inlet photograph supplied December 23. Used to check interruptions in plant cover, pond sills, channel branching and the orientation of the tidal deltas.
+
+## 2026-12-26
+
+- [Coastal Wiki, shallow-water wave theory](https://coastalwiki.org/wiki/Shallow-water_wave_theory) · Chat · Estimate the local wavelength for crest averaging over shallow bars.
+- [Coastal Wiki, surf similarity parameter](https://coastalwiki.org/wiki/Surf_similarity_parameter) · Chat · Compare bed slope and wave steepness to distinguish spilling and plunging in [Shell Island surf](../rendering/HISTORY.md#surf-spray-and-edge-smoothing).

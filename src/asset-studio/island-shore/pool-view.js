@@ -134,14 +134,15 @@ export function coupleMaterial(mat,uniforms){
     }`);
  mat.fragmentShader=coupleHeight(mat.fragmentShader);
  if(!mat.fragmentShader.includes('vec4 poolAt('))mat.fragmentShader=poolField+mat.fragmentShader;
- if(mat.fragmentShader.includes('vec3 radiance=opticalSurface(surface,n,-1.,air);'))
+ const interfaceCall='vec3 radiance=opticalSurface(surface,n,';
+ if(mat.fragmentShader.includes(interfaceCall))
   mat.fragmentShader=mat.fragmentShader.replace(/void main\s*\(/,contactSlope+'void main(');
  mat.fragmentShader=mat.fragmentShader
   .replace('float dark=max(0.,wash.x', 'wash.xy=max(wash.xy,poolAt(bedUV).gb);float dark=max(0.,wash.x')
   .replace('float tail=track.y','track.y=max(track.y,poolAt(surface.xz).b);float tail=track.y')
-  .replace('vec3 radiance=opticalSurface(surface,n,-1.,air);',`
+  .replace(interfaceCall,`
     vec2 extra=contactSlope(surface.xz)*(1.-smoothstep(.045,.16,span));
     n=normalize(n-vec3(extra.x,0.,extra.y)*n.y);
-    vec3 radiance=opticalSurface(surface,n,-1.,air);`);
+    ${interfaceCall}`);
  mat.needsUpdate=true;
 }

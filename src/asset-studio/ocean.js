@@ -76,6 +76,26 @@ export class SpectralBand {
   for(const m of this.modes)m.a=energy>1e-20?m.a*rms/Math.sqrt(energy):0;
   this.sampleTime(this.time);
  }
+ // Reconstruct only the incident part of this band for a line of shoals.
+ // A conjugate pair has twice the stored amplitude. Use positive frequencies
+ // here so phases have the same sign convention as the incoming swell.
+ incidentModes(nx,nz,spacing){
+  const modes=[];
+  for(const m of this.modes){
+   if(!m.a)continue;
+   const i=m.index%N,j=Math.floor(m.index/N),sign=-Math.sign(m.omega);
+   const x=(i>N/2?i-N:i)*sign*TAU/this.metres,z=j*sign*TAU/this.metres;
+   const kx=x*this.cos-z*this.sin,kz=x*this.sin+z*this.cos;
+   const normal=kx*nx+kz*nz,lateral=kx*nz-kz*nx;
+   if(normal<=0||Math.abs(lateral)*spacing>=Math.PI)continue;
+   // Alongshore box average across a sounding. Grazing waves carry
+   // little normal flux into the face.
+   const t=.5*lateral*spacing;
+   const weight=2*m.a*normal/Math.hypot(kx,kz)*(t?Math.sin(t)/t:1);
+   modes.push({kx,kz,phase:sign*m.phase,omega:Math.abs(m.omega),weight});
+  }
+  return modes;
+ }
  fill(out,time){
   out.fill(0);this.imag.fill(0);
   if(!this.speed)return;

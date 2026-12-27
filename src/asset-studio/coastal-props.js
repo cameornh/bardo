@@ -1762,6 +1762,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
  varying float vFade,vSoft,vRough,vHaze,vFinish;
  #ifdef SHELL_SURFACES
   flat varying int vTimber;
+  flat varying float woodBottom;
  #endif
  // Empty shells keep the animal's fitted tangent curvature as they roll.
  vec3 shellBend(mat3 axes,vec2 p){
@@ -1831,7 +1832,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   #ifdef SHELL_SURFACES
    // Flat blades return before the ray-intersection path. Never let an
    // uninitialised wood index override their normal and pigment.
-   vTimber=-1;
+   vTimber=-1;woodBottom=0.;
   #endif
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -1853,7 +1854,10 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
-   if(propEco.x==.375)vFinish=.75;
+   if(propEco.x==.375){
+    vFinish=.75;
+    woodBottom=centerW.y-sqrt(${propRadiusSquared})*length(vec3(A.y,B.y,C.y));
+   }
    vTimber=propEco.y>=2.&&propEco.x>=0.&&propEco.x<.5?int(propEco.y)-2:-1;
    useRay=useRay||vFinish>4.5||vTimber>=0;
   #endif
@@ -2320,11 +2324,15 @@ export class CoastalPropsView {
      vec2 fibre=raftUV*vec2(.43,2.83);
      fibre.y+=.025*coastalMark(fibre*.23);
      float fissure=coastalMark(fibre)+.34*coastalMark(fibre*vec2(.39,4.1));
-     float wetEdge=surface.y-benthicDatum;
-     if(abs(wetEdge)<1.2)wetEdge=surface.y-surfaceHeight(surface.xz,.05);
-     float soaked=1.-smoothstep(-.015,.15,wetEdge-.054*fissure);
+     float level=benthicDatum;
+     if(abs(surface.y-level)<1.2)level=surfaceHeight(surface.xz,.05);
+     float groove=smoothstep(.14,.77,-fissure);
+     float soaked=woodWetness(surface.y,level,groove);
      painted*=clamp(1.+.64*fissure-.41*smoothstep(.39,.77,-fissure),.23,1.52);
      painted*=mix(vec3(1.),vec3(.28,.24,.22),soaked);
+     // In a wet check, some diffuse rays hit the opposite wall again
+     // before escaping. Keep the specular return of the surface film.
+     painted*=mix(vec3(1.),min(painted,vec3(1.)),groove*soaked);
      rough=mix(rough,.31,soaked);
     }
     #endif

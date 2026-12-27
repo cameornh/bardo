@@ -322,3 +322,5 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [UF/IFAS, potassium deficiency in palms](https://ask.ifas.ufl.edu/publication/EP269) · Chat · Age gradient and tip damage on older leaves. Shell Island uses a shared nutrient pool without diagnosing a particular deficiency.
 - [Florida DEP, salt marshes](https://floridadep.gov/rcp/rcp/content/salt-marshes) · Chat · Flooding and differences between low cordgrass banks and higher needlerush stands.
+- [University of Georgia Marine Institute, Island Habitats](https://ugami.uga.edu/sapelo-island/island-habitats/) · Chat · Sapelo dune shelter, oak and pine stands, and the effect of tidal flushing on marsh vegetation.
+- [NOAA, Sapelo Island National Estuarine Research Reserve](https://coast.noaa.gov/nerrs/reserves/sapelo-island.html) · Chat · Barrier island and estuary context for the [coastal comparisons](../environment/TIDAL-HABITATS.md#sapelo-island-georgia).

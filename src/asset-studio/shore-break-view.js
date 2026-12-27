@@ -61,7 +61,9 @@ export class ShoreBreakView{
   const field=sea.shoreBreak;
   if(!field||sea.speed<.1||Math.abs(field.land.shoreDistance(eye.x,eye.z))>200){this.window.y=0;return;}
   const start=Math.floor((ax*eye.x+az*eye.z)/SURF_STEP)-(SURF_COLUMNS-1)/2;
-  const dirty=!this.window.y||start!==this.window.x||this.field!==field||this.time!==sea.time||this.speed!==sea.speed||this.tide!==sea.seaLevel||this.bed!==sea.bedHeight;
+  const dirty=!this.window.y||start!==this.window.x||this.field!==field||this.time!==sea.time||
+   this.speed!==sea.speed||this.heading!==sea.heading||this.tide!==sea.seaLevel||this.bed!==sea.bedHeight;
+  this.heading=sea.heading;
   this.window.set(start,1);this.field=field;this.time=sea.time;this.speed=sea.speed;this.tide=sea.seaLevel;this.bed=sea.bedHeight;
   for(let j=0;j<SURF_COLUMNS;j++){
    const i=start+j,section=dirty?field.section(i):null;

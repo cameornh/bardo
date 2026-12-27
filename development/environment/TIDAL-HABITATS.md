@@ -4,6 +4,18 @@ Open Shell Island Beach with seed 2187. **Barrier island from above** looks stra
 
 The reference photographs suggest a useful test at three scales. From the air, a belt of vegetation should enclose low ponds, with broken dark beds in shallow water on both shores. On the bank, those belts should separate by inundation and exposure. At arm’s length there should be rooted plants to lift. Depth, sediment, algae and hard bottom can also appear dark in aerial photographs. A dark patch alone does not identify a grass species.
 
+## Sapelo Island, Georgia
+
+Use [Sapelo Island](https://coast.noaa.gov/nerrs/reserves/sapelo-island.html) as a second barrier island reference within the southeastern US coast. Keep the Florida Panhandle comparisons and the existing Gulf seed. Compare processes across the two coasts with their own tide ranges, sediment and exposure.
+
+Follow the [UGA Marine Institute habitat descriptions](https://ugami.uga.edu/sapelo-island/island-habitats/) from the open beach to the sound.
+
+- Look for dunes parallel to the strand, with gaps where sand washes inland. Compare wind and salt exposure on the crest with the more sheltered shrub thickets behind it.
+- Follow a high oak hammock or pine stand out to an eroding margin. Check how much root support is left and where a fallen tree could travel on a spring tide. Keep track of trees washed in from outside the catchment separately.
+- Cross a tidal creek bank into the marsh interior. Compare flooding, pore-water exchange, drainage and cordgrass stature. Look for tall dense banks, shorter interiors and gaps under accumulated wrack. Check another bank at similar elevation with less flushing.
+
+These comparisons guide the habitat model. They do not select a new map or change the current tide settings.
+
 ## Land and water
 
 The [barrier profile](../../src/asset-studio/barrier-geology.js) and [tidal catchments](../../src/asset-studio/tidal-landforms.js) share survey coordinates. Each inlet has a deep throat and asymmetric flanking sand deposits on the ebb and flood sides. Cores include those deposits. Away from the through-channel, old dune troughs can hold elongated ponds behind a sill. Across the divide, low tributaries merge and widen into a cove. A gently sloping marsh surface cuts across older relief, leaving shallow flats, low islands and exposed banks.

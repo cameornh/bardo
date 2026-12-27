@@ -4,6 +4,20 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Surf, spray and edge smoothing
+
+December 26, 2026. Compared the live beach with 82a8b72 from along the crest, close to the foam and above the break. Used seed 2187, noon, cloud cover 0.14, 6 m/s wind at 48°, fixed views, matching ocean clocks and anti-aliasing off. Each sequence advanced the ocean for 4.5 seconds at 24 frames per second with the rest of the world paused.
+
+**Breaking.** At 2 m intervals along the coast, average the depth crossings over a wavelength limited by shallow-water speed. Combine three swell trains with up to 20 incident wind components resolved by that spacing. The resultant amplitude and phase affect the location, strength and timing of collapse. Compare bed slope with wave steepness to distinguish a spreading spill from a curling lip. CPU queries, the surface draw and the spray launch share the section data. This is a reduced crest model. It cannot resolve a three-dimensional overturning volume or individual air pockets. The [numerical controls](../../tests/studio-regional-surf.test.js) include cancellation, reversed wind, calm water, changing slope and camera changes.
+
+**Blue flecks.** Hiding the spray alone removed the blue dots. Surface bubbles and airborne droplets now share the daylight response and the sheet accounts for overlapping foam coverage. At 816 × 544, looking from (−34.742, 4.1, −74.740) toward (−36.311, 0.58, −77.870), read back frames at 32.65, 32.8569 and 33.08 s with and without spray. On an 8-bit scale, count pixels with initial red above 98, a drop in green greater than 12 and a shift toward blue relative to red greater than 16. Two runs flagged 22,764 and 16,759 pixel samples before, 2 and 21 after. The spray population varies between loads. This diagnostic measures dark blue changes over bright areas and can include real water behind a droplet.
+
+**Wood.** Fine pores along checks can wick water higher than the open grain. Use capillary pressure against gravity with effective radii of 60 and 320 μm, gated by local contact with water. In wet crevices, diffuse light can hit another wall and be absorbed while the water film can still glint. This estimates the appearance at equilibrium. It carries no stored water or permanent microbial or mineral stain.
+
+**Anti-aliasing.** Compare Off, FXAA, SMAA 1× and SSAA 4× in Performance experiments. FXAA smooths high-contrast edges in a single pass. SMAA classifies edges, estimates coverage and blends neighbours. SSAA doubles both drawing dimensions and averages each four-sample block in linear light. Only the explicit SSAA choice increases resolution. Off remains the default. No mode advances physics a second time.
+
+For a paused driftwood view at 816 × 544 in local Chrome, median frame times including a blocking pixel readback were 30.8, 30.9, 30.5 and 154.4 ms respectively. The first three were within run-to-run noise. These timings include the whole scene. Compare on the target device before inferring a cost for live play. A single white sample with three black samples resolved to 137/255 in the full block. Switching back to Off restored the original buffer size. In fixed-camera comparisons of forked driftwood, foredune grasses and sun glints behind a breaker, FXAA softened the most detail. SMAA kept more of the grass and sparkles. None closed the gaps in the thinnest twigs. Repeating Off at the end changed at most four pixels by more than four levels per channel in each 210 × 164 crop.
+
 ### Carved turquoise pillars
 
 Open [the offshore group in Shell Island](../../?scene=asset-studio&test=wetland&seed=2187&transect=stelae&solarHour=12.3&dayOfYear=155). The nearest stone shows a serpent. Circle it to find the eagle. Look around the group for a warrior wearing a butterfly breastplate and a traveler crossing the sea. Use the headlamp to see inside the grooves and switch it off to see how the sky lights the brows.

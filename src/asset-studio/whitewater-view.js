@@ -1,3 +1,5 @@
+import {cloudSkyGLSL} from './coastal-clouds.js';
+import {foamLightingGLSL} from './coastal-sea-optics.js';
 import {planktonPigment,waterFadeGLSL} from './coastal-water-column.js';
 import {bubbleEmitter,MAX_BUBBLES,visitSuspension,MAX_SUSPENSION} from './coastal-bubbles.js';
 import * as THREE from 'three';
@@ -60,6 +62,10 @@ export class WhitewaterView{
    }`,
    fragmentShader:lighting+waterFadeGLSL+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
    #ifdef COASTAL_PIGMENT
+    uniform vec3 marineZenith;
+    uniform bool regionalSurf;
+    ${cloudSkyGLSL}
+    ${foamLightingGLSL}
     varying vec2 brushUV;flat varying vec3 sprayWorld;uniform sampler2D grainMap;uniform vec4 coastalWater;
    #endif
    flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;void main(){
@@ -107,9 +113,12 @@ export class WhitewaterView{
     vec3 light=(sky+vec3(.43))*tint;
 
     #ifdef COASTAL_PIGMENT
-     if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld))*tint;
-    #endif
-    #ifdef COASTAL_PIGMENT
+     if(coastalWater.x>.5&&appearance.w>=0.){
+      if(regionalSurf&&appearance.z<1.5){
+       float pigment=appearance.w>=2.?appearance.w-2.:appearance.w;
+       light=foamLight(foamIncident(sprayWorld),clamp(pigment,0.,1.));
+      }else light=(sky+.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld))*tint;
+     }
      if(appearance.z>2.5&&appearance.z<3.5){
       vec3 beam=-refract(-sunDirection,vec3(0,1,0),.75);
       float facing=max(0.,dot(beam,normalize(sprayWorld-cameraPosition)));

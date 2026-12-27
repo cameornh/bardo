@@ -27,13 +27,14 @@ export const shoreRollerGLSL=/* glsl */`
    vec2 curve=mix(mix(texelFetch(surfProfile,ij,0).xy,texelFetch(surfProfile,ij+ivec2(1,0),0).xy,t.x),
                   mix(texelFetch(surfProfile,ij+ivec2(0,1),0).xy,texelFetch(surfProfile,ij+ivec2(1,1),0).xy,t.x),t.y);
    float resolved=1./(1.+footprint*footprint/(s.y*s.y));
-   roller+=visible*resolved*curve*vec2(s.w,smoothstep(.18,.93,s.z)*(.52+.48*(1.-s.w/max(.01,s.z))));
+   roller+=visible*resolved*curve*vec2(s.w,smoothstep(.18,.93,s.z)*(.52+.48*max(0.,1.-s.w/max(.01,s.z))));
   }
   return roller;
  }
 `;
 
 export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
+ uniform bool regionalSurf;
  uniform vec4 seaLife; // bloom, organic load, plankton food, foam history interpolation
  uniform sampler2D foamHistory,breakingCoverage;
  uniform float windWhitecaps;
@@ -44,6 +45,16 @@ export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
  vec2 foamGrains(vec2 uv,float footprint){
   float pixels=footprint*float(textureSize(foamHistory,0).x);
   return textureLod(foamHistory,uv,log2(max(1.,pixels))).ba;
+ }
+ // Approximate unresolved bubble density in a stretching sheet. A pair
+ // of differently sized eddies bends the fine bubble walls. Integrate
+ // over the pixel footprint as the gaps become too small to resolve.
+ float foamDensity(vec2 uv,float span){
+  float eddy=seaNoise(uv*vec2(2.5,4.1),span*4.1);
+  float froth=seaNoise(uv*vec2(8.,13.)+eddy*3.,span*13.);
+  vec2 walls=foamGrains(uv*vec2(2.1,3.6)+vec2(eddy,froth)*.32,span*3.6);
+  float filling=smoothstep(.29,.71,.58*eddy+.42*froth);
+  return .13+1.32*filling+.94*walls.x+.76*walls.y;
  }
  // Aerated rollers spread into bubble rafts. The wake is carried shoreward
  // from the continuous impact line and thins into holes and connecting films.
@@ -78,6 +89,7 @@ export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
    films=mix(films,.48,smoothstep(.12,.63,span));
    float fresh=.77+.21*cells.x-.33*mix(smoothstep(.60,.82,bubbles),.22,smoothstep(.12,.63,span));
    float coverage=mix(fresh,.06+.86*films+.48*cells.x*smoothstep(.18,.60,swirl),smoothstep(.24,2.6,age));
+   if(regionalSurf&&veil>.001)coverage*=foamDensity(material,span);
    foam=max(foam,s.w*veil*coverage);
   }
   return foam*vis;
@@ -134,7 +146,20 @@ export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
   return saltWater*vec2(breakerWash(surface.xz,seaLife.y,span,pocket,cells)+aerated+tips*(.78+.22*shoal),trail*(.55+.57*shoal)*filament*(.35+.65*pocket));
  }`;
 
-export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
+// Suspended spray and the foam it came from see the same sky and sun.
+export const foamLightingGLSL=/* glsl */`
+ vec3 foamIncident(vec3 p){
+  vec3 up=vec3(0.,1.,0.);
+  vec4 cloud=cloudSky(up);
+  vec3 skyIrradiance=mix(env(up,1.),cloud.rgb+cloud.a*marineZenith,.38);
+  return skyIrradiance+sunColor*max(0.,sunDirection.y)*cloudBeam(p);
+ }
+ vec3 foamLight(vec3 incident,float pigment){
+  vec3 color=mix(vec3(.86,.94,.95),vec3(.92,.84,.63),pigment);
+  return (.82*incident+.18*dot(incident,vec3(.213,.715,.072)))*color;
+ }`;
+
+export const coastalSeaOptics=coastalSeaCoverage+foamLightingGLSL+/* glsl */`
  // Trapped air rides the surface film. The same rafts catch light above
  // and below water, with a quieter reflection on the air side.
  vec3 surfaceCaps(vec3 light,vec3 p,float span,float churn,vec3 sky){
@@ -168,13 +193,7 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
   if(shore>=22.&&shore<=240.)return light;
   float churn;
   vec2 coverage=surfCoverage(p,slope,shore,span,churn);
-  // A whitecap receives diffuse sky across its upper hemisphere. The
-  // sky probe also contains the illuminated sides of the marine cloud layer.
-  vec3 up=vec3(0.,1.,0.);
-  vec4 cloud=cloudSky(up);
-  vec3 skyIrradiance=mix(env(up,1.),cloud.rgb+cloud.a*marineZenith,.38);
-  vec3 incident=skyIrradiance+sunColor*max(0.,sunDirection.y)*cloudBeam(p);
-  vec3 foamColor=mix(vec3(.86,.94,.95),vec3(.92,.84,.63),seaLife.y*coverage.y);
+  vec3 incident=foamIncident(p);
   vec3 waterTint=vec3(.030,.066,.040);
   float marine=max(1.-smoothstep(6.,22.,shore),smoothstep(240.,270.,shore));
   light=mix(light,light*vec3(.88,.95,.87)+incident*waterTint,.12*marine*clamp(seaLife.z,0.,2.));
@@ -183,7 +202,7 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
   float hollow=air*(1.-smoothstep(-.72,.36,normal.y));
   light*=1.-.53*hollow;
   light+=incident*vec3(.012,.061,.052)*hollow*max(0.,-dot(normal,sunDirection));
-  vec3 foam=(.82*incident+.18*dot(incident,vec3(.213,.715,.072)))*foamColor;
+  vec3 foam=foamLight(incident,seaLife.y*coverage.y);
   float distanceInWater=submerged>.5?length(cameraPosition-p):0.;
   light=surfaceCaps(light,p,span,churn,incident);
   float jet=0.;
@@ -196,7 +215,20 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
    float filament=seaNoise(streak*vec2(.94,5.6)+2.6*breakup,span*5.6);
    jet=air*(.20+1.34*smoothstep(.24,.74,breakup)+.62*filament+.48*pores);
   }
-  light=mix(light,foam,clamp(coverage.x+.78*coverage.y+jet,0.,.97));
+  // Counting the same folded crest as both a spilling whitecap and
+  // a jet clipped most of the face to solid white. Combine the stronger
+  // local source with the advected raft as optical depths.
+  float opacity=clamp(coverage.x+.78*coverage.y+jet,0.,.97);
+  if(regionalSurf){
+   if(air>.001){
+    vec2 film=p.xz-surfaceDrift;
+    vec2 uv=vec2(dot(film,vec2(.906308,-.422618)),dot(film,vec2(.422618,.906308))+.66*p.y);
+    jet*=foamDensity(uv,span);
+   }
+   opacity=1.-exp(-max(coverage.x,jet)-.78*coverage.y);
+   foam*=1.-.42*hollow;
+  }
+  light=mix(light,foam,opacity);
   if(seaLife.x<=0.||marine<=0.)return light;
   // Dense surface aggregations occupy irregular streaks. Only stressed cells
   // flash. A local tool or impact can excite an otherwise perfectly quiet pocket.

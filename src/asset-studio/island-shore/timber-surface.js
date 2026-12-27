@@ -1,3 +1,4 @@
+import {waterDensity,wettingPressure} from './grain-bridges.js';
 import {DataTexture,FloatType,Matrix3,RGBAFormat,Vector3} from 'three';
 
 // Each primitive contributes only within its projected splat. At a surface
@@ -85,9 +86,20 @@ export class TimberJoins{
  }
 }
 
+// Optical equilibrium only. Use the reference wetting pressure against
+// gravity for a connected pore. The effective radii represent open grain
+// and fine pores on the walls of a check, in metres.
+export const wickingHeight=radius=>wettingPressure(0,.62,radius)/(waterDensity*9.81);
 export const timberSurfaceGLSL=radiusSquared=>/* glsl */`
  uniform highp sampler2D timberJoins;
  flat varying int vTimber;
+ flat varying float woodBottom;
+ float woodWetness(float y,float level,float checkDepth){
+  float reach=mix(${wickingHeight(.00032)},${wickingHeight(.00006)},checkDepth);
+  float fed=1.-smoothstep(-.01,.01,woodBottom-level);
+  float height=y-level;
+  return max(1.-smoothstep(-.01,.01,height),fed*(1.-smoothstep(0.,reach,height)));
+ }
  vec4 woodData(int i){return texelFetch(timberJoins,ivec2(i%${width},i/${width}),0);}
  mat3 woodFrame(int i,out vec3 shift){
   vec4 a=woodData(i),b=woodData(i+1),c=woodData(i+2);
