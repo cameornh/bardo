@@ -48,7 +48,7 @@ import {leaveShell} from './sketch-fauna/shell-remains.js';
 import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
 import {establishCrescents} from './sketch-fauna/shingle.js';
 import {RollingStones} from './island-shore/stones.js';
-import {connectActor} from './fauna-joins.js';
+import {connectActor,packJoinPigment} from './fauna-joins.js';
 import {PoseVisibility} from './fauna-visibility.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
@@ -3677,7 +3677,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   core[i4]=b.cx;core[i4+1]=b.cy;core[i4+2]=b.cz;core[i4+3]=w;
   axis[i4]=b.ax;axis[i4+1]=b.ay;axis[i4+2]=b.az;axis[i4+3]=-w*b.thirdRatio;
   m[i4]=b.sx/w;m[i4+1]=b.sy/w;m[i4+2]=b.sz/w;
-  m[i4+3]=Math.round(255*b.r)+256*Math.round(255*b.g)+65536*Math.round(255*b.b);
+  m[i4+3]=packJoinPigment(b);
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
  if(e.squidIridophore)buffers.mate[i4]=e.coverage??.76;
@@ -3779,6 +3779,7 @@ export class CoastalFaunaView {
    uniform float fadeDistance;
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame,vMate;
+   flat varying vec3 vJoinTint;
    varying float vJoinRadius;
    varying vec4 vBrush;
    varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
@@ -3864,6 +3865,9 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
+    // Decode before interpolation. Even a one-unit rounding error in
+    // packed RGB can turn a saturated red channel into zero.
+    if(instCore.w>0.&&instFrame.w<0.)vJoinTint=mod(floor(instMate.w/vec3(1.,256.,65536.)),256.)/255.;
     if(instCore.w == -3.25 || instCore.w == -3.125)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,instMate.zw,radii,vFrame.xy);
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
@@ -3920,6 +3924,7 @@ export class CoastalFaunaView {
    uniform mat4 projectionMatrix;
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame,vMate;
+   flat varying vec3 vJoinTint;
    varying float vJoinRadius;
    varying vec4 vBrush;
    varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
@@ -4081,18 +4086,16 @@ export class CoastalFaunaView {
      vec3 iris=mix(vec3(.74,.462,.212),pigment,smoothstep(.54,.78,rad))+ray;
      iris*=1.-.78*smoothstep(.78,.94,rad);
      bool roundPupil=vMate.x>.5;
-     if(roundPupil){
+     if(vMate.x>1.5){
+      // The socket itself occludes the sclera. Only the pupil tracks.
+      iris=pigment;
+     }else if(roundPupil){
       iris=mix(vec3(.489,.394,.259),pigment,smoothstep(.56,.85,rad))+ray;
       iris*=1.-.84*smoothstep(.8,.96,rad);
      }
-     if(vMate.x>1.5){
-      // A pale sclera bounded by a slate limbus on the forward hemisphere.
-      float ring=smoothstep(.80-aa,.93+aa,rad);
-      iris=mix(pigment+.18*ray,vec3(.076,.123,.134),max(ring,step(dot(local,pole),0.)));
-     }
      float disk=length(uv*vec2(1.,1.+.2*light))-.642;
      float flap=uv.y+.12-.98*uv.x*uv.x-.93*(1.-light);
-     float pupilRadius=vMate.x>1.5?.688-.064*light:.695-.104*light;
+     float pupilRadius=vMate.x>1.5?.746-.064*light:.695-.104*light;
      float aperture=max(roundPupil?rad-pupilRadius:max(disk,flap),-dot(local,pole));
      pigment=mix(vec3(.006,.009,.012),iris,smoothstep(-aa,aa,aperture));
     }
@@ -4130,7 +4133,7 @@ export class CoastalFaunaView {
      pigment+=vec3(.061,.115,.121)*back*(bar*(.8+.2*lip)+.68*dotRow);
      pigment*=.91+.12*smoothstep(-.4,.8,-p.z)+.03*cos(17.*v+u*3.);
     }
-    if(paired&&joinWeight>0.)pigment=mix(pigment,mod(floor(vMate.w/vec3(1.,256.,65536.)),256.)/255.,joinWeight);
+    if(paired&&joinWeight>0.)pigment=mix(pigment,vJoinTint,joinWeight);
     vec3 painted=coastalDye(pigment,bristle,vBrush.w);
     #ifdef ISLAND_FORMS
      if(vCore.w< -3.5)painted=formTint;

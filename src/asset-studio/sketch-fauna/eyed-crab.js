@@ -49,6 +49,8 @@ export function clubFrame(a){
 }
 
 const underside=[.61,.478,.349],joint=[.79,.671,.502],rim=[.133,.176,.181],white=[.984,.992,.962];
+// The carapace edge and limb joints share a warmer band of the animal's own ivory.
+const cream=[.97,.87,.72];
 const xyz=p=>[p.x,p.y,p.z];
 
 // Share the full pose with the hand, including the bulges beyond each wrist.
@@ -62,7 +64,10 @@ export function drawEyedCrab(a,out,oval,line,density,mid=true,detail=true){
  // Preserve anatomical adjacency even when both forearms overlap
  // in projection. The contact envelope uses the same unblended volumes.
  function attached(row,parent=null){
-  if(row)row.skinParent=parent;
+  if(row){
+   row.skinParent=parent;
+   row.joinTint=cream;
+  }
   return row;
  }
  function tube(p,q,r,color,parent){
@@ -87,7 +92,8 @@ export function drawEyedCrab(a,out,oval,line,density,mid=true,detail=true){
   attached(oval(out,...xyz(pad),dx*k,dy*k,dz*k,flat?-r*dz/flat:-r*s,0,flat?r*dx/flat:r*c,
    .96,...C,density,.096,wet,.34),forearm);
   const eye=eyeSocket(a,side),R=.205*L;
-  const socketRim=body(axisPoint(a,.305*L,.090*L,side*eyeOffset*L),.215,.215,.215,rim);
+  // The lip overlaps the globe and stays fixed to the carapace as the eye turns.
+  const socketRim=body(axisPoint(a,.321*L,.106*L,side*eyeOffset*L),.24,.24,.24,rim);
   if(socketRim)socketRim.eye=true;
   // Rotate the veilfin's lens frame to face forward. Splayed at rest,
   // the two visual axes converge more strongly for a nearby object.

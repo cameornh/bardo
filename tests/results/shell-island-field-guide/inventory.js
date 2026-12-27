@@ -683,7 +683,7 @@ const inventory=[
   "id": "eyed-crab",
   "name": "Eyed crab",
   "latin": "Imagined species",
-  "note": "On damp sand, look for two black pupils in white, dark-rimmed eyes. This ivory crab grazes among washed-up plants. Its eyes follow you or a passing animal as it sidesteps. The long arms end in two blunt clubs that rise when it is startled. The young already have clubs and leave pale casts as they molt. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for an ivory crab with cream along the shell edge and leg joints. Its round black pupils follow you or a passing animal, while the slate rims stay fixed over the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",

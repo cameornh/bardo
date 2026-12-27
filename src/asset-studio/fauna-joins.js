@@ -4,6 +4,17 @@ export function carriesSurface(e){
  return e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.barnacle||e.cowl||e.porcelain||e.aggregate;
 }
 
+// Individual pigments can exceed unit intensity. Bound each channel before
+// packing RGB into one exact float so it cannot wrap into its neighbor.
+const byte=x=>Math.round(255*Math.max(0,Math.min(1,x)));
+export function packJoinPigment(part){
+ let {r,g,b,joinTint}=part;
+ if(joinTint){
+  r*=joinTint[0];g*=joinTint[1];b*=joinTint[2];
+ }
+ return byte(r)+256*byte(g)+65536*byte(b);
+}
+
 // Apply the same skin to each resolved pose, including site animals,
 // visitors and benthos. Existing analytic bodies keep their shader tags.
 // Below ~20 pixels the transition is smaller than one pixel.

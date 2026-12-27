@@ -41,7 +41,7 @@ export const swaleLarva={id:'swale-larvae',name:'Swale insect larvae',form:'Midg
 export const intertidalGrazers=[
  {id:'eyed-crab',name:'Eyed crab',guild:'eyedCrabs',length:.081,width:1.45,height:.63,pace:.129,
   intertidal:true,tidalRange:[-.035,.26],clubbed:true,densityKgM3:1150,food:{wrack:.68,benthicAlgae:.32},color:[.955,.819,.624],zone:'Open beach',
-  note:'On damp sand, look for two black pupils in white, dark-rimmed eyes. This ivory crab grazes among washed-up plants. Its eyes follow you or a passing animal as it sidesteps. The long arms end in two blunt clubs that rise when it is startled. The young already have clubs and leave pale casts as they molt.'}
+  note:'Look for an ivory crab with cream along the shell edge and leg joints. Its round black pupils follow you or a passing animal, while the slate rims stay fixed over the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt.'}
 ];
 export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral,...intertidalGrazers].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
