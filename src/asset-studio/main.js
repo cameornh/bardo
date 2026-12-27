@@ -65,7 +65,7 @@ import {raftSpecies,findSwimmer} from './raft-fauna.js';
 import {raftView} from './shore-sources.js';
 import {worldAtShore,findVault} from './coastal-fauna.js';
 import {vaultKinds} from './lantern-hermit.js';
-import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,gulfTideState,stationPressure,lunarGeometry,seasonalRegime} from './coastal-climate.js';
+import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,coastalDatum,gulfTideState,stationPressure,lunarGeometry,seasonalRegime} from './coastal-climate.js';
 import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
 import {implicitStamp} from './implicit-surface.js';
@@ -366,7 +366,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   for(const k of ['solarHour','dayOfYear','seaLevelOffset','precipitation','cloudCover','surfacePressure','volcanicAod','middleCover','iceCover','showerMmHr']){
    const el=$('climate-'+k),lbl=$('climate-'+k+'-label');
    if(el)el.value=k==='surfacePressure'?pHpa:k==='seaLevelOffset'&&liveLevel?
-    Math.max(-.65,Math.min(1.85,tide.effectiveDatumM)):c[k]??DEFAULT_COASTAL_CLIMATE[k]??0;
+    coastalDatum(tide):c[k]??DEFAULT_COASTAL_CLIMATE[k]??0;
    if(el&&['middleCover','iceCover','showerMmHr'].includes(k))el.disabled=weatherMode!=='steady';
    if(lbl){lbl.value=k==='dayOfYear'?Math.round(el.value):Number(el.value).toFixed(k==='solarHour'?1:k==='seaLevelOffset'&&liveLevel?3:2);}
   }
@@ -929,7 +929,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  sea.coastal=view.garden&&sand.landscape?{land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen,ecoWater:sea.coastal?.ecoWater}:null;
  sea.bedHeight=view.garden?(x,z)=>(physics?.sandTerrain??sand).height(x,z):null;
  if(view.sea){sea.organicLoad=view.waterMaterial.organicLoad||0;authoredWater.rebuild(view);}
- $('splash').disabled=$('lift').disabled=mode!=='world';updateWind();attach();}
+ $('splash').disabled=$('lift').disabled=mode!=='world';updateWind();
+ if(liveBeach&&view.garden){
+  sand.prepareAirborne(view.groundSurface,wind());
+  sea.prepareWindSea();
+ }
+ attach();}
  async function save(){clearTimeout(saveTimer);saveTimer=null;const snapshot=clone(library);saveChain=saveChain.catch(()=>{}).then(()=>store.save(snapshot));try{notice(await saveChain);}catch(e){notice('Save warning: '+e.message);}return saveChain;}
  function changed(rebuild=true){if(test.roomLayout)sound.roomDirty=true;previewPose=false;playing=false;$('play').textContent='Play physics';if(rebuild)refresh();sync();clearTimeout(saveTimer);saveTimer=setTimeout(()=>save().catch(()=>{}),400);}
  function enqueue(a=currentAsset()){for(const p of a.parts)dirty.add(a.id+':'+p.id);pump();}
@@ -1594,7 +1599,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  };
  function syncSeaDatum(c,wSim){
   const tide=gulfTideState(c,0,wind(),stationPressure(c,wSim));
-  sea.seaLevel=Math.max(-.65,Math.min(1.85,tide.effectiveDatumM));
+  sea.seaLevel=coastalDatum(tide);
+  if(liveBeach&&sand.landscape)sand.landscape.waterDatum=sea.seaLevel;
   sea.tideRate=tide.tideRateMPerHr;
   if(physics?.pondSea)physics.pondSea.tideRate=sea.tideRate;
   const history=library.world.barrierRunup;
@@ -1622,7 +1628,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   const wSim=view.wetland?.weather??null;
   const cycleActive=ecoCycleMode!=='manual';
   const weatherActive=weatherMode!=='steady'&&!!wSim;
-  if(wSim?.storm&&!weatherActive&&(wSim.bolts.length||wSim.storm.upper.length||wSim.pendingThunder.length||wSim.surfaceWetness>.001||wSim.storm.charge>.001)){
+  if(wSim?.storm&&!weatherActive&&(wSim.bolts.length||wSim.storm.upper.length||wSim.pendingThunder.length||wSim.surfaceWetness>.001||wSim.storm.charge>.001||(liveBeach&&wSim.needsWaterStep(c)))){
    wSim.step(dt,c,wind(),1);
   }
   if(!cycleActive&&!weatherActive){

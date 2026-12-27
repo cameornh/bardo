@@ -311,7 +311,7 @@ export const coastalFieldsGLSL = `
 export function waterSurfaceHeight(land, x, z, windSpeed = 0) {
  if (!land) return 0;
  const d = land.shoreDistance(x, z);
- const seaLevel = land.climate?.seaLevelOffset ?? 0;
+ const seaLevel = land.waterDatum ?? land.climate?.seaLevelOffset ?? 0;
  const lensHeight = land.hydrology?.lensHeight ?? 0.31;
  const tideFactor = Math.max(0.74 + 0.26 * Math.exp(-Math.max(0, d) / 24), smoothstep(225, 270, d));
  const datum = seaLevel * tideFactor;
@@ -362,6 +362,9 @@ export class Wetland {
   // changes their transport, not the identity of the contents of a tile.
   this.depositionHabitat=Object.create(this);
   this.depositionHabitat.setClimate(this.climate,sandMaterial);
+  // Mask the live tide. Each survey reads its own formation climate,
+  // even if a worker first constructs it under a different water level.
+  this.depositionHabitat.waterDatum=null;
   const rng = randomSequence(this.seed);
   const along0 = (rng() - 0.5) * 16000;
   const extra = this.coastProfile ? backshoreExtension(this.coastProfile,along0) : 0;

@@ -1,10 +1,11 @@
 import {resolvedFraction} from './island-shore/hydraulic-grid.js';
 import {entrain} from './coastal-bubbles.js';
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
+import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
 import {ShoreBreak} from './shore-break.js';
-import {Whitewater} from './whitewater.js';
+import {Whitewater,foamLifetime} from './whitewater.js';
 import {ShoreDeposits} from './shore-deposits.js';
 import {FoamHistory} from './coastal-sea.js';
 // A multiscale deep-water wind sea. Authoring units are metres and seconds.
@@ -12,6 +13,8 @@ export const OCEAN_SIZE = 32, TILE_METRES = 40, WAVE_HZ = 20;
 const N = OCEAN_SIZE, TAU = Math.PI * 2, cell = TILE_METRES / N;
 // FFT lattice indices are integers and its side is a power of two.
 const wrap = x => x & (N - 1);
+const BREAK_WIND=7;
+const modulo=(i,n)=>i<0?(i%n+n)%n:i%n;
 const reverse = Array.from({length:N}, (_,i) => parseInt(i.toString(2).padStart(5,'0').split('').reverse().join(''),2));
 const cosine = Array.from({length:N}, (_,i)=>Math.cos(TAU*i/N));
 const sine = Array.from({length:N}, (_,i)=>Math.sin(TAU*i/N));
@@ -321,7 +324,7 @@ export class WindSea {
   const ring={x,z,t:this.time,a,scoop,attenuation:1/reach,volume:0};this.ripples.push(ring);return ring;
  }
  reset(){
-  this.mergedVolume=0;this.impactAir=this.dropAir=null;
+  this.mergedVolume=0;this.impactAir=this.dropAir=null;this.breakOrigin=null;
   this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
   if(this.shoreDeposits)this.shoreDeposits.tick=null;
   if(this.foamHistory)this.foamHistory.last=-Infinity;
@@ -335,8 +338,9 @@ export class WindSea {
   }
   this.drops.push(drop);return true;
  }
- random(){
-  const a=Math.sin(++this.serial*127.1)*43758.5453;
+ random(crest){
+  const sequence=crest?.serial==null?this:crest;
+  const a=Math.sin(++sequence.serial*127.1)*43758.5453;
   return a-Math.floor(a);
  }
  splash(x,z,strength=1,dx=0,dz=0,reach=LOCAL_IMPULSE_REACH,measure=false){
@@ -368,8 +372,13 @@ export class WindSea {
    return c.dx*dx+c.dz*dz>.25&&Math.abs(rx*dx+rz*dz)<(width+c.width)*.9&&Math.abs(rz*dx-rx*dz)<.8*(span+c.span);
   }))return;
   const speed=Math.min(3.2,Math.sqrt(9.81*width)*(.7+.14*energy));
-  const c={x,z,dx,dz,t:this.time,width,speed,span,skew:(this.random()-.5)*.28,curvature:.24,travelSpeed:speed*.46,
-   phase:this.random()*TAU,windCrest,duration:.66+.22*Math.sqrt(width)+.12*this.random(),emitted:-1};
+  const c={x,z,dx,dz,t:this.time,width,speed,span,curvature:.24,travelSpeed:speed*.46,windCrest,emitted:-1};
+  // One candidate per wind survey. Scatter belongs to that event,
+  // independent of how far back replay started or when a hand splashed.
+  if(windCrest&&this.breakOrigin)c.serial=Math.imul(this.breakTick,0x9e3779b1)^this.breakOrigin.seed;
+  c.skew=(this.random(c)-.5)*.28;
+  c.phase=this.random(c)*TAU;
+  c.duration=.66+.22*Math.sqrt(width)+.12*this.random(c);
   if(windCrest){
    // Follow the existing spectral ridge on both sides of the breaking point.
    // Its path and phase speed come from the water which is already moving here.
@@ -388,16 +397,43 @@ export class WindSea {
   // The root is a contact marker. The visible lip is a single continuous surface.
   this.appendDrop({x,y:this.height(x,z)-.03,z,vx:0,vy:0,vz:0,r:.02,crest:c,u:0,lateral:0,windCrest});
  }
+ // Fixed physical patch on the exposed side of the coast. The survey
+ // origin can be an inland pond. Resolve wind breakers offshore, including
+ // when initially calm water is later exposed to a gust.
+ prepareWindSea(){
+  const land=this.coastal?.land;
+  if(!land||this.breakOrigin||this.time!==0||this.breakTick!==-1||
+     this.crests.length||this.drops.length||this.ripples.length)return;
+  const distance=Math.max(0,land.shoreDistance(0,0)+.8*TILE_METRES);
+  this.breakOrigin={x:-distance*INLAND_DIR_X,z:-distance*INLAND_DIR_Z,seed:land.seed};
+  if(this.speed<BREAK_WIND)return;
+  // Replay only the finite-lived particles and crests. A separate sea
+  // keeps the independent shore, foam and sediment clocks at their real
+  // phase and cannot disturb live pools, grips, sounds or collision events.
+  const prior=new WindSea(this.speed,this.heading,this.turbulence);
+  prior.seaLevel=this.seaLevel;prior.tideRate=this.tideRate;
+  prior.coastal=this.coastal;prior.bedHeight=this.bedHeight;
+  prior.foamHistory=prior.shoreDeposits=null;
+  if(prior.shoreBreak)prior.shoreBreak.fixedBed=true;
+  prior.breakOrigin=this.breakOrigin;prior.organicLoad=this.organicLoad;
+  // Less than a second on the lip, then spray, a possible secondary
+  // bubble plume (5 s) or long-lived organic foam.
+  const seconds=Math.ceil(2+Math.max(5,foamLifetime(this.organicLoad,1)));
+  prior.time=-seconds;
+  for(let i=1-120*seconds;i<=0;i++)prior.advance(i/120-prior.time);
+  this.crests=prior.crests;this.drops=prior.drops;this.dropAir=prior.dropAir;
+  this.whitewater=prior.whitewater;this.breakTick=prior.breakTick;
+ }
  advanceBreakers(){
   const tick=Math.floor(this.time*8);if(this.breakTick===tick)return;this.breakTick=tick;
-  if(this.speed<7)return;
+  if(this.speed<BREAK_WIND)return;
   // Wind searches a physical patch independently of tool and contact events.
   const threshold=.13/(1+.23*this.turbulence*Math.sin(this.time*1.31));
   let best=threshold,bx=0,bz=0,sideSlope=0;
   for(let j=0;j<24;j++){
-   const index=(tick*73+j*137)%(N*N);
-   const x=(index%N-N/2+((tick*31+j*13)%53)/53)*cell*1.6;
-   const z=(Math.floor(index/N)-N/2+((tick*23+j*29)%61)/61)*cell*1.6;
+   const index=modulo(tick*73+j*137,N*N);
+   const x=(this.breakOrigin?.x??0)+(index%N-N/2+modulo(tick*31+j*13,53)/53)*cell*1.6;
+   const z=(this.breakOrigin?.z??0)+(Math.floor(index/N)-N/2+modulo(tick*23+j*29,61)/61)*cell*1.6;
    const crest=this.bulk(x,z),front=this.bulk(x+this.wx*cell,z+this.wz*cell);
    const back=this.bulk(x-this.wx*cell,z-this.wz*cell);
    const steepness=(crest-front)/cell;
@@ -536,7 +572,7 @@ export class WindSea {
     if(age<c.duration*.57){const p=lipPoint(c,0,0,age);d.x=p.x;d.z=p.z;d.y=this.height(p.x,p.z)-.03;continue;}
     // A single irregular liquid fragment can peel away behind the thinner spray.
     const p=lipPoint(c,.45*Math.sin(c.phase),.70,age);
-    d.x=p.x;d.z=p.z;d.y=this.baseHeight(p.baseX,p.baseZ)+p.y;d.r=Math.min(.055,c.width*.09)*(.6+.65*this.random());
+    d.x=p.x;d.z=p.z;d.y=this.baseHeight(p.baseX,p.baseZ)+p.y;d.r=Math.min(.055,c.width*.09)*(.6+.65*this.random(c));
     d.vx=c.dx*c.speed;d.vz=c.dz*c.speed;d.vy=c.speed*1.15;d.foam=.28;d.crest=null;
    }
    const local=air?.sample(d.x,d.y,d.z);

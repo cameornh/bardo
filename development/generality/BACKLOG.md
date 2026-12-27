@@ -24,13 +24,13 @@ Work through the [existing animal groups and tests](ANIMAL-MOTION.md#existing-an
 
 ## An ongoing world
 
-17. **Open · History at first load and first visit.** The [baseline controls](WORLD-HISTORY.md) reproduce five gaps in both `c887efd` and the current engine. Start with the ecology clock so that the other comparisons use the right tide. Retire each group with matched, phase-conditioned measurements.
+17. **Open · History at first load and first visit.** Four of the five [original gaps](WORLD-HISTORY.md) have matched controls. Slow biological stocks still drift. Use the same past weather, transfers and disturbance ages across the food web.
 
-- [ ] Align the ecology warm-up, first tick and local water datum with the same solar and lunar clocks.
-- [ ] Compare dune succession, benthic food and associated consumers with established populations after the clock correction.
-- [ ] Reconstruct surface and fuel water under prior rainfall, drainage and drying.
-- [ ] Start windblown sand with the corresponding airborne load and debit the bed.
-- [ ] Carry active breaking crests, spray and whitewater across the start time of a sustained wind sea.
+- [x] Align the ecology history, first tick and local water level with the [solar and lunar clocks](WORLD-HISTORY.md#1-ecological-tide-phase).
+- [ ] Match [dune succession, benthic food and consumers](WORLD-HISTORY.md#2-succession-and-food-supply) to established populations. The post-correction comparison covers three seasons and two ages of storm damage.
+- [x] Initialize [surface and fuel water](WORLD-HISTORY.md#3-surface-and-fuel-water) for sustained weather and preserve gradual wetting and drying on changes.
+- [x] Start [windblown sand](WORLD-HISTORY.md#4-windblown-sand) with the corresponding airborne load and debit the bed.
+- [x] Carry [active breaking crests, spray and whitewater](WORLD-HISTORY.md#5-wind-sea) across the start time of a sustained wind sea.
 
 ## Incident light at the droplets
 

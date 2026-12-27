@@ -726,8 +726,17 @@ export class WetlandView{
   this.fauna.sim.marshAssets=assets;
   this.props.configure(land);
   if(this._faunaSeed!==land.seed){
-   this.ecology.reset(land.seed,climate);
-   this.weather.reset(land.seed,this.weather.mode);
+   if(this.view.islandShore){
+    const wind=library.world.wind;
+    this.weather.reset(land.seed,this.weather.mode,climate,wind);
+    this.ecology.liveCalendar=true;
+    this.ecology.reset(land.seed,climate,wind,this.weather);
+    land.surfaceWetness=this.weather.surfaceWetness;
+    land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
+   }else{
+    this.ecology.reset(land.seed,climate);
+    this.weather.reset(land.seed,this.weather.mode);
+   }
    this.fauna.configure(land,this.ecology);
    this._lastSimClock=undefined;
    this._faunaSeed=land.seed;
@@ -813,7 +822,7 @@ export class WetlandView{
   }
   this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position,view.sea?.seaLevel,this.calendarHours!==null);
   this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
-  if(!paused&&!w.storm&&w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
+  if(!paused&&!w.storm&&w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001||(view.islandShore&&w.needsWaterStep(this.land.climate)))){
    w.step(dt,this.land.climate,wind,1);
   }
   this.starlight.u.seconds.value=simClock;

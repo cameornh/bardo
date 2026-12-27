@@ -1,3 +1,5 @@
+import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
+import {windAt} from './wind.js';
 import {DRIFT_METRES,driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {isDrySandAt, waterSurfaceHeight} from './wetland.js';
 
@@ -31,7 +33,7 @@ export class WindSand{
    this.bed[index(x,z)]=BASE+.011*rough;
   }
   this.grains=[];this.credit=0;this.seed=1733;this.version=0;this.clock=0;this.lastWindSpeed=0;
-  this.aeolian=null;this.depositionSeed=null;this.depositedBed=null;
+  this.aeolian=null;this.depositionSeed=null;this.depositedBed=null;this.airEstablished=false;this.fetch=0;
  }
  prepareCoast(material){
   const land=this.landscape,climate=land?.depositionHabitat?.climate;
@@ -50,10 +52,39 @@ export class WindSand{
   for(let i=0;i<240;i++)this.transfer(wx,wz,1,material,5);
   this.depositedBed=this.bed.slice();
  }
+ // Called once on a new live coast after the wetness, tide and wind
+ // shelter are known. Include entire flights at the 120 Hz physics rate.
+ // Even at the shear cap the highest level-bed arc lasts under 0.9 s.
+ prepareAirborne(material,wind){
+  if(this.airEstablished||!this.landscape||!wind||!material)return;
+  this.prepareCoast(material);
+  this.airEstablished=true;
+  // The periodic bed repeats across a real cross-shore survey. Sample
+  // from the survey origin towards the Gulf, rather than from the single
+  // 12 m square at the origin (often an entirely flooded interdune pond).
+  this.fetch=Math.max(SAND_METRES,this.landscape.shoreDistance(0,0));
+  this.lastWindSpeed=wind.speed;
+  if(wind.speed*(1+.46*(wind.turbulence??0))<=entrainment(material))return;
+  this.seed^=Math.imul(this.landscape.seed,0x9e3779b1);
+  // Arrival is independent of the launch and bed-transfer clocks.
+  this.credit=this.random();
+  this.clock=.08*this.random();
+  const gust={};
+  for(let i=180;i>0;i--)this.advance(1/120,windAt(wind,-i/120,0,0,gust),material);
+  this.depositedBed=this.bed.slice();
+ }
+ // Track a ballistic arc in metres. Keep periodic coordinates for the
+ // transport ledger and instanced copies, using the same two shears as
+ // driftLayer. A flight that crosses a tile edge stays on its actual slope.
+ projectFlight(g,bed){
+  g.worldX=g.x;g.worldY=g.y;g.worldZ=g.z;
+  const x=g.x+driftOffsetX(g.z);
+  g.z=wrap(g.z+driftOffsetZ(x));g.x=wrap(x);g.y-=bed;
+ }
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  height(x,z){return this.driftHeight(x,z)+(this.landscape?.height(x,z)??0);}
- driftHeight(x,z,bed=this.bed){
-  const h=this.aeolian?.sample(x,z,1,1,bed===this.depositedBed)??0;
+ driftHeight(x,z,bed=this.bed,site){
+  const h=this.aeolian?.sample(x,z,1,1,bed===this.depositedBed,site)??0;
   return h+this.driftLayer(x,z,bed);
  }
  // Coordinates of a world-fixed measurement in the moving sand field.
@@ -98,6 +129,7 @@ export class WindSand{
  advance(dt,wind,material){
   if(dt<=0)return;
   this.prepareCoast(material);
+  this.airEstablished=true;
   this.lastWindSpeed=wind?.speed||0;
   const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
   const rainWet=Math.max(0,Math.min(1,this.landscape?.surfaceWetness??0));
@@ -110,29 +142,49 @@ export class WindSand{
   if(this.clock>=.08){if(excess||this.grains.length)this.transfer(wx,wz,excess,effMaterial,Math.min(.15,this.clock));this.clock%=.08;}
   this.credit=excess?Math.min(24,this.credit+dt*excess*11):0;
   for(let i=this.grains.length-1;i>=0;i--){
-   const g=this.grains[i];driftGrain(g,dt,wind,wx,wz);g.x=wrap(g.x);g.z=wrap(g.z);
+   const g=this.grains[i];
+   if(this.fetch){g.x=g.worldX;g.y=g.worldY;g.z=g.worldZ;}
+   driftGrain(g,dt,wind,wx,wz);
+   if(!this.fetch){g.x=wrap(g.x);g.z=wrap(g.z);}
+   const x=g.x,z=g.z;
    let hitWater=false;
    if(this.landscape){
-    const bed=this.landscape.height(g.x,g.z);
-    const wSurf=waterSurfaceHeight(this.landscape,g.x,g.z,this.lastWindSpeed);
+    const bed=this.landscape.height(x,z);
+    if(this.fetch)this.projectFlight(g,bed);
+    const wSurf=waterSurfaceHeight(this.landscape,x,z,this.lastWindSpeed);
     if(bed<wSurf+0.04||bed+g.y<=wSurf)hitWater=true;
    }
-   if(hitWater||g.y<=this.driftHeight(g.x,g.z)){this.bed[index(Math.round(g.x/CELL),Math.round(g.z/CELL))]+=g.load;this.grains.splice(i,1);this.version++;}
+   if(hitWater||g.y<=this.driftHeight(x,z)){this.bed[index(Math.round(g.x/CELL),Math.round(g.z/CELL))]+=g.load;this.grains.splice(i,1);this.version++;}
   }
   while(this.credit>=1&&this.grains.length<SAND_CAP){
    this.credit--;
-   let x=this.random()*SAND_METRES,z=this.random()*SAND_METRES,dry=!this.landscape||isDrySandAt(this.landscape,x,z,this.lastWindSpeed,0.06);
-   if(!dry){
-    for(let tries=0;tries<7;tries++){
-     const cx=this.random()*SAND_METRES,cz=this.random()*SAND_METRES;
-     if(isDrySandAt(this.landscape,cx,cz,this.lastWindSpeed,0.06)){x=cx;z=cz;dry=true;break;}
+   let x,z,dry=false;
+   // A flooded part of the live survey contributes no flux. Retrying
+   // until we hit dry sand would concentrate its share on the dry bank.
+   const attempts=this.fetch?1:8;
+   for(let tries=0;tries<attempts&&!dry;tries++){
+    x=this.random()*SAND_METRES;z=this.random()*SAND_METRES;
+    if(this.fetch){
+     const along=x-SAND_METRES/2,cross=-z*this.fetch/SAND_METRES;
+     x=INLAND_DIR_Z*along+INLAND_DIR_X*cross;
+     z=INLAND_DIR_Z*cross-INLAND_DIR_X*along;
     }
-    if(!dry)continue;
+    dry=!this.landscape||isDrySandAt(this.landscape,x,z,this.lastWindSpeed);
    }
-   const i=index(Math.round(x/CELL),Math.round(z/CELL));
+   if(!dry)continue;
+   // The same sheltered fraction that limits bed flux limits launches.
+   // Rejected attempts leave the grains in their actual source cell.
+   const site=this.fetch&&this.aeolian?(this.launchSite??={mobile:1}):undefined;
+   const y=site?this.driftHeight(x,z,this.bed,site):0;
+   if(site&&this.random()>=site.mobile)continue;
+   const u=this.fetch?x+driftOffsetX(z):x,v=this.fetch?z+driftOffsetZ(u):z;
+   const i=index(Math.round(u/CELL),Math.round(v/CELL));
    const noise=this.random(),load=Math.min(this.bed[i],.0008+.002*noise);if(load<=0)continue;
    this.bed[i]-=load;this.version++;
-   this.grains.push(launchGrain(x,this.driftHeight(x,z),z,load,wind,wx,wz,excess,()=>this.random()));
+   const bed=this.fetch?this.landscape.height(x,z):0;
+   const g=launchGrain(x,bed+(site?y:this.driftHeight(x,z)),z,load,wind,wx,wz,excess,()=>this.random());
+   if(this.fetch)this.projectFlight(g,bed);
+   this.grains.push(g);
   }
  }
 }

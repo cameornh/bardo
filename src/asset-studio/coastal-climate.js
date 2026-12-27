@@ -275,6 +275,10 @@ export function stationPressure(c,weather){
  return weather?.mode!=='steady' && Number.isFinite(weather?.pressureHpa)
   ? weather.pressureHpa : c.surfacePressure??1013.25;
 }
+// Physical range of the local water boundary. Keep the unbounded gauge
+// prediction available for surge diagnostics and the storm record.
+export const coastalDatum=tide=>clamp(tide.effectiveDatumM,-.65,1.85);
+
 // NOAA 8729210 Panama City / St. Andrews diurnal K1+O1+M2 microtidal harmonic +
 // steric seasonal anomaly + Ekman/onshore wind setup + inverted barometer surge.
 export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, wind = null, pressureHpa = 1013.25) {

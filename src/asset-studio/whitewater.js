@@ -2,6 +2,7 @@ import {lipPoint} from './breaking-wave.js';
 export {lipPoint} from './breaking-wave.js';
 // Positions and velocities use world metres. Crests own the initial curved
 // filament, detached spray is ballistic, and organic foam follows surface flow.
+export const foamLifetime=(organicLoad,variation)=>3+organicLoad*(4+7*variation);
 const capacity={foam:152,spray:136,whitewater:96};
 export class Whitewater{
  constructor(){this.particles=[];this.clock=0;this.count={foam:0,whitewater:0,spray:0};}
@@ -18,7 +19,7 @@ export class Whitewater{
  }
  reset(){this.particles.length=0;this.clock=0;this.count={foam:0,whitewater:0,spray:0};}
  emit(sea,c,age){
-  const random=()=>sea.random(),life=age/c.duration;
+  const random=()=>sea.random(c),life=age/c.duration;
   if(life<.22||life>.84)return;
   const count=Math.max(1,Math.min(4,Math.ceil(c.span*2)));
   for(let i=0;i<count;i++){
@@ -31,7 +32,7 @@ export class Whitewater{
     scale*(.012+.023*random()**2),.7+random()*.45,c,random);
    this.spawn('whitewater',x,y,z,{vx:c.dx*.45,vy:0,vz:c.dz*.45},scale*(.027+.048*random()),.55+random()*.85,c,random);
    if(random()<sea.organicLoad*(.24+.22*life)){
-    const radius=scale*(.031+.046*random()),life=3+sea.organicLoad*(4+7*random());
+    const radius=scale*(.031+.046*random()),life=foamLifetime(sea.organicLoad,random());
     for(let j=-1;j<=1;j++){
      const f=lipPoint(c,Math.max(-1,Math.min(1,s+j*radius*2.2/c.span)),.95,age);
      this.spawn('foam',f.x,y,f.z,{vx:0,vy:0,vz:0},radius*(1-.2*Math.abs(j)),life*(.9+.1*random()),c,random);
@@ -57,8 +58,13 @@ export class Whitewater{
     g.vz+=(flow.z+.018*sea.airZ-g.vz)*Math.min(1,dt*3);
    }
    g.x+=g.vx*dt;g.z+=g.vz*dt;
-   const level=sea.height(g.x,g.z);
-   if(g.kind!=='spray'){g.y=level+.018;g.relief=level-sea.baseHeight(g.x,g.z);}
+   // Away from edited basins, the contact query already starts with
+   // the same spectral level needed for the particle's surface offset.
+   const surface=g.kind!=='spray';
+   const base=surface?sea.baseHeight(g.x,g.z):0;
+   const level=surface&&sea.breakOrigin&&!sea.pools&&!sea.restingWater
+    ?sea.withCrests(g.x,g.z,base):sea.height(g.x,g.z);
+   if(surface){g.y=level+.018;g.relief=level-base;}
    else if(g.y<level&&g.vy<0){
     this.count.spray--;if(this.count.whitewater>=capacity.whitewater){p.splice(i,1);continue;}
     g.kind='whitewater';this.count.whitewater++;g.age=0;g.life=.48;g.size*=2;g.y=level+.018;

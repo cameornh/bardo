@@ -29,7 +29,12 @@ const gridKey=(i,j)=>i+1048576*j;
 const tap=(data,k,stride,x,z)=>((1-x)*data[k]+x*data[k+1])*(1-z)+((1-x)*data[k+stride]+x*data[k+stride+1])*z;
 export function supply(h,fringe){
  // Capillary retention of the generating substrate above its water table.
- const saturation=(1+(1.65*Math.max(0,h)/Math.max(.15,fringe))**3.2)**(-.6875);
+ // Outside the transition the ramp is already clamped. Most of a
+ // flooded or high dune page needs no fractional powers.
+ if(h<=0)return 0;
+ const scale=Math.max(.15,fringe);
+ if(h>=1.5*scale)return 1;
+ const saturation=(1+(1.65*h/scale)**3.2)**(-.6875);
  return ramp((.82-saturation)/.65);
 }
 
@@ -285,8 +290,9 @@ export class AeolianBed{
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
    const x=(i-pad)/4+2,z=(j-pad)/4+2,a=Math.floor(x),b=Math.floor(z);
    const at=k=>tap(h,a+b*stride+k,stride,x-a,z-b);
-   const y=at(0),slope=(wx*(at(1)-at(-1))+wz*(at(stride)-at(-stride)))/(8*STEP);
-   const k=i+j*n,loose=strength*supply(y,capillaryFringe)/(1+2.6*drag[k]);
+   const k=i+j*n,loose=strength*supply(at(0),capillaryFringe)/(1+2.6*drag[k]);
+   if(!loose)continue;
+   const slope=(wx*(at(1)-at(-1))+wz*(at(stride)-at(-stride)))/(8*STEP);
    flux[k]=loose*(1+.63*Math.tanh(4*slope));
    if(i>=pad&&i<n-pad&&j>=pad&&j<n-pad)mobile[idx(i-pad,j-pad)]=loose;
   }
@@ -308,7 +314,7 @@ export class AeolianBed{
   const k=idx(i-a*COUNT,j-b*COUNT);
   return [this.page(a,b,original,k),k];
  }
- sample(x,z,weight=1,detail=1,original=false){
+ sample(x,z,weight=1,detail=1,original=false,site){
   const u=x/STEP,v=z/STEP,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   const tx=Math.floor(i/COUNT),tz=Math.floor(j/COUNT);
   const p=i-tx*COUNT,q=j-tz*COUNT,k=idx(p,q);
@@ -321,6 +327,7 @@ export class AeolianBed{
    const page=this.page(tx,tz,original,k,true);
    bed=tap(page.relief,k,COUNT,a,b);mobility=tap(page.mobile,k,COUNT,a,b);
   }
+  if(site)site.mobile=clamp(mobility);
   if(!mobility||!detail)return weight*bed;
   const s=(this.wx*x+this.wz*z)/GRAIN_STEP,t=(this.wx*z-this.wz*x)/GRAIN_STEP;
   const l=Math.floor(s),m=Math.floor(t),c=s-l,d=t-m,h=original?this.initialRipples:this.ripples;

@@ -2,6 +2,7 @@ import {workSound} from './sound-work.js';
 import {footContact,rigFoot} from './sound-footfalls.js';
 import {birdSounds} from './sound-synthesis.js';
 import {SAND_METRES} from './wind-sand.js';
+import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {isDrySandAt,REED_TILE} from './wetland.js';
 
 // Read existing world state at acoustic cadence. Listener proximity limits
@@ -187,9 +188,12 @@ export class StudioActivity {
    // The drifting bed repeats in space. Locate its real grains on the
    // listener's tile and ignore copies over water or outside hearing range.
    let best=null,work=0,peak=0;
+   const u=sand.fetch?ear.x+driftOffsetX(ear.z):ear.x;
+   const v=sand.fetch?ear.z+driftOffsetZ(u):ear.z;
    for(const g of sand.grains){
-    const x=g.x+SAND_METRES*Math.round((ear.x-g.x)/SAND_METRES);
-    const z=g.z+SAND_METRES*Math.round((ear.z-g.z)/SAND_METRES);
+    let x=g.x+SAND_METRES*Math.round((u-g.x)/SAND_METRES);
+    let z=g.z+SAND_METRES*Math.round((v-g.z)/SAND_METRES);
+    if(sand.fetch){z-=driftOffsetZ(x);x-=driftOffsetX(z);}
     const d2=(x-ear.x)**2+(z-ear.z)**2;
     if(d2>9)continue;
     const E=.5*ground.density*g.load*(g.vx*g.vx+g.vy*g.vy+g.vz*g.vz);

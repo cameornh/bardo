@@ -131,7 +131,7 @@ export class SandDriftView{
    if(land){
     mat.uniforms.survey.value.set(land.x,land.z);
     mat.uniforms.coastProfile.value.fromArray(land.coastProfile??[0,0,0,0]);
-    mat.uniforms.seaLevel.value=land.climate?.seaLevelOffset??0;
+    mat.uniforms.seaLevel.value=land.waterDatum??land.climate?.seaLevelOffset??0;
     mat.uniforms.lensHeight.value=land.hydrology?.lensHeight??.31;
    }
    mat.vertexShader=land?wetlandGLSL+'uniform float lensHeight,swashPad;\n'+mat.userData.flatVertex.replace('vec3 v=(viewMatrix',`
@@ -187,7 +187,7 @@ export class SandDriftView{
   for(let i=0;i<count;i++){const g=state.grains[i];this.centers.setXYZW(i,g.x,g.y,g.z,g.r);this.velocities.setXYZ(i,g.vx,g.vy,g.vz);this.seeds.setXY(i,g.seed??((i*0.6180339887)%1),g.alpha??1);}
   if(count)this.centers.needsUpdate=this.velocities.needsUpdate=this.seeds.needsUpdate=true;
   if(this.landscape){
-   const sl=this.landscape.climate?.seaLevelOffset??0;
+   const sl=this.landscape.waterDatum??this.landscape.climate?.seaLevelOffset??0;
    const lh=this.landscape.hydrology?.lensHeight??.31;
    const sp=.14+.014*Math.max(0,(state.lastWindSpeed||0)-5);
    for(const m of [this.mesh,this.eye]){

@@ -1,4 +1,4 @@
-import {gulfTideState,normalizeClimate,seasonalRegime} from '../coastal-climate.js';
+import {coastalDatum,gulfTideState,normalizeClimate,seasonalRegime} from '../coastal-climate.js';
 import {CoastalWeatherSim} from '../coastal-weather.js';
 import {gulfWaves,swellAmplitude,swellProfile,WAVE_BANDS} from '../ocean.js';
 import {unit} from './grain-bridges.js';
@@ -55,7 +55,7 @@ export function strandHistory(land,waves=incidentSwell(land.seed)){
    const motion={speed:sky.windSpeed,heading:sky.windHeading};
    const tide=gulfTideState(c,offset,motion,sky.pressureHpa);
    interval=tide.overwashRisk>.5?Math.min(step,.125):step;
-   const level=Math.min(1.85,Math.max(-.65,tide.effectiveDatumM));
+   const level=coastalDatum(tide);
    const env=timberAir(sky.targetRH,sky.targetAirTemp+273.15,sky.windSpeed,sky.rainRateMmHr);
    history.push({dt,level,wave:waveHeight(waves,motion.speed,offset*secondsPerHour),env});
   }

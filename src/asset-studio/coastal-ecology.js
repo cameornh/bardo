@@ -1,3 +1,4 @@
+import {lunarClockHours} from './coastal-astronomy.js';
 import {broodState} from './horseshoe-life.js';
 import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
 import {openNursery,takeYoung} from './coastal-fish-nursery.js';
@@ -46,7 +47,7 @@ import {
  ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X,
  INLAND_DIR_Z,
  climateHydrology,
- gulfTideState,stationPressure,
+ coastalDatum,gulfTideState,stationPressure,
  seasonalRegime,waterActivity,
  nightLight,solarGeometry
 } from './coastal-climate.js';
@@ -113,7 +114,7 @@ export class CoastalEcologySim {
   this.reset();
  }
 
- reset(seed = 2187, climate = null) {
+ reset(seed = 2187, climate = null, wind = null, weather = null) {
   this.seed = seed >>> 0;
   if(this.origins)this.origins=null;
   this.ecoHours = 0;
@@ -228,21 +229,31 @@ export class CoastalEcologySim {
    advanceMigration(this,0,this);
    if(this.origins)advanceDrift(this.origins.rafts.field,96/ecologyHoursPerSecond,this.forcing());
   }
+  // A dated interval starts four days before arrival. Keep absolute lunar
+  // time continuous even when the seasonal calendar wraps into December.
+  const arrival=climate&&'origins' in this?{...DEFAULT_COASTAL_CLIMATE,...climate}:null;
+  const start=arrival&&intervalClimate({...arrival,lunarHours:lunarClockHours(arrival)},-96);
   if(this.jellyStrandings){
-   const f=this.forcing(climate);
+   const f=this.forcing(start??climate,wind,0,weather);
+   if(start)this.setBoundary(f);
    f.flightHabitats=flightHabitats(this);
    const {filtered}=this._derivatives(this.resources,this.guilds,this.cycles,f,.25).fluxes;
    this.gelStock=startDeposits(f,production(f,filtered,this.resources.benthicAlgae));
   }
   if(climate){
-   // Evaluate the food web over preceding light/dark cycles, finishing at
-   // the selected season and solar hour without advancing the player clock.
-   const past={...DEFAULT_COASTAL_CLIMATE,...climate},day=past.dayOfYear,hour=past.solarHour;
-   for(let back=96;back>0;back--){
-    const h=hour-back+.5;
-    past.solarHour=(h%24+24)%24;
-    past.dayOfYear=1+((day-1+Math.floor(h/24))%366+366)%366;
-    this.step(1,past);
+   if(start){
+    // Sample the same sun, tide, wind and pressure as the live water at
+    // each integration stage, without adding the elapsed hours twice.
+    this.step(96,start,wind,weather,{dated:true});
+   }else{
+    // Historical scenes retain their hourly initialization.
+    const past={...DEFAULT_COASTAL_CLIMATE,...climate},day=past.dayOfYear,hour=past.solarHour;
+    for(let back=96;back>0;back--){
+     const h=hour-back+.5;
+     past.solarHour=(h%24+24)%24;
+     past.dayOfYear=1+((day-1+Math.floor(h/24))%366+366)%366;
+     this.step(1,past);
+    }
    }
    this.ecoHours=0;
    if(this.gelStock)rebaseDeposits(this.gelStock);
@@ -323,6 +334,12 @@ export class CoastalEcologySim {
   }
  }
 
+ localTide(c,hours,wind,weather){
+  const tide=gulfTideState(c,hours,wind,stationPressure(c,weather));
+  if('origins' in this)tide.effectiveDatumM=coastalDatum(tide);
+  return tide;
+ }
+
  forcing(climate = DEFAULT_COASTAL_CLIMATE, wind = null, ecoHoursOverride = this.ecoHours, weather = null) {
   const c = {...DEFAULT_COASTAL_CLIMATE, ...(climate || {})};
   const wSpeed = wind?.speed ?? c.prevailingWindSpeed ?? 6.8;
@@ -332,8 +349,7 @@ export class CoastalEcologySim {
   const sol = solarGeometry(c);
   const hyd = climateHydrology(c);
   const season = seasonalRegime(c.dayOfYear, c.airTemperature);
-  const pressureHpa = stationPressure(c,weather);
-  const tide = gulfTideState(c, this.liveCalendar ? 0 : ecoHoursOverride, wind, pressureHpa);
+  const tide = this.localTide(c,this.liveCalendar?0:ecoHoursOverride,wind,weather);
 
   const daylight = clamp(sol.globalWm2 / 820, 0.08, 1.35) * (1 - 0.35 * clamp(weather?.stormDarkness ?? 0, 0, 1));
   const tempFactor = clamp(Math.pow(1.55, (c.airTemperature - 27) / 10), 0.45, 1.65);
@@ -631,6 +647,15 @@ export class CoastalEcologySim {
   };
  }
 
+ setBoundary(f){
+  this.tide=f.tide;
+  this.season=f.season;
+  this.waterTempC=f.waterTempC;
+  this.airTempC=f.airTemperature;
+  this.sandTempC=f.sandTempC;
+  this.externalState.avianRoostBoost=f.avianRoostBoost;
+ }
+
  step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null, duneClock = {}) {
   if (!(dtHours > 0)) return;
   const duration = Math.min(200, dtHours);
@@ -639,6 +664,9 @@ export class CoastalEcologySim {
   // Sample sunlight and tide at the integrator's own times. In particular,
   // adding ecoHours a second time would make the tide run twice as fast.
   const dated = duneClock.dated && Number.isFinite(climate?.solarHour);
+  if(dated&&'origins' in this&&climate.lunarHours==null){
+   climate={...climate,lunarHours:lunarClockHours({...DEFAULT_COASTAL_CLIMATE,...climate})};
+  }
   let lastForcing = null;
   let lastFlux = null;
   while (remaining > 1e-6) {
@@ -647,6 +675,9 @@ export class CoastalEcologySim {
    const f1 = this.forcing(dated ? intervalClimate(climate,elapsed,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours, weather);
    const f2 = this.forcing(dated ? intervalClimate(climate,elapsed+h/2,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours + 0.5 * h, weather);
    f1.flightHabitats=f2.flightHabitats=flightHabitats(this);
+   // Some feeding and life-stage queries read the ecosystem's current
+   // boundary directly. Keep those on the same stage as the rate equations.
+   if('origins' in this)this.setBoundary(f1);
    const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1, h);
    const midR = {};
    const midN = {};
@@ -657,6 +688,7 @@ export class CoastalEcologySim {
     const [lo, hi] = CYCLE_BOUNDS[k];
     midC[k] = clamp(this.cycles[k] + 0.5 * h * k1.dC[k], lo, hi);
    }
+   if('origins' in this)this.setBoundary(f2);
    const k2 = this._derivatives(midR, midN, midC, f2, h, true,k1.fluxes.flight.rates);
    // Count only the accepted midpoint. Excess above capacity leaves the
    // system. A lower-bound correction will show up as a balance error.
@@ -774,12 +806,11 @@ export class CoastalEcologySim {
   if (lastFlux) this.fluxes = lastFlux;
   if (lastForcing) {
    const c={...DEFAULT_COASTAL_CLIMATE,...(dated?intervalClimate(climate,duration,duneClock.tideRate):climate)};
-   this.tide=gulfTideState(c,dated||this.liveCalendar?0:this.ecoHours,wind,stationPressure(c,weather));
-   this.externalState.avianRoostBoost = lastForcing.avianRoostBoost;
-   this.season = lastForcing.season;
-   this.waterTempC = lastForcing.waterTempC;
-   this.airTempC = lastForcing.airTemperature;
-   this.sandTempC = lastForcing.sandTempC;
+   if(dated&&'origins' in this)this.setBoundary(this.forcing(c,wind,0,weather));
+   else{
+    this.setBoundary(lastForcing);
+    this.tide=this.localTide(c,dated||this.liveCalendar?0:this.ecoHours,wind,weather);
+   }
   }
  }
 

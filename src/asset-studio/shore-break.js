@@ -115,7 +115,7 @@ export class ShoreBreak{
   const sea=this.sea,band=sea.bands[1],amp=band.swellAmplitude,tide=sea.seaLevel,w=band.swell[0];
   // Refresh the whole footprint together. A moving bar offshore can change
   // the first crossing even when the depth at yesterday's crest is identical.
-  const epoch=sea.bedHeight?Math.floor(sea.time):0;
+  const epoch=sea.bedHeight&&!this.fixedBed?Math.floor(sea.time):0;
   const live=this.land.coastVersion===1;
   if(live&&(this.wind!==band.modes||this.swell!==band.swell||this.amp!==amp)){
    this.wind=band.modes;this.swell=band.swell;

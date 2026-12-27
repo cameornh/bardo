@@ -159,6 +159,14 @@ function boltEnvelope(age, duration) {
  return clamp((s0 + s1 + s2) * (1 - Math.pow(u, 3.2)), 0, 1);
 }
 
+// Fraction of the surface store per second, with ambient rain and
+// drainage/evaporation as open boundaries. This is also the sign of the
+// long-time solution under a constant imposed climate.
+function steadyWaterRate(rainIntensity,temperature,speed){
+ const loss=.055*clamp(.6+.04*temperature+.04*speed,.4,2.2);
+ return rainIntensity*.18-loss;
+}
+
 export class CoastalWeatherSim {
  constructor(seed = 2187,{evolvingClouds=false,electricity=false}={}) {
   this.electricity=electricity;
@@ -166,7 +174,7 @@ export class CoastalWeatherSim {
   this.reset(seed, 'steady');
  }
 
- reset(seed = 2187, mode = 'steady') {
+ reset(seed = 2187, mode = 'steady', climate = null, wind = null) {
   this.seed = seed >>> 0;
   this._rng = makeRng(this.seed ^ 0x51f9a3);
   if(this.electricity)this.storm=new StormElectricity(makeRng(this.seed^0xbe559b));
@@ -226,6 +234,20 @@ export class CoastalWeatherSim {
   this._lastBoltPos = [0, 0];
 
   this.setMode(this.mode, true);
+  if(climate&&this.mode==='steady'){
+   // Only world generation supplies prior conditions. A new shower in a
+   // running world starts with the actual water already on both surfaces.
+   this.advanceAtmosphere(0,climate,wind,1);
+   const rate=steadyWaterRate(this.rainIntensity,this.targetAirTemp,this.windSpeed);
+   // The clamped integrator converges to the corresponding bound and
+   // fine fuel follows it. At zero net input keep the dry initial store.
+   this.surfaceWetness=this.fuelWetness=rate>0?1:0;
+  }
+ }
+
+ needsWaterStep(climate){
+  // Include the first drop and the drying tail after the surface drains.
+  return climate?.showerMmHr>0||this.rainRateMmHr>0||this.surfaceWetness>0||this.fuelWetness>1e-6;
  }
 
  advect(seconds,wx,wz){
@@ -487,8 +509,8 @@ export class CoastalWeatherSim {
    this.targetAirTemp = c.airTemperature;
    this.targetRH = c.relativeHumidity;
    // Wet sand drains & dries smoothly via sand permeability + VPD if returning from a storm
-   const dryingRate = 0.055 * clamp(0.6 + 0.04 * c.airTemperature + 0.04 * this.windSpeed, 0.4, 2.2);
-   this.surfaceWetness = clamp(this.surfaceWetness + (this.rainIntensity * .18 - dryingRate) * dt, 0, 1);
+   const rate=steadyWaterRate(this.rainIntensity,c.airTemperature,this.windSpeed);
+   this.surfaceWetness=clamp(this.surfaceWetness+rate*dt,0,1);
    this.cloudDriftX += this.wx * dt * 0.22;
    this.cloudDriftZ += this.wz * dt * 0.22;
    this.visibilityM = clamp(15000 - 3500 * this.cloudCover, 4000, 16000);
