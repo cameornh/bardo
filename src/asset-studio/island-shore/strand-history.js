@@ -28,23 +28,24 @@ export function waveHeight(waves,speed,time){
 // clock (15 simulation seconds/hour). Finish with the selected conditions
 // on the current day. Automatic weather has its own stream so this cannot
 // advance the next storm, a lightning discharge, or the world calendar.
-export function strandHistory(land,waves=incidentSwell(land.seed)){
- const history=[];
+export function visitShoreWeather(land,visit){
  const c=normalizeClimate(land.climate),past={...c};
  const sky=new CoastalWeatherSim(land.seed^0x52bfb267);
  sky.setMode('auto');
  const wind={speed:c.prevailingWindSpeed,heading:c.prevailingWindHeading};
  const day=c.dayOfYear,secondsPerHour=15;
- for(let d=-365;d<=0;d++){
+ // Anchor the daily random draws to the calendar. Asking for an earlier
+ // hour of the same world must not draw a new year of storms.
+ for(let d=-365-Math.floor(day-1);d<=0;d++){
   past.dayOfYear=1+((day-1+d)%365+365)%365;
   const until=d?24:c.solarHour;
   const mean=seasonalRegime(past.dayOfYear).meanAirTempC;
   if(!d)sky.setMode('steady');
   // Resolve the recent film more finely than the older seasonal envelope.
   // During overwash, a single wave sample can miss the whole surge.
-  const step=d < -30 ? 2 : d < -1 ? .5 : 1/24;
+  const step=d < -30 ? 2 : d < -4 ? 1 : d < -1 ? .5 : 1/24;
   let interval=step;
-  let hour=d===-365?c.solarHour:0;
+  let hour=0;
   while(hour<until-1e-9){
    const hours=Math.min(interval,until-hour),dt=secondsPerHour*hours;
    past.solarHour=hour;
@@ -55,10 +56,20 @@ export function strandHistory(land,waves=incidentSwell(land.seed)){
    const motion={speed:sky.windSpeed,heading:sky.windHeading};
    const tide=gulfTideState(c,offset,motion,sky.pressureHpa);
    interval=tide.overwashRisk>.5?Math.min(step,.125):step;
-   const level=coastalDatum(tide);
-   const env=timberAir(sky.targetRH,sky.targetAirTemp+273.15,sky.windSpeed,sky.rainRateMmHr);
-   history.push({dt,level,wave:waveHeight(waves,motion.speed,offset*secondsPerHour),env});
+   if(d>=-365)visit(d,past,hours,sky,motion,tide,offset);
   }
  }
+}
+
+export function strandHistory(land,waves=incidentSwell(land.seed)){
+ const history=[];
+ visitShoreWeather(land,(day,past,hours,sky,motion,tide,offset)=>{
+  // Clip the oldest interval to one year before arrival.
+  const length=Math.min(hours,365*24+offset+hours/2);
+  if(length<=0)return;
+  const env=timberAir(sky.targetRH,sky.targetAirTemp+273.15,sky.windSpeed,sky.rainRateMmHr);
+  const wave=waveHeight(waves,motion.speed,(offset+(hours-length)/2)*15);
+  history.push({dt:length*15,level:coastalDatum(tide),wave,env});
+ });
  return history;
 }

@@ -1,3 +1,4 @@
+import {establishEcology} from './ecology-history.js';
 import {MAX_RIMS} from './bearing-view.js';
 import {MAX_CONTACTS} from './bed-pores.js';
 import {establishCrescents} from '../sketch-fauna/shingle.js';
@@ -30,6 +31,7 @@ export function waterline(land,datum){
 
 export class IslandShore{
  constructor(view,select,cpu){
+  this.establishEcology=establishEcology;
   this.refreshStormRoots=refreshStormRoots;
   this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
   this.cpu=cpu;

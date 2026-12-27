@@ -258,7 +258,7 @@ const floodedFields=[...fields,'sedimentFood'];
 export function advanceCarrion(eco,h,roost,tide=eco.tide,activity=1){
  const b=eco.carrionBudget;
  b.elapsed+=h;
- // Ecology substeps are at most a quarter hour.
+ // Both the live and regional steps are shorter than one age class.
  const retiring=b.elapsed>=interval-1e-10?(b.cursor+1)%first:-1;
  const budgets={ghostCrabs:eco.ghostCrabBudget,beachHoppers:eco.hopperBudget,
   hermitCrabs:eco.shoreCrabBudgets.hermitCrabs,kelpFlies:eco.flierBudgets.kelpFlies,laughingGulls:eco.seabirdBudgets.laughingGulls};

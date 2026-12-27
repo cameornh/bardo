@@ -54,7 +54,7 @@ import {
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-function intervalClimate(climate,elapsed,tideRate=1){
+export function intervalClimate(climate,elapsed,tideRate=1){
  const hour=climate.solarHour+elapsed;
  const days=Math.floor(hour/24);
  const day=(climate.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear)-1+days;
@@ -255,17 +255,23 @@ export class CoastalEcologySim {
      this.step(1,past);
     }
    }
-   this.ecoHours=0;
-   if(this.gelStock)rebaseDeposits(this.gelStock);
-   this.carrionBudget=startCarrion(this.carrionBudget);
-   for(const key in this.energyFlow)this.energyFlow[key]=0;
-   this.seabirdBudgets=startSeabirds(this,this.seabirdBudgets);
-   this.hunterBudgets=startHunters(this,this.hunterBudgets);
-   this.baitfishBudget=startBaitfish(this,this.baitfishBudget.shelf,this.baitfishBudget.eggs,this.baitfishBudget);
-   this.flierBudgets=startFliers(this,this.flierBudgets);
-   this.startShoreBudget();
-   this.marineBudget=marineBudget(this);
+   this.rebaseAfterHistory();
   }
+ }
+
+ // Open the observation period without restarting nests, stored food,
+ // prior strandings, nursery stages, migration or plant competition.
+ rebaseAfterHistory(){
+  this.ecoHours=0;
+  if(this.gelStock)rebaseDeposits(this.gelStock);
+  this.carrionBudget=startCarrion(this.carrionBudget);
+  for(const key in this.energyFlow)this.energyFlow[key]=0;
+  this.seabirdBudgets=startSeabirds(this,this.seabirdBudgets);
+  this.hunterBudgets=startHunters(this,this.hunterBudgets);
+  this.baitfishBudget=startBaitfish(this,this.baitfishBudget.shelf,this.baitfishBudget.eggs,this.baitfishBudget);
+  this.flierBudgets=startFliers(this,this.flierBudgets);
+  this.startShoreBudget();
+  this.marineBudget=marineBudget(this);
  }
 
  // Regional mean stock units. Rebase after spin-up or importing legacy
@@ -667,10 +673,11 @@ export class CoastalEcologySim {
   if(dated&&'origins' in this&&climate.lunarHours==null){
    climate={...climate,lunarHours:lunarClockHours({...DEFAULT_COASTAL_CLIMATE,...climate})};
   }
+  const maxStep=duneClock.regionalHistory?1:.25;
   let lastForcing = null;
   let lastFlux = null;
   while (remaining > 1e-6) {
-   const h = Math.min(0.25, remaining);
+   const h = Math.min(maxStep, remaining);
    const elapsed = duration - remaining;
    const f1 = this.forcing(dated ? intervalClimate(climate,elapsed,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours, weather);
    const f2 = this.forcing(dated ? intervalClimate(climate,elapsed+h/2,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours + 0.5 * h, weather);

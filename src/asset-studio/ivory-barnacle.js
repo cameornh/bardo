@@ -121,6 +121,14 @@ function grow(a){
  a.x+=a.nx*delta;a.y+=a.ny*delta;a.z+=a.nz*delta;
 }
 
+// Encrusters hold their own tissue outside the regional water and bed
+// inventories. Count only accepted transfers across that boundary.
+function filter(e,key,demand){
+ const intake=-changeFood(e,'plankton',key,-demand);
+ if(e.marineBudget)e.marineBudget.filterFeeding+=intake;
+ return intake;
+}
+
 // Pool the patch withdrawal once. Individual capture still requires the
 // mouth to be submerged, unburied and sweeping. Unassimilated food, upkeep
 // and dead tissue go to sediment. An empty site needs new larval supply.
@@ -152,7 +160,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   b.arrivals=(b.arrivals??0)+h*food*.002*b.diameter**2;
   const seed=tissue(.003);
   if(b.arrivals<seed)continue;
-  const input=-changeFood(e,'plankton',key,-seed);
+  const input=filter(e,key,seed);
   if(input<seed){waste+=input;continue;}
   b.cohort++;b.arrivals=0;b.empty=false;
   rec.encrusters.push(recruit(b,input,rec.bases));
@@ -180,12 +188,16 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   rec.encrusters[keep++]=a;
  }
  rec.encrusters.length=keep;
- const intake=sum>0?-changeFood(e,'plankton',key,-sum):0;
+ const intake=sum>0?filter(e,key,sum):0;
  for(const {a,demand} of requests){
   const share=intake*demand/sum;
   a.massStock+=.47*share;waste+=.53*share;
   if(a.cement)grow(a);
  }
- if(e?.foodPatches&&waste>0)waste-=changeFood(e,'sedimentFood',key,waste);
+ if(e?.foodPatches&&waste>0){
+  const returned=changeFood(e,'sedimentFood',key,waste);
+  if(e.marineBudget)e.marineBudget.biodeposits+=returned;
+  waste-=returned;
+ }
  rec.biodeposits=waste;
 }

@@ -729,8 +729,8 @@ export class WetlandView{
    if(this.view.islandShore){
     const wind=library.world.wind;
     this.weather.reset(land.seed,this.weather.mode,climate,wind);
-    this.ecology.liveCalendar=true;
-    this.ecology.reset(land.seed,climate,wind,this.weather);
+    this.view.islandShore.establishEcology(this.ecology,land.seed,climate,wind,this.weather);
+    this.reeds.succession=this.ecology.succession;
     land.surfaceWetness=this.weather.surfaceWetness;
     land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
    }else{

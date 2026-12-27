@@ -14,7 +14,7 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Status
 
-**15 resolved, two open.** Findings 16 and 17 cover omissions from the original audit. Apply the standing rules for [motion](../../AGENTS.md#animal-movement-and-attention) and [initial conditions](../../AGENTS.md#an-ongoing-world) to future work.
+**16 resolved, one open.** Findings 16 and 17 cover omissions from the original audit. Apply the standing rules for [motion](../../AGENTS.md#animal-movement-and-attention) and [initial conditions](../../AGENTS.md#an-ongoing-world) to future work.
 
 ## Animal movement and attention
 
@@ -24,10 +24,10 @@ Work through the [existing animal groups and tests](ANIMAL-MOTION.md#existing-an
 
 ## An ongoing world
 
-17. **Open · History at first load and first visit.** Four of the five [original gaps](WORLD-HISTORY.md) have matched controls. Slow biological stocks still drift. Use the same past weather, transfers and disturbance ages across the food web.
+17. **Resolved · History at first load and first visit.** All five [original failures](WORLD-HISTORY.md) have matched controls. Keep checking the [ongoing world rule](../../AGENTS.md#an-ongoing-world) as the underlying models change.
 
 - [x] Align the ecology history, first tick and local water level with the [solar and lunar clocks](WORLD-HISTORY.md#1-ecological-tide-phase).
-- [ ] Match [dune succession, benthic food and consumers](WORLD-HISTORY.md#2-succession-and-food-supply) to established populations. The post-correction comparison covers three seasons and two ages of storm damage.
+- [x] Start [dune succession, benthic food and consumers](WORLD-HISTORY.md#2-succession-and-food-supply) together from established populations. [Replay checks](../../tests/studio-ecology-history.test.js) cover the same coast at an earlier hour, the next regional sample, past wind damage and restore.
 - [x] Initialize [surface and fuel water](WORLD-HISTORY.md#3-surface-and-fuel-water) for sustained weather and preserve gradual wetting and drying on changes.
 - [x] Start [windblown sand](WORLD-HISTORY.md#4-windblown-sand) with the corresponding airborne load and debit the bed.
 - [x] Carry [active breaking crests, spray and whitewater](WORLD-HISTORY.md#5-wind-sea) across the start time of a sustained wind sea.
