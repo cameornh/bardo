@@ -10,6 +10,7 @@ import {waterSaturationK} from './boiling.js';
 import {candidates,changed,overlaps,voids} from './vessel-geometry.js';
 import {wetFraction,moveWater} from './vessel-water.js';
 import {airR,steamR,gasCapacity,chamberFlow} from './chamber-flow.js';
+import {chamberShares,restoreLayers} from './chamber-remap.js';
 
 const thermalWall=air=>s=>Math.abs(s.t-air.temperature)>1||s.sparkJ>0;
 const displacement=s=>Math.max(0,s.mass*(1-s.lost))/s.material.density;
@@ -352,6 +353,10 @@ export class VesselPressure{
  discover(sim,liquids,baths,sources){
   const grids=[],seen=new Set(),old=this.grids,survey=new Map();
   if(!liquids.vessels?.size)return grids;
+  // Pressure runs before the rigid step. An edited wall can already
+  // have a new body pose while its colliders still have the old one.
+  // Never cache old planes under the new pose.
+  sim.world.propagateModifiedBodyPositionsToColliders();
   const visit=point=>{
    if(grids.some(g=>g.at(point)))return;
    const entries=candidates(sim,liquids.vessels,point,survey);
@@ -420,10 +425,6 @@ export class VesselPressure{
     if(!entrainedByRegion.has(target))entrainedByRegion.set(target,[]);
     entrainedByRegion.get(target).push(b);
    }
-   // Snapshot before reusing objects. Splitting a moving volume must
-   // neither inject another atmosphere nor duplicate any vapour.
-   const state={V:p.V,sensible:p.T*p.capacity()};
-   for(const k of fields)state[k]=p[k];
    if(parts.size>1){
     // A divider traps a share of the free gas on either side. Liquid
     // displacement follows its parcels, so it cannot also count as air.
@@ -434,12 +435,17 @@ export class VesselPressure{
     }
     for(const [target,v] of parts)parts.set(target,Math.max(.02*v,v-(occupied.get(target)??0)));
    }
-   const total=[...parts.values()].reduce((a,b)=>a+b,0);
-   for(const [target,dv] of parts){
+   for(const share of chamberShares(p,parts)){
+    const {target}=share;
     active.add(target);
     if(!incoming.has(target))incoming.set(target,[]);
-    incoming.get(target).push({p,state,f:dv/total});
+    incoming.get(target).push(share);
    }
+  }
+  // A quiet chamber can join a hot one before it ever needed a flow
+  // grid. Give its uniform gas the old chamber's spatial extent too.
+  for(const shares of incoming.values())if(shares.length>1){
+   for(const share of shares)share.flow??=chamberFlow(share.p);
   }
   for(const s of baths){
    if(s.residue||s.mass*(1-s.lost)<=1e-12)continue;
@@ -486,13 +492,14 @@ export class VesselPressure{
    if(contributions.length){
     for(const k of fields)p[k]=0;
     let sensible=0;
-    for(const {state,f} of contributions){
-     for(const k of fields)p[k]+=state[k]*f;
-     previous+=state.V*f;sensible+=state.sensible*f;
+    for(const {state} of contributions){
+     for(const k of fields)p[k]+=state[k];
+     previous+=state.V;sensible+=state.energy;
     }
     p.T=sensible/p.capacity();
    }
    p.resize(previous,this.budget);
+   restoreLayers(p,contributions);
    for(const f of g.faces)for(const s of f.sites??f.record.field?.sites??[]){
     if(g.grid.exteriorSites.has(s))continue;
     const hit=this.surfaces.get(s);

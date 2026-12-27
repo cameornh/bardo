@@ -8,6 +8,20 @@ const sitesOf=f=>f.sites??f.record.field?.sites;
 export const airR=287.05,steamR=461.5;
 export const gasCapacity=(air,steam,other)=>718*air+1450*steam+900*other;
 
+function layout(g){
+ if(g.flowLayout)return g.flowLayout;
+ const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
+ for(const c of g.cells)for(const a of axes){
+  lo[a]=Math.min(lo[a],c.lo[a]);hi[a]=Math.max(hi[a],c.hi[a]);
+ }
+ // Keep the viscous timestep bounded for hairline gaps. The pressure
+ // model still uses the exact volume.
+ const span=hi.map((x,a)=>x-lo[a]),h=Math.max(.003,Math.max(...span)/8);
+ const n=span.map(x=>Math.max(1,Math.round(x/h)));
+ const origin=lo.map((x,a)=>x+(span[a]-n[a]*h)/2);
+ return g.flowLayout={origin,n,h};
+}
+
 // The exact wall partition still decides connectivity, pressure, displacement
 // and leak area. Refine *inside* each label, in the moving wall frame, for
 // transport within each fluid on its own side of the liquid surface.
@@ -17,15 +31,8 @@ export class ChamberDomain{
   this.configure(p);
  }
  fit(g){
-  const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
-  for(const c of g.cells)for(const a of axes){
-   lo[a]=Math.min(lo[a],c.lo[a]);hi[a]=Math.max(hi[a],c.hi[a]);
-  }
-  // A viscosity-limited substep must not scale without bound for
-  // hairline gaps. Such pockets still retain their exact pressure volume.
-  const span=hi.map((x,a)=>x-lo[a]),h=Math.max(.003,Math.max(...span)/8);
-  const n=span.map(x=>Math.max(1,Math.round(x/h)));
-  const origin=lo.map((x,a)=>x+(span[a]-n[a]*h)/2);
+  const {origin,n,h}=layout(g);
+  this.origin=origin;
   const reuse=this.grid&&n.every((v,i)=>v===this.grid.shape[i]);
   if(!reuse)this.grid=new CurrentGrid(...n,h,dryAir,{open:closed});
   const grid=this.grid;
@@ -186,11 +193,17 @@ export class ChamberFlow extends ChamberDomain{
 
 export function chamberFlow(p){
  let field=p.flow;
- if(!field||field.region.grid.label!==p.g.grid.label||field.region.id!==p.g.id||
-    field.region.grid.anchor.handle!==p.g.grid.anchor.handle){
+ if(!field||!sameDomain(field.region,p.g)){
   field=p.flow=new ChamberFlow(p);
  }else if(field.moved(p)){
   field.configure(p);
  }else field.sync(p);
  return field.grid.cells.length?field:null;
+}
+
+export function sameDomain(a,b){
+ if(a.grid.label!==b.grid.label||a.id!==b.id||a.grid.anchor.handle!==b.grid.anchor.handle)return false;
+ // A moving piston may leave the exact partition intact and still
+ // change how many circulation cells fit in it.
+ return a.grid.cuts===b.grid.cuts||layout(a).n.every((v,i)=>v===layout(b).n[i]);
 }

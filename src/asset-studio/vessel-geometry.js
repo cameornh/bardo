@@ -383,6 +383,38 @@ function samePartition(a,b){
  return true;
 }
 
+// A round wall is a point or segment swept by a ball. For an escape
+// cube of width d, sweep the same ball around that core plus a d-cube.
+// Outside the convex hull of these enlarged cores there is always a
+// separating direction along which distance to *every* core increases.
+// A trapped D-cube must therefore have all its (D-d)-wide set of escape
+// centres inside that hull. Project onto any normal with L1 norm 1:
+// D-d <= projected core span + d. Since d = D/4, D <= 2 * span.
+function roundSpan(shapes){
+ // A long chord and a point far from it give a tight normal for a
+ // shallow layer, even if the anchor rolls. No best-fit plane required.
+ const base=shapes[0].center,line=new Vector3(),normal=new Vector3(),v=new Vector3();
+ for(const s of shapes){
+  v.subVectors(s.center,base);
+  if(v.lengthSq()>line.lengthSq())line.copy(v);
+ }
+ for(const s of shapes){
+  v.subVectors(s.center,base).cross(line);
+  if(v.lengthSq()>normal.lengthSq())normal.copy(v);
+ }
+ if(!normal.lengthSq()){
+  normal.crossVectors(line,Math.abs(line.x)>Math.abs(line.y)?axis(1):axis(0));
+  if(!normal.lengthSq())normal.set(0,0,1);
+ }
+ normal.divideScalar(normal.manhattanLength());
+ let lo=Infinity,hi=-Infinity;
+ for(const s of shapes){
+  const x=normal.dot(s.center),extent=s.height?s.height*Math.abs(normal.dot(s.axis)):0;
+  lo=Math.min(lo,x-extent);hi=Math.max(hi,x+extent);
+ }
+ return hi-lo;
+}
+
 // A chamber of width D is only distinct if its way out is narrower
 // than D/4. Expand every wall by half that opening on each side.
 // To seal a void, the union of convex expanded walls needs a closed
@@ -401,6 +433,13 @@ export function possibleChamber(shapes){
   let lo=Infinity,hi=-Infinity;
   for(const s of shapes){lo=Math.min(lo,s.bounds[i][0]);hi=Math.max(hi,s.bounds[i][1]);}
   width=Math.min(width,hi-lo);
+ }
+ if(shapes.every(s=>s.center)){
+  const span=roundSpan(shapes);
+  // Even the narrowest retained interval is wider than epsilon
+  // before its clearance is rounded down by up to a half-octave.
+  if(2*span<epsilon/Math.SQRT2)return false;
+  width=Math.min(width,2*span+2*epsilon);
  }
  const gap=2**(Math.floor(2*Math.log2(width))/2)/4+2*epsilon;
  const edges=Array.from({length:count},()=>[]),degree=new Int16Array(count);

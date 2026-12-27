@@ -2,6 +2,47 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Loose bodies and pressure chambers
+
+December 26, 2026 · [Measured windows](chambers-2026-12-26.csv) · [Geometry and transport checks](../../tests/studio-chamber-remap.test.js)
+
+### Rolling glass and mirrors
+
+A loose layer of round objects can look deep in the frame of a rotating collider. The [pressure search](../../src/asset-studio/vessel-geometry.js) now measures how far the centres and capsule axes extend across the layer. A free cube of width D needs room to move a probe of width D/4 within it. If the probe centre reaches outside the convex hull of the wall axes expanded by the probe, it can move away from every wall along a separating direction. Projecting the hull and the allowed probe centres onto any normal of unit L1 length therefore bounds D by twice the projected span of the axes. A loose layer admits only a very small enclosure, if any. This tightens the distance at which walls can form a closed group. An ambiguous group still goes to the full solver.
+
+In a separate cold trace the earlier build returned 198 candidate grids in 118 searches, including 107 grids with interior labels. Replaying the same bounds rejected all 198 before sampling the curved surfaces. Six overlapping spheres surrounding an actual void still gave the same sealed volume as the full grid. The checks also rotate, reverse and rescale open layers and change the orientation of capsule shafts.
+
+The [beach runner](../../tools/asset-studio/bench-beach.mjs) used `opticsDrop` with 32 loose bodies and the same seed 2187 in fresh tabs. The comparison starts at `f6d4ae0`. The first run used the original followed by the geometry change alone. The repeat ran the completed change first and the original second. The drop and rolling windows cover 14 and 12 wall seconds respectively. Numbers in the search columns are CPU milliseconds per simulated second. Each pair of columns reads from the original to the revised solver.
+
+| Window | Search before | Search after | FPS before | FPS after | Physics before | Physics after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Drop | 1,582 | 58 | 5.87 | 7.07 | 0.088× | 0.107× |
+| Rolling | 2,076 | 52 | 1.46 | 3.54 | 0.182× | 0.203× |
+| Drop repeat | 1,260 | 58 | 6.79 | 7.34 | 0.090× | 0.097× |
+| Rolling repeat | 2,274 | 60 | 1.47 | 3.49 | 0.191× | 0.241× |
+
+In the rolling repeat the search count fell from 94 to 24 and the simulation advanced 2.90 seconds, up from 2.35. A material update still checks for new closures. A moving object can also trigger searches between material ticks while a pressure pocket exists. The search timer includes both paths and overlaps the enclosing timers.
+
+**1× remains open.** In the revised repeat, rolling still spent 2,606 ms on the main physics path per simulated second, including 445 ms on the water film, 263 ms on pools and 211 ms stepping rigid bodies. The wildlife worker averaged 479 ms per delivered tick against a 125 ms interval. During the initial drop, stones and timber took 1,465 ms per simulated second. The two windows cover different amounts of simulation time across builds. Avoid attributing the whole frame rate change to one timer.
+
+### Heated vessel comparison
+
+Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/chambers vesselSealed vesselLeak vesselSpread` with the [same local setup](#what-ran). These are opt-in cases. [Six fixed stone panels](../../tools/asset-studio/bench-vessels.js) enclose a roughly 32 cm cube. The second case opens a 1.5 mm gap around the lid. The third moves every panel outward by 28 cm. Each fresh beach applies the same one-second heat input to a side wall, lifts the floor 6 mm, then returns it. The JSON includes the starting positions and panel dimensions. The trial checks that a chamber and flow actually form, that the stroke does work, and that exhaust depends on the opening.
+
+The table covers the compression phase. Search and internal flow times are CPU milliseconds per simulated second. Reuse counts previously labelled grids found during discovery. Peak pressure includes the instant before venting. Negative work means the moving floor did work on the gas.
+
+| Configuration | Search | Internal flow | Reused / searches | Peak gauge Pa | Work by gas J | Air out mg |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sealed | 6.73 | 282.91 | 5 / 6 | 2,670 | −62.99 | 0 |
+| Lid gap | 12.20 | 346.60 | 4 / 5 | 2,724 | −63.07 | 754 |
+| Spread | 3.82 | 0.55 | 0 / 5 | — | 0 | 0 |
+
+Both chambers ran 512 gas cells. The gapped vessel had about 1,920 mm² of opening. After the floor returned, it drew in 718 mg over the recovery window. The first pressure reading within 10% of the compression rise from the pre-stroke gauge took one physics tick for the sealed vessel and two for the gapped vessel. This measures pressure recovery only. The spread control had no interior. In both enclosed cases circulation and gas exchange cost far more than finding the walls.
+
+### Conditions for the chamber runs
+
+The [local setup](#what-ran) used a 1,632 × 918 drawing buffer at 85% resolution and 200% LOD on the Radeon Pro 560X. Pressure ran on the CPU. The wildlife worker reported validated WebGPU. The CSV includes sampled peak JavaScript heap for the vessel trials. It excludes GPU and other process memory. For the repeat and vessel trials, a separate sample of the Mac CPU speed limit every five seconds covered each run including startup. Limits ranged from 25–50% for the revised rolling trial and 27–41% for the original. Vessel limits ranged from 25–41% sealed, 22–31% with a gap and 29–47% spread. The first pair has no speed log. Timing comparisons are indicative under this throttling.
+
 ## December 26 beach workload comparisons
 
 [Phase timings](beach-2026-12-26.csv) · [Replay tool](../../tools/asset-studio/bench-beach.mjs) · [Numerical checks](../../tests/studio-beach-experiments.test.js)

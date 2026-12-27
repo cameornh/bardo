@@ -4,7 +4,7 @@
 
 ## Resume here
 
-The [December 26 workloads](HISTORY.md#december-26-beach-workload-comparisons) cover 13 cases including storms, multi-source fires, dense fish, plant cover, moving rigid bodies and the seven and fourteen shoreline edits. The **1× goal is open**. Investigate the remaining repeated pressure searches among loose bodies and the cost of active rigid contacts and water during settling. A complete 8 Hz wildlife tick including publication needs to fit in 125 ms. Profile the crowded school and the arrival in scrub from a cold start and after a long run. Keep publication latency and capture response in the comparison. Log CPU speed limits throughout, repeat with saved terrain and on RTX, and retain the [December 24 control](HISTORY.md#december-24-live-beach-at-200-lod).
+The [December 26 workloads](HISTORY.md#december-26-beach-workload-comparisons) cover 13 cases including storms, multi-source fires, dense fish, plant cover, moving rigid bodies and the seven and fourteen shoreline edits. The **1× goal is open**. The [rolling glass and mirror comparison](HISTORY.md#rolling-glass-and-mirrors) cut pressure search cost from 2,274 to 60 ms per simulated second in the repeat. Check mixed assemblies and profile stone and timber updates during the drop, then contacts and the water film during settling. A complete 8 Hz wildlife tick including publication needs to fit in 125 ms. Profile the crowded school and the arrival in scrub from a cold start and after a long run. Keep publication latency and capture response in the comparison. Log CPU speed limits throughout, repeat with saved terrain and on RTX, and retain the [December 24 control](HISTORY.md#december-24-live-beach-at-200-lod).
 
 The [live controls](HISTORY.md#live-comparisons) retain per-tab choices through reloads. The live default is FXAA. Choose Off to match earlier unfiltered runs. A forced refresh previously discarded every setting. An automatic reload on selection did not reproduce in Chrome or the in-app browser. If it recurs, record the browser, launch URL and navigation reason alongside any development server reload.
 
@@ -20,12 +20,13 @@ Vary one cause at a time. Use recorded starting states, count the live participa
 | Stationary hand-built enclosure vs repeatedly lifted and replaced roof | Shelter access and invalidation, restricted animal movement, cost of waking rigid and sleeping contacts. |
 | Flood over an intact sand berm vs a small breach in the same berm | Wet-front growth, erosion, transport of loose grains, water mass error and recovery once flow stops. |
 | Loaded wet sand span before and after removing a support | Contact graph splits, sleeping, convergence, rigid shape swaps and maximum tick time at collapse. |
-| Sealed heated vessel, leaking lid and the same walls spread apart | Discovery versus internal flow, reusable chamber partitions, escaped mass and pressure work. |
 | Loose driftwood vs the same logs with tangled rope and algae in moving water | Self-contact pairs, bending, two-way fluid coupling and tension error. |
 | Head-on reflections vs a grazing view through overlapping glass and mirror layers | Ray depth, GPU draw time, reflection frequency and overdraw at fixed object count. |
 | Several return trips across habitat boundaries after edits vs an unedited loop | Resident counts, stale terrain, cumulative memory, load stalls and recovery after re-entering a sector. |
 
 ### Prior comparisons
+
+[Heated vessels](HISTORY.md#heated-vessel-comparison) retained air under a sealed lid, vented 754 mg through a 1.5 mm gap during compression and did no pressure work with the walls spread apart. Internal flow took 283–347 ms per simulated second in the closed and vented cases. Repeat with several interacting compartments.
 
 The [articulated shorebird and worm comparison](../generality/ANIMAL-MOTION.md#shorebird-performance-comparison) separates passive link cost from full-scene timing. Repeat the control alongside every long run. The unchanged beach alone varied from 0.985× to 0.480× at the same settings. The updated beach measured 15.03 FPS and 0.955× median physics in the final run. The first wildlife view reached only 0.58×.
 

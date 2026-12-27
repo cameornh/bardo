@@ -7,16 +7,18 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 const [server,port,output,...modes]=process.argv.slice(2);
 const suite=["storm","fire","optics","optics32","workers","again","long","shelf","lod","school","grove","night","opticsDrop"];
+const vessels=['vesselSealed','vesselLeak','vesselSpread'];
 assert.ok(/^\d+$/.test(server)&&/^\d+$/.test(port)&&output,'Supply Vite port, debugging port and report directory');
 const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
-const csv=[Object.keys(report[0]),...report.map(r=>Object.values(r))].map(r=>r.join(',')).join('\n');
+const columns=[...new Set(report.flatMap(Object.keys))];
+const csv=[columns,...report.map(r=>columns.map(k=>r[k]))].map(r=>r.join(',')).join('\n');
 await writeFile(join(output,'summary.csv'),csv+'\n');
 console.table(report.map(({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pressure_search_ms_sim_s,sand_ms_sim_s})=>
  ({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pressure_search_ms_sim_s,sand_ms_sim_s})));
@@ -133,6 +135,7 @@ function rows(mode,run){
    residents_end:end.n,extra_fish_end:end.stocked,objects_end:end.objects,active_cells_end:end.cells,
    grain_packets_end:end.parcels,flame_kw_end:end.flame,wind_m_s_end:end.windSpeed,rain_end:end.rain
   };
+  if(samples[0].vessel)Object.assign(values,samples[0].vessel);
   for(const [key,value] of Object.entries(values))if(typeof value!=='string')
    values[key]=Number.isFinite(value)?Number(value.toFixed(3)):'';
   return values;
@@ -159,6 +162,8 @@ async function bench(mode){
  const draw=StudioView.prototype.draw;let v;
  StudioView.prototype.draw=function(...args){v=this;return draw.apply(this,args)};
  let spot;
+ const vessel=mode.startsWith('vessel')?await import('/tools/asset-studio/bench-vessels.js'):null;
+ if(vessel)vessel.prepare(StudioView,mode,waterline,ix,iz);
  // Add the authored assets before the collision world is prepared.
  // The 200-object run stays in preview because live physics caps parts at 32.
  if(mode.startsWith('optics')){
@@ -365,7 +370,9 @@ async function bench(mode){
  sim=v.activePhysics;sea=sim.pondSea;p=sea.pools;
  if(shelf){sim.shore.trackShore(target.x,target.z,3);if(!p.shelves?.size)throw Error('Shelf missing');}
  bind();
- if(mode==='opticsDrop'){
+ if(vessel){
+  await vessel.measure({mode,sim,v,idle,sample,samples,meta});
+ }else if(mode==='opticsDrop'){
   const [x,y,z]=spot;
   v.controls.target.set(x,y,z);v.camera.position.set(x,y+4.3,z+4.9);v.controls.update();
   await sample('Drop',14,null,true);await sample('Rolling',12,null,true);

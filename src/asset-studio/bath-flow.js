@@ -1,4 +1,4 @@
-import {ChamberDomain} from './chamber-flow.js';
+import {ChamberDomain,sameDomain} from './chamber-flow.js';
 import {GasTransport} from './gas-transport.js';
 import {activeMass,heat} from './material-reactions.js';
 
@@ -53,20 +53,21 @@ class BathFlow extends ChamberDomain{
   }
   return this.contacts={gas,level:gas.level,faces};
  }
- advance(p,dt,gravity,gas){
-  const {grid,temperatureK:T,energy:E,transport}=this;
-  let C=0,sum=0,nu=0,beta=0,alpha=0,mobile=0;
+ // A remapped bath may be sampled before the next heat exchange.
+ // Project its temperature deviations onto the receiving parcels now.
+ restoreTemperature(p){
+  let C=0,sum=0;
   for(const s of p.members){
-   const m=s.material,c=capacity(s);
-   C+=c;sum+=c*s.t;mobile+=c*s.melt;
-   nu+=c*(m.viscosity??0)/m.density;
-   alpha+=c*m.thermalConductivity/(m.density*m.heatCapacity);
-   // Effective volumetric expansion for a water-rich liquid. The
-   // material's linear expansion describes the solid matrix.
-   beta+=c*(m.liquidExpansion??(.00025*m.waterContent+3*m.expansion*(1-m.waterContent)));
+   const c=capacity(s);
+   C+=c;sum+=c*s.t;
   }
   if(!C)return;
-  const mean=sum/C,cell=C/grid.cells.length;
+  const mean=sum/C,cell=C/this.grid.cells.length;
+  this.recenter(p,C,mean);
+  for(const j of this.grid.cells)this.temperatureK[j]=mean+this.energy[j]/cell;
+ }
+ recenter(p,C,mean){
+  const {grid,temperatureK:T,energy:E}=this;
   if(!this.groups||this.members.length!==p.members.length||p.members.some((s,i)=>s!==this.members[i])||
    this.groups.some(b=>Math.abs(b.C-capacity(b.s))>1e-6*b.C||
     b.x.distanceToSquared(p.g.grid.local(b.s.position))>.25*grid.h**2))this.partition(p,C);
@@ -83,6 +84,22 @@ class BathFlow extends ChamberDomain{
     E[k]+=weights[i]*((T[k]||s.t)-avg+(s.t-mean));
    }
   }
+ }
+ advance(p,dt,gravity,gas){
+  const {grid,temperatureK:T,energy:E,transport}=this;
+  let C=0,sum=0,nu=0,beta=0,alpha=0,mobile=0;
+  for(const s of p.members){
+   const m=s.material,c=capacity(s);
+   C+=c;sum+=c*s.t;mobile+=c*s.melt;
+   nu+=c*(m.viscosity??0)/m.density;
+   alpha+=c*m.thermalConductivity/(m.density*m.heatCapacity);
+   // Effective volumetric expansion for a water-rich liquid. The
+   // material's linear expansion describes the solid matrix.
+   beta+=c*(m.liquidExpansion??(.00025*m.waterContent+3*m.expansion*(1-m.waterContent)));
+  }
+  if(!C)return;
+  const mean=sum/C,cell=C/grid.cells.length;
+  this.recenter(p,C,mean);
   for(const b of this.groups){
    b.before=0;
    for(let i=0;i<b.indices.length;i++)b.before+=E[b.indices[i]]*b.weights[i]/cell;
@@ -131,8 +148,7 @@ class BathFlow extends ChamberDomain{
 export function bathFlow(p){
  if(!p.fill||!p.members.length){p.bath=null;return;}
  let bath=p.bath;
- if(!bath||bath.region.grid.label!==p.g.grid.label||bath.region.id!==p.g.id||
-   bath.region.grid.anchor.handle!==p.g.grid.anchor.handle)bath=p.bath=new BathFlow(p,true);
+ if(!bath||!sameDomain(bath.region,p.g))bath=p.bath=new BathFlow(p,true);
  else if(bath.moved(p))bath.configure(p);
  return bath.grid.cells.length?bath:null;
 }

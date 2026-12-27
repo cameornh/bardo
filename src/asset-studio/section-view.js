@@ -175,7 +175,8 @@ export class SectionView{
     nearest=restingHit(r,raycaster.ray,nearest?.distance??raycaster.far)??nearest;
     continue;
    }
-   if(!r.body.isValid())continue;
+   // A collider query can also come from a body without a world handle.
+   if(r.body.isValid?.()===false)continue;
    for(let i=0;i<r.body.numColliders();i++){
     const hit=r.body.collider(i).castRayAndGetNormal(ray,nearest?.distance??raycaster.far,true);
     if(!hit||nearest&&hit.timeOfImpact>=nearest.distance)continue;
