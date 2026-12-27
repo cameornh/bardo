@@ -116,9 +116,21 @@ const kuwahara=common+`
   gl_FragColor=vec4(mix(base.rgb,pigment/total,strength),base.a);
  }`;
 const paint=common+thermalFinishGLSL+`
- uniform sampler2D depthMap;
+ uniform sampler2D depthMap;uniform vec2 clipPlanes;
+ #ifdef ISLAND_FINISH
+ uniform sampler2D sourceImage;
+ // Compare eye depths on a cross instead of using a 2x2 derivative
+ // quad. At occlusions retain the original narrow foreground contour.
+ float occlusionEdge(float z){
+  vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
+  vec4 d=vec4(texture2D(depthMap,uvScreen+x).r,texture2D(depthMap,uvScreen-x).r,
+              texture2D(depthMap,uvScreen+y).r,texture2D(depthMap,uvScreen-y).r);
+  vec4 delta=abs((1.-d+d*clipPlanes.x/clipPlanes.y)*(z/clipPlanes.x)-1.);
+  return smoothstep(.05,.26,max(max(delta.x,delta.y),max(delta.z,delta.w)));
+ }
+ #endif
  uniform mat4 inverseProjection,cameraWorld,worldToClip;
- uniform vec2 clipPlanes;uniform float focalPixels;
+ uniform float focalPixels;
  float eye(float d){return clipPlanes.x/((1.-d)+d*clipPlanes.x/clipPlanes.y);}
  vec3 worldAt(vec2 uv,float d){
   vec4 v=inverseProjection*vec4(uv*2.-1.,d*2.-1.,1.);
@@ -188,7 +200,20 @@ const paint=common+thermalFinishGLSL+`
   float cell=exp2(floor(level));
   vec3 fine=layer(pos,n,u,v,axis,cell,mpp,sky,base.rgb);
   vec3 broad=layer(pos,n,u,v,axis,2.*cell,mpp,sky,base.rgb);
-  gl_FragColor=vec4(mix(base.rgb,mix(fine,broad,smoothstep(0.,1.,fract(level))),paintStrength),base.a);
+  vec3 result=mix(base.rgb,mix(fine,broad,smoothstep(0.,1.,fract(level))),paintStrength);
+  #ifdef ISLAND_FINISH
+   float edge=occlusionEdge(eye(raw));
+   if(edge>0.){
+    vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
+    vec3 crossColor=texture2D(sourceImage,uvScreen+x).rgb+texture2D(sourceImage,uvScreen-x).rgb
+     +texture2D(sourceImage,uvScreen+y).rgb+texture2D(sourceImage,uvScreen-y).rgb;
+    // A compact reconstruction for subpixel edges before the selected
+    // final antialiasing pass. Keep most of a one-pixel strand intact.
+    vec3 contour=texture2D(sourceImage,uvScreen).rgb*.72+.07*crossColor;
+    result=mix(result,contour,edge*.86);
+   }
+  #endif
+  gl_FragColor=vec4(result,base.a);
  }`;
 const present=`varying vec2 uvScreen;uniform sampler2D image,depthMap;
  void main(){gl_FragDepth=texture2D(depthMap,uvScreen).r;gl_FragColor=texture2D(image,uvScreen);
@@ -202,7 +227,7 @@ export class PainterlyFinish{
   this.tri=new T.BufferGeometry();
   this.tri.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const u=this.u={pixel:{value:new T.Vector2()},clipPlanes:{value:new T.Vector2()}};
-  for(const k of ['image','structure','depthMap','strength','radius','focalPixels','inverseProjection','cameraWorld','worldToClip'])u[k]={value:null};
+  for(const k of ['image','structure','sourceImage','depthMap','strength','radius','focalPixels','inverseProjection','cameraWorld','worldToClip'])u[k]={value:null};
   u.worldToClip.value=new T.Matrix4();
   const pass=(name,fragmentShader,opts={})=>{
    const mesh=new T.Mesh(this.tri,new T.ShaderMaterial({name,uniforms:u,vertexShader,fragmentShader,defines:island?{ISLAND_FINISH:1}:{},
@@ -250,7 +275,7 @@ export class PainterlyFinish{
    if(s.kuwahara)run(this.kuwahara,s.kuwahara,s.sectorRadius,!brushing);
    if(brushing){
     bindHotSightline(this.paint,hotPaths,camera,depth,ratio);
-    u.depthMap.value=depth;u.clipPlanes.value.set(camera.near,camera.far);
+    u.sourceImage.value=this.image;u.depthMap.value=depth;u.clipPlanes.value.set(camera.near,camera.far);
     u.inverseProjection.value=camera.projectionMatrixInverse;u.cameraWorld.value=camera.matrixWorld;
     u.worldToClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     u.focalPixels.value=.5*h*camera.projectionMatrix.elements[5];

@@ -65,11 +65,11 @@ for(const s of REGIONAL_FAUNA){
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
- 'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
+ 'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can glance off the curved back of the occupied one.');
 add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
  'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
-add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note);
-add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
+add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note+' A deep enough patch of stable limestone or coquina can shelter a young colony.');
+add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' Broad, nearly level faces on submerged stone can support a colony in offshore water. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of shoreSketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of decomposers){
  const role=s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
@@ -100,19 +100,19 @@ group('Beach','Animals','Gulf visitors',[
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip on a reef or a shaded submerged support. Two openings can share one base, with room for a small resident in each canal.'],
+ ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip on limestone, coquina or a shaded underwater structure. Follow the wall down to its attachment on the rock. Two openings can share one base, with room for a small resident in each canal.'],
  ['pore-sponge','Porous mound sponge','','A low, porous mound on limestone. Look past the rolled rim for a small invertebrate sheltering in the submerged passage.'],
- ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge or an established submerged structure with room for its fan.'],
+ ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on exposed reef stone or a submerged structure. A block can support a fan if it stays still long enough and has room in the current.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
- ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns.'],
- ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water.'],
- ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged wall that stays in place within reach of sunlight.'],
- ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet coquina ledges. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
+ ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. A firm pull can free one ribbon while the rest of its shoot stays rooted.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. Watch a torn blade rise and drift with the current.'],
+ ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand.'],
+ ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can tear free from its neighbors.'],
+ ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[
@@ -139,7 +139,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
+ ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[
@@ -247,12 +247,12 @@ for(const r of records){
   r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+'Can take cover beneath a low overhang '+habitat+'.';
   if(cover.interior)r.note+=typeof cover.water==='number'?' A dry, empty hobbleshell can offer a snug hiding place.':
    ' A sufficiently wide shell opening or submerged sponge canal can also provide cover.';
-  if(r.id==='hobbleshell')r.note+=' After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away.';
+  if(r.id==='hobbleshell')r.note+=' After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away. The carried shell can deflect a falling case.';
   if(r.id==='violet-lookout')r.note+=' Its flexible nose can dip beneath an edge, provided the thick tip still fits.';
  }
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
- if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Giants can carry hobbleshells.';
+ if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Falling shells can strike the one it carries. Giants can carry hobbleshells.';
  const motion={
   sanderling:'Watch a planted foot stay in the sand while the other steps past it on a turn. In deeper wash the moving foot pushes against water.',
   'wilsons-plover':'Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed.',

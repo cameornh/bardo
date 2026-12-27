@@ -21,7 +21,7 @@ import {SHELF_REACH} from './shell-bed.js';
 import {occupied} from '../hermit-house.js';
 import {seatShelf} from './shelf-flow.js';
 import {REED_TILE} from '../wetland.js';
-import {observeSettlement} from './succession.js';
+import {observeSettlement,trackMinerals} from './succession.js';
 import {updateMounds} from './support.js';
 
 // A new overwash record changes planting sites, not the asset library.
@@ -92,6 +92,7 @@ export class ShoreCoupling{
    }
   }
   this.tiles=new Set();this.land=land;
+  this.mineralBeds=new Map();this.spongeBeds=new Map();
   this.trackShore(x,z,12);
   this.pools.basins=restingWater(land);
  }
@@ -111,6 +112,7 @@ export class ShoreCoupling{
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
     const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true,this.props?.view?.sketchWildlife);
+    if(this.props?.view?.sketchWildlife)trackMinerals(this,i+','+j,tile);
     for(const g of tile.groups){
      if(!g.indices.length||occupied(this.props?.ecology,g))continue;
      if(g.outcrop){

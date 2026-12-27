@@ -56,6 +56,17 @@ export function coralSite(land,x0,z0,width,random,lamp,groups){
  return site;
 }
 
+// A crown needs a nearly level footing over the same 30 cm baseline
+// on a surveyed face as on the original height field.
+export const crownSlope=.076/.3;
+export function crownHabitat(offshore,depth){
+ return offshore>=crownCoral.offshore[0]&&offshore<=crownCoral.offshore[1]&&
+  depth>=crownCoral.depth[0]&&depth<=crownCoral.depth[1];
+}
+export function crownSite(x,y,z,random){
+ return {x,y,z,a:random()*tau,h:crownCoral.span*(.88+.4*random()),lamp:false,bank:false};
+}
+
 function candidate(land,x0,z0,width,random,lamp,groups,rank){
  // Keep the early, unprofiled coast at its original stock size and
  // density. On the barrier coast thin the same habitat lottery on both
@@ -93,9 +104,12 @@ function candidate(land,x0,z0,width,random,lamp,groups,rank){
     if(relief>.05*span)continue;
    }
    if(groups?.some(g=>(g.timber||g.outcrop||g.grain?.stone)&&Math.hypot(g.x-x,g.z-z)<g.r+(large?.46:.24)))continue;
-  }else if(-d<crownCoral.offshore[0]||-d>crownCoral.offshore[1]||datum-y<crownCoral.depth[0]||datum-y>crownCoral.depth[1]||
-   Math.hypot(land.height(x+.3,z)-y,land.height(x,z+.3)-y)>.076)continue;
-  const a=random()*tau,h=(large?standHeight:lamp?.298:crownCoral.span)*(.88+.4*random());
+  }else{
+   if(!crownHabitat(-d,datum-y)||
+     Math.hypot(land.height(x+.3,z)-y,land.height(x,z+.3)-y)/.3>crownSlope)continue;
+   return crownSite(x,y,z,random);
+  }
+  const a=random()*tau,h=(large?standHeight:.298)*(.88+.4*random());
   return {x,y,z,a,h,lamp,bank};
  }
 }

@@ -1,6 +1,7 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
 import {grainMass} from '../shore-bedload.js';
+import {animalSurfaces,resolveAnimalContact} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
@@ -222,7 +223,7 @@ function rotate(s,dt){
  }
 }
 
-function move(s,dt,props,pores,soil){
+function move(s,dt,props,pores,soil,animals){
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
  if(s.lift>0||s.vy){
@@ -236,6 +237,7 @@ function move(s,dt,props,pores,soil){
    }
   }
   s.lift+=dt*s.vy;
+  if(animals)resolveAnimalContact(s,animals);
   if(s.lift<=0){
    if(s.vy<-.12&&pores)pores.press(s.px,s.pz,s.radius,(9.81-s.vy/.035)/s.invMass);
    if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
@@ -333,9 +335,10 @@ export class SwashBodies{
     // within one swash tick. Never multiply the work of unrelated pairs.
     const count=s.paired?Math.ceil(s.flight/steps):s.flight;
     const h=interval/count;
+    const animals=s.dropped&&animalSurfaces(s,props,interval);
     for(let i=0;i<count;i++){
      accelerate(s,h,sea,props,bedPores,this.soil);
-     move(s,h,props,bedPores,this.soil);
+     move(s,h,props,bedPores,this.soil,animals);
      rotate(s,h);
     }
    }

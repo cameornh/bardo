@@ -554,7 +554,15 @@ export class WetlandView{
      props.x=mix(props.x,.09,seepFilm*.92);`)
     .replace('vec3 lit=shadeRetro(base,n,p,props,retro);',`
      float sunVis=sampleSunShadow(p,n);
-     vec3 lit=shadeCoating(base,faceforward(n,p-cameraPosition,n),p,props,sunVis,0.,retro);
+     #ifdef ISLAND_HORIZON
+      // The height field has one exterior. A ripple normal can cross
+      // the horizon at a crest without exposing the underside of the bed.
+      vec3 towardEye=normalize(cameraPosition-p);
+      n=normalize(n-towardEye*min(0.,dot(n,towardEye)-.001));
+      vec3 lit=shadeCoating(base,n,p,props,sunVis,0.,retro);
+     #else
+      vec3 lit=shadeCoating(base,faceforward(n,p-cameraPosition,n),p,props,sunVis,0.,retro);
+     #endif
      if(!clipWaves&&sunVis>.001){
       float focus=submergedSunlight(p,span);
       lit+=base*sunColor*(max(-.65,focus*1.36)*clamp(.78+.4*ecoStateA.x,.65,1.12)*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));

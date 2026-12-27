@@ -24,7 +24,7 @@ const grasses = {
  'manatee-grass': {length:.47, width:.0025, thickness:.0025, color:[.082,.24,.12]}
 };
 
-function strand(emit, from, to, width, thickness, color, root, trait, range, rough=.55) {
+function strand(emit, from, to, width, thickness, color, root, trait, range, rough=.55, blade) {
  const dx=to[0]-from[0],dy=to[1]-from[1],dz=to[2]-from[2];
  const length=Math.hypot(dx,dy,dz);
  if(length<.0001)return;
@@ -32,14 +32,14 @@ function strand(emit, from, to, width, thickness, color, root, trait, range, rou
  const bx=horizontal>1e-6?-dz/horizontal:1,bz=horizontal>1e-6?dx/horizontal:0;
  const nx=dy*bz/length,ny=(dz*bx-dx*bz)/length,nz=-dy*bx/length;
  const cx=(to[0]+from[0])*.5,cy=(to[1]+from[1])*.5,cz=(to[2]+from[2])*.5;
- const overlap=trait>=1&&trait<2?.69:.58;
+ const overlap=blade?.5:trait>=1&&trait<2?.69:.58;
  emit(cx,cy,cz,[dx*overlap,dy*overlap,dz*overlap,bx*width,0,bz*width,-nx*thickness,-ny*thickness,-nz*thickness],
-  color,rough,range,root,trait);
+  color,rough,range,root,trait,blade);
 }
 
 // Alternating short shoots advance along a curved rhizome. The youngest leaf
 // emerges inside older splayed leaves; a clone shares blade width and posture.
-export function meadow(land, x, z, sea, habitat, random, emit, live=false) {
+export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=live) {
  const choice=random()*(habitat.turtle+habitat.manatee+habitat.shoal);
  const id=choice<habitat.turtle?'seagrass-bed':choice<habitat.turtle+habitat.manatee?'manatee-grass':'shoal-grass';
  const form=grasses[id],size=.65+.54*random(),breadth=.77+.46*random();
@@ -71,12 +71,13 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false) {
     continue;
    }
    let from=root;
-   for(let j=1;j<=4;j++){
-    const t=j/4,run=length*(.035*t+curl*t*t),a=angle+twist*t;
+   const sections=round?8:4;
+   for(let j=1;j<=sections;j++){
+    const t=j/sections,run=length*(.035*t+curl*t*t),a=angle+twist*t;
     const to=[rx+run*Math.cos(a),y+length*(t-.42*curl*t*t*t),rz+run*Math.sin(a)];
-    const tip=j===4?1:0,wear=tip*rank*(.10+.25*age);
+    const tip=j===sections?1:0,wear=tip*rank*(.10+.25*age);
     const color=form.color.map((c,k)=>c*(.6+.44*t)*(1-wear)+[.35,.28,.105][k]*wear);
-    strand(emit,from,to,form.width*breadth*(1-.25*tip),form.thickness,color,root,trait,46);
+    strand(emit,from,to,form.width*breadth*(1-.25*tip),form.thickness,color,root,trait,46,.55,round?7:undefined);
     from=to;
    }
   }
@@ -180,21 +181,24 @@ export function reefSponge(root, room, random, emit) {
  return {x:root[0],y:root[1]+height*.45,z:root[2],r:radius,materialId:'sea-sponge'};
 }
 
-export function macroalga(root, room, drift, random, emit){
- const height=Math.min(room*.72,.055+random()*.15),branches=3+Math.floor(random()*3),az=TAU*random();
+export function macroalga(root, room, drift, random, emit, turf=false,live=false){
+ const height=Math.min(room*.72,.055+random()*.15)*(turf?.58:1),branches=(turf?7:3)+Math.floor(random()*3),az=TAU*random();
  const trait=4+random()*.999;
  for(let i=0;i<branches;i++){
   const a=az+TAU*(i+random()*.54)/branches,c=Math.cos(a),s=Math.sin(a);
   const len=height*(.61+.48*random()),reach=drift?1.1:.54;
   const at=(r,h,w)=>[root[0]+len*(c*r-s*w),root[1]+len*h,root[2]+len*(s*r+c*w)];
   const fork=at(reach*.5,drift?.21:.51,0),top=at(reach,drift?.38:.98,.1);
-  const color=drift?[.28,.072,.058]:[.16,.32,.11],width=drift?.0048:len*.17;
+  const color=drift?[.28,.072,.058]:turf?(Math.sin(3.45*root[0]-root[2]*1.2)>.3?[.114,.037,.033]:[.057,.14,.029]):[.16,.32,.11];
+  const width=drift?.0048:len*(turf?.084:.17);
   const thick=drift?width:width*.19;
-  strand(emit,root,fork,width,thick,color,root,trait,35);
-  strand(emit,fork,top,width*.82,thick,color,root,trait,35);
-  strand(emit,fork,at(reach*.76,drift?.51:.88,-.28),width*.73,thick,color,root,trait,34);
+  // The two distal lobes meet the same junction on each frond.
+  const stem=live&&!drift,cohort=stem?4+(trait-4+i/branches)%1:trait;
+  strand(emit,root,fork,width,thick,color,root,cohort,35,.55,stem?4:undefined);
+  strand(emit,fork,top,width*.82,thick,color,root,cohort,35,.55,stem?5:undefined);
+  strand(emit,fork,at(reach*.76,drift?.51:.88,-.28),width*.73,thick,color,root,cohort,stem?35:34,.55,stem?5:undefined);
  }
- return {x:root[0],y:root[1]+height*.27,z:root[2],r:height,materialId:'benthic-algae',form:drift?'drift':'rooted'};
+ return {x:root[0],y:root[1]+height*.27,z:root[2],r:height,materialId:turf?'algal-crust':'benthic-algae',form:turf?'turf':drift?'drift':'rooted'};
 }
 
 // The most energetic component of each of two *actual* ocean bands drives

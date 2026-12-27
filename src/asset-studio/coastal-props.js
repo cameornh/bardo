@@ -28,7 +28,6 @@ import {appendExuvia} from './horseshoe-crab.js';
 import {appendWhorl,spiralHouse,occupied,whorls,whorlTint} from './hermit-house.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
-import {bladeCover} from './coastal-bed-life.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
@@ -46,7 +45,7 @@ import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {facePlanes,jointPlanes,hitCell,rockTop,projectSurface} from './island-shore/rock-shape.js';
 import {fallingSheets} from './island-shore/shelf-flow.js';
-import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades} from './island-shore/fronds.js';
+import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades,resumeFlight} from './island-shore/fronds.js';
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
@@ -67,7 +66,8 @@ import * as T from 'three';
 import {wrackFronds,FROND_RANGE} from './strandline-fronds.js';
 import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
-import {drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
+import {canopy,contactLeaves,updateSponge} from './island-shore/leaf-contact.js';
+import {gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -794,7 +794,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
  // A colony is admitted whole, so reaching a tile budget cannot sever a
  // branch or leave an invisible pickup. Reserve room for shells and wrack.
  // Rooted colonies resist passive disturbance until deliberately lifted.
- // Bind their complete geometry, including branches, to a single pickup.
+ // Keep the holdfast and its shoots together in the settlement journal.
  const anchorRange=(first,x,z,r,mass,rootY)=>{
   const g=beginGroup(x,z,r,mass,true);
   g.seat=(rootY??g.baseH)-g.baseH;
@@ -807,12 +807,23 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   const first=ellipsoids.length,limit=MAX_TILE_ELLIPSOIDS-24;
   if(first>=limit)return;
   const previousIndices=activeGroup?.indices.length;
+  // Pack the two half-spans of a cylindrical stroke into one original
+  // placement slot. Finer curves must not reroll other groups or edit IDs.
+  let half;
+  const second=[];
   const item=generate((x,y,z,axes,color,rough,range,root,trait,blade)=>{
+   if(half){
+    appendProp(second,null,x,y,z,axes,...color,rough,range,0);
+    half.nextSpan=Object.assign(second.at(-1),{blade,grassRoot:root,benthic:[x-root[0],y-root[1],z-root[2],trait]});
+    half=null;
+    return;
+   }
    if(pushEllipsoid(x,y,z,axes,...color,rough,range)&&trait){
     const e=ellipsoids[ellipsoids.length-1];
     if(blade)e.blade=blade;
     e.benthic=[x-root[0],y-root[1],z-root[2],trait];
-    if(Math.floor(trait)===1)e.grassRoot=root;
+    if(blade===7)half=e;
+    if(Math.floor(trait)===1||blade)e.grassRoot=root;
    }
   });
   if(!item||ellipsoids.length>limit||ellipsoids.length===first){
@@ -822,6 +833,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   }
   const rooted=!activeGroup;
   if(rooted)anchorRange(first,item.x,item.z,item.r,Math.max(.05,45*item.r**3),rootY);
+  for(const e of second)e.anchor=activeGroup;
   if(substrate)activeGroup.substrate=substrate;
   item.label=PROP_LABELS[item.materialId];
   pushItem(item);
@@ -902,6 +914,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
      const high=perches[0];
      anchorRange(ledgeStart,px,pz,.46,85);
      const substrate=activeGroup;
+     if(liveShore)substrate.hardbottom=true;
      pushItem({x:high.x,y:Math.min(meanSea-.16,high.y),z:high.z,r:.46,materialId:'limestone-ledge',label:PROP_LABELS['limestone-ledge']});
      activeGroup=null;
      if(rng()<.76){
@@ -919,7 +932,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    // Adjacent sites share suitability, while individual shoots and branches
    // vary within the patch. Loose red algae can lodge *inside* a grass bed.
    const placedGrass=rng()<habitat.cover*.86 &&
-    colony(emit=>meadow(land,px,pz,meanSea,habitat,rng,emit,spectralShells));
+    colony(emit=>meadow(land,px,pz,meanSea,habitat,rng,emit,spectralShells,spectralShells&&liveShore));
    if (placedGrass) {
     if(rng()<.08+.26*habitat.cover){
      const ax=px+(rng()-.5)*.25,az=pz+(rng()-.5)*.25,ay=land.height(ax,az);
@@ -969,7 +982,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
 
    // Sediment-rooted green algae form upright strings of flattened segments.
    if(depth>.52 && patch>.31 && rng()<.20*(1-habitat.scour)){
-    colony(emit=>macroalga([px,h,pz],depth-.14,false,rng,emit));
+    colony(emit=>macroalga([px,h,pz],depth-.14,false,rng,emit,false,liveShore&&sketchWildlife));
    }
   }
  }
@@ -1778,6 +1791,9 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // Fade a shoot as one object at its root. Shrinking the long axis of
   // individual sections would separate adjacent pieces of a blade.
   bool rootedBlade=floor(benthicStroke.w)==1.&&maxRange<5.;
+  #ifdef SHELL_SURFACES
+   rootedBlade=rootedBlade||propColor.a>=4.;
+  #endif
   float leafDist=rootedBlade?length(cameraPosition-(propCenter.xyz-benthicStroke.xyz)):dist;
   float fade=propFade(maxRange,leafDist,frond);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -1969,6 +1985,9 @@ const propsShadowVertex = spongeFrame + benthicPoseGLSL + propEcoGLSL + /* glsl 
    // Use the viewer's range, not distance to the light's shadow camera.
    bool frond=propEco.x==1.375;
    bool rootedBlade=floor(benthicStroke.w)==1.&&propCenter.w<5.;
+   #ifdef SHORE_SHADOWS
+    rootedBlade=rootedBlade||propColor.a>=4.;
+   #endif
    vec3 rootOffset=rootedBlade?benthicStroke.xyz:vec3(0.);
    float fade=propFade(max(.001,propCenter.w),length(propEye-propCenter.xyz+rootOffset),frond);
    if(propCenter.w==0.||fade<=.02){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
@@ -2005,13 +2024,8 @@ function refreshGrass(mesh,eco,land,sea){
  mesh.userData.grassTick=tick;
  const attr=mesh.geometry.attributes.propEco;
  for(const shoot of shoots){
-  const [x,y,z]=shoot.root;
-  const along=x*ALONG_DIR_X+z*ALONG_DIR_Z;
-  const key=(land.shoreDistance(x,z)>225?'bay:':'gulf:')+Math.floor(along/FAUNA_SECTOR_M);
-  const wave=sea?.coastal?.land?sea.coastalAttenuation(x,z).waveFactor:undefined;
-  const scale=Math.min(1.42,.42+.58*eco.canopyAt(key,y,along,wave));
-  const film=bladeCover(eco,key);
-  for(let i=shoot.start;i<shoot.end;i++)attr.setXY(i,-scale,film);
+  canopy(shoot.root,eco,land,sea);
+  for(let i=shoot.start;i<shoot.end;i++)attr.setXY(i,-shoot.root.biomass,shoot.root.film);
  }
  attr.needsUpdate=true;
 }
@@ -2036,7 +2050,7 @@ function uploadPropRows(mesh, rows) {
  const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor, ecoAttr = g.attributes.propEco;
  for (let idx = 0; idx < rows.length; idx++) {
   const e = rows[idx];
-  if(e.grassRoot){
+  if(e.grassRoot&&e.benthic[3]<2){
    const last=shoots.at(-1);
    if(last?.root===e.grassRoot&&last.end===idx)last.end++;
    else shoots.push({root:e.grassRoot,start:idx,end:idx+1});
@@ -2776,6 +2790,7 @@ export class CoastalPropsView {
   this.signature = undefined;
   this.lastSeed = undefined;
   this.dynamicGroups.clear();
+  this.leafContacts=null;this.spongeSurfaces?.clear();
   this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.carvings?.update([]);
@@ -2805,6 +2820,7 @@ export class CoastalPropsView {
    }
   }
   this.dynamicGroups.clear();
+  this.leafContacts=null;this.spongeSurfaces?.clear();
   this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.signature = undefined;
@@ -2981,7 +2997,10 @@ export class CoastalPropsView {
 
  releaseColony(key,tile,g){
   const st=this._activateGroup(key,tile,g);
-  if(g.recruit)g.recruit.detached=true;
+  if(g.recruit){
+   g.recruit.detached=true;
+   if(g.openings)updateSponge(this,tile,g);
+  }
   if(g.coral){noteColony(this,g,[]);g.coral.attached=false;}
   g.fixed=false;st.locked=false;st.support=null;st.sleeping=false;
   this._savePose(st);
@@ -2996,6 +3015,10 @@ export class CoastalPropsView {
   const tile=this._loadTile(key,land,sand);
   if(!desc){
    desc={root:{...p},datum:land.climate?.seaLevelOffset??0,shore:land.shoreDistance(p.x,p.z),scale};
+   if(p.owner?.startsWith?.(key+':')){
+    const i=Number(p.owner.slice(key.length+1)),support=tile.groups[i];
+    if(support?.hardbottom||support?.outcrop||support?.grain?.stone)desc.support=i;
+   }
    const g=appendRecruit(tile,desc,appendProp,segmentEmitter,PROP_LABELS);
    desc.group=g.id;
    const edits=this.cuts.get(key)??[];
@@ -3013,6 +3036,7 @@ export class CoastalPropsView {
     if(g.coral)noteColony(this,g,g.sections,true);
    }
   }
+  if(scale&&p.kind==='sponge')updateSponge(this,tile,tile.groups[desc.group]);
   this.signature=undefined;
  }
  _loadTile(key,land,sandTerrain){
@@ -3052,6 +3076,7 @@ export class CoastalPropsView {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
      st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
+     resumeFlight(st);
     } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
@@ -3139,13 +3164,18 @@ export class CoastalPropsView {
   this.endGrab();
   this.hand=[];
   const liveShore=this.view?.islandShore,lobe={};
-  if(liveShore&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
-  if(liveShore&&this.view.activePhysics?.sphereGrip?.bounded){
+  const pinch=liveShore&&this.view.activePhysics?.sphereGrip?.bounded;
+  if(liveShore&&!pinch&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
+  if(pinch){
    this.view.activePhysics.shore?.trackShore?.(point.x,point.z,radius);
+   if(gripLeaf(this,point,radius,target,appendProp,PROP_LABELS)){
+    strandGrip(this,this.view.activePhysics,point,radius,wrackSize);
+    return this.hand.length;
+   }
    gripFronds(this,point,radius,overlapsLobe);
   }
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
-   if(g.outcrop)continue;
+   if(g.outcrop||pinch&&leafGroup(tile,g))continue;
    // At finger scale pick one continuous piece of cord at a crossing.
    if(target?.cord&&radius<=.03&&g!==target)continue;
    const size=wrackSize(g,this.ecology);
@@ -3483,7 +3513,10 @@ export class CoastalPropsView {
      const x=e.cx-(e.benthic?.[0]??0),z=e.cz-(e.benthic?.[2]??0);
      e.anchor={x,z,baseH:land.height(x,z)};
     }
-    const root=e.anchor.carrier?.anchor??e.anchor;
+    // Undisturbed encrusters and their support must share a single
+    // displacement even on a coarse render bed or a sloping bank.
+    const root=this.view.islandShore&&e.anchor.substrate&&!e.anchor.manual
+     ?e.anchor.substrate:e.anchor.carrier?.anchor??e.anchor;
     if(root.sampleStamp!==stamp){
      root.sampleStamp=stamp;
      const manual=root.manual,wash=root.load?.pose;
@@ -3491,7 +3524,7 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     const offBed=root.footing||root.recruit||root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     const offBed=root.footing||manual?.falling||root.recruit||root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      // A skipper and its load share the display bed, even during the lift.
@@ -3507,8 +3540,9 @@ export class CoastalPropsView {
       if(restingWood||resting&&(root.load||root.litter))seatLooseProp(root,this.contact);
      }
     }
+    if(root!==e.anchor)e.anchor.shift=root.shift;
     let offset=root.seatMat||root.restDrop?displayShift(e):root.shift;
-    if(e.blade && e.grassRoot && !root.manual && !root.load && !root.recruit){
+    if(e.blade && e.grassRoot && e.benthic[3]<2 && !root.manual && !root.load && !root.recruit){
      // Each shoot has its own rhizome node. A bed ripple can hide a whole
      // short blade if every shoot inherits the height of the patch center.
      const node=e.grassRoot;
@@ -3522,6 +3556,7 @@ export class CoastalPropsView {
     if(value!==shift.array[i]){shift.array[i]=value;dirty=true;}
    }
    if(dirty)shift.needsUpdate=true;
+   if(this.view.islandShore)contactLeaves(this,geometry,full);
   }
   if(this.carvings?.moving.length)this.carvings.updateMoving();
  }
@@ -3578,6 +3613,7 @@ export class CoastalPropsView {
    this.hand=null;
    this.tiles.clear();this.distantShelves.clear();
    this.dynamicGroups.clear();
+   this.leafContacts=null;this.spongeSurfaces?.clear();
    this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
    this._lastSandVersion = 0;
    this.signature = undefined;
@@ -3736,7 +3772,7 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
-    if(e.wallOnly||withdrawn(e))continue;
+    if(e.wallOnly||withdrawn(e)||missingLeaf(tile,e))continue;
     if((e.anchor?.origin||e.anchor?.emptyShell||e.anchor?.whorl)&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
@@ -3778,7 +3814,10 @@ export class CoastalPropsView {
     }
     else if (e.maxRange < 0) softRows.push(e);
     else if(e.axialShare)rows.push(timberSkin(e,range));
-    else rows.push(range!==e.maxRange?{...e,maxRange:range}:e);
+    else {
+     rows.push(range!==e.maxRange?{...e,maxRange:range}:e);
+     if(e.nextSpan)rows.push(range!==e.maxRange?{...e.nextSpan,maxRange:range}:e.nextSpan);
+    }
    }
    for (const it of tile.items) {
     if(!originPresent(it.anchor,this.ecology))continue;
@@ -3789,9 +3828,9 @@ export class CoastalPropsView {
   this.visibleItems = items;
   if(scale){
    const compact=this.view.beachDetail.compactMidrange;
-   rows=reduceProps(rows,eye,scale,false,medium,compact);
+   rows=reduceProps(rows,eye,scale,false,medium,compact,!!this.view.islandShore);
    softRows=reduceProps(softRows,eye,scale,false,medium,compact);
-   this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact);
+   this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact,!!this.view.islandShore);
   }
   if(this.view.islandShore&&land.barrierRunup)drawRhizomes(this.tiles,land,eye,this.frustum,rows,appendProp);
   this.turf=turf;this.turfFirst=rows.length;
@@ -3829,10 +3868,11 @@ export class CoastalPropsView {
     }
     const it=g.site?g.item:g.frond?{materialId:g.materialId,label:'Intertidal algal turf'}:tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&(!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)))continue;
-    for(const i of g.indices){
-     const source=g.frond||g.site?g.rows[i]:tile.ellipsoids[i];
-     if(withdrawn(source))continue;
-     const e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
+    const leaves=liveShore&&this.view.activePhysics?.shore&&leafGroup(tile,g)?pickLeaves(this,tile,g,ray):null;
+    for(const i of leaves?leaves.keys():g.indices){
+     const source=g.frond||g.site?g.rows[i]:tile.ellipsoids[Math.floor(i)];
+     if(withdrawn(source)||missingLeaf(tile,source))continue;
+     const e=leaves?.get(i)??(liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe)),y=e.cy;
      hit.set(e.cx,y,e.cz);
      if(hit.distanceToSquared(ray.origin)>(Math.abs(e.maxRange)+2)**2||ray.distanceSqToPoint(hit)>e.boundR**2)continue;
      transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);

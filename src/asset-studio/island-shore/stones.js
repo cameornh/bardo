@@ -1,3 +1,4 @@
+import {bearingHeight} from './loose-impact.js';
 import {GelLayers} from './gel-layers.js';
 import {boundaryFilm} from './gels.js';
 import {faceNormal} from './water-entry.js';
@@ -128,6 +129,7 @@ export class RollingStones{
   s.floor=s.top-s.embed;
   s.lift=Math.max(0,y-s.floor);
   s.wet=0;s.dropped=true;
+  s.bearingHeight=bearingHeight(st);
   faceNormal(s,st.tile.ellipsoids?.[st.g.indices?.[0]],st.g.load?.parts);
   s.material=st.tile.items[st.g.itemIndices[0]]?.materialId??s.stone;
   s.vx=st.vx;s.vy=st.vy;s.vz=st.vz;s.speed=Math.hypot(s.vx,s.vz);

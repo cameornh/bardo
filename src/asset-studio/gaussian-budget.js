@@ -318,10 +318,13 @@ export function reduceActors(rows,owners,eye,scale,out,water,compact=false,join=
  return out;
 }
 
-export function reduceProps(rows,eye,scale,moving=false,water,compact=false){
+export function reduceProps(rows,eye,scale,moving=false,water,compact=false,live=false){
  const out=[];
  for(let i=0;i<rows.length;){
   const first=moving?rows[i].source:rows[i];
+  // Merging a supporting lobe moves its surface away from the holdfast.
+  // Merging spans also breaks the shared endpoints used by the leaf shader.
+  if(first.anchor?.hardbottom||live&&first.blade){out.push(rows[i++]);continue;}
   const root=first.grassRoot??first.anchor;
   let j=i+1;
   if(root)while(j<rows.length){

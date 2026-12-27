@@ -1,6 +1,6 @@
 import {Quaternion,Vector3} from 'three';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
-import {drapeWrack} from './wrack-drape.js';
+import {drapeWrack,makeDrape} from './wrack-drape.js';
 import {ledgeFringe} from './shell-bed.js';
 
 const down=new Vector3(0,-1,0),force=new Vector3(),rot=new Quaternion(),v=new Vector3();
@@ -82,22 +82,26 @@ export function* selectable(tile,ray,sea){
 export function gripFronds(props,point,radius,overlaps){
  for(const [key,tile] of props.tiles)for(const g of nearby(tile,null,props.view.sea,point,radius)){
   if(!g.rows.some(e=>overlaps(e,point,radius)))continue;
+  holdFrond(props,key,tile,g,point,label);
+ }
+}
+
+export function holdFrond(props,key,tile,g,point,name){
   g.mass??=g.rows.reduce((m,e)=>m+4*Math.PI/3*925*Math.hypot(e.ax,e.ay,e.az)*
    Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz),0);
   g.rest??=g.rows.map(e=>({...e}));
   const st=g.manual??={g,owner:tile,tileKey:key,key:key+':frond/'+g.frond,
-   tile:{ellipsoids:g.rows,items:[{materialId,label}]},dx:0,dy:0,dz:0,vx:0,vy:0,vz:0,
+   tile:{ellipsoids:g.rows,items:[{materialId:g.materialId??materialId,label:name}]},dx:0,dy:0,dz:0,vx:0,vy:0,vz:0,
    pitch:0,roll:0,held:true};
   (props.heldFronds??=new Set()).add(st);
   props.hand.push({st,offset:new Vector3(g.x,g.baseH,g.z).sub(point),size:1});
   props.signature=undefined;
- }
 }
 
 // The cut journal holds values only. Its copy of the fallen material
 // keeps the same identity and mass across tile eviction and re-entry.
 export function appendFrond(tile,cut){
- const bank=tile.groups[cut.bank];
+ const bank=cut.leaf?tile:tile.groups[cut.bank];
  if(!bank||bank.plucked?.has(cut.id))return;
  (bank.plucked??=new Set()).add(cut.id);
  let x=0,z=0,y=Infinity,r=0;
@@ -105,13 +109,13 @@ export function appendFrond(tile,cut){
  x/=cut.rows.length;z/=cut.rows.length;
  for(const e of cut.rows)r=Math.max(r,Math.hypot(e.cx-x,e.cy-y,e.cz-z)+e.boundR);
  const g={id:tile.groups.length,indices:[],itemIndices:[tile.items.length],x,z,baseH:y,r,mass:cut.mass,
-  detachedAlgae:true,fringe:cut,shift:0,wrackSector:cut.sector,wrackRank:0,grain:looseGrain(2*r,.009,1.05,{nx:0,ny:1,nz:0},false)};
+  detachedAlgae:true,leaf:cut.leaf,fringe:cut,shift:0,wrackSector:cut.sector,wrackRank:0,grain:looseGrain(2*r,.009,1.05,{nx:0,ny:1,nz:0},false)};
  g.grain.roll=0;
  for(const e of cut.rows){
   g.indices.push(tile.ellipsoids.length);
   tile.ellipsoids.push({...e,anchor:g});
  }
- tile.items.push({anchor:g,x,y,z,r,materialId,label});
+ tile.items.push({anchor:g,x,y,z,r,materialId:cut.materialId??materialId,label:cut.label??label});
  tile.groups.push(g);
  bindBedload(tile,g);
  return g;
@@ -120,11 +124,12 @@ export function releaseFrond(props,st,sector,drape){
  const {g,tileKey:key,owner}=st;
  props.heldFronds.delete(st);props.signature=undefined;
  g.manual=null;g.poseTime=null;
+ if(g.leaf)owner.plucked.delete(g.frond);
  if(!st.torn){
   for(let i=0;i<g.rows.length;i++)Object.assign(g.rows[i],g.rest[i]);
   return;
  }
- const fringe={bank:g.carrier.anchor.id,id:g.frond,mass:g.mass,sector,
+ const fringe={bank:g.carrier?.anchor.id,id:g.frond,leaf:g.leaf,materialId:g.materialId,label:st.tile.items[0].label,mass:g.mass,sector,
   rows:g.rows.map(({anchor,benthic,holdfastHeight,...e})=>({...e,maxRange:Math.max(8,e.maxRange)}))};
  const loose=appendFrond(owner,fringe);
  if(!loose)return;
@@ -143,10 +148,32 @@ export function fallFree(st,drape){
  st.swashHeld={dx:0,dy:0,dz:0,travel:0};
  st.dx=st.dy=st.dz=st.pitch=st.roll=0;
  st.g.shift=0;
+ if(st.g.leaf)recordFlight(st);
+}
+
+function recordFlight({g,drape}){
+ const flight=g.fringe.flight??={};
+ flight.dt=drape.dt;
+ flight.nodes=drape.nodes.map(n=>[...n.p.toArray(),...n.last.toArray()]);
+ flight.lengths=drape.links.map(l=>l.length);
+ for(const [i,{e}] of drape.pieces.entries()){
+  const row=g.fringe.rows[i];
+  for(const k in row)row[k]=e[k];
+ }
+}
+export function resumeFlight(st){
+ const f=st.g.fringe?.flight;
+ if(!f)return;
+ const drape=makeDrape(st);
+ drape.dt=f.dt;
+ drape.nodes.forEach((n,i)=>{n.p.fromArray(f.nodes[i]);n.last.fromArray(f.nodes[i],3);});
+ drape.links.forEach((l,i)=>l.length=f.lengths[i]);
+ fallFree(st,drape);
 }
 
 export function settleBlades(props,st,dt){
  const sim=props.view.activePhysics,{drape,g}=st;
+ if(g.leaf)sim.shore?.trackShore?.(g.x,g.z,g.r+1);
  const count=Math.max(1,Math.ceil(dt*90));
  for(let i=0;i<count;i++)drapeWrack(st,sim,dt/count,[]);
  let x=0,z=0,y=Infinity,grounded=0,speed2=0;
@@ -161,7 +188,7 @@ export function settleBlades(props,st,dt){
  Object.assign(it,{x,y,z});
  // Once supported and quiet, the ordinary swash model can transport
  // the collapsed clump as one unit. Record that pose in the cut journal.
- if(grounded>0&&speed2<drape.nodes.length*(.10*dt/count)**2){
+ if(grounded>0&&(!g.leaf||sim.pondSea?.height(x,z)<=y+.002)&&speed2<drape.nodes.length*(.10*dt/count)**2){
   let r=0;
   for(const [i,{e}] of drape.pieces.entries()){
    const vals=st.origEllipsoids[i].vals;
@@ -173,7 +200,7 @@ export function settleBlades(props,st,dt){
   it.r=g.r=r;g.grain.length=2*r;
   st.drape=null;st.falling=false;st.sleeping=true;
   st.vx=st.vy=st.vz=0;
-  delete st.swashReleaseTime;
- }
+  delete st.swashReleaseTime;delete g.fringe.flight;
+ }else if(g.leaf)recordFlight(st);
  props._savePose(st);
 }

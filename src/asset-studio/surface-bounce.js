@@ -267,8 +267,25 @@ const resolve=common+waterFadeGLSL+`
   vec3 c=texture2D(directMap,uvScreen).rgb;
   vec3 hit=pointAt(uvScreen);float z=-hit.z;
   if(z<40.){
+   #ifdef COASTAL_RESOLVE
+   // Reject disjoint light samples before interpolation. A filtered
+   // depth at a rock edge can otherwise match neither surface.
+   ivec2 size=textureSize(indirectMap,0);
+   vec2 at=uvScreen*vec2(size)-.5;
+   ivec2 cell=ivec2(floor(at));
+   vec2 f=fract(at);
+   vec4 b=vec4(0.);
+   for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+    vec4 tap=texelFetch(indirectMap,clamp(cell+ivec2(i,j),ivec2(0),size-1),0);
+    float w=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y);
+    w*=1.-smoothstep(.015,.12,abs(tap.a*(1.+z)-1.));
+    b+=vec4(tap.rgb,1.)*w;
+   }
+   float match=1./max(.35,b.a);
+   #else
    vec4 b=texture2D(indirectMap,uvScreen);
    float match=1.-smoothstep(.015,.12,abs(b.a*(1.+z)-1.));
+   #endif
    float shade=1.-smoothstep(.12,1.25,dot(c,vec3(.2126,.7152,.0722)));
    if(columnState.w>.5)match*=1.-waterFade(length(hit));
    c+=gain*match*shade*b.rgb*sqrt(clamp(c*4.+.035,0.,1.));
@@ -311,7 +328,7 @@ export class SurfaceBounce{
    u.irradiance={value:this.rawLight.texture};
    this.integrate=pass(integrate);
   }
-  this.resolve=pass(resolve,{depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth});
+  this.resolve=pass(resolve,{defines:view.islandShore?{COASTAL_RESOLVE:1}:{},depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth});
   const g=new T.BufferGeometry();
   g.setDrawRange(0,4*grid*grid);
   this.rays=new T.Points(g,new T.ShaderMaterial({vertexShader:launch,fragmentShader:splat,uniforms:u,

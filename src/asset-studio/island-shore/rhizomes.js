@@ -1,3 +1,7 @@
+import {Vector3} from 'three';
+import {leafDensity} from './wrack-drape.js';
+import {poseLeaf,writeLeaf,contactsFor} from './leaf-contact.js';
+import {holdFrond} from './fronds.js';
 import {meadow} from '../coastal-benthos.js';
 import {meadowSite} from '../submerged-cover.js';
 import {randomSequence} from '../family.js';
@@ -120,6 +124,7 @@ export function drawRhizomes(tiles,land,eye,frustum,rows,append){
    visible.add(g);
    const draw2=(g.rows[0].maxRange+.26)**2;
    for(const e of g.rows){
+    if(missingLeaf(tile,e))continue;
     const root=e.grassRoot;
     if(!root||(root[0]-eye.x)**2+(root[1]-eye.y)**2+(root[2]-eye.z)**2<draw2)rows.push(e);
    }
@@ -160,4 +165,99 @@ export function liftRhizomes(props,point,radius,target,append,labels){
    props.signature=undefined;
   }
  }
+}
+
+// Stable identities for generated shoots and for colonies in the prop
+// journal. Age is sampled once per leaf, before any render thinning.
+const leafKey=(g,trait)=>(g.site?'cell/'+g.site.cell:'plant/'+g.id)+'/'+trait;
+export const missingLeaf=(tile,e)=>tile.plucked?.size&&e.grassRoot&&tile.plucked.has(leafKey(e.anchor,e.benthic[3]));
+export function leafGroup(tile,g){
+ return g.site||g.fixed&&tile.ellipsoids[g.indices[0]]?.grassRoot;
+}
+
+function* leaves(props,tile,g,shore){
+ const rows=g.site?g.rows:tile.ellipsoids;
+ const grid=contactsFor(props,shore);
+ for(let j=0;j<g.indices.length;){
+  const i=g.indices[j++],src=rows[i];
+  if(!src.grassRoot||!src.blade)continue;
+  const trait=src.benthic[3];
+  const id=leafKey(g,trait);
+  const strokes=[],slots=[];
+  for(let k=j-1;k<g.indices.length;k++){
+   const slot=g.indices[k],e=rows[slot];
+   if(e.benthic?.[3]!==trait||e.grassRoot!==src.grassRoot)break;
+   j=k+1;
+   strokes.push(e);slots.push(slot);
+   if(e.nextSpan){strokes.push(e.nextSpan);slots.push(slot+.5);}
+  }
+  if(tile.plucked?.has(id))continue;
+  const leaf=[];
+  if(poseLeaf(props,strokes,0,strokes.length,grid,(_,e,a,b,...q)=>{
+   const out={};writeLeaf(out,e,a,b,...q);
+   if(trait>=4&&leaf.length===2)out.fork=true;
+   leaf.push(out);
+  }))yield {leaf,i,id,slots};
+ }
+}
+
+export function pickLeaves(props,tile,g,ray){
+ const posed=new Map();
+ if(ray.distanceSqToPoint(center.set(g.x,g.baseH,g.z))>(1.6*g.r+.35)**2)return posed;
+ for(const {i,leaf,slots} of leaves(props,tile,g)){
+  const root=(g.site?g.rows:tile.ellipsoids)[i].grassRoot;
+  for(let j=0;j<leaf.length;j++){
+   leaf[j].cy+=root.bedOffset??0;
+   posed.set(slots[j],leaf[j]);
+  }
+ }
+ return posed;
+}
+
+const center=new Vector3(),span=new Vector3();
+// A hand grasps the nearest material line, even where several blades of
+// the same shoot cross. Do not promote an entire runner into a rigid body.
+export function gripLeaf(props,point,radius,target,append,labels){
+ let best=Infinity,choice;
+ function consider(key,tile,g){
+  if((g.x-point.x)**2+(g.z-point.z)**2>(g.r*1.6+radius+.35)**2)return;
+  for(const {id,leaf,i} of leaves(props,tile,g,props.view.activePhysics.shore))for(const e of leaf){
+   span.set(e.ax,e.ay,e.az);
+   center.set(e.cx,e.cy,e.cz).sub(point);
+   if(target)center.y+=(g.site?g.rows:tile.ellipsoids)[i].grassRoot.bedOffset??0;
+   const t=Math.max(-1,Math.min(1,-center.dot(span)/Math.max(1e-14,span.lengthSq())));
+   const dist=center.addScaledVector(span,t).length()-Math.hypot(e.bx,e.by,e.bz);
+   if(dist<best&&dist<=radius){
+    best=dist;choice={key,tile,g,id,leaf};
+   }
+  }
+ }
+ for(const [key,tile] of props.tiles){
+  if(target){
+   if((target.site?tile.canopy?.has(target)||tile.roots?.get(target.site.cell)?.group===target:tile.groups.includes(target))&&leafGroup(tile,target))consider(key,tile,target);
+   continue;
+  }
+  for(const g of tile.groups)if(leafGroup(tile,g))consider(key,tile,g);
+  if(point.y>-3.4-radius&&point.y<1+radius&&props.land?.barrierRunup){
+   const [tx,tz]=key.split(',').map(Number);
+   for(const g of within(tile,props.land,tx,tz,point,radius+1,append))consider(key,tile,g);
+  }
+ }
+ if(!choice)return false;
+ const {key,tile,g,id,leaf}=choice;
+ const it=g.item??tile.items[g.itemIndices[0]];
+ const first=leaf[0],x=first.cx-first.ax,y=first.cy-first.ay,z=first.cz-first.az;
+ first.rootStroke=true;
+ let length=0,volume=0;
+ for(const e of leaf){
+  const l=2*Math.hypot(e.ax,e.ay,e.az);
+  length+=l;volume+=l*Math.PI*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
+  e.maxRange=24;
+ }
+ const blade={frond:id,leaf:true,materialId:it.materialId,x,z,baseH:y,r:length,
+  rows:leaf,indices:leaf.map((_,i)=>i),itemIndices:[0],mass:volume*leafDensity};
+ for(const e of leaf)e.anchor=blade;
+ (tile.plucked??=new Set()).add(id);
+ holdFrond(props,key,tile,blade,point,it.label??labels[it.materialId]);
+ return true;
 }

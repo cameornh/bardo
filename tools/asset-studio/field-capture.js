@@ -141,6 +141,16 @@ export async function openField(){
     }
     continue;
    }
+   // Look down on a rooted fork against open sediment. At a grazing
+   // angle the neighboring meadow can fill the entire foreground.
+   if(id==='benthic-algae'){
+    if(item.form!=='rooted'||item.y>sea.seaLevel-.55)continue;
+    const score=item.r*(1-meadowSite(land,item.x,item.z).cover);
+    if(score>(bestBed.get(id)??-1)){
+     bestBed.set(id,score);sites.set(id,item);
+    }
+    continue;
+   }
    // Pair the live exterior with a naturally cup-up shell on dry sand.
    if(id==='shell-calc'&&(item.anchor?.origin!=='coquina-shell'||!item.concave||item.y<sea.seaLevel+.15))continue;
    if(id==='sand-dollar'&&item.y<sea.seaLevel+.4)continue;
@@ -505,7 +515,7 @@ export async function openField(){
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
     dir.x=Math.sin(w.yaw);dir.z=-Math.cos(w.yaw);
    }
-   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.32,"manatee-grass":.44}[id]??1);
+   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":.94,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.32,"manatee-grass":.44}[id]??1);
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
    if(id==='white-coral'){
     const {x,y,z,h,viewAngle:a}=sites.get(id).anchor.coral.colony;
@@ -518,12 +528,13 @@ export async function openField(){
     dir.set(Math.cos(a),.17,Math.sin(a));
    }
    if(id==='sea-whip')box.translate(new Vector3(0,.06,0));
-   if(id==='benthic-algae')box.translate(new Vector3(0,.04,0));
+   if(id==='benthic-algae')box.translate(new Vector3(0,.14*r,0));
    if(id!=='crown-coral'&&id!=='white-coral')dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae"].includes(id)?.33:1.5;
   }
   if(box.isEmpty())throw Error('No geometry for '+id);
   if(['sea-nettle','moon-jelly'].includes(id))dir.y=.72;
   if(id==='portuguese-man-o-war')dir.y=3.2;
+  if(id==='benthic-algae')dir.set(-.42,1.73,1);
   if(id==='sea-sponge'||id==='pore-sponge')dir.y=4.5;
   if(id==='cownose-ray'){dir.y=.85;dir.z=1.5;}
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
@@ -588,7 +599,7 @@ export async function openField(){
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
   const range=id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
-   grasses.has(id)?Math.min(.59,distance):
+   id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
@@ -612,6 +623,7 @@ export async function openField(){
    view.applyClimate({...light,solarHour:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
   if(grasses.has(id))view.headlampIntensity=.42;
+  if(id==='benthic-algae')view.headlampIntensity=.34;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase&&id!=='eyed-crab'){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}

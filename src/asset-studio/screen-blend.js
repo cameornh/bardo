@@ -6,7 +6,11 @@ import {
 // Fit signed distances (in framebuffer pixels) to two branches of the same visible
 // contour. A smooth intersection rounds a convex corner; its dual fills a notch.
 const fragmentShader = `
- uniform sampler2D frame;
+ uniform sampler2D frame,sceneDepth;
+ uniform float clipRatio;
+ float inverseRange(vec2 uv){
+  return mix(1.,clipRatio,texture2D(sceneDepth,uv).r);
+ }
  uniform vec2 texel;
  uniform float radius, pixelRatio, strength, rounding, wander, joining;
  uniform float pigment, pigmentRadius, saturation, warmth;
@@ -188,6 +192,14 @@ const fragmentShader = `
   // Inverse-map the new zero contour into the original image. Interior pixels
   // and their texture are copied exactly; only the contour's own AA is sampled.
   origin=normalStep*offset;
+  // The inverse colour warp cannot move the underlying depth. Disallow
+  // donors across an occlusion, including an intervening narrow blade.
+  if(clipRatio>0.){
+   vec2 uv=gl_FragCoord.xy*texel,stepUV=origin*texel;
+   float z=inverseRange(uv);
+   float jump=max(abs(inverseRange(uv+stepUV)-z),abs(inverseRange(uv+.5*stepUV)-z));
+   origin*=1.-smoothstep(.05,.24,jump/max(z,1.e-8));
+  }
   return sampleAt(origin);
  }
  const vec3 luma=vec3(.2126,.7152,.0722);
@@ -226,7 +238,7 @@ const fragmentShader = `
 export class ScreenBlend {
  constructor() {
   this.size = new Vector2();
-  this.uniforms = {frame:{value:null},texel:{value:new Vector2()},radius:{value:1},pixelRatio:{value:1},strength:{value:0},rounding:{value:1},wander:{value:1},joining:{value:0},pigment:{value:0},pigmentRadius:{value:3},saturation:{value:1},warmth:{value:0},compare:{value:false}};
+  this.uniforms = {sceneDepth:{value:null},clipRatio:{value:0},frame:{value:null},texel:{value:new Vector2()},radius:{value:1},pixelRatio:{value:1},strength:{value:0},rounding:{value:1},wander:{value:1},joining:{value:0},pigment:{value:0},pigmentRadius:{value:3},saturation:{value:1},warmth:{value:0},compare:{value:false}};
   this.material = new ShaderMaterial({name:'Studio contour blend', uniforms:this.uniforms,
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader,
    depthWrite:false, depthTest:false, blending:NoBlending, toneMapped:false});
@@ -238,7 +250,7 @@ export class ScreenBlend {
   this.scene.add(triangle);
   this.camera = new Camera();
  }
- draw(renderer, settings) {
+ draw(renderer, settings,depth,camera) {
   if (!screenFinishActive(settings) || renderer.getRenderTarget()) return;
   const {x:w,y:h} = renderer.getDrawingBufferSize(this.size);
   if (!w || !h) return;
@@ -250,6 +262,8 @@ export class ScreenBlend {
    this.uniforms.texel.value.set(1/w,1/h);
   }
   renderer.copyFramebufferToTexture(this.texture);
+  this.uniforms.sceneDepth.value=depth??null;
+  this.uniforms.clipRatio.value=depth?camera.near/camera.far:0;
   this.uniforms.pixelRatio.value = renderer.getPixelRatio();
   // Standalone passes can request just one effect. The studio supplies its full preset.
   for(const {key,initial,fallback=initial} of parameters){

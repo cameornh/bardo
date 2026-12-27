@@ -33,9 +33,17 @@ export const bladeVertexGLSL=`
   vec3 sight=normalize(cameraPosition-centerW);
   vec3 across=cross(A,sight);
   float face=dot(B,across)*dot(C,across)<0.?-1.:1.;
-  worldPos=centerW+A*uvG.x+(B+face*C)*uvG.y;
+  vec3 width=B+face*C;
+  if(propColor.a==7.){
+   // Cylindrical blades retain their projected diameter at every azimuth.
+   // Extend the quad by one radius for a round joint at shared endpoints.
+   float radius=.5*(lB+lC);
+   width=length(across)>.00000001?normalize(across)*radius:B;
+   uvG.x*=1.+radius/max(lA,.000001);
+  }
+  worldPos=centerW+A*uvG.x+width*uvG.y;
   vFrontOffset=vec3(0.);vDomeNormal=vec3(0.);vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
-  vec3 n=normalize(cross(A,B));
+  vec3 n=normalize(cross(A,propColor.a==7.?width:B));
   if(dot(n,cameraPosition-worldPos)<0.)n=-n;
   vSurfNorm=normalize(n+vec3(0.,.35,0.));
   vDustHeight=vec2(worldPos.y-rootY,0.);
@@ -48,6 +56,10 @@ export const bladeVertexGLSL=`
 export const bladeFragmentGLSL=`
  if(vFinish<=-2.){
   float fromTip=(1.-uvG.x)*vBrushUV.z;
+  if(vFinish==-5.){
+   float end=max(0.,abs(uvG.x)-1.)*vBrushUV.z;
+   if(dot(vec2(end,uvG.y),vec2(end,uvG.y))>1.)discard;
+  }
   if(vFinish==-3. && fromTip<1. && length(vec2(1.-fromTip,uvG.y))>1.)discard;
   if(vFinish==-4. && fromTip<.52*(1.-2.*abs(abs(uvG.y)-.5)))discard;
   r2=0.;

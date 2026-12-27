@@ -1,10 +1,14 @@
+import {contactsFor,projectLeaf} from './leaf-contact.js';
 import {pointLimit,reaction} from './grip-reaction.js';
 import {Vector3,Quaternion} from 'three';
+
+// Bulk wet density including trapped gas, in kg/m³.
+export const leafDensity=940;
 
 // A small chain follows the long axis of each Gaussian stroke. Connect
 // strokes at the closest pair of material points, leaving free ends free.
 const axis=new Vector3(),v=new Vector3(),q=new Quaternion();
-function makeDrape(st){
+export function makeDrape(st){
  const nodes=[],links=[],pieces=[];
  const addLink=(a,b,k,bend=false)=>links.push({a,b,k,bend,length:a.p.distanceTo(b.p)});
  const wash=st.swashHeld;
@@ -15,12 +19,13 @@ function makeDrape(st){
   const center=new Vector3(e.cx+(wash?.dx??0),e.cy+(wash?.dy??0),e.cz+(wash?.dz??0));
   const area=Math.PI*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
   const part=[];
+  if(e.fork)joint=pieces.at(-2).part[4];
   let best=Infinity,join;
   for(let j=0;j<=4;j++){
    // A stroke extends past the two material points for a continuous
    // silhouette. Adjacent strokes on a blade share their material node.
    if(!j&&blades&&joint&&!e.rootStroke){part.push(joint);continue;}
-   const p=center.clone().addScaledVector(u,(j*.5-1)/(blades?1.18:1));
+   const p=center.clone().addScaledVector(u,(j*.5-1)/(blades&&!e.blade?1.18:1));
    const n={p,e,area,index:i,t:j*.5-1,last:p.clone(),r:Math.max(.004,Math.hypot(e.nx,e.ny,e.nz))};
    if(!blades||e.rootStroke&&j===0)for(const other of nodes){
     if(blades&&(!other.e.rootStroke||other.t!==-1))continue;
@@ -74,11 +79,13 @@ export function tether(leader,other){
 }
 export function drapeWrack(st,sim,dt,handles=st.handles){
  const {nodes,links,pieces}=st.drape;
+ const leaf=st.g.leaf,grid=leaf&&contactsFor(sim.shore?.props,sim.shore);
+
  if(st.holdfast)handles=[...handles,st.holdfast];
  const scale=st.g.mass/(nodes.length*dt*dt);
  for(const n of nodes)n.fixed=false;
- // Loose blades buckle under compression. Use a tension-only XPBD
- // constraint over the clear length, with a softer chord for folds.
+ // Continuous leaves resist axial compression over a short material
+ // interval. Longer chords and tangled wrack can buckle without limit.
  const material=sim.materialWorld?.palette?.get(st.tile.items[st.g.itemIndices[0]].materialId);
  const modulus=(material?.cohesion??12000)*8;
  for(const link of links){
@@ -108,7 +115,16 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    if(top!=null&&top<=n.last.y+n.r)n.floor=Math.max(n.floor,top+n.r);
   }
   const level=sim.pondSea?.height(n.p.x,n.p.z);
-  if(level>n.p.y){
+  if(leaf&&level>n.p.y-n.r){
+   // Resolve the moving air/water boundary over the node diameter.
+   // Relax slip implicitly toward the ambient current at the node.
+   const wet=Math.min(1,.5+(level-n.p.y)/(2*n.r));
+   const flow=sim.pondSea.flow(n.p.x,n.p.z,n.p.y);
+   const drag=1-Math.exp(-dt*wet*15);
+   n.p.addScaledVector(v,-drag);
+   n.p.y-=sim.world.gravity.y*wet*1000/leafDensity*dt*dt;
+   n.p.x+=flow.x*dt*drag;n.p.z+=flow.z*dt*drag;n.p.y+=(flow.y??0)*dt*drag;
+  }else if(level>n.p.y){
    const flow=sim.pondSea.flow(n.p.x,n.p.z,n.p.y);
    n.p.addScaledVector(v,-Math.min(.82,dt*16));
    n.p.y-=sim.world.gravity.y*.89*dt*dt;
@@ -124,8 +140,8 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    if(d<1e-8){link.tension=0;continue;}
    // A warm start cannot pull the two predictions past each other.
    // Short remeshed spans can have very little mass or no preload.
-   if(pass<0)link.tension=Math.min(link.tension,.25*scale*d);
-   const df=pass<0?link.tension:Math.max(-link.tension,(scale*(d-length)-alpha*link.tension)/(2+alpha));
+   if(pass<0)link.tension=Math.max(-.25*scale*d,Math.min(link.tension,.25*scale*d));
+   const df=pass<0?link.tension:Math.max(leaf&&!link.bend?-Infinity:-link.tension,(scale*(d-length)-alpha*link.tension)/(2+alpha));
    if(pass>=0)link.tension+=df;
    v.multiplyScalar(df/(scale*d));
    a.p.add(v);b.p.sub(v);
@@ -141,6 +157,7 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
     correction.copy(v);
    }
   }
+  if(grid)for(const n of nodes)if(projectLeaf(grid,n.p,n.r)&&pass===6)n.last.lerp(n.p,.48);
   for(const n of nodes)if(!n.fixed&&n.p.y<n.floor){
    n.p.y=n.floor;n.last.y=n.floor;
    if(pass===6)n.last.lerp(n.p,.65);
@@ -167,7 +184,7 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   if(axis.lengthSq()<1e-10)continue;
   q.setFromUnitVectors(u,v.copy(axis).normalize());
   v.addVectors(a,c).multiplyScalar(.5);
-  if(st.g.detachedAlgae||st.g.frond)axis.multiplyScalar(1.18);
+  if(st.g.detachedAlgae||st.g.frond){if(!e.blade)axis.multiplyScalar(1.18);}
   else v.lerp(part[2].p,.38);
   e.cx=v.x-(wash?.dx??0);e.cy=v.y-(wash?.dy??0);e.cz=v.z-(wash?.dz??0);
   e.ax=axis.x;e.ay=axis.y;e.az=axis.z;
