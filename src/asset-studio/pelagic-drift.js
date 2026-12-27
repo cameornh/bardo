@@ -61,7 +61,7 @@ function streaks(field,f,dt){
  // at today's wave energy would move a streak with every gust.
  const shift=dt*(.015+mix*.16);
  const drift=field.drift+shift/2,t=field.time+dt/2;
- field.drift+=shift;
+ if(dt)field.drift+=shift;
  // Wrapping requires integer wave numbers. Superposition gives the
  // moving, strengthening and fading convergence lines. Strong waves
  // drive shorter, faster cells which can break up a raft.
@@ -107,33 +107,45 @@ export function separate(parts){
  }
 }
 
+// Sample the same current on either side of a frond. Down is measured
+// relative to the local wave. A free swimmer has no buoyancy slip of its own.
+export function circulation(field,f,dt=0){
+ return {waves:streaks(field,f,dt),shear:Math.min(.15,.005*f.windSpeed+.009*f.waveEnergy),time:field.time+dt};
+}
+
+export function driftVelocity(out,{waves,shear,time},u,v,depth){
+ let du=0,dv=0,down=0;
+ for(const wave of waves){
+  const phase=wave.a*u+wave.b*v+wave.phase;
+  // F(q) = (1+q) exp(-4q²). The return flow below a streak can
+  // carry a weakly buoyant piece out of a mat and back into rising water.
+  const q=wave.k*depth,speed=wave.speed*Math.exp(-4*q*q);
+  const across=-speed*Math.sin(phase)*(1-8*q*(1+q));
+  du+=across*wave.x;dv+=across*wave.y;
+  down+=speed*Math.cos(phase)*(1+q);
+ }
+ const a=3*k*v+.037*time,b=5*k*u-.025*time;
+ out.u=du+shear*Math.sin(a);
+ out.v=dv+shear*Math.cos(b);
+ out.down=down;
+ out.spin=-.5*shear*k*(5*Math.sin(b)+3*Math.cos(a));
+ return out;
+}
+
 export function advanceDrift(field,seconds,f){
  if(!(seconds>0))return;
  // In accelerated calendar steps bound travel through a convergence
  // band. Interactive ticks already resolve the much faster surface roll.
  const steps=Math.ceil(seconds*(f.windSpeed>10?1.6:.64)),dt=seconds/steps;
+ const flow={};
  for(let step=0;step<steps;step++){
-  const waves=streaks(field,f,dt);
-  const shear=Math.min(.15,.005*f.windSpeed+.009*f.waveEnergy);
-  field.time+=dt;
+  const current=circulation(field,f,dt);
+  field.time=current.time;
   for(const p of field.parts){
-   let du=0,dv=0,down=0;
-   for(const wave of waves){
-    const phase=wave.a*p.u+wave.b*p.v+wave.phase;
-    // F(q) = (1+q) exp(-4q²). The return flow below a streak can
-    // carry a weakly buoyant piece out of a mat and back into rising water.
-    const q=wave.k*p.depth,speed=wave.speed*Math.exp(-4*q*q);
-    const across=-speed*Math.sin(phase)*(1-8*q*(1+q));
-    du+=across*wave.x;dv+=across*wave.y;
-    down+=speed*Math.cos(phase)*(1+q);
-   }
-   // Horizontal shear across the streaks.
-   const a=3*k*p.v+.037*field.time,b=5*k*p.u-.025*field.time;
-   du+=shear*Math.sin(a);
-   dv+=shear*Math.cos(b);
-   p.yaw-=.5*dt*shear*k*(5*Math.sin(b)+3*Math.cos(a));
-   p.u+=du*dt;p.v+=dv*dt;
-   p.depth=immerse(p,down,dt);
+   driftVelocity(flow,current,p.u,p.v,p.depth);
+   p.yaw+=dt*flow.spin;
+   p.u+=flow.u*dt;p.v+=flow.v*dt;
+   p.depth=immerse(p,flow.down,dt);
   }
   separate(field.parts);
  }

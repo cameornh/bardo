@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {holdSwimmer,wavePose} from '../raft-motion.js';
 import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,bodyLength} from '../wildlife-anatomy.js';
 import {poseLag} from '../wildlife-follow.js';
@@ -41,11 +42,14 @@ function containingMouth(parts,a){
  }
 }
 
-function query(sim,p,radius,physics,ray,limit,onContact,sample){
+function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
  let geo;
  const land=sim.land;
  forEachAnimal(sim,(a,key)=>{
-  const x=a.x-p.x,y=a.y-p.y,z=a.z-p.z;
+  const x=a.x-p.x,z=a.z-p.z;
+  if(a.motor&&!ray&&x*x+z*z>(radius+2*a.width+2*a.len)**2)return;
+  const current=a.motor?wavePose(a,sea):a;
+  const y=current.y-p.y;
   const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
   const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
   // Reject distant slots before resolving local stock or touching scenery.
@@ -57,7 +61,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
   // locomotor span. Skip tile generation on empty reaches near that span.
-  if(!a.kind&&!a.vault&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.spine&&!a.stride&&!a.mantle&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+  if(!a.kind&&!a.vault&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.spine&&!a.stride&&!a.mantle&&!a.motor&&!a.crabRig&&!a.bipedRig&&a!==sample&&
      dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
   geo??=space(sim,physics,land,p,ray?limit:radius);
   // Sweep the entire approach, including intervening supports in a
@@ -69,7 +73,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   }
   const mouth=containingMouth(parts,a);
   let hit,dist=ray?limit:radius+1e-9;
-  const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):a;
+  const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):current;
   for(const e of envelope(pose,size,land,mouth)){
    let q,d;
    if(ray){
@@ -91,19 +95,20 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
      (!geo||clear(geo,p,a,0,parts,mouth)))hit=p;
   if(!hit)return;
   if(ray)limit=dist;
-  onContact(a,key,size,hit,dist);
+  onContact(a,key,size,hit,dist,current.y);
  });
 }
 
-export function pickAnimal(sim,ray,nearest,limit,physics){
+export function pickAnimal(sim,ray,nearest,limit,physics,sea){
  query(sim,ray.origin,0,physics,ray,Math.min(limit,nearest?.distance??Infinity),(animal,key,size,point,distance)=>{
   nearest={animal,point,distance};
- });
+ },null,sea);
  return nearest;
 }
 
-export function collectHand(sim,point,radius,hand,sample,physics){
- query(sim,point,radius,physics,null,0,(a,sector,size,hit)=>{
+export function collectHand(sim,point,radius,hand,sample,physics,sea){
+ query(sim,point,radius,physics,null,0,(a,sector,size,hit,dist,y)=>{
+  if(a.motor)a.y=y;
   const offset=new Vector3(a.x-point.x,a.y-point.y,a.z-point.z);
   const body=a.spine?.body;
   if(body){
@@ -120,7 +125,8 @@ export function collectHand(sim,point,radius,hand,sample,physics){
    offset.set(x-point.x,y-point.y,z-point.z);
   }
   a.carried=true;
+  if(a.motor)holdSwimmer(a,0);
   if(a.baseId!=null)a.alarm=1;
   hand.push({animal:a,offset,size,mass:animalMass(a,size),sector});
- },sample);
+ },sample,sea);
 }

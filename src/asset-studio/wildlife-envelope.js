@@ -1,3 +1,4 @@
+import {drawSwimmer} from './raft-forms.js';
 import {drawEyedCrab} from './sketch-fauna/eyed-crab.js';
 import {drawVault} from './lantern-form.js';
 import {nightShape} from './night-life/forms.js';
@@ -22,6 +23,7 @@ import {jointExtent,spinePoint} from './wildlife-anatomy.js';
 // Each ellipsoid has three orthogonal unit axes and three half extents.
 // A ray and a spherical hand query exactly the same posed body parts.
 const V=Vector3,up=new V(0,1,0);
+
 function oval(center,x,y,z,l,h,w){
  return {center,x,y,z,l,h,w};
 }
@@ -96,6 +98,10 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(a.motor){
+  drawSwimmer(a,out,ellipsoid,span);
+  return out;
+ }
  if(a.clubbed){
   drawEyedCrab(a,out,ellipsoid,span,1);
   return out;

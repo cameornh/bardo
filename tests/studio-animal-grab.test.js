@@ -1,3 +1,4 @@
+import {stepSwimmer} from '../src/asset-studio/raft-motion.js';
 import {inventory} from '../tools/asset-studio/field-inventory.mjs';
 import {bedById} from '../src/asset-studio/coastal-bed-stocks.js';
 import {sketchById} from '../src/asset-studio/sketch-fauna/residents.js';
@@ -60,6 +61,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  // below. Check for a living body before counting a form as covered.
  live.habitatTravel=true;
  live.spawnSector(1,land,'gulf');
+ live.ecology=new CoastalEcologySim({naturalOrigins:true});
+ live.ecology.reset(land.seed,land.climate);
+ for(let i=2;i<6;i++){
+  live.spawnSector(i,land,'gulf');
+  for(const a of live.sectorRecords.get('gulf:'+i).raftAnimals)forms.set(a.speciesId,{a,group:'raftAnimals'});
+ }
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
  // A rare offshore migrant can be well outside the short survey.
@@ -130,6 +137,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    const {x,z}=a;
    for(let i=1;i<=60;i++)stepEscape(a,1/30,{land:world.land,time:i/30,seaLevel:-1});
    assert.ok(a.stride.contacts&&Math.hypot(a.x-x,a.z-z)>.02&&a.extension===0,id);
+   continue;
+  }
+  if(group==='raftAnimals'){
+   assert.ok(animated&&a.releaseAlarm&&a.alertStage===2,id);
+   assert.equal(a.handMemory.until,35,id);
+   const {x,y}=a;
+   for(let i=1;i<=8;i++)stepSwimmer(a,1/30,{land:world.land,time:i/30,seaLevel:5});
+   assert.ok(a.x<x&&a.y<y,id+' pushes against the water on release');
    continue;
   }
   assert.ok(a.vx<0&&a.alertStage===2&&a.releaseAlarm,id);

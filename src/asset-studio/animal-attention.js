@@ -28,9 +28,9 @@ register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab eyed-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
-register('pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
+register('planehead-filefish pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel','water',3.6,1.4,1.7);
-register('blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
+register('sargassum-crab blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
 register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
 // Extra coastal residents have their own routine player logic. Share the
 // sensory checks below while they are wary after a hand encounter.

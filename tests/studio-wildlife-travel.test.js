@@ -28,7 +28,7 @@ function beach(day){
  function load(along,ground=land){
   sim.ensureSectorsAround(...worldAtShore(land,152,along),ground);
   sim.syncCalendar(ground);
-  return sim.agents.concat([...sim.sectorRecords.values()].flatMap(s=>groups.flatMap(k=>s[k]??[])));
+  return sim.agents.concat([...sim.sectorRecords.values()].flatMap(s=>groups.flatMap(k=>s[k]??[]).concat(s.raftAnimals??[])));
  }
  return {land,eco,sim,load};
 }

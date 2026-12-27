@@ -61,6 +61,7 @@ import {AuthoredWaveContacts} from './authored-wave-contacts.js';
 import {looseKind} from './loose-matter.js';
 import {windAt} from './wind.js';
 import {Wetland} from './wetland.js';
+import {raftSpecies,findSwimmer} from './raft-fauna.js';
 import {raftView} from './shore-sources.js';
 import {worldAtShore,findVault} from './coastal-fauna.js';
 import {vaultKinds} from './lantern-hermit.js';
@@ -674,6 +675,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
     ['myrtle-oak','Myrtle oak'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['ivory-barnacle','Ivory barnacle'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
+    ...raftSpecies.map(s=>[s.id,s.name]),
     ['coquina-clam','Variable coquina clam'],['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
    $('transect').append(group);
   }
@@ -696,7 +698,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','snakes','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=raftSpecies.some(s=>s.id===select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','snakes','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -792,6 +794,19 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const reeds=view.garden.reeds;
     vp=land.crownView(reeds.assets,views.scrub.target,key,reeds.placed);
     if(!vp)return notice('No established stand nearby.');
+   }
+   if(views&&liveBeach&&raftSpecies.some(s=>s.id===key)){
+    const {sim}=view.garden.fauna;
+    const find=()=>findSwimmer(sim.sectorRecords.values(),key,view.camera.position,
+     {land,sea,seaLevel:sea.seaLevel,ecology:view.garden.ecology,worldAtShoreFn:worldAtShore});
+    vp=find();
+    if(!vp){
+     const [x,,z]=views.nearshore.target;
+     sim.beforeWorldEdit?.('survey');
+     sim.ensureSectorsAround(x,z,sim.land??land);
+     vp=find();
+    }
+    if(!vp)return notice('No matching visitor among the floating weed nearby.');
    }
    if(views&&liveBeach&&key==='floating-sargassum'){
     const [x,y,z]=views.nearshore.target;

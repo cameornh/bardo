@@ -71,7 +71,7 @@ export function visitRafts(land,sea,eco,eye,range,worldAtShore,visit){
     const y=Math.max(bed+p.h,level-p.depth);
     if((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>range*range)continue;
     const seed=land.seed^(Math.imul(i,19349663)+Math.imul(j,73856093)+Math.imul(slot+1,83492791));
-    visit({x,y,z,seed,level,r:p.r,h:p.h,gas:p.gas,yaw:p.yaw,supply});
+    visit({x,y,z,seed,level,across,along:a,r:p.r,h:p.h,gas:p.gas,yaw:p.yaw,supply});
    }
   }
  }
@@ -105,6 +105,8 @@ export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record){
  for(const p of visible.sort((a,b)=>a.distance-b.distance)){
   const start=rows.length;
   drawFrond(p,sea,rows,segment);
+  // The stems are suspended in water, even over a shallow patch of sand.
+  for(let i=start;i<rows.length;i++)rows[i].bedAligned=true;
   if(land.regionalPalms)pigmentAnimal(land.seed,{speciesId:'floating-sargassum',id:p.seed},rows,start,rows.length);
   const below=p.level-p.y-p.h;
   record({speciesId:'floating-sargassum',commonName:'Floating Sargassum',
@@ -112,10 +114,28 @@ export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record){
  }
 }
 
-function drawFrond(p,sea,rows,segment){
+// Contact and drawing sample one skeleton. Keep the order and locations
+// of load-bearing twigs independent of the viewing distance.
+export function frondStems(p,sea){
+ const stems=[];
+ drawFrond(p,sea,null,null,stems);
+ return stems;
+}
+
+// For an observation ray the soft blades and gas bladders can hide
+// a resident too. Only collect this larger set when framing a view.
+export function frondScreen(p,sea){
+ const screen=[];
+ drawFrond({...p,distance:0},sea,screen,(list,x,y,z,u,v,w,r)=>{
+  list.push({a:[x,y,z],b:[u,v,w],r});
+ });
+ return screen;
+}
+
+function drawFrond(p,sea,rows,segment,stems){
  const {x,y,z,seed,r,h,yaw,supply,gas,level,distance}=p;
  const rand=randomSequence(seed^0x51b917),c=Math.cos(yaw),s=Math.sin(yaw);
- const near=distance<5,mid=distance<9;
+ const near=!!stems||distance<5,mid=!!stems||distance<9;
  const height=(a,b)=>sea?.height?.(a,b)??level;
  const slopeX=(height(x+r,z)-height(x-r,z))*.5,slopeZ=(height(x,z+r)-height(x,z-r))*.5;
  const point=(u,v,w)=>{
@@ -124,7 +144,7 @@ function drawFrond(p,sea,rows,segment){
  };
  const width=r*Math.min(1.48,Math.sqrt(supply/.57));
  const shade=.69+.58*rand(),green=.48+.27*rand();
- const stem=(a,b,w)=>segment(rows,...a,...b,width*w,.245*shade,.125*shade,.023,1,.13,0,.85,.68);
+ const stem=(a,b,w)=>stems?stems.push({a,b,r:width*w}):segment(rows,...a,...b,width*w,.245*shade,.125*shade,.023,1,.13,0,.85,.68);
  const blade=(a,b,w,tint)=>segment(rows,...a,...b,width*w,.48*tint,green*.48*tint,.046*tint,1,.085,0,.32,.63);
  const phase=rand()*6.28,curve=.09+.16*rand();
  let last=point(-.92,0,-.71);
@@ -149,11 +169,11 @@ function drawFrond(p,sea,rows,segment){
    }else if(!mid&&j===5)stem(root,tip,.087);
    const lip=j%2?1:-1,span=.13+.16*rand();
    const w=1.58*rand()-.82;
-   if(near||mid&&j===5){
+   if(!stems&&(near||mid&&j===5)){
     blade(tip,point(a+span*(.68*lip+lean),b+side*span*.63,w),near?.043:.062,tint);
     if(near&&j<5)blade(tip,point(a-span*.45*lip,b+side*.93*span,-.24-.61*w),.034,.81*tint);
    }
-   if(near&&j===buoy){
+   if(!stems&&near&&j===buoy){
     // Total gas volume varies with the cube of vesicle radius.
     const radius=.035*r*Math.cbrt(gas/.11*supply/.57);
     const bladder=point(a-.052,b+.074*side,.84);

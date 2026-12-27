@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 40 | 35 |
-| Invertebrates | 130–180 | 155 | 43 | 112 |
-| Vertebrates | 50–70 | 63 | 20 | 43 |
-| Total | 245–335 | 293 | 103 | 190 |
+| Invertebrates | 130–180 | 156 | 44 | 112 |
+| Vertebrates | 50–70 | 64 | 21 | 43 |
+| Total | 245–335 | 295 | 105 | 190 |
 
-Count a shared model once, even when it represents a guild. Exclude the 23 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+Count a shared model once, even when it represents a guild. Exclude the 25 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+The [floating weed visitors](TRANSFERS.md#sargassum-visitors) add one invertebrate and one vertebrate to the roster. Young pinfish share the existing pinfish entry.
 
 ## Order of work
 

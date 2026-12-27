@@ -456,7 +456,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. Young pinfish away from the meadow can shelter beneath passing Sargassum. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -881,6 +881,25 @@ const inventory=[
   "name": "Marsh conehead",
   "latin": "Neoconocephalus palustris",
   "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab. It can push harder with a foothold. Struggling tires it and slows its retreat. A nymph is smaller and much lighter than an adult. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Gulf surface",
+  "id": "planehead-filefish",
+  "name": "Juvenile planehead filefish",
+  "latin": "Stephanolepis hispida",
+  "note": "These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Rippling fins let the fish reverse under a drifting branch. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "group": "Bony fish"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Gulf surface",
+  "id": "sargassum-crab",
+  "name": "Sargassum swimming crab",
+  "latin": "Portunus sayi",
+  "note": "This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch its walking legs hook onto a twig. When the twig slips away, the flattened rear legs paddle it back into cover. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",

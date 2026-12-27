@@ -84,6 +84,8 @@ import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {startWorm,wormPlans} from './vermiform.js';
+import {openRaftHabitat,rehomeSwimmers,swimPatch} from './raft-fauna.js';
+import {drawSwimmers} from './raft-forms.js';
 import {WaterExchange} from './animal-water.js';
 import {stepAxial} from './axial-motion.js';
 import {drawWorm} from './worm-skin.js';
@@ -1097,6 +1099,7 @@ export class CoastalFaunaSim {
   if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal||a.vault)
    moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
+  if(this.ecology?.origins)rehomeSwimmers(this);
   // Evict distant sectors cleanly while preserving all user-placed assets
   const keepEvictRad = ACTIVE_SECTOR_RADIUS + 1;
   let removedAny = false;
@@ -2057,6 +2060,7 @@ export class CoastalFaunaSim {
     land,ecology:this.ecology,foodSector:secKey,seaLevel:land.climate?.seaLevelOffset??0,
     habitatTravel:true,drivenSpines:true,time:this.time,bioHours:this.bioHours,windSpeed:0
    },sector.callSites);
+   if(this.ecology?.origins)openRaftHabitat(sector,{land,ecology:this.ecology,time:this.time,seaLevel,worldAtShoreFn:worldAtShore},saved);
    sector.visitors=roster('visitors',()=>seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)),seagrass));
    sector.mackerel=roster('mackerel',()=>seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765))));
    if(this.spectralWildlife)sector.squid=this.squidSchoolAt(sectorIdx,land);
@@ -2581,10 +2585,12 @@ export class CoastalFaunaSim {
     },
    };
 
-   if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds))ctx.exchange=new WaterExchange(ctx,dt,physics?.pendingWater);
+   if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds||ecology?.origins))ctx.exchange=new WaterExchange(ctx,dt,physics?.pendingWater);
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
+    if(!sector.raftAnimals&&this.smallBedWildlife&&ecology?.origins&&sector.visitors)openRaftHabitat(sector,ctx);
+    if(sector.raftAnimals)swimPatch(sector,ctx,dt);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
@@ -2709,6 +2715,7 @@ export class CoastalFaunaSim {
      pl.forageZ = pl.anchorZ;
     }
    }
+   if(dt>0&&ecology?.origins)rehomeSwimmers(this);
    ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
@@ -2935,7 +2942,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null, outside = null, orbit = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null, outside = null, orbit = null, sea = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2962,6 +2969,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.
   if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
+  if(rec.raftAnimals)drawSwimmers(rec.raftAnimals,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,sea);
   if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.smallBedWildlife?focalPixels||600:null,outside);
   if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null,outside);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
@@ -4512,7 +4520,7 @@ export class CoastalFaunaView {
   const timer=this.view.studioClock;
   if(this.view.islandShore&&timer&&pos&&!this.view.firstPerson)this.orbitGaze??=new OrbitGaze(timer);
   else this.orbitGaze=null;
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside,this.orbitGaze);
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside,this.orbitGaze,sea);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
@@ -4587,7 +4595,7 @@ export class CoastalFaunaView {
  }
 
  pickGrab(ray,nearest,limit){
-  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics);
+  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics,this.view.sea);
  }
 
  beginGrab(point,radius,aimed){
@@ -4597,7 +4605,7 @@ export class CoastalFaunaView {
    this.endGrab();
    const hand=[];
    const physics=this.view.activePhysics;
-   collectHand(this.sim,point,radius,hand,this.sim.habitatTravel?null:aimed,physics);
+   collectHand(this.sim,point,radius,hand,this.sim.habitatTravel?null:aimed,physics,this.view.sea);
    const caught=hand.length>0||!!physics?.sphereGrip?.items?.some(i=>i.record?.asset?.fauna);
    alertSculpts(physics?.shore,this.sim.placedLinks,point,radius,caught);
    if(!hand.length){
@@ -4675,6 +4683,7 @@ export class CoastalFaunaView {
    }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }
+  if(this.sim.handSectors&&this.sim.ecology?.origins)rehomeSwimmers(this.sim);
   if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}
   this.hand=null;
  }

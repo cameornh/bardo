@@ -1,5 +1,6 @@
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
+import {holdSwimmer} from '../raft-motion.js';
 import {holdBird} from '../shorebird-motion.js';
 import {stepArms} from '../brief-squid.js';
 import {articulatedStride,carryStride,driveWalker} from '../ground-stride.js';
@@ -15,6 +16,7 @@ import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpin
 function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
+ if(a.motor)return holdSwimmer(a,dt,burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
  if(articulatedStride(a)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
  else if(a.stride?.feet)carryStride(a);

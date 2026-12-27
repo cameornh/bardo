@@ -1408,7 +1408,7 @@ export class CoastalEcologySim {
  restore(snapshot) {
   this.reset(snapshot.seed);
   const defaults=this.energyFlow,resources=this.resources,guilds=this.guilds;
-  const drift=this.origins?.rafts.field;
+  const initialRafts=this.origins?.rafts;
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
@@ -1491,7 +1491,10 @@ export class CoastalEcologySim {
   restoreMarsh(this);
   if(this.origins&&!snapshot.origins)this.origins=startOrigins(this);
   // Legacy saves have region totals and integrated advection only.
-  if(this.origins&&!snapshot.origins?.rafts?.field)this.origins.rafts.field=drift;
+  if(this.origins){
+   this.origins.rafts.field??=initialRafts.field;
+   this.origins.rafts.transport??=initialRafts.transport;
+  }
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);

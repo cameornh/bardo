@@ -23,6 +23,7 @@ import {walkBottom} from '../../src/asset-studio/benthic-walker.js';
 const microLife=microSurvey.filter(s=>!s.walker);
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
+import {raftSpecies,openRaftHabitat,findSwimmer} from '../../src/asset-studio/raft-fauna.js';
 import {raftView} from '../../src/asset-studio/shore-sources.js';
 import {originPresent} from '../../src/asset-studio/coastal-origins.js';
 import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
@@ -192,6 +193,16 @@ export async function openField(){
   const a=findVault(sim,land,id,{x:0,z:0});
   if(a)animals.set(id,{a});
  }
+ const rafts=[],habitat={land,sea,seaLevel:sea.seaLevel,ecology:g.ecology,time:0,worldAtShoreFn:worldAtShore};
+ for(let sectorIdx=-3;sectorIdx<4;sectorIdx++){
+  const rec={sectorIdx};
+  openRaftHabitat(rec,habitat);
+  rafts.push(rec);
+ }
+ for(const sp of raftSpecies){
+  const portrait=findSwimmer(rafts,sp.id,{x:rx,z:rz},habitat);
+  if(portrait)animals.set(sp.id,{a:portrait.subject,portrait});
+ }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
  reeds.streamCanopy=false;
@@ -249,6 +260,12 @@ export async function openField(){
    const {x,y,z}=colony;
    dir.set(.39,.93,.52);
    box.set(new Vector3(x-.027,y-.012,z-.031),new Vector3(x+.027,y+.026,z+.021));
+  }else if(animals.get(id)?.portrait){
+   const {a,portrait}=animals.get(id);
+   wildlife.sectorRecords.set('gulf:0',{raftAnimals:[a]});
+   const w=a.paddles?a.width*1.12:a.len*.59;
+   box.set(new Vector3(a.x-w,a.y-.7*w,a.z-w),new Vector3(a.x+w,a.y+.7*w,a.z+w));
+   dir.fromArray(portrait.position).sub(a);
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id);
    let a=subject.walk?structuredClone(subject):{...subject};
@@ -597,7 +614,8 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const portrait=animals.get(id)?.portrait;
+  const range=portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
@@ -627,6 +645,7 @@ export async function openField(){
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase&&id!=='eyed-crab'){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}
   if(id==='checker-curl')view.headlampIntensity=.37;
+  if(portrait)view.headlampIntensity=portrait.subject.paddles?.34:.14;
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;

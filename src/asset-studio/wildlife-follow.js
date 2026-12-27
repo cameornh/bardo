@@ -1,3 +1,4 @@
+import {wavePose} from './raft-motion.js';
 import {displayBedOffset} from './fauna-contact.js';
 
 // Follow one existing individual. The worker publishes in place. A replacement
@@ -8,12 +9,12 @@ function resident(sim,a){
   if(a.alive===false||a.kind&&a.present===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
   if(sim.agents.includes(a))return a;
   for(const r of sim.sectorRecords?.values()??[])
-   if(r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a))return a;
+   if(r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a))return a;
  };
 }
 
 export function poseLag(a,lag){
- if(!(lag>0)||a.carried||a.haulId||a.probe||a.prevSimX==null)return 0;
+ if(!(lag>0)||a.motor||a.carried||a.haulId||a.probe||a.prevSimX==null)return 0;
  const d2=(a.x-a.prevSimX)**2+(a.y-a.prevSimY)**2+(a.z-a.prevSimZ)**2;
  return d2<1?Math.min(lag,1):0;
 }
@@ -42,7 +43,8 @@ export function followWildlife(view,shot){
  if(!read)return null;
  const eye=camera.position.clone(),aim=controls.target.clone();
  const offset=eye.clone().sub(aim);
- const bias=shot.subject&&!shot.grounded?aim.clone().sub(shot.subject):null;
+ const pose=a=>a.motor?wavePose(a,view.sea):a;
+ const bias=shot.subject&&!shot.grounded?aim.clone().sub(pose(shot.subject)):null;
  const delta=aim.clone();
  return function follow(){
   if(view.firstPerson||view.garden!==garden||sim!==garden.fauna.sim||
@@ -50,7 +52,7 @@ export function followWildlife(view,shot){
   const a=read();
   if(!a||!Number.isFinite(a.x+a.y+a.z))return false;
   const t=poseLag(a,sim.poseLag);
-  aim.copy(a);
+  aim.copy(pose(a));
   if(t)aim.lerp(delta.set(a.prevSimX,a.prevSimY,a.prevSimZ),t);
   const bed=garden.fauna.groundContact,physical=sim.land??garden.land;
   if(bed?.land&&shot.grounded)aim.y=subjectHeight(a,aim,physical,bed);

@@ -56,6 +56,7 @@ export function startOrigins(e,prior){
  const {offshore=3,approach=1.2,along=0,inland=0,stranded=Math.max(0,e.resources.wrack-.02)*.8}=prior?.rafts??{};
  const s={bed,drift,version:0,cover:{},rafts:{offshore,approach,opening:offshore+approach,
   landed:0,growth:0,incoming:0,exported:0,along,inland,stranded,
+  transport:prior?.rafts.transport??transport(e.forcing()),
   field:prior?.rafts.field??driftField(e.seed)}};
  refreshCover(s);
  return s;
@@ -71,17 +72,24 @@ export function landingRate(s,f,h,capacity){
  return Math.min(capacity,s.rafts.approach*(h>0?fraction(.96*drive,h)/h:.96*drive));
 }
 
+const onshoreFraction=f=>clamp(.47+.052*f.onshoreWindMs+.06*f.waveEnergy);
+function transport(f){
+ const current=onshoreFraction(f);
+ return {along:f.alongWind*.42*ecologyHoursPerSecond,inland:current*4*ecologyHoursPerSecond,
+  windSpeed:f.windSpeed,alongWind:f.alongWind,onshoreWindMs:f.onshoreWindMs,waveEnergy:f.waveEnergy};
+}
 function advanceRafts(s,h,f,q,wrack){
  const r=s.rafts,light=clamp(f.marineLight),warmth=clamp(f.waterTempFactor);
  const incoming=.32*h*f.season.sargassumFlux;
  const growth=r.offshore*h*.28*light*warmth*clamp(1-r.offshore/6);
- const current=clamp(.47+.052*f.onshoreWindMs+.06*f.waveEnergy);
+ const current=onshoreFraction(f);
  const moved=r.offshore*fraction(.36*current,h);
  const lost=(r.offshore-moved)*fraction(.034+.055*(1-current),h);
  const swept=(r.approach-h*q.offshore)*fraction(.045+.21*(1-current),h);
  r.offshore+=incoming+growth-moved-lost;
  r.approach+=moved-h*q.offshore-swept;
  r.incoming+=incoming;r.growth+=growth;r.exported+=lost+swept;r.landed+=h*q.offshore;
+ r.transport=transport(f);
  r.inland+=h*current*4;
  r.along+=h*f.alongWind*.42;
  // Local circulation rides the same accepted transport clock as the

@@ -9,6 +9,7 @@ import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
 import {smallBed,bedById,crownCoral,antlerCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {decomposers} from '../../src/asset-studio/night-life/residents.js';
 import {shoreSketches} from '../../src/asset-studio/sketch-fauna/residents.js';
+import {raftSpecies} from '../../src/asset-studio/raft-fauna.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
@@ -57,7 +58,7 @@ const fieldNotes={
  'red-drum':'Look for a black spot just above the base of the tail. The copper back fades to a pale belly.',
  pompano:'The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body.',
  killifish:'A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly.',
- pinfish:'A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals.'
+ pinfish:'A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. Young pinfish away from the meadow can shelter beneath passing Sargassum.'
 };
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
@@ -91,6 +92,9 @@ group('Beach','Animals','Foredune',[
 group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
+for(const s of raftSpecies)add('Beach','Animals','Gulf surface',s.id,s.name,s.scientific,s.paddles?
+ 'This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch its walking legs hook onto a twig. When the twig slips away, the flattened rear legs paddle it back into cover.':
+ 'These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Rippling fins let the fish reverse under a drifting branch.');
 group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
@@ -185,6 +189,7 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
+ [['planehead-filefish','sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
@@ -207,7 +212,7 @@ const handling=[
 ];
 for(const r of records){
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
- if(fishProfiles[r.id])r.group='Bony fish';
+ if(fishProfiles[r.id]||r.id==='planehead-filefish')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
  if(r.kind==='Animals'&&r.status==='Beach'&&(note||shoreSketches.some(s=>s.id===r.id)||bedById.has(r.id))){
@@ -223,6 +228,7 @@ for(const r of records){
    'It can push harder with a foothold. Struggling tires it and slows its retreat.';
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
+   r.id==='sargassum-crab'?'You can catch a paddle or claw beyond the edge of its shell.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
    r.id==='bees'?'Look for the small body just above the flower head.':

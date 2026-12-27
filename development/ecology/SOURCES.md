@@ -331,3 +331,7 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [Woodcock (1950), Subsurface pelagic Sargassum](https://elischolar.library.yale.edu/journal_of_marine_research/722/) · Chat · Observed 4.5–7.2 cm/s rise speeds guide the [branch buoyancy and drag estimates](TRANSFERS.md#floating-sargassum).
 - [Goodwin et al. (2022), North Atlantic Sargassum distribution and aggregation](https://pmc.ncbi.nlm.nih.gov/articles/PMC9509670/) · Chat · Coexistence of scattered branches, windrows and mats. Compare gathering under convergence with dispersal in rough seas.
+- [Wells and Rooker, Gulf Sargassum fish survey](https://sedarweb.org/documents/sedar-82-rd43-spatial-and-temporal-patterns-of-habitat-use-by-fishes-associated-with-sargassum-mats-in-the-northwestern-gulf-of-mexico/) · Chat · Juvenile fish assemblages and abundant planehead filefish in floating mats.
+- [Texas A&M, planehead filefish](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Stephanolepis+hispida) · Chat · Sloping head, dorsal spine and dark flank markings.
+- [Texas A&M, Sargassum swimming crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Portunus+sayi) · Chat · Floating habitat, pale spotting, lateral spines and flattened last legs. The beach exaggerates the orange.
+- [Caldwell, Biology of the pinfish](https://ufdcimages.uflib.ufl.edu/AA/00/03/46/46/00001/biologyofpinfish00cald.pdf#page=47) · Chat · Possible shelter under floating weed by young pinfish motivates a secondary cover choice.

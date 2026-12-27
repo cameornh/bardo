@@ -46,6 +46,7 @@ const lifespanDays = {
 import {driveReptile,driveWalker} from './ground-stride.js';
 import {mouthContact} from './reptile-anatomy.js';
 import {advanceGaze,findMeal,notice,obscured,perceivePlayer,rememberMeal} from './animal-attention.js';
+import {floatingCover} from './raft-habitat.js';
 import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
 import {calendarManaged} from './coastal-nurseries.js';
 // Emergent coastal behavioral ecology, sensory StimulusField, homeostatic drives,
@@ -843,6 +844,7 @@ function graze(a, ctx, source, ration, effort) {
 
 // Blades screen prey near the bed during both search and the final strike.
 export function preyExposure(prey,ecology,hunter){
+ if(prey.raftShade>0&&prey.y-prey.bedY>=.18)return bedExposure(prey.raftShade)**2;
  if(!(prey.y-prey.bedY<.18) || (prey.guild!=='bayScallops' && prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
  if(prey.guild==='bayScallops')return bedExposure(grass);
@@ -2442,22 +2444,35 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
 
   const hypoxic=feedingCapacity(a.guild,marineOxygen(a,ecology))===0 && a.fear<=.35;
   const grain=hypoxic?null:investigateGrain(a,ctx);
+  // Young reef fish can use an overhanging canopy when caught away
+  // from bottom vegetation. The cost of the trip competes with nearby blades.
+  const length=a.len*(a.sizeScale??1);
+  const refuge=!hypoxic&&!grain&&a.fear<=.35&&a.lifeStage==='juvenile'&&ecology?.origins
+   ?floatingCover(a,ctx,Math.min(2.25,24*length),1.2*length):null;
+  const bedCover=(a.bedCanopy??1)*Math.exp(-Math.max(0,a.y-a.bedY-.18)/.28);
+  const canopy=refuge&&refuge.score>bedCover+.13?refuge.site:null;
+  if(refuge||a.raftShade)a.raftShade=canopy&&Math.hypot(a.x-canopy.x,a.z-canopy.z)<canopy.r&&canopy.distanceToEdge<2*length?refuge.score:0;
+  if(canopy)notice(a,canopy.seed,'cover',canopy.x,canopy.y,canopy.z,refuge.score,time,.55);
   const ang = time * 0.44 + (a.phase || 0);
   const hx = isPlaced ? (a.anchorX ?? a.x) : (a.homeX ?? a.x);
   const hz = isPlaced ? (a.anchorZ ?? a.z) : (a.homeZ ?? a.z);
-  const tx = grain?grain.x:a.fear > 0.35 ? hx : (hx + Math.cos(ang) * 1.4 + Math.sin(ang * 0.5) * 0.5);
-  const tz = grain?grain.z:a.fear > 0.35 ? hz : (hz + Math.sin(ang * 0.85) * 1.4);
+  const tx = canopy?canopy.x:grain?grain.x:a.fear > 0.35 ? hx : (hx + Math.cos(ang) * 1.4 + Math.sin(ang * 0.5) * 0.5);
+  const tz = canopy?canopy.z:grain?grain.z:a.fear > 0.35 ? hz : (hz + Math.sin(ang * 0.85) * 1.4);
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.25, 0.95, dt, isPlaced);
   const dx = tx - a.x, dz = tz - a.z, dm = Math.max(0.01, Math.hypot(dx, dz));
   const dirX = lerp(dx / dm, av.avoidX, av.weight * 0.85);
   const dirZ = lerp(dz / dm, av.avoidZ, av.weight * 0.85);
-  const tgtSpd = grain?clamp((dm-.16)*.7,0,.30):a.fear > 0.35 ? 0.62 : clamp(dm * 0.45, 0.14, 0.34);
+  const tgtSpd = canopy?Math.min(.42,dm*1.6):grain?clamp((dm-.16)*.7,0,.30):a.fear > 0.35 ? 0.62 : clamp(dm * 0.45, 0.14, 0.34);
   smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.7, yawAccel: 6.5, targetSpeed: burst + tgtSpd, speedRate: 3.5, rollGain: 0.15, maxRoll: 0.30});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.state = hypoxic?'surface-gulping':grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
   a.stateLabel = hypoxic?'rising for oxygen above the seagrass':grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
+  if(canopy){
+   a.state='sheltering';
+   a.stateLabel=a.raftShade?'sheltering under floating weed':'rising toward floating cover';
+  }
   if (a.state === 'browsing') {
    grazeDiet(a, ctx, dt * 0.032,dt);
    if(!isPlaced && time>=(a.digestUntil??0) && a.satiation<.8){
@@ -2483,7 +2498,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
    const top = Math.min(waterY,seaLevel)-.065;
    const rise = .5+.5*Math.sin(time*.73 + idNum);
    const height = a.state === 'evading' ? .09 : .12 + .44*rise*rise;
-   swimDepth(a,dt,bed,top,hypoxic?top:grain?grain.y+.09:bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
+   swimDepth(a,dt,bed,top,hypoxic?top:canopy?canopy.y-canopy.h-1.2*length:grain?grain.y+.09:bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
   } else {
    a.y = bed + 0.04;
   }
