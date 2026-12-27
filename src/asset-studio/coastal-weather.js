@@ -452,6 +452,14 @@ export class CoastalWeatherSim {
  step(dtSec, climate = DEFAULT_COASTAL_CLIMATE, baseWind = null, timeScale = 1) {
   const dt = clamp(Number(dtSec) || 0, 0, 0.12);
   if (!(dt > 0)) return this;
+  this.advanceAtmosphere(dt,climate,baseWind,timeScale);
+  this._stepFuelAndLightning(dt);
+  return this;
+ }
+
+ // A reconstruction of past boundary conditions needs the same storm
+ // and rain forcing without spawning bolts or advancing a live world.
+ advanceAtmosphere(dt,climate,baseWind,timeScale){
   const c = {...DEFAULT_COASTAL_CLIMATE, ...(climate || {})};
   const scale = clamp(Number(timeScale) || 1, 0.1, 1800);
   this.weatherClock += dt;
@@ -486,7 +494,6 @@ export class CoastalWeatherSim {
    this.visibilityM = clamp(15000 - 3500 * this.cloudCover, 4000, 16000);
    this.shadowSoftness = clamp(this.cloudCover, 0, 1);
    this.phaseLabel = 'Manual steady';
-   this._stepFuelAndLightning(dt);
    return this;
   }
 
@@ -710,7 +717,6 @@ export class CoastalWeatherSim {
   this.visibilityM = clamp(15000 / (1 + 42 * Math.pow(this.fogDensity, 1.5) + 14 * Math.pow(this.rainIntensity, 1.35)), 65, 15000);
   this.shadowSoftness = clamp(Math.max(this.cloudCover, 0.94 * this.stormDarkness, 0.88 * this.fogDensity) * (1 - 0.55 * this.eyeClarity), 0, 1);
 
-  this._stepFuelAndLightning(dt);
   return this;
  }
 

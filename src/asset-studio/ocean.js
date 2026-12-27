@@ -20,12 +20,24 @@ const sine = Array.from({length:N}, (_,i)=>Math.sin(TAU*i/N));
 // giving it a steeper leading face and a longer, flatter trough. All terms
 // are non-DC Fourier coefficients, so wave shape cannot change the tide.
 const swellTrains=[[3,2,.56,.2],[3,3,.32,2.4],[4,2,.24,4.1]];
-function gulfWaves(band,seed){
+export const swellAmplitude=speed=>.82*(1-Math.exp(-speed/10));
+export const swellProfile=phase=>Math.cos(phase)+.27*Math.cos(2*phase+.62);
+export function gulfWaves(band,seed){
  return swellTrains.map(([x,z,weight,phase])=>{
   const k=TAU*Math.hypot(x,z)/band.metres,dx=x*band.cos-z*band.sin,dz=x*band.sin+z*band.cos;
   return {x,z,weight,phase:phase+TAU*((Math.imul(seed+1,x*12983+z*7447)>>>0)%65521)/65521,
    kx:dx*TAU/band.metres,kz:dz*TAU/band.metres,dx:dx/Math.hypot(x,z),dz:dz/Math.hypot(x,z),omega:Math.sqrt(9.81*k)};
  });
+}
+
+export function shoreExposure(d,decayLen){
+ const tBay=Math.max(0,Math.min(1,(d-225)/45)),smoothBay=tBay*tBay*(3-2*tBay);
+ const tBayWave=Math.max(0,Math.min(1,(d-225)/40)),smoothBayWave=tBayWave*tBayWave*(3-2*tBayWave);
+ const decay=Math.max(1,decayLen||10.5);
+ return {
+  waveFactor:Math.max(.22,Math.exp(-Math.max(0,d)/decay),smoothBayWave*.65),
+  tideFactor:Math.max(.74+.26*Math.exp(-Math.max(0,d)/24),smoothBay)
+ };
 }
 
 // Unnormalised inverse transform: coefficients below are amplitudes in metres.
@@ -150,7 +162,7 @@ export class WindSea {
   this.speed=speed;this.heading=heading;this.turbulence=turbulence;
   this.wx=Math.cos(heading*Math.PI/180);this.wz=Math.sin(heading*Math.PI/180);
   if(meanChanged)for(const band of this.bands){
-   band.swellAmplitude=.82*(1-Math.exp(-speed/10));
+   band.swellAmplitude=swellAmplitude(speed);
    band.setWind(speed,heading);
   }
   this.updateAir();
@@ -183,14 +195,7 @@ export class WindSea {
  }
  coastalAttenuation(x,z){
   if(!this.coastal?.land)return {waveFactor:1,tideFactor:1};
-  const d=this.coastal.land.shoreDistance(x,z);
-  const tBay=Math.max(0,Math.min(1,(d-225)/45)),smoothBay=tBay*tBay*(3-2*tBay);
-  const tBayWave=Math.max(0,Math.min(1,(d-225)/40)),smoothBayWave=tBayWave*tBayWave*(3-2*tBayWave);
-  const decay=Math.max(1,this.coastal.waveDecayLen||10.5);
-  return {
-   waveFactor:Math.max(.22,Math.exp(-Math.max(0,d)/decay),smoothBayWave*.65),
-   tideFactor:Math.max(.74+.26*Math.exp(-Math.max(0,d)/24),smoothBay)
-  };
+  return shoreExposure(this.coastal.land.shoreDistance(x,z),this.coastal.waveDecayLen);
  }
  bulk(x,z){
   let h=0;for(const band of this.bands)h+=band.sample(x,z);
@@ -220,7 +225,7 @@ export class WindSea {
   const band=this.bands[1];
   if(band.swell&&band.swellAmplitude>0)for(const w of band.swell){
    const phase=x*w.kx+z*w.kz+w.phase-w.omega*this.time;
-   const displacement=band.swellAmplitude*w.weight*(Math.cos(phase)+.27*Math.cos(2*phase+.62));
+   const displacement=band.swellAmplitude*w.weight*swellProfile(phase);
    flow.x+=displacement*(w.omega*w.dx-band.orbitalGain*this.wx);
    flow.z+=displacement*(w.omega*w.dz-band.orbitalGain*this.wz);
   }

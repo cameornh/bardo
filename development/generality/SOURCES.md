@@ -2,6 +2,11 @@
 
 [Backlog](BACKLOG.md) · [All sources](../SOURCES.md)
 
+## 2026-12-27
+
+- The user asked that natural systems already have the histories expected under sustained operation, using permanent driftwood staining as a check. [Project rule](../../AGENTS.md#an-ongoing-world) and [driftwood evidence](../ecology/HISTORY.md#driftwood-weathering).
+- [Finding 17](WORLD-HISTORY.md) compares the same [probes](../../tools/asset-studio/history-audit.mjs) on the original audit revision `c887efd` and the current engine. The five open groups predate the new timber model.
+
 ## 2026-12-23
 
 - Cornell Lab of Ornithology identification guides for [sanderling](https://www.allaboutbirds.org/guide/Sanderling/id), [Wilson’s plover](https://www.allaboutbirds.org/guide/Wilsons_Plover/id), [American oystercatcher](https://www.allaboutbirds.org/guide/American_Oystercatcher/id), [laughing gull](https://www.allaboutbirds.org/guide/Laughing_Gull/id/) and [royal tern](https://www.allaboutbirds.org/guide/royal_tern/id) inform the adult size and mass scales for item 16. The simulated contact areas and muscle limits are estimates.

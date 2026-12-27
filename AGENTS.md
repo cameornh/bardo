@@ -8,6 +8,12 @@ Before coding, trace the existing causal path and look for another system with t
 
 The [generality backlog](development/generality/BACKLOG.md) is a finite cleanup of the original audit. A new entry must point to a pre-existing issue missed in that audit. Never use it to defer a shortcut in a new feature. Retire resolved entries with evidence.
 
+## An ongoing world
+
+Apply this to every simulation system, at first load and whenever a previously unseen region is generated. Sample the joint state that sustained operation of its own laws would produce at this place, season, time and phase. Preserve shared forcing, correlations, age structure, material histories, flows and conserved inventories. Use a consistent prior history, a measured conditional distribution or a justified limiting solution. A common arbitrary age or independent cosmetic variation can still cause a world-wide settling transient.
+
+Compare generated populations and spatial patterns with long-running controls at matching phases. Check spread and correlations as well as means, the handoff to live stepping, a changed boundary and a case where the effect should vanish. Viewing, streaming, resolution and restore must not start or repeat that history. Preserve saved state. Actual births, disturbances, deliberate test starts and new player actions can have genuine transients. State the limits when a process lacks turnover or a stable distribution. See the [original systems to recheck](development/generality/WORLD-HISTORY.md).
+
 ## Development
 
 Previous tests are development snapshots. Do not change their behavior or implementation unless the user explicitly requests it. New experiments belong in isolated modules; shared changes must not silently alter previous tests.
