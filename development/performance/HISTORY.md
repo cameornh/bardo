@@ -80,9 +80,11 @@ The CSV reports time per completed simulation second for main thread work, time 
 
 ### Live comparisons
 
-Open **Performance experiments** at the top of the live beach controls. All sections start closed. Switch shore transport, foliage depth and projection reuse, ambient foam range, reflection frequency, decision batching, grain sweeps, convergence and local plume circulation. The default wildlife batch target is 250 ms with an idle flush. This changes delivery latency while preserving the 8 Hz decision clock. Water, sand and fire changes can affect the future trajectory. Restore defaults resets the controls. Reload a fresh world for a clean comparison. Use the same camera path, initial state and elapsed simulation time for each pass.
+Open **Performance experiments** at the top of the live beach controls. All sections start closed. Switch anti-aliasing, shore transport, foliage depth and projection reuse, ambient foam range, reflection frequency, decision batching, grain sweeps, convergence and local plume circulation. The default wildlife batch target is 250 ms with an idle flush. This changes delivery latency while preserving the 8 Hz decision clock. Water, sand and fire changes can affect the future trajectory. Changes apply immediately. Refreshing the live beach in the same tab restores the selected values when session storage is available. Choose **Restore performance defaults** before reloading for a clean baseline. The button leaves the current physical state intact. Use the same camera path, initial state and elapsed simulation time for each pass.
 
 Checked live switching in the swash view and reset during play. Projection reuse reported 4,086 splats in a coastal overview and 17,959 at the myrtle oak. Mixed meshes containing swept blades retain both original passes. Eligible Gaussian batches can be tried below the old 8,192-splat cutoff from this panel. The option remains off by default.
+
+The panel now appears only once the beach can accept input. On the Intel Mac in the in-app browser, changed the solver and two sliders during startup, then changed the other six settings during playback. The clock advanced and the address stayed unchanged. All nine settings survived an intentional refresh. After restoring defaults, a second refresh kept the defaults. [Control tests](../../tests/studio-performance-controls.test.js) check the applied rendering and solver values, isolated launch flags, change-only events and unavailable storage. This check covered control behavior only.
 
 ## December 24 live beach at 200% LOD
 

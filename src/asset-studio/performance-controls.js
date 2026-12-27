@@ -21,7 +21,7 @@ export function collapseControls(aside){
  }
 }
 
-const slider=(key,label,min,max,step)=>`<label>${label} <output for="studio-perf-${key}"></output>
+const slider=(key,label,min,max,step)=>`<label for="studio-perf-${key}">${label} <output for="studio-perf-${key}"></output>
  <input id="studio-perf-${key}" type="range" min="${min}" max="${max}" step="${step}"></label>`;
 export const performanceControls=`<fieldset id="studio-performance"><legend>Performance experiments</legend>
  <label>Anti-aliasing<select id="studio-perf-aa">
@@ -73,12 +73,41 @@ export function applySimulationOptions(sim,options){
  if(decisions)decisions.publicationMs=publication;
 }
 
-export function bindPerformance($,view,params){
+// Use the bounds and choices actually offered on this device. Old or
+// malformed settings must never select a different solver by accident.
+function validSetting(item,value){
+ if(item.type==='checkbox')return typeof value==='boolean';
+ if(item.type==='range'){
+  const min=Number(item.min);
+  return Number.isFinite(value)&&value>=min&&value<=Number(item.max)&&(value-min)%Number(item.step)===0;
+ }
+ return Array.from(item.options).some(option=>option.value===value);
+}
+
+export function bindPerformance($,view,params,currentPhysics=()=>view.activePhysics){
  const panel=$('performance');
  const defaults={aa:'off',water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
   publication:250,sweeps:32,settle:true,fire:true};
  const units={mirror:' Hz',foam:' m',publication:' ms',sweeps:''};
- const options={...defaults};
+ const initial={...defaults,plants:params.get('plants')==='shared'?'shared':'compact',fire:params.get('fire')!=='legacy'};
+ const options={...initial};
+ // Only the live route remembers overrides. Keep explicit launch variants
+ // separate and never navigate, edit the URL, or write to the world save.
+ const storageKey='bardo.beach.performance.v1.'+initial.plants+'.'+initial.fire;
+ let storage,saved;
+ if(params.get('scene')==='asset-studio')try{
+  storage=panel.ownerDocument.defaultView.sessionStorage;
+  saved=JSON.parse(storage.getItem(storageKey));
+ }catch{} // Private browsing and storage quotas must not disable live controls.
+ function remember(){
+  if(!storage)return;
+  const overrides={};
+  for(const key of Object.keys(options))if(options[key]!==initial[key])overrides[key]=options[key];
+  try{
+   if(Object.keys(overrides).length)storage.setItem(storageKey,JSON.stringify(overrides));
+   else storage.removeItem(storageKey);
+  }catch{}
+ }
  // Only override the depth pass. Changing compactMidrange here would
  // also change LOD fitting for animals, props and newly built foliage.
  let previous=0;
@@ -97,7 +126,7 @@ export function bindPerformance($,view,params){
    :'No eligible plant splats in the last interval. Curved leaves stay on two passes.';
   if($('perf-projection').textContent!==status)$('perf-projection').textContent=status;
  }
- function apply(sim=view.activePhysics){
+ function apply(sim=currentPhysics()){
   const reeds=view.garden?.reeds?.transparency;
   if(reeds){
    reeds.compactDepth=options.plants==='compact';
@@ -112,26 +141,37 @@ export function bindPerformance($,view,params){
   view.islandShore.history.ambientRange=options.foam;
   applySimulationOptions(sim,options);
  }
- function update(){
-  for(const key of Object.keys(options)){
-   const item=$('perf-'+key);
-   if(item.type==='range'){
-    options[key]=item.valueAsNumber;
-    item.parentElement.querySelector('output').textContent=item.value+units[key];
-   }else options[key]=item.type==='checkbox'?item.checked:item.value;
+ function show(key){
+  const item=$('perf-'+key),value=options[key];
+  if(item.type==='checkbox')item.checked=value;
+  else item.value=value;
+  if(item.type==='range')item.parentElement.querySelector('output').textContent=value+units[key];
+ }
+ for(const key of Object.keys(options)){
+  const item=$('perf-'+key);
+  if(validSetting(item,saved?.[key]))options[key]=saved[key];
+  show(key);
+  // Some browsers commit selects with change only. Sliders also need
+  // immediate feedback during a drag. Keep both events local to the panel.
+  function update(event){
+   event.stopPropagation();
+   const value=item.type==='range'?item.valueAsNumber:item.type==='checkbox'?item.checked:item.value;
+   if(value===options[key])return;
+   if(!validSetting(item,value))return show(key);
+   options[key]=value;
+   show(key);
+   remember();
+   apply();
   }
+  item.addEventListener('input',update);
+  item.addEventListener('change',update);
+ }
+ $('perf-reset').onclick=()=>{
+  Object.assign(options,defaults);
+  for(const key of Object.keys(options))show(key);
+  remember();
   apply();
- }
- function set(values){
-  for(const [key,value] of Object.entries(values)){
-   const item=$('perf-'+key);
-   if(item.type==='checkbox')item.checked=value;
-   else item.value=value;
-  }
-  update();
- }
- panel.addEventListener('input',update);
- $('perf-reset').onclick=()=>set(defaults);
- set({...defaults,plants:params.get('plants')==='shared'?'shared':'compact',fire:params.get('fire')!=='legacy'});
+ };
+ apply();
  return {apply,read};
 }

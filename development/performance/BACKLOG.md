@@ -6,6 +6,8 @@
 
 The [December 26 workloads](HISTORY.md#december-26-beach-workload-comparisons) cover 13 cases including storms, multi-source fires, dense fish, plant cover, moving rigid bodies and the seven and fourteen shoreline edits. The **1× goal is open**. Investigate the remaining repeated pressure searches among loose bodies and the cost of active rigid contacts and water during settling. A complete 8 Hz wildlife tick including publication needs to fit in 125 ms. Profile the crowded school and the arrival in scrub from a cold start and after a long run. Keep publication latency and capture response in the comparison. Log CPU speed limits throughout, repeat with saved terrain and on RTX, and retain the [December 24 control](HISTORY.md#december-24-live-beach-at-200-lod).
 
+The [live controls](HISTORY.md#live-comparisons) retain per-tab choices through reloads. Reset to defaults before a baseline. A forced refresh previously discarded every setting. An automatic reload on selection did not reproduce in Chrome or the in-app browser. If it recurs, record the browser, launch URL and navigation reason alongside any development server reload.
+
 ### Additional paired scenarios to try
 
 Vary one cause at a time. Use recorded starting states, count the live participants and confirm the event happened. Report frame pacing, completed physics ticks, peak memory and time to recover alongside each specific measure. Keep all earlier comparisons available.
