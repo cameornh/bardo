@@ -45,6 +45,8 @@ The [slipped reed hitch](CONSTRUCTION-TESTS.md#coral-lamps) now has a [loaded tw
 
 ## Evidence
 
+- [Wildlife impacts](SHORELINE.md#wildlife-impacts) · Fast throws, rebounds and rolling stones share a swept contact test. The [checks](../../tests/studio-wildlife-impact.test.js) include momentum, support, water drag, steering, occupied habitats and a placed crab. Next compare off-centre strikes with joint motion and rotation on the articulated bodies.
+
 - [Quicksand](QUICKSAND.md) · December 23. Shared pore pressure on the beach changes support under walking, impacts and graded loads, including sleeping timber on a falling tide. Check packing history, individual animal feet and contact coverage for other rigid bodies.
 
 - [Particle heating and bond loss](SHORELINE.md#particle-heating-and-bond-loss) · December 20. [Compare five samples](../../tests/studio-particle-heat.html) under a fixed heat pulse. [Tests](../../tests/studio-particle-heat.test.js) cover finite particle energy, thermal penetration, drying, oxygen starvation, splitting and local attachment failure. Treat the assumed fibre thickness, contact time and tissue stiffness as estimates when calibrating the fire model.

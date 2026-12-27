@@ -116,7 +116,7 @@ export class TimberSwash{
    for(const s of nearby){
     if(!s.awake&&!travel&&!st?.held&&!log.moving)continue;
     const reach=log.r*1.45+s.sweep+travel+.08;
-    if(Math.abs(s.px-x)>reach||Math.abs(s.pz-z)>reach||Math.abs(s.floor+s.lift-y)>reach+Math.abs(s.vy)*dt+s.thickness)continue;
+    if(Math.abs(s.px-x)>reach||Math.abs(s.pz-z)>reach||Math.abs(s.floor+s.lift-y)>reach+Math.abs(s.vy)*dt+(s.bearingHeight??s.thickness))continue;
     st??=this.wake(log);
     if(!st||st.g?.spent)continue;
     if(st.g?.cord&&!st.line)drawCord(st);

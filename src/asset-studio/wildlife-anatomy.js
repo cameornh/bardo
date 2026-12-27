@@ -22,6 +22,12 @@ export const insectScale=a=>(a.adult===false?.62:1)*(.96+.04*(a.voice??1));
 // Nominal locomotor length. Swimming strokes use span even for a flat disc.
 export const bodyLength=a=>a.len??(a.size==null?sites[a.kind]?.[0]??.023:a.kind?a.size:2*a.size);
 
+// A conservative search radius only. Actual contact still uses posed parts.
+export function contactReach(a){
+ return Math.max(a.stride?.extent??0,1.5*(a.hermit?.home?.len??0),
+  Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
+}
+
 export function dimensions(a,folded=false){
  const length=bodyLength(a),scale=a.sizeScale??1;
  if(a.len!=null)return {l:length*scale,w:(a.width??.35*length)*scale,h:(a.height??.3*length)*scale};

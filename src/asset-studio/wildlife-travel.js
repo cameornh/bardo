@@ -178,6 +178,8 @@ function restoreLimbs(limbs,keys,saved){
 }
 
 export function restoreCheckpointPose(sim,a,pose){
+ if(pose.recoil){sim.hasRecoil=true;pose={...pose,recoil:{...pose.recoil}};}
+ else delete a.recoil;
  if(pose.mantle)return Object.assign(a,structuredClone(pose));
  if(a.clubbed||a.stride?.biped||pose.stride?.biped){
   Object.assign(a,structuredClone(pose));
@@ -216,6 +218,7 @@ export function restoreCheckpointPose(sim,a,pose){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.recoil)pose.recoil={...a.recoil};
  if(a.mantle){
   const {mantle,gait,grounded,ashore,footPace,swimY,speed,state,stateLabel,attention,gazeYaw,gazePitch,gazeWeight,
    outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}=a;
@@ -270,7 +273,7 @@ export function checkpointPose(a){
 function compactSite(a,land,level){
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
- const {x,y,z,bed,surface,datum,vx,vy,vz,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
+ const {x,y,z,bed,surface,datum,vx,vy,vz,recoil,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
   seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
   confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,...site}=a;
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}

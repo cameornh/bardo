@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {holdSwimmer,wavePose} from '../raft-motion.js';
 import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
-import {dimensions,animalMass,bodyLength} from '../wildlife-anatomy.js';
+import {dimensions,animalMass,contactReach} from '../wildlife-anatomy.js';
 import {poseLag} from '../wildlife-follow.js';
 import {sampleBird} from '../shorebird-motion.js';
 import {sampleStride} from '../ground-stride.js';
@@ -53,8 +53,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
   const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
   const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
   // Reject distant slots before resolving local stock or touching scenery.
-  const extent=Math.max(a.stride?.extent??0,1.5*(a.hermit?.home?.len??0),
-   Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
+  const extent=contactReach(a);
   if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||
      !(a.loose?!a.carried&&occupied(a,sim.ecology):available(a,sim.ecology)))return;
   const size=dimensions(a);
@@ -125,6 +124,7 @@ export function collectHand(sim,point,radius,hand,sample,physics,sea){
    offset.set(x-point.x,y-point.y,z-point.z);
   }
   a.carried=true;
+  delete a.recoil; // The hand now integrates the entire incoming velocity.
   if(a.motor)holdSwimmer(a,0);
   if(a.baseId!=null)a.alarm=1;
   hand.push({animal:a,offset,size,mass:animalMass(a,size),sector});

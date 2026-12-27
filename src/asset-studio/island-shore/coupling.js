@@ -9,6 +9,7 @@ import {struggle} from './struggle.js';
 import {RockContacts} from './rock-contact.js';
 import {trackRoof} from '../shelter-geometry.js';
 import {advanceEdges} from './edge-contact.js';
+import {surveyBedBody} from './bed-impact.js';
 import {RollingStones} from './stones.js';
 import {moveBed} from './bed-drift.js';
 import {updateSupports} from './submerged-branches.js';
@@ -115,6 +116,7 @@ export class ShoreCoupling{
     if(this.props?.view?.sketchWildlife)trackMinerals(this,i+','+j,tile);
     for(const g of tile.groups){
      if(!g.indices.length||occupied(this.props?.ecology,g))continue;
+     if(this.props?.view?.sketchWildlife)surveyBedBody(this,i+','+j,tile,g);
      if(g.outcrop){
       const name=i+','+j;
       this.stones.motion.rocks?.shelf(name,tile,g);

@@ -80,7 +80,7 @@ function ellipsoid(out,cx,cy,cz,ax,ay,az,sx,sy,sz,ratio){
  if(l>0&&w>0)out.push(oval(new V(cx,cy,cz),axis.normalize(),
   side.clone().cross(axis).normalize(),side.normalize(),l,w*ratio,w));
 }
-function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat){
+function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat=1){
  const from=new V(x,y,z),to=new V(u,v,w),half=from.distanceTo(to)*.5;
  if(half<1e-5)return;
  segment(out,from,to,r,r*flat);

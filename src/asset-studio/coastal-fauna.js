@@ -84,6 +84,7 @@ import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {startWorm,wormPlans} from './vermiform.js';
+import {advanceRecoil,separateRecoil} from './wildlife-recoil.js';
 import {openRaftHabitat,rehomeSwimmers,swimPatch} from './raft-fauna.js';
 import {drawSwimmers} from './raft-forms.js';
 import {WaterExchange} from './animal-water.js';
@@ -832,6 +833,7 @@ export class CoastalFaunaSim {
   this.speckledColonies=new Map(structuredClone(state.speckledColonies??[]));
   this.minnowColonies=new Map(structuredClone(state.minnowColonies??[]));
   this.swaleLevel=state.swaleLevel;
+  this.hasRecoil=true;
   this.shrimpColonies=new Map(structuredClone(state.shrimpColonies??[]));
   if(this.habitatTravel)migrateTravelClocks(this);
   for(const [key] of state.active){
@@ -2092,6 +2094,7 @@ export class CoastalFaunaSim {
    const dt = clamp(dtSec || 0, 0, Math.max(.08,stride/120));
    this.ecology=ecology;
    this.swaleLevel=sea?.seaLevel;
+   const recoils=dt>0&&this.hasRecoil&&separateRecoil(this);
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
    const seaLevel = sea?.seaLevel ?? activeLand.climate?.seaLevelOffset ?? 0;
    const nocturnal=this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup;
@@ -2715,6 +2718,7 @@ export class CoastalFaunaSim {
      pl.forageZ = pl.anchorZ;
     }
    }
+   if(recoils)advanceRecoil(recoils,ctx,dt);
    if(dt>0&&ecology?.origins)rehomeSwimmers(this);
    ctx.exchange?.finish();
 

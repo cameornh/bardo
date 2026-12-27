@@ -14,15 +14,15 @@ const rot=new Quaternion();
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
 function patch(surface,st,s,t){
- const native=surface.native;
- center.set(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
+ const native=surface.native,halfHeight=.5*(s.bearingHeight??s.thickness);
+ center.set(s.px,s.floor+s.lift+halfHeight,s.pz);
  if(!native)center.addScaledVector(delta.set(surface.sx,surface.sy,surface.sz),1-t);
  let depth=0,link,friction,radius=Infinity;
  function spine(origin,axis,length,r,mu,rod,i){
   if(!(r>0))return;
   const u=clamp(delta.subVectors(center,origin).dot(axis),0,length);
   delta.addScaledVector(axis,-u);
-  const width=s.radius+r,height=.5*s.thickness+r;
+  const width=s.radius+r,height=halfHeight+r;
   const ratio=(width/height)**2;
   const gap=width**2-delta.x**2-delta.z**2-ratio*delta.y**2;
   if(gap<=0)return;
@@ -43,11 +43,11 @@ function patch(surface,st,s,t){
   worldFrame(b);
   for(const part of b.parts){
    if(!part.shape){spine(part.base,part.dir,part.length,part.r,part.friction);continue;}
-   const hit=queryShape(b,part,center,Math.max(s.radius,.5*s.thickness));
+   const hit=queryShape(b,part,center,Math.max(s.radius,halfHeight));
    if(!hit)continue;
    const n=hit.normal1;
-   const radius=Math.sqrt((1-n.y*n.y)*s.radius**2+n.y*n.y*(s.thickness*.5)**2);
-   const d=radius-Math.max(s.radius,.5*s.thickness)-hit.distance;
+   const support=Math.sqrt((1-n.y*n.y)*s.radius**2+n.y*n.y*halfHeight**2);
+   const d=support-Math.max(s.radius,halfHeight)-hit.distance;
    if(d>depth){depth=d;radius=Infinity;normal.copy(n);point.copy(hit.point1);friction=part.friction;}
   }
   // Evaluate torque on today's body at the same material point.
@@ -80,7 +80,7 @@ function patch(surface,st,s,t){
   if(half)spine(base,dir.divideScalar(half),2*half,Math.hypot(e.nx,e.ny,e.nz));
  }
  if(!depth)return;
- if(!native)center.set(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
+ if(!native)center.set(s.px,s.floor+s.lift+halfHeight,s.pz);
  return {depth,link,friction,radius};
 }
 

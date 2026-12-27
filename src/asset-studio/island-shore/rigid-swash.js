@@ -1,7 +1,7 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
 import {grainMass} from '../shore-bedload.js';
-import {animalSurfaces,resolveAnimalContact} from './loose-impact.js';
+import {animalContacts} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
@@ -223,7 +223,8 @@ function rotate(s,dt){
  }
 }
 
-function move(s,dt,props,pores,soil,animals){
+function move(s,dt,props,pores,soil,animals,elapsed){
+ if(animals)dt=animals.sweep(s,dt,elapsed);
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
  if(s.lift>0||s.vy){
@@ -237,7 +238,6 @@ function move(s,dt,props,pores,soil,animals){
    }
   }
   s.lift+=dt*s.vy;
-  if(animals)resolveAnimalContact(s,animals);
   if(s.lift<=0){
    if(s.vy<-.12&&pores)pores.press(s.px,s.pz,s.radius,(9.81-s.vy/.035)/s.invMass);
    if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
@@ -324,21 +324,21 @@ export class SwashBodies{
     for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
      for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps);
   }
+  const animals=animalContacts(props,sea,dt,bedPores,bodies);
   const sub=dt/steps;
   for(let step=0;step<steps;step++){
    if(this.mats.live.length)this.mats.solve(sub,step);
    for(const s of bodies){
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
-    if(!s.flight){move(s,interval,props,bedPores,this.soil);continue;}
+    if(!s.flight){move(s,interval,props,bedPores,this.soil,animals,step*sub);continue;}
     // Resolve the crossing locally. A thin valve can enter and leave
     // within one swash tick. Never multiply the work of unrelated pairs.
     const count=s.paired?Math.ceil(s.flight/steps):s.flight;
     const h=interval/count;
-    const animals=s.dropped&&animalSurfaces(s,props,interval);
     for(let i=0;i<count;i++){
      accelerate(s,h,sea,props,bedPores,this.soil);
-     move(s,h,props,bedPores,this.soil,animals);
+     move(s,h,props,bedPores,this.soil,animals,step*sub+i*h);
      rotate(s,h);
     }
    }

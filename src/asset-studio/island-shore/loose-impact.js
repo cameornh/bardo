@@ -1,7 +1,12 @@
-import {available,forEachAnimal} from '../wildlife-presence.js';
 import {Vector3} from 'three';
-import {dimensions,animalMass} from '../wildlife-anatomy.js';
+import {occupied,forEachAnimal} from '../wildlife-presence.js';
+import {dimensions,animalMass,contactReach} from '../wildlife-anatomy.js';
 import {envelope} from '../wildlife-envelope.js';
+import {wavePose} from '../raft-motion.js';
+import {pushAnimal} from '../wildlife-recoil.js';
+import {cementHolds} from '../ivory-barnacle.js';
+import {bedBodies,movedParts,pushBedBody} from './bed-impact.js';
+import {key} from './hydraulic-grid.js';
 
 // Grain thickness controls displaced volume. A hollow object can stand
 // much taller. Measure the outside support in its release pose separately.
@@ -15,57 +20,172 @@ export function bearingHeight(st){
  return Math.min(2*st.g.grain.length,Math.max(top,st.g.grain.thickness));
 }
 
-// Build the contact ellipsoids only for animals in the swept neighbourhood
-// of a loose body in flight. Includes articulated limbs and occupied houses.
-export function animalSurfaces(s,props,dt){
- const sim=props?.view?.garden?.fauna?.sim;
- if(!sim?.agents)return;
- const reach=s.radius+dt*s.speed;
- let out;
- forEachAnimal(sim.sectorRecords?sim:{agents:sim.agents,sectorRecords:[]},a=>{
-  if(!available(a,sim.ecology))return;
-  const extent=2*Math.max(a.hermit?.home?.len??0,a.len??a.size??.1);
-  if(Math.abs(a.x-s.px)>reach+extent||Math.abs(a.z-s.pz)>reach+extent||
-    a.y+extent<s.floor+s.lift-dt*(Math.abs(s.vy)+10*dt))return;
-  const shape=dimensions(a),mass=animalMass(a,shape);
-  if(!(mass>0))return;
-  (out??=[]).push({a,mass,sim,parts:envelope(a,shape,props.land)});
- });
- return out;
+// Transform the relative sweep to a unit sphere. Approximate the sum of
+// the two ellipsoids by adding the loose body's projected radii along the
+// three anatomical axes. Gaps between the individual parts remain open.
+const d=new Vector3(),v=new Vector3(),n=new Vector3();
+const span=(r,h,axis)=>Math.sqrt(Math.max(0,r*r+(h*h-r*r)*axis.y*axis.y));
+function crossing(s,h,b,elapsed,hit){
+ const {a}=b,r=s.radius;
+ const vx=a.vx??0,vy=a.vy??0,vz=a.vz??0;
+ v.set(s.vx-vx,s.vy-vy,s.vz-vz);
+ const px=s.px-vx*elapsed-b.dx,py=s.floor+s.lift+h-vy*elapsed-b.dy,pz=s.pz-vz*elapsed-b.dz;
+ for(const e of b.parts){
+  d.set(px,py,pz).sub(e.center);
+  const l=e.l+span(r,h,e.x),w=e.w+span(r,h,e.z),height=e.h+span(r,h,e.y);
+  const x=d.dot(e.x)/l,y=d.dot(e.y)/height,z=d.dot(e.z)/w;
+  const u=v.dot(e.x)/l,q=v.dot(e.y)/height,f=v.dot(e.z)/w;
+  const B=x*u+y*q+z*f,C=x*x+y*y+z*z-1;
+  if(B>=0&&C>-.9999999999)continue;
+  const disc=B*B-(u*u+q*q+f*f)*C;
+  if(disc<0)continue;
+  const t=C<=0?0:C/(Math.sqrt(disc)-B);
+  if(!(t<=hit.time)||!s.held&&s.lift+t*s.vy<-.000001)continue;
+  n.copy(e.x).multiplyScalar((x+t*u)/l).addScaledVector(e.y,(y+t*q)/height).addScaledVector(e.z,(z+t*f)/w);
+  if(n.lengthSq()<1e-16)n.copy(v).negate();
+  n.normalize();
+  // Only compression into a supporting surface is constrained. A glancing
+  // blow can send a rolling pebble up, or lift the animal from its feet.
+  const floor=a.bed??a.bedY??(s.held?-Infinity:s.floor);
+  const grounded=a.stride?.contacts>0||!a.airborne&&vy<=0&&b.pose.y<=floor+.6*b.shape.h+.005;
+  const freeY=n.y<0||!grounded;
+  const rockY=n.y>0||s.held||s.lift+t*s.vy>1e-6;
+  const closing=n.x*v.x+n.z*v.z+n.y*((rockY?s.vy:0)-(freeY?vy:0));
+  if(!(closing< -1e-7)||t===hit.time&&closing>=hit.closing)continue;
+  hit.time=t;hit.normal.copy(n);hit.body=b;hit.closing=closing;
+  hit.freeY=freeY;hit.rockY=rockY;
+ }
 }
 
-const d=new Vector3(),n=new Vector3(),normal=new Vector3();
-// Contact along the radial normal of the animal expanded by the loose
-// body's horizontal and vertical radii. This approximates the Minkowski
-// sum, keeping each gap between limbs instead of filling a bounding box.
-export function resolveAnimalContact(s,contacts){
- const r=s.radius,h=(s.bearingHeight??s.thickness)*.5;
- for(const {a,mass,parts,sim} of contacts){
-  let depth=0;
-  for(const e of parts){
-   d.set(s.px,s.floor+s.lift+h,s.pz).sub(e.center);
-   if(d.lengthSq()>(Math.max(e.l,e.h,e.w)+Math.max(r,h))**2)continue;
-   const span=u=>Math.sqrt(r*r+(h*h-r*r)*u.y*u.y);
-   const x=d.dot(e.x)/(e.l+span(e.x)),y=d.dot(e.y)/(e.h+span(e.y)),z=d.dot(e.z)/(e.w+span(e.z));
-   const t=x*x+y*y+z*z;
-   if(t>=1||t<1e-12)continue;
-   n.copy(e.x).multiplyScalar(x/(e.l+span(e.x))).addScaledVector(e.y,y/(e.h+span(e.y))).addScaledVector(e.z,z/(e.w+span(e.z)));
-   const distance=(Math.sqrt(t)-t)/n.length();
-   if(distance>depth){depth=distance;normal.copy(n).normalize();}
+const cell=x=>Math.floor(x/2);
+export function animalContacts(props,sea,dt,pores,bodies){
+ const sim=props?.view?.garden?.fauna?.sim;
+ if(sim?.agents)return new AnimalContacts(sim,props,sea,dt,pores,bodies);
+}
+
+// One spatial index per shore step. Cache the solved geometry only for
+// nearby animals and translate it between substeps, never the render LOD.
+class AnimalContacts{
+ constructor(sim,props,sea,dt,pores,bodies){
+  // Cull distant sectors before allocating per-contact records. A rebound
+  // or newly awakened neighbour leaving this box forces a full reindex.
+  this.limited=!!bodies;
+  if(bodies){
+   this.x0=this.z0=Infinity;this.x1=this.z1=-Infinity;
+   for(const s of bodies){
+    if(!s.awake)continue;
+    const r=1+Math.max(s.radius,.5*(s.bearingHeight??s.thickness))+dt*s.speed;
+    this.x0=Math.min(this.x0,s.px-r);this.x1=Math.max(this.x1,s.px+r);
+    this.z0=Math.min(this.z0,s.pz-r);this.z1=Math.max(this.z1,s.pz+r);
+   }
   }
-  if(!depth)continue;
-  const {x,y,z}=normal;
-  s.px+=depth*x;s.pz+=depth*z;s.lift+=depth*y;
-  // A planted body transmits the downward load to its support. Tangential
-  // momentum goes to its locomotion state. Vertical momentum is free in water.
-  const supported=a.stride?.contacts>0||a.y<=Math.max(s.floor,a.bed??-Infinity)+.6*(a.height??0)+.005;
-  const freeY=!supported||y<0;
-  const closing=(s.vx-(a.vx??0))*x+(s.vy-(freeY?a.vy??0:0))*y+(s.vz-(a.vz??0))*z;
-  if(!(closing<0))continue;
-  const impulse=-closing/(s.invMass+(freeY?1:x*x+z*z)/mass);
-  s.vx+=impulse*s.invMass*x;s.vy+=impulse*s.invMass*y;s.vz+=impulse*s.invMass*z;
-  sim.beforeWorldEdit?.('loose body contact');
-  a.vx=(a.vx??0)-impulse*x/mass;a.vz=(a.vz??0)-impulse*z/mass;
-  if(freeY)a.vy=(a.vy??0)-impulse*y/mass;
+  this.sim=sim;this.props=props;this.sea=sea;this.dt=dt;this.pores=pores;
+  this.hit={normal:new Vector3()};this.serial=0;
+ }
+ index(){
+  const {sim,dt}=this;
+  const bins=this.bins=new Map(),all=this.all=[];
+  const add=(a,size,record)=>{
+   if(this.moved?.has(record?.site??a))return;
+   const reach=size+dt*Math.max(Math.abs(a.vx??0),Math.abs(a.vz??0));
+   if(this.limited&&(a.x+reach<this.x0||a.x-reach>this.x1||a.z+reach<this.z0||a.z-reach>this.z1))return;
+   if(!Number.isFinite(a.x+a.y+a.z+reach))return;
+   const b=record??{a};
+   b.reach=reach;b.dx=b.dy=b.dz=0;
+   all.push(b);
+   for(let i=cell(a.x-reach);i<=cell(a.x+reach);i++)for(let j=cell(a.z-reach);j<=cell(a.z+reach);j++){
+    const k=key(i,j),bin=bins.get(k);
+    if(bin)bin.push(b);else bins.set(k,[b]);
+   }
+  };
+  forEachAnimal(sim.sectorRecords?sim:{agents:sim.agents,sectorRecords:[]},a=>{
+   if(!a.carried&&a.alive!==false)add(a,contactReach(a));
+  });
+  bedBodies(this.props,this.props.view.activePhysics?.shore,add);
+ }
+ find(s,dt,elapsed){
+  const hit=this.hit,h=.5*(s.bearingHeight??s.thickness);
+  hit.time=dt;hit.body=null;hit.closing=0;
+  const r=Math.max(h,s.radius),rx=r+dt*Math.abs(s.vx),rz=r+dt*Math.abs(s.vz);
+  if(this.limited&&(s.px-rx<this.x0||s.px+rx>this.x1||s.pz-rz<this.z0||s.pz+rz>this.z1)){
+   this.limited=false;this.bins=null;
+  }
+  if(!this.bins)this.index();
+  const i0=cell(s.px-rx),i1=cell(s.px+rx),j0=cell(s.pz-rz),j1=cell(s.pz+rz);
+  const serial=++this.serial;
+  const scan=list=>{
+   for(const b of list){
+    if(b.serial===serial)continue;
+    b.serial=serial;
+    const {a,reach}=b;
+    if(Math.abs(a.x-s.px)>rx+reach||Math.abs(a.z-s.pz)>rz+reach)continue;
+    if(!b.site){
+     b.pose??=a.motor?wavePose(a,this.sea):a;
+     const height=reach+r+dt*Math.abs(s.vy)+this.dt*Math.abs(a.vy??0);
+     if(Math.abs(b.pose.y-(s.floor+s.lift+h))>height)continue;
+    }else b.parts??=movedParts(this.props,b);
+    if(!b.parts){
+     if(!occupied(a,this.sim.ecology)){b.parts=[];continue;}
+     b.shape=dimensions(a);
+     b.mass=animalMass(a,b.shape);
+     b.parts=b.mass>0?envelope(b.pose,b.shape,this.props.land):[];
+    }
+    crossing(s,h,b,elapsed,hit);
+   }
+  };
+  if((i1-i0+1)*(j1-j0+1)>this.all.length)scan(this.all);
+  else for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+   const list=this.bins.get(key(i,j));
+   if(list)scan(list);
+  }
+  if(this.moved)scan(this.moved.values());
+  return hit;
+ }
+ sweep(s,dt,elapsed=0){
+  // Advance to first contact and return the time still owed by move().
+  // Bound simultaneous contacts just as for the other shore constraints.
+  for(let i=0;i<8&&dt>0;i++){
+   const {body:b,time,normal,freeY,rockY,closing}=this.find(s,dt,elapsed);
+   if(!b)break;
+   if(!b.site&&!this.synced&&this.sim.beforeWorldEdit){
+    // Replaying pending wildlife decisions may move or replace the target.
+    // Validate the hit again before changing either momentum.
+    this.synced=true;
+    this.sim.beforeWorldEdit('loose body contact');
+    this.bins=null;
+    continue;
+   }
+   const {a,mass}=b,{x,y,z}=normal;
+   const lateral=x*x+z*z;
+   const w=s.invMass*(rockY?1:lateral);
+   if(a.cement&&w>0){
+    // Use the mean load over one physics tick for the substrate joint.
+    const f=closing/(w*this.dt);
+    a.alarm=1;
+    if(!cementHolds(a,x*f,y*f,z*f))a.falling=true;
+   }
+   const inv=a.cement||a.sessile?0:1/mass;
+   const weight=w+inv*(freeY?1:lateral);
+   if(!(weight>0))break;
+   const j=-closing/weight;
+   s.px+=time*s.vx;s.pz+=time*s.vz;
+   if(s.held)s.floor+=time*s.vy;else s.lift+=time*s.vy;
+   dt-=time;elapsed+=time;
+   s.vx+=j*x*s.invMass;s.vz+=j*z*s.invMass;
+   if(rockY)s.vy+=j*y*s.invMass;
+   if(!freeY&&y>0)this.pores?.press(a.x,a.z,.5*b.shape.w,j*y/this.dt);
+   if(!inv)continue;
+   const dx=-j*x*inv,dy=freeY?-j*y*inv:0,dz=-j*z*inv;
+   if(b.site)pushBedBody(this.props,b,dx,dy,dz);
+   else pushAnimal(a,dx,dy,dz);
+   if(a.recoil)this.sim.hasRecoil=true;
+   // The new velocity only applies after the instant of impact.
+   b.dx-=elapsed*dx;b.dy-=elapsed*dy;b.dz-=elapsed*dz;
+   // A second projectile can meet it outside its original search cells.
+   // Preserve the translated origin even if the first projectile rebounds.
+   b.reach+=Math.max(0,this.dt-elapsed)*Math.max(Math.abs(dx),Math.abs(dz));
+   (this.moved??=new Map()).set(b.site??a,b);
+  }
+  return dt;
  }
 }

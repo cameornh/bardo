@@ -12,7 +12,7 @@ import {posedLobe} from './prop-contact.js';
 // entrance: broad vegetation meets its outer lobes, not the interior voxels.
 const normal=new Vector3(),d=new Vector3();
 const bin=(x,z)=>Math.floor(x)+65536*Math.floor(z);
-function obstacle(e){
+export function obstacle(e){
  const center=new Vector3(e.cx,e.cy,e.cz);
  const axes=['a','b','n'].map(c=>new Vector3(e[c+'x'],e[c+'y'],e[c+'z']));
  const planes=e.planes&&facePlanes(e);
