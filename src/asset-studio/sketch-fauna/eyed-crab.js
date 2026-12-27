@@ -53,6 +53,16 @@ const underside=[.61,.478,.349],joint=[.79,.671,.502],rim=[.133,.176,.181],white
 const cream=[.97,.87,.72];
 const xyz=p=>[p.x,p.y,p.z];
 
+// Splayed at rest, the visual axes converge on nearby objects. Only the
+// pupil coordinates change. The globe and its overlapping rim stay put.
+export function setPupil(iris,eyes,tilt){
+ const gaze=eyes.gazeWeight??0,side=iris.side;
+ const yaw=side*.105*(1-gaze)+gaze*(eyes.gazeYaw??0)-side*(eyes.vergence??0);
+ const pitch=(tilt+.43)*(1-gaze)+gaze*(eyes.gazePitch??0);
+ iris.f=-side*Math.tan(yaw)-.19;
+ iris.h=Math.tan(pitch)/cos(yaw)-.13;
+}
+
 // Share the full pose with the hand, including the bulges beyond each wrist.
 export function drawEyedCrab(a,out,oval,line,density,mid=true,detail=true){
  const frame=clubFrame(a),L=frame.length,c=cos(a.yaw),s=sin(a.yaw),tilt=a.stride?.pitch??0,C=a.color;
@@ -95,12 +105,7 @@ export function drawEyedCrab(a,out,oval,line,density,mid=true,detail=true){
   // The lip overlaps the globe and stays fixed to the carapace as the eye turns.
   const socketRim=body(axisPoint(a,.321*L,.106*L,side*eyeOffset*L),.24,.24,.24,rim);
   if(socketRim)socketRim.eye=true;
-  // Rotate the veilfin's lens frame to face forward. Splayed at rest,
-  // the two visual axes converge more strongly for a nearby object.
-  const gaze=a.gazeWeight??0;
-  const yaw=side*.105*(1-gaze)+gaze*(a.gazeYaw??0)-side*(a.vergence??0);
-  const pitch=(tilt+.43)*(1-gaze)+gaze*(a.gazePitch??0);
   const lens=oval(out,...xyz(eye),R*side*s,0,-R*side*c,R*c,0,R*s,1,...white,density,.071,wet,.16);
-  if(lens)lens.iris={side,round:true,sclera:true,f:-side*Math.tan(yaw)-.19,h:Math.tan(pitch)/cos(yaw)-.13};
+  if(lens)setPupil(lens.iris={side,round:true,sclera:true},a,tilt);
  }
 }

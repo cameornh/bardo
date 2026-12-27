@@ -61,29 +61,47 @@ export function notice(a,id,kind,x,y,z,score,time,retention=1){
  Object.assign(f,{id,kind,x,y,z,score,until:time+retention,duration:retention,risk:0});
 }
 
+export const observerInterest=(distance,range)=>.22+.56*(1-distance/range);
+export const gazeGain=(a,dt)=>-Math.expm1(-(a.clubbed?13:7)*dt);
+export const fixationWeight=score=>clamp(score*1.8,0,1);
+
 export function advanceGaze(a,dt,time){
  const f=a.attention;
  if(!f)return;
  const eye=a.clubbed?eyeSocket(a,0):a;
+ const confidence=clamp((f.until-time)/f.duration*2,0,1)*fixationWeight(f.score);
+ aimEyes(a,eye,f,confidence,dt,a);
+ if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
+}
+
+// The same angular limits and response apply to an observed fixation in
+// the world and to an isolated preview of what the eyes would do.
+export function aimEyes(a,eye,f,confidence,dt,eyes){
  const dx=f.x-eye.x,dz=f.z-eye.z,dist=Math.hypot(dx,dz);
  const delta=wrap(Math.atan2(dz,dx)-(a.yaw||0));
  // Birds inspect a large nearby animal using a lateral eye. Feeding and landing
  // line up the bill with a point ahead instead.
  const aside=!a.clubbed&&f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
- const gain=-Math.expm1(-(a.clubbed?13:7)*dt);
+ const gain=gazeGain(a,dt);
  const yawLimit=a.clubbed?1.02:1.40;
- a.gazeYaw=(a.gazeYaw||0)+gain*(clamp(delta-aside,-yawLimit,yawLimit)-(a.gazeYaw||0));
- a.gazePitch=(a.gazePitch||0)+gain*(clamp(Math.atan2(f.y-eye.y,Math.max(.04,dist)),-.62,a.clubbed?1.18:.68)-(a.gazePitch||0));
- const confidence=clamp((f.until-time)/f.duration*2,0,1)*clamp(f.score*1.8,0,1);
- a.gazeWeight=(a.gazeWeight||0)+gain*(confidence-(a.gazeWeight||0));
+ eyes.gazeYaw=(eyes.gazeYaw||0)+gain*(clamp(delta-aside,-yawLimit,yawLimit)-(eyes.gazeYaw||0));
+ eyes.gazePitch=(eyes.gazePitch||0)+gain*(clamp(Math.atan2(f.y-eye.y,Math.max(.04,dist)),-.62,a.clubbed?1.18:.68)-(eyes.gazePitch||0));
+ eyes.gazeWeight=(eyes.gazeWeight||0)+gain*(confidence-(eyes.gazeWeight||0));
  if(a.clubbed){
   // Converge on a close object. Limit medial rotation and relax both
   // eyes gradually when the last visible position is forgotten.
   const offset=eyeOffset*a.len*a.sizeScale;
-  const inward=Math.min(.32,Math.atan2(offset*Math.cos(a.gazeYaw),dist))*confidence;
-  a.vergence=(a.vergence||0)+gain*(inward-(a.vergence||0));
+  const inward=Math.min(.32,Math.atan2(offset*Math.cos(eyes.gazeYaw),dist))*confidence;
+  eyes.vergence=(eyes.vergence||0)+gain*(inward-(eyes.vergence||0));
  }
- if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
+}
+
+export function visibleTarget(land,eye,p,bed=land){
+ if(obscured(land,eye,p.x,p.y,p.z))return false;
+ if(bed?.height)for(const t of [.25,.5,.75]){
+  if(bed.height(eye.x+(p.x-eye.x)*t,eye.z+(p.z-eye.z)*t)>eye.y+(p.y-eye.y)*t)return false;
+ }
+ return true;
 }
 
 // Apparent size and movement across the visual field attract a glance
@@ -101,14 +119,9 @@ export function watchNeighbors(a,eye,ctx){
    const dy=p.y-eye.y,d=Math.hypot(dx,dy,dz);
    const size=Math.max(p.len||0,p.width||0,p.height||0)*(p.sizeScale??1);
    if(!(d<range&&size>.018*d))continue;
-   const movement=Math.hypot((p.vx||0)-a.vx,(p.vy||0)-a.vy,(p.vz||0)-a.vz);
+   const movement=Math.hypot((p.vx||0)-(a.vx||0),(p.vy||0)-(a.vy||0),(p.vz||0)-(a.vz||0));
    const interest=(1-d/range)*(.22+.46*size/(size+.24*d)+.22*Math.min(1,movement/(.1+d)));
-   if(interest<=score||obscured(land,eye,p.x,p.y,p.z))continue;
-   let hidden=false;
-   for(const t of [.25,.5,.75]){
-    if(land.height(eye.x+dx*t,eye.z+dz*t)>eye.y+dy*t){hidden=true;break;}
-   }
-   if(!hidden){best=p;score=interest;}
+   if(interest>score&&visibleTarget(land,eye,p)){best=p;score=interest;}
   }
  }
  if(best)notice(a,best.id,'animal',best.x,best.y,best.z,score,time,retention);
@@ -149,7 +162,7 @@ export function perceivePlayer(a,field,seaLevel){
  const closing=Math.max(0,-(dx*p.vx+dz*p.vz)/Math.max(.1,Math.sqrt(h2)));
  // A resting observer earns a glance. Rapid approach increases the flight distance.
  const danger=clamp(1-dist/(profile.alarmRange*(1+1.15*wary+Math.min(1,closing*.24))),0,1);
- const score=.22+.56*(1-dist/range)+.25*danger;
+ const score=observerInterest(dist,range)+.25*danger;
  notice(a,'player','player',p.x,aimY,p.z,score,field.time,profile.retention*(1+wary));
  return danger*danger*(.8+Math.min(.65,closing*.20));
 }

@@ -23,6 +23,7 @@ import {createWalker} from './benthic-walker.js';
 import {initBird,beginBird,finishBird,sampleBird} from './shorebird-motion.js';
 import {carryStride,sampleStride,driveReptile} from './ground-stride.js';
 import {poseLag} from './wildlife-follow.js';
+import {OrbitGaze} from './orbit-gaze.js';
 import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {bedPrey} from './coastal-bed-stocks.js';
@@ -2934,7 +2935,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null, outside = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null, outside = null, orbit = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -3085,6 +3086,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
+  if(a.clubbed&&orbit&&first<out.length)orbit.project(rawA,a,out,first,cameraPos,sim.land,displayBed);
  }
  return out;
 }
@@ -3646,6 +3648,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   core.set(e.porcelain.shape,i4);
   buffers.mate.set(e.porcelain.slit,i4);
  }
+ if(e.eye){
+  const r=Math.hypot(e.ax,e.az);
+  core.set([e.ax/r,e.az/r,1/r,-.5],i4);
+ }
  if(e.iris){
   const l=Math.hypot(e.ax,e.az),w=Math.hypot(e.sx,e.sz);
   core.set([e.iris.f,e.iris.h,e.iris.side,-3.375],i4);
@@ -4039,6 +4045,18 @@ export class CoastalFaunaView {
      }else if(vCore.w == -4.)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
                                  vec2(vFrame.w,vMate.w),vCore.x,false,dome,formTint,formNormal);
     #endif
+    if(vCore.w==-.5){
+     // Fine relief on the fixed socket breaks up its intersection with the
+     // smooth globe. Sample in shell coordinates so neither gaze nor camera
+     // motion scrolls the grain. Mipmaps average it away on distant eyes.
+     vec3 q=(vRimWorld+vFrontW*(thick*dome))*vCore.z;
+     vec3 local=vec3(dot(q.xz,vCore.xy),q.y,dot(q.xz,vec2(-vCore.y,vCore.x)));
+     vec3 uv=local*.78,weight=local*local;
+     vec2 grain=(texture2D(grainMap,uv.yz).gb*weight.x
+                +texture2D(grainMap,uv.zx).gb*weight.y
+                +texture2D(grainMap,uv.xy).gb*weight.z)/dot(weight,vec3(1.));
+     dome+=.028*clamp(35.*(grain.x-grain.y),-1.,1.);
+    }
     vec3 pSurf=rim+vFrontW*(thick*dome);
     #ifdef ISLAND_FORMS
      if(vCore.w< -4.5)pSurf=vCenter+formOffset;
@@ -4054,7 +4072,7 @@ export class CoastalFaunaView {
 
     bool feathered=vBrush.w>.8;
     if(feathered||vBrush.w<=0.||paired||connected)nSurf=normalize(rimGradient+domeGradient*dome);
-    if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
+    if(vCore.w<=-1.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 offset=pSurf-vCore.xyz;
      vec3 invAxes=paired?invR:1./max(vec3(.001),radii);
@@ -4491,7 +4509,10 @@ export class CoastalFaunaView {
   }else this.modelKey=null;
   this.hover.reset();
   const outside=focalPixels&&camera.isPerspectiveCamera?this.visibility?.update(camera,this.view.garden?.skyUniforms?.sunDirection?.value):null;
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside);
+  const timer=this.view.studioClock;
+  if(this.view.islandShore&&timer&&pos&&!this.view.firstPerson)this.orbitGaze??=new OrbitGaze(timer);
+  else this.orbitGaze=null;
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside,this.orbitGaze);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);

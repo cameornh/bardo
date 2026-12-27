@@ -683,7 +683,7 @@ const inventory=[
   "id": "eyed-crab",
   "name": "Eyed crab",
   "latin": "Imagined species",
-  "note": "Look for an ivory crab with cream along the shell edge and leg joints. Its round black pupils follow you or a passing animal, while the slate rims stay fixed over the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for an ivory crab with cream along the shell edge and leg joints. Approach from the front and watch the round black pupils turn toward you or a passing animal. The slate rims stay put, with a fine stippled edge against the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
