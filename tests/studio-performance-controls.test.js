@@ -45,7 +45,9 @@ function beach(storage,search='scene=asset-studio&test=wetland',balancedBeach=tr
 test('all nine choices apply before and during play, survive reload and reset in place',()=>{
  const storage=tabStorage();
  const b=beach(storage);
- b.change('aa','fxaa','change');
+ assert.equal(b.view.antialias.mode,'fxaa');
+ assert.equal(b.item('aa').value,'fxaa');
+ b.change('aa','off','change');
  b.change('water','centered','input','change');
  b.change('plants','shared','change');
  b.change('mirror',18,'input');
@@ -59,8 +61,8 @@ test('all nine choices apply before and during play, survive reload and reset in
  assert.equal(sim.materialWorld.plume.patch,patch);
  b.change('fire',false,'input','change');
  function verify(page,world){
-  assert.equal(page.view.antialias.mode,'fxaa');
-  assert.equal(page.item('aa').value,'fxaa');
+  assert.ok(!page.view.antialias);
+  assert.equal(page.item('aa').value,'off');
   assert.equal(world.shore.pools.transport,staggered);
   assert.equal(page.reeds.compactDepth,false);
   assert.equal(page.reeds.shareProjection,true);
@@ -78,7 +80,8 @@ test('all nine choices apply before and during play, survive reload and reset in
  verify(reloaded,running);
  reloaded.reset();
  assert.equal(storage.data.size,0);
- assert.ok(!reloaded.view.antialias);
+ assert.equal(reloaded.view.antialias.mode,'fxaa');
+ assert.equal(reloaded.item('aa').value,'fxaa');
  assert.ok(running.shore.pools.momentum instanceof FaceMomentum);
  assert.ok(running.materialWorld.plume.patch);
  assert.equal(running.islandClock.decisions.publicationMs,250);
@@ -91,7 +94,9 @@ test('all nine choices apply before and during play, survive reload and reset in
 test('explicit launches, hardware defaults and standalone benchmarks stay independent',()=>{
  const storage=tabStorage(),page=beach(storage);
  page.change('water','original','change');
- assert.equal(beach(storage,'test=wetland').item('water').value,'shared');
+ const benchmark=beach(storage,'test=wetland');
+ assert.equal(benchmark.item('water').value,'shared');
+ assert.equal(benchmark.item('aa').value,'off');
  assert.equal(beach(storage,undefined,false).view.reflectionHz,12);
  const flags='scene=asset-studio&test=wetland&plants=shared&fire=legacy';
  const legacy=beach(storage,flags);
@@ -107,7 +112,7 @@ test('bad preferences and blocked tab storage leave the live controls usable',()
  const bad=JSON.stringify({aa:'bad',water:'missing',settle:1,sweeps:19,foam:38,mirror:15,unknown:12});
  const unavailable=()=>{throw Error('storage disabled');};
  const page=beach({getItem:()=>bad,setItem:unavailable,removeItem:unavailable});
- assert.equal(page.item('aa').value,'off');
+ assert.equal(page.item('aa').value,'fxaa');
  assert.equal(page.item('settle').checked,true);
  assert.equal(page.view.reflectionHz,15);
  assert.equal(page.history.ambientRange,37);

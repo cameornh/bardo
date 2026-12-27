@@ -86,7 +86,8 @@ function validSetting(item,value){
 
 export function bindPerformance($,view,params,currentPhysics=()=>view.activePhysics){
  const panel=$('performance');
- const defaults={aa:'off',water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
+ const live=params.get('scene')==='asset-studio';
+ const defaults={aa:live?'fxaa':'off',water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
   publication:250,sweeps:32,settle:true,fire:true};
  const units={mirror:' Hz',foam:' m',publication:' ms',sweeps:''};
  const initial={...defaults,plants:params.get('plants')==='shared'?'shared':'compact',fire:params.get('fire')!=='legacy'};
@@ -95,7 +96,7 @@ export function bindPerformance($,view,params,currentPhysics=()=>view.activePhys
  // separate and never navigate, edit the URL, or write to the world save.
  const storageKey='bardo.beach.performance.v1.'+initial.plants+'.'+initial.fire;
  let storage,saved;
- if(params.get('scene')==='asset-studio')try{
+ if(live)try{
   storage=panel.ownerDocument.defaultView.sessionStorage;
   saved=JSON.parse(storage.getItem(storageKey));
  }catch{} // Private browsing and storage quotas must not disable live controls.
