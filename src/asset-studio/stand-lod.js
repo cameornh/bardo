@@ -48,8 +48,8 @@ export function fitStands(rows,meta){
     g.rgb[c]+=(color-g.rgb[c])*t;
    }
    if(r.leafSite||g.leafSite){
-    g.leafSite??=[0,0,0];
-    for(let k=0;k<3;k++)g.leafSite[k]+=((r.leafSite?.[k]??0)-g.leafSite[k])*t;
+    g.leafSite??=[0,0,0,0];
+    for(let k=0;k<4;k++)g.leafSite[k]+=((r.leafSite?.[k]??0)-g.leafSite[k])*t;
    }
    g.ao+=(f.ao-g.ao)*t;
    g.x+=dx*t;g.z+=dz*t;g.y+=dy*t;g.bedY+=(r.y-g.bedY)*t;

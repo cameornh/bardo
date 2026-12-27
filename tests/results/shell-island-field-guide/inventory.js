@@ -69,7 +69,7 @@ const inventory=[
   "id": "needlerush",
   "name": "Black needlerush",
   "latin": "Juncus roemerianus",
-  "note": "Stiff shoots fill gaps along brackish banks. The oldest needles fade to ochre while new shoots remain dark green."
+  "note": "Look for stiff, dark green clumps among the lighter cordgrass on brackish banks. Older needles turn russet as they dry, often starting at the tips."
  },
  {
   "status": "Beach",

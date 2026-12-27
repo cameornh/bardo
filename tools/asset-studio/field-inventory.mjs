@@ -24,7 +24,7 @@ for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
   s.id==='cabbage-palm'?'The newest fans unfold at the center. Older fans yellow from the tips as the root zone dries or nutrients run low.':
-  s.id==='needlerush'?'Stiff shoots fill gaps along brackish banks. The oldest needles fade to ochre while new shoots remain dark green.':
+  s.id==='needlerush'?'Look for stiff, dark green clumps among the lighter cordgrass on brackish banks. Older needles turn russet as they dry, often starting at the tips.':
   s.id==='smooth-cordgrass'?'Spreading roots knit dense stands along low, salty creek banks. Older blades turn straw-colored. Look for gaps where long submersion leaves an open tidal flat.':
   s.id==='coastal-reed'?'Forms tall stands in fresh and brackish swales. Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves.':
   s.id==='sand-pine'?'Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through.':

@@ -1,4 +1,4 @@
-import {leafCohort,leafLifeGLSL} from './coastal-leaf-life.js';
+import {leafCohort,leafLifeGLSL,packLeafTraits} from './coastal-leaf-life.js';
 import {coastalStudy,usesCoastalCurves} from './coastal-curves.js';
 import {columnGLSL} from './coastal-water-column.js';
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
@@ -1553,7 +1553,7 @@ export class WetlandReeds{
      g.attributes.site.setXYZW(j,r.x,ry,r.z,r.yaw);
      g.attributes.growthPose.setXYZW(j,radXZ,halfH,dens,r.bedY+bedOffset);
      g.attributes.siteTrait.setXYZW(j,r.ao,r.rgb[0],r.rgb[1],r.rgb[2]);
-     if(this.liveShore)g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),r.leafSite?.[0]??0,r.leafSite?.[1]??0,r.leafSite?.[2]??0);
+     if(this.liveShore)g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),r.leafSite?.[0]??0,packLeafTraits(r.leafSite),r.leafSite?.[2]??0);
      g.attributes.siteSlope.setXYZW(j,r.leanX,r.leanZ,r.thickRatio,r.soft??0.88);
     }
     g.attributes.skin.needsUpdate=true;
@@ -1655,7 +1655,7 @@ export class WetlandReeds{
     g.attributes.growthPose.setW(j,bedY);
     if(this.liveShore){
      const soil=r.leafSite;
-     g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),soil?.[0]??0,soil?.[1]??0,soil?.[2]??0);
+     g.attributes.rootDelta.setXYZW(j,g.attributes.rootDelta.getX(j),soil?.[0]??0,packLeafTraits(soil),soil?.[2]??0);
     }
     g.attributes.siteSlope.setXYZW(j,r.slopeX??0,r.slopeZ??0,r.hueShift??0,conform);
    }

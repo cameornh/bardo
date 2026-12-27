@@ -7,7 +7,8 @@ const marsh={reach:.34,salt:.70,wet:1,season:.84};
 const traits=new Map([
  ['saw-palmetto',palm],['cabbage-palm',palm],
  ['dwarf-palmetto',{...palm,salt:.21,wet:1}],['needle-palm',{...palm,salt:.16,wet:1}],
- ['sea-oats',dune],['bitter-panic',dune],['smooth-cordgrass',marsh],['needlerush',marsh]
+ ['sea-oats',dune],['bitter-panic',dune],['smooth-cordgrass',marsh],
+ ['needlerush',{...marsh,russet:.82}]
 ]);
 const unit=x=>Math.max(0,Math.min(1,x));
 
@@ -19,7 +20,15 @@ export function leafHabitat(id,env){
  const water=env.moisture+(1-env.moisture)*Math.exp(-Math.max(0,env.depthToWater)/p.reach);
  const salt=unit((env.salinity-p.salt)*1.8+env.saltSpray*.43);
  const supply=water*(1-.72*salt)*(.73+.27*unit(env.organicMatter));
- return [unit(1-supply+.13*env.sandMobility),p.wet,p.season];
+ return [unit(1-supply+.13*env.sandMobility),p.wet,p.season,p.russet??0];
+}
+
+// The live foliage pass already uses all vertex attributes. Store the wet
+// nutrient weight (0..1) below an even integer carrying 8 bits of pigment.
+// Pack only after pooling, so mixed stands average both traits independently.
+export function packLeafTraits(site){
+ if(!site)return 0;
+ return site[1]+2*Math.round(255*(site[3]??0));
 }
 
 // Order each fan separately on a multi-crown palm. Lower insertions on a
@@ -48,7 +57,8 @@ export const leafLifeGLSL=`
  uniform vec2 leafNutrients;
  vec3 ageLeaf(vec3 base,float rank,vec2 xz){
   if(rank<=0.||leafSite.z<=0.)return base;
-  float nutrient=mix(leafNutrients.x,leafNutrients.y,leafSite.y);
+  float pigment=floor(.5*leafSite.y);
+  float nutrient=mix(leafNutrients.x,leafNutrients.y,leafSite.y-2.*pigment);
   float shortage=1.-smoothstep(.08,.83,nutrient);
   float winter=dot(ecoFloraB,vec4(-.14,0.,.32,.68))*leafSite.z;
   float turnover=.63+.72*leafSite.x+.62*shortage+dot(ecoFloraA.zw,vec2(.37,.46))+winter;
@@ -58,7 +68,11 @@ export const leafLifeGLSL=`
   float light=clamp(dot(base,vec3(.6,1.55,.23)),.49,1.15);
   vec3 green=mix(base,light*vec3(.29,.358,.102),.53);
   vec3 straw=mix(vec3(.61,.42,.19),vec3(.27,.156,.078),smoothstep(1.14,1.69,age));
-  return mix(mix(green,light*vec3(.47,.409,.094),yellow),light*straw,cured);
+  vec3 leaf=mix(mix(green,light*vec3(.47,.409,.094),yellow),light*straw,cured);
+  // A darker culm keeps its own green while young. As chlorophyll fades,
+  // its underlying russet pigment shows through the same ageing tissue.
+  vec3 bronze=mix(base,light*vec3(.34,.075,.041),smoothstep(.43,.81,age));
+  return mix(leaf,bronze,pigment/255.);
  }
  #endif
 `;
