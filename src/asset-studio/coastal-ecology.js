@@ -543,6 +543,7 @@ export class CoastalEcologySim {
   const benthicMod = (0.72 + 0.34 * h2(benthicLight, 0.45)) * (0.74 + 0.28 * h2(C.swaleNutrients, 0.75));
   const swaleHabMod = clamp(0.65 + 0.38 * C.freshwaterLens, 0.4, 1.35) * (0.78 + 0.24 * h2(C.swaleNutrients, 0.75)) * (1 - 0.28 * Math.max(0, C.swaleSalinity - 0.45));
 
+  const photosynthesis=.52*f.algaeProd*benthicMod;
   const dR = {
    wrack:
     wrackStranding - remobilized - wrackGrazed - fragmentation,
@@ -552,7 +553,7 @@ export class CoastalEcologySim {
    sedimentFood:biodeposits+.35*clipped-removed.sedimentFood,
    bedWorms:-removed.bedWorms,epiphytes:-removed.epiphytes,
    benthicAlgae:
-    0.52 * f.algaeProd * benthicMod + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
+    photosynthesis + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
     - removed.benthicAlgae,
    swaleLarvae:
     0.48 * f.swaleLarvaeProd * swaleHabMod + 0.50 * R.swaleLarvae * (1 - R.swaleLarvae / 1.7)
@@ -624,7 +625,8 @@ export class CoastalEcologySim {
     resuspension,
     swaleNetO2,
     sandFlux,
-    seagrassShear
+    seagrassShear,
+    ...('origins' in this?{frondLight:f.marineLight>0?Math.max(0,photosynthesis-.52*.35*benthicMod):0}:{})
    }
   };
  }
@@ -659,6 +661,11 @@ export class CoastalEcologySim {
    // Count only the accepted midpoint. Excess above capacity leaves the
    // system. A lower-bound correction will show up as a balance error.
    const b=this.shoreBudget,q=k2.fluxes;
+   if('origins' in this){
+    // Fraction of standing tissue produced by light at the accepted midpoint.
+    const budget=this.marineBudget;
+    budget.frondRenewal=(budget.frondRenewal??0)+h*q.frondLight/midR.benthicAlgae;
+   }
    const diverted=reserveCarrion(this,h,q,f2.tide);
    k2.dR.sedimentFood+=q.submergedRate;
    q.biodeposits+=q.submergedRate;

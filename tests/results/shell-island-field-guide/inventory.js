@@ -503,7 +503,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Falling shells can strike the one it carries. Giants can carry hobbleshells. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. A falling shell can glance off a spine or lodge between the ridges of the one it carries. Giants can carry hobbleshells. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -575,7 +575,7 @@ const inventory=[
   "id": "bead-hermit",
   "name": "Bead Hermit",
   "latin": "Imagined species",
-  "note": "The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can glance off the curved back of the occupied one. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -629,7 +629,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Watch the spiny shell rock from side to side as the little plum feet take turns pushing off. Between bursts the shell settles onto the sand and the feet tuck out of sight. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away. The carried shell can deflect a falling case."
+  "note": "Watch the spiny shell rock from side to side as the little plum feet take turns pushing off. Between bursts the shell settles onto the sand and the feet tuck out of sight. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can shelter small animals. A narrow spine can slip inside the flared lip and catch on the way out. Wide openings let large hermit crabs take the shell away. The carried shell can deflect a falling case."
  },
  {
   "status": "Beach",
@@ -1061,7 +1061,7 @@ const inventory=[
   "id": "seagrass-bed",
   "name": "Turtle grass",
   "latin": "Thalassia testudinum",
-  "note": "Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. A firm pull can free one ribbon while the rest of its shoot stays rooted."
+  "note": "Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. Pull a ribbon through its neighbors and it can catch, then slip past a tip. A well-lit shoot can replace a torn ribbon."
  },
  {
   "status": "Beach",
@@ -1070,7 +1070,7 @@ const inventory=[
   "id": "shoal-grass",
   "name": "Shoal grass",
   "latin": "Halodule wrightii",
-  "note": "A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade rises and drifts with the current."
+  "note": "A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade stirs the water as it rises. New growth starts at the base if the shoot stays submerged and clear of deep sand."
  },
  {
   "status": "Beach",
@@ -1079,7 +1079,7 @@ const inventory=[
   "id": "manatee-grass",
   "name": "Manatee grass",
   "latin": "Syringodium filiforme",
-  "note": "Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand."
+  "note": "Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand. A loose strand can snag among these leaves and drift free again."
  },
  {
   "status": "Beach",
@@ -1088,7 +1088,7 @@ const inventory=[
   "id": "benthic-algae",
   "name": "Benthic macroalgae",
   "latin": "",
-  "note": "Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can tear free from its neighbors."
+  "note": "Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can snag on a blade of grass. Where the base survives a tear, new growth depends on light and nutrients."
  },
  {
   "status": "Beach",
@@ -1097,7 +1097,7 @@ const inventory=[
   "id": "algal-crust",
   "name": "Encrusting algae",
   "latin": "",
-  "note": "Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack."
+  "note": "Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. A torn upright fork can grow back from its base. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack."
  },
  {
   "status": "Beach",

@@ -2,8 +2,9 @@ import {contactsFor,projectLeaf} from './leaf-contact.js';
 import {pointLimit,reaction} from './grip-reaction.js';
 import {Vector3,Quaternion} from 'three';
 
-// Bulk wet density including trapped gas, in kg/m³.
-export const leafDensity=940;
+import {bladeWater,exchangeBlade,leafDensity} from './blade-water.js';
+import {bladeContacts,heldEdges} from './blade-contact.js';
+export {leafDensity};
 const axialStiffness=.93;
 
 // A small chain follows the long axis of each Gaussian stroke. Connect
@@ -81,8 +82,8 @@ export function tether(leader,other){
  const handle={pins:[{n:pin,offset:pin.p.clone().sub(origin)}],grip:{carrier:{position:origin.clone()}}};
  return {origin,source,handle};
 }
-export function drapeWrack(st,sim,dt,handles=st.handles){
- const {nodes,links,pieces}=st.drape;
+function predict(st,sim,dt,handles,water){
+ const {nodes,links}=st.drape;
  const leaf=st.g.leaf,grid=leaf&&contactsFor(sim.shore?.props,sim.shore);
 
  if(st.holdfast)handles=[...handles,st.holdfast];
@@ -104,10 +105,12 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    (pin.correction??=new Vector3()).setScalar(0);
   }
  }
- const drag=Math.exp(-dt*3.8)*dt/(st.drape.dt||dt);
+ const step=dt/(st.drape.dt||dt),drag=Math.exp(-dt*3.8)*step;
+ const velocity={};
  st.drape.dt=dt;
  for(const n of nodes){
-  v.subVectors(n.p,n.last).multiplyScalar(drag);
+  if(leaf)(n.start??=new Vector3()).copy(n.p);
+  v.subVectors(n.p,n.last).multiplyScalar(leaf?step:drag);
   n.last.copy(n.p);n.p.add(v).addScaledVector(sim.world.gravity,dt*dt);
   if(n.load){
    n.p.addScaledVector(n.load,1/scale);
@@ -119,15 +122,12 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    if(top!=null&&top<=n.last.y+n.r)n.floor=Math.max(n.floor,top+n.r);
   }
   const level=sim.pondSea?.height(n.p.x,n.p.z);
+  if(leaf&&!(level>n.p.y-n.r))n.p.addScaledVector(v,drag/step-1);
   if(leaf&&level>n.p.y-n.r){
-   // Resolve the moving air/water boundary over the node diameter.
-   // Relax slip implicitly toward the ambient current at the node.
    const wet=Math.min(1,.5+(level-n.p.y)/(2*n.r));
-   const flow=sim.pondSea.flow(n.p.x,n.p.z,n.p.y);
-   const drag=1-Math.exp(-dt*wet*15);
-   n.p.addScaledVector(v,-drag);
-   n.p.y-=sim.world.gravity.y*wet*1000/leafDensity*dt*dt;
-   n.p.x+=flow.x*dt*drag;n.p.z+=flow.z*dt*drag;n.p.y+=(flow.y??0)*dt*drag;
+   velocity.vx=v.x/dt;velocity.vy=v.y/dt;velocity.vz=v.z/dt;
+   exchangeBlade(water,n.p,velocity,st.g.mass/nodes.length,n.floor-n.r,level,wet,-sim.world.gravity.y);
+   n.p.x+=velocity.vx*dt-v.x;n.p.y+=velocity.vy*dt-v.y;n.p.z+=velocity.vz*dt-v.z;
   }else if(level>n.p.y){
    const flow=sim.pondSea.flow(n.p.x,n.p.z,n.p.y);
    n.p.addScaledVector(v,-Math.min(.82,dt*16));
@@ -135,9 +135,13 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    n.p.x+=flow.x*dt*dt*9;n.p.z+=flow.z*dt*dt*9;
   }
  }
+ return {st,handles,grid,scale,modulus,leaf};
+}
+
+function project({st,handles,grid,scale,leaf},pass){
+ const {nodes,links}=st.drape;
  // Warm start in newtons. Apply the previous multipliers to this
  // prediction exactly once, including the cancelling pin reactions.
- for(let pass=-1;pass<7;pass++){
   for(const link of links){
    const {a,b,alpha,length}=link;
    const d=v.subVectors(b.p,a.p).length();
@@ -166,7 +170,9 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    n.p.y=n.floor;n.last.y=n.floor;
    if(pass===6)n.last.lerp(n.p,.65);
   }
- }
+}
+
+function finish({st,handles,scale,modulus}){
  for(const h of handles){
   if(!h.grip.carrier)continue;
   const f=v.setScalar(0);
@@ -189,7 +195,7 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   }
  }
  const wash=st.swashHeld;
- for(const {e,part,u,b,n} of pieces){
+ for(const {e,part,u,b,n} of st.drape.pieces){
   const a=part[0].p,c=part[4].p;
   axis.subVectors(c,a).multiplyScalar(.5);
   if(axis.lengthSq()<1e-10)continue;
@@ -202,4 +208,29 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   v.copy(b).applyQuaternion(q);e.bx=v.x;e.by=v.y;e.bz=v.z;
   v.copy(n).applyQuaternion(q);e.nx=v.x;e.ny=v.y;e.nz=v.z;
  }
+}
+
+// A held leaf is driven at hand rate. Free leaves share each physics
+// substep so the relative sweep has one time interval and one water mass.
+export function advanceBlades(states,sim,dt,handles=[],roots=[],held){
+ const water=bladeWater(sim,dt);
+ const fits=states.map(st=>predict(st,sim,dt,handles,water));
+ const boundaries=heldEdges(sim.shore?.props,held);
+ const projectContacts=bladeContacts(states,roots.concat(boundaries));
+ for(let pass=-1;pass<7;pass++){
+  if(pass>=0)projectContacts();
+  for(const f of fits)project(f,pass);
+ }
+ for(const f of fits)finish(f);
+ water?.finish();
+}
+export function drapeWrack(st,sim,dt,handles=st.handles){
+ if(st.g.leaf){
+  const props=sim.shore?.props;
+  const roots=props?.rootedContacts?.([st],dt)??[];
+  return advanceBlades([st],sim,dt,handles,roots,st);
+ }
+ const f=predict(st,sim,dt,handles);
+ for(let pass=-1;pass<7;pass++)project(f,pass);
+ finish(f);
 }

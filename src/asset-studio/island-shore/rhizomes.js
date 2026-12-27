@@ -1,8 +1,12 @@
-import {Vector3} from 'three';
+import {Vector3,Vector4,Box3} from 'three';
+import {leafKey} from './leaf-renewal.js';
 import {leafDensity} from './wrack-drape.js';
 import {poseLeaf,writeLeaf,contactsFor} from './leaf-contact.js';
 import {holdFrond} from './fronds.js';
-import {meadow} from '../coastal-benthos.js';
+import {rootEdge} from './blade-contact.js';
+import {bladeWater,exchangeBlade} from './blade-water.js';
+import {CELL} from './hydraulic-grid.js';
+import {meadow,benthicWave} from '../coastal-benthos.js';
 import {meadowSite} from '../submerged-cover.js';
 import {randomSequence} from '../family.js';
 import {REED_TILE} from '../wetland.js';
@@ -169,14 +173,18 @@ export function liftRhizomes(props,point,radius,target,append,labels){
 
 // Stable identities for generated shoots and for colonies in the prop
 // journal. Age is sampled once per leaf, before any render thinning.
-const leafKey=(g,trait)=>(g.site?'cell/'+g.site.cell:'plant/'+g.id)+'/'+trait;
-export const missingLeaf=(tile,e)=>tile.plucked?.size&&e.grassRoot&&tile.plucked.has(leafKey(e.anchor,e.benthic[3]));
+export function missingLeaf(tile,e){
+ if(!e.grassRoot)return false;
+ if(tile.renewal)e.anchor.renewal=tile.renewal;
+ return tile.plucked?.has(leafKey(e.anchor,e.benthic[3]));
+}
 export function leafGroup(tile,g){
  return g.site||g.fixed&&tile.ellipsoids[g.indices[0]]?.grassRoot;
 }
 
-function* leaves(props,tile,g,shore){
+function* leaves(props,tile,g,shore,pose,box){
  const rows=g.site?g.rows:tile.ellipsoids;
+ if(tile.renewal)g.renewal=tile.renewal;
  const grid=contactsFor(props,shore);
  for(let j=0;j<g.indices.length;){
   const i=g.indices[j++],src=rows[i];
@@ -192,12 +200,17 @@ function* leaves(props,tile,g,shore){
    if(e.nextSpan){strokes.push(e.nextSpan);slots.push(slot+.5);}
   }
   if(tile.plucked?.has(id))continue;
+  if(box){
+   const [x,y,z]=src.grassRoot,tip=strokes.at(-1);
+   const r=2.3*(Math.hypot(tip.cx-x,tip.cy-y,tip.cz-z)+tip.boundR);
+   if(box.distanceToPoint(center.set(x,y,z))>r)continue;
+  }
   const leaf=[];
   if(poseLeaf(props,strokes,0,strokes.length,grid,(_,e,a,b,...q)=>{
    const out={};writeLeaf(out,e,a,b,...q);
    if(trait>=4&&leaf.length===2)out.fork=true;
    leaf.push(out);
-  }))yield {leaf,i,id,slots};
+  },pose))yield {leaf,i,id,slots,strokes};
  }
 }
 
@@ -231,7 +244,7 @@ export function gripLeaf(props,point,radius,target,append,labels,slot){
     const t=Math.max(-1,Math.min(1,-center.dot(span)/Math.max(1e-14,span.lengthSq())));
     const dist=center.addScaledVector(span,t).length()-Math.hypot(e.bx,e.by,e.bz);
     if(dist<best&&dist<=radius){
-     best=dist;choice={key,tile,g,id,leaf};
+     best=dist;choice={key,tile,g,id,leaf,i};
     }
    }
   }
@@ -248,7 +261,8 @@ export function gripLeaf(props,point,radius,target,append,labels,slot){
   }
  }
  if(!choice)return false;
- const {key,tile,g,id,leaf}=choice;
+ const {key,tile,g,id,leaf,i}=choice;
+ const source=(g.site?g.rows:tile.ellipsoids)[i];
  const it=g.item??tile.items[g.itemIndices[0]];
  const first=leaf[0],x=first.cx-first.ax,y=first.cy-first.ay,z=first.cz-first.az;
  first.rootStroke=true;
@@ -258,10 +272,98 @@ export function gripLeaf(props,point,radius,target,append,labels,slot){
   length+=l;volume+=l*Math.PI*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
   e.maxRange=24;
  }
- const blade={frond:id,leaf:true,materialId:it.materialId,x,z,baseH:y,r:length,
+ const blade={frond:id,leaf:true,alga:source.benthic[3]>=4,origin:source.grassRoot,materialId:it.materialId,x,z,baseH:y,r:length,
   rows:leaf,indices:leaf.map((_,i)=>i),itemIndices:[0],mass:volume*leafDensity};
  for(const e of leaf)e.anchor=blade;
  (tile.plucked??=new Set()).add(id);
  holdFrond(props,key,tile,blade,point,it.label??labels[it.materialId]);
  return true;
+}
+
+// The two dominant orbital modes prescribe the standing canopy. Sample
+// them in simulation time, including when no viewer has visited the tile.
+function surgePose(land,sea,eco,time){
+ const wave=i=>({value:benthicWave(sea.bands?.[i],time,new Vector4())});
+ return {
+  benthicWaveA:wave(0),benthicWaveB:wave(1),
+  benthicDay:{value:land.climate.dayOfYear??155},benthicDatum:{value:land.climate.seaLevelOffset??0},
+  benthicHeading:{value:{x:sea.wx??0,y:sea.wz??0}},
+  ecoProps:{value:{y:.42+.58*(eco?.cycles?.seagrassHealth??1),z:.48+.52*(eco?.resources?.benthicAlgae??1)}}
+ };
+}
+
+// Query physical neighbours of a swept blade, or integrate the roots
+// around a hydraulic disturbance once per water tick. No visibility or
+// drawing range enters either query. A root transmits drag to the bed.
+export function localCanopy(props,append,dt,blades){
+ const edges=[],{land,ecology}=props;
+ const sim=props.view.activePhysics,shore=sim?.shore,sea=sim?.pondSea;
+ if(!land?.barrierRunup||!shore?.trackShore||!sea?.height||!dt)return edges;
+ const boxes=[];
+ if(blades){
+  for(const st of blades){
+   const box=new Box3();
+   for(const n of st.drape.nodes)box.expandByPoint(n.p).expandByPoint(n.last);
+   for(const h of st.handles??[])if(h.grip.carrier)box.expandByPoint(h.grip.carrier.position);
+   boxes.push(box.expandByScalar(.045));
+  }
+ }else{
+  const f=shore.pools?.wetFocus;
+  if(!f)return edges;
+  // The wake itself refreshes cell ages. Time from the actual water
+  // disturbance instead, so an abandoned pool can still retire.
+  if(f!==shore.canopyFocus){shore.canopyFocus=f;shore.canopyAge=0;}
+  shore.canopyAge+=dt;
+  if(shore.canopyAge>1.6||!(shore.pools.get(f.x,f.z)?.d>0))return edges;
+  boxes.push(new Box3(new Vector3(f.x-CELL,-3.65,f.z-CELL),new Vector3(f.x+CELL,.8,f.z+CELL)));
+ }
+ const time=sea.time??0,pose=surgePose(land,sea,ecology,time),old=surgePose(land,sea,ecology,time-dt);
+ const water=!blades&&bladeWater(sim,dt),sample=new Vector3(),vel={};
+ const grid=contactsFor(props,shore),seen=new Set();
+ function consider(tile,g,box){
+  if(!leafGroup(tile,g)||box.distanceToPoint(center.set(g.x,g.baseH,g.z))>g.r*2.3+.02)return;
+  for(const {leaf,strokes} of leaves(props,tile,g,shore,pose,box)){
+   if(strokes.every(e=>seen.has(e)))continue;
+   const spans=[];
+   for(let j=0;j<leaf.length;j++){
+    if(seen.has(strokes[j]))continue;
+    const e=leaf[j];
+    center.set(e.cx,e.cy,e.cz);span.set(e.ax,e.ay,e.az);
+    if(box.distanceToPoint(center)>(blades?span.length()+.01:0))continue;
+    const r=Math.sqrt(Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz));
+    seen.add(strokes[j]);
+    spans[j]=rootEdge(center.clone().sub(span),center.clone().add(span),r);
+   }
+   if(!spans.length)continue;
+   poseLeaf(props,strokes,0,strokes.length,grid,(j,e,a,b)=>{
+    const row=spans[j];
+    if(!row)return;
+    const [p,q]=row.p;
+    if(blades){
+     row.prev=[a.clone(),b.clone()];
+     edges.push(row);
+    }else{
+     sample.lerpVectors(p,q,.5);
+     const {x,y,z}=sample,level=sea.height(x,z);
+     if(!(level>y))return;
+     vel.vx=(x-(a.x+b.x)*.5)/dt;vel.vy=(y-(a.y+b.y)*.5)/dt;vel.vz=(z-(a.z+b.z)*.5)/dt;
+     const mass=leafDensity*Math.PI*row.edges[0].r**2*p.distanceTo(q);
+     if(mass>0)exchangeBlade(water,sample,vel,mass,sim.matter.groundHeight(sim,x,z),level,1,0);
+    }
+   },old);
+  }
+ }
+ for(const box of boxes){
+  const p=box.getCenter(new Vector3()),r=Math.max(box.max.x-p.x,box.max.z-p.z)+.95;
+  const bed=land.height(p.x,p.z);
+  if(bed>1||bed< -4.5||box.min.y>bed+1.25||box.max.y<bed-.75)continue;
+  for(let tx=Math.floor((p.x-r)/REED_TILE);tx<=Math.floor((p.x+r)/REED_TILE);tx++)
+   for(let tz=Math.floor((p.z-r)/REED_TILE);tz<=Math.floor((p.z+r)/REED_TILE);tz++){
+    const tile=props._loadTile(tx+','+tz,land,sim.sandTerrain);
+    for(const g of tile.groups)consider(tile,g,box);
+    for(const g of within(tile,land,tx,tz,p,r,append))consider(tile,g,box);
+   }
+ }
+ if(water)water.finish();
+ return edges;
 }

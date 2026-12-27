@@ -1,3 +1,4 @@
+import {bindCase} from './island-shore/case-contact.js';
 import {address,bulbHouse,foldedRadius} from './hermit-house.js';
 import {openings} from './refuge-interiors.js';
 import {clear} from './shelter-clearance.js';
@@ -54,6 +55,7 @@ export function trackRoof(body,tile,g){
   });
   const group={x:g.x,z:g.z,baseH:g.baseH,grain:g.grain,stoneId:body.id,
    openings:mouths,emptyShell:g.emptyShell,whorl:g.whorl,origin:g.origin,originRank:g.originRank,indices:slots.map((_,i)=>i),itemIndices:[]};
+  if(!body.caseReach)bindCase(body,group,ellipsoids);
   sources.set(body,{group,ellipsoids,load:bindBedload({ellipsoids},group),journal:!!(g.emptyShell?.serial||g.whorl?.serial)});
   return;
  }

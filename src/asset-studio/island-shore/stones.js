@@ -1,3 +1,4 @@
+import {bindHandled} from './case-contact.js';
 import {bearingHeight} from './loose-impact.js';
 import {GelLayers} from './gel-layers.js';
 import {boundaryFilm} from './gels.js';
@@ -104,6 +105,7 @@ export class RollingStones{
    s.peeled=true;
    if(boundaryFilm(s)){s.peeling=true;s.peelFloor=s.floor;}
   }
+  if(this.motion.props?.view?.islandShore)bindHandled(s,st);
   s.carrier=st;s.held=true;s.speed=0;this.cues=null;
   const p=st.swashHeld;
   if(p){
@@ -114,6 +116,7 @@ export class RollingStones{
  settle(g,st){
   if(!g.grain||g.wrackSector)return;
   const s=this.track(g,st.key?.split(':')[0]),p=st.swashHeld;
+  if(this.motion.props?.view?.islandShore)bindHandled(s,st);
   s.x=g.x+st.dx;s.z=g.z+st.dz;s.travel=p?.travel??0;
   s.dx=p?.dx??0;s.dz=p?.dz??0;s.px=s.x+s.dx;s.pz=s.z+s.dz;
   s.carrier=null;s.held=false;s.speed=s.vx=s.vy=s.vz=s.wx=s.wy=s.wz=s.lift=0;

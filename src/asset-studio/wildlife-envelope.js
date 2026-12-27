@@ -7,7 +7,7 @@ import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {whorl,radii,hood,hoodRadii,opening,crown,arm} from './sketch-fauna/nautilus.js';
 import {shellPose,skipperPose,footPath} from './sketch-fauna/posture.js';
 import {nosePath} from './sketch-fauna/shingle.js';
-import {shellFit} from './sketch-fauna/shell.js';
+import {shellFit,shellSurface} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
@@ -87,7 +87,7 @@ function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat=1){
  out.at(-1).l=half*jointExtent(half,r);
 }
 
-export function envelope(a,{l,w,h},land,mouth){
+export function envelope(a,{l,w,h},land,mouth,surface=false){
  const center=new V(a.x,a.y,a.z);
  const yaw=a.bodyYaw??a.yaw??0;
  const forward=mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):
@@ -98,6 +98,17 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ function skin(form,seed,d,position,rot=p=>p){
+  const axis=p=>{
+   const [f,u,b]=rot(p);
+   return forward.clone().multiplyScalar(f).addScaledVector(vertical,u).addScaledVector(side,b);
+  };
+  for(const row of shellSurface(form,seed,1)){
+   const x=axis(row.a),y=axis(row.b),z=axis(row.normal);
+   const l=d*x.length(),h=d*y.length();
+   out.push(oval(position(row.p),x.normalize(),y.normalize(),z.normalize(),l,h,d*row.thickness));
+  }
+ }
  if(a.motor){
   drawSwimmer(a,out,ellipsoid,span);
   return out;
@@ -226,8 +237,9 @@ export function envelope(a,{l,w,h},land,mouth){
    for(let i=1;i<path.length;i++)segment(out,position(path[i-1]),position(path[i]),l*r);
   };
   if(shell){
-   const {fit,local}=shellPose(a);
-   for(const tube of fit.tubes)for(const p of tube){
+   const {fit,local,form,seed,rot}=shellPose(a);
+   if(surface)skin(form,seed,l,p=>position(local(p)),rot);
+   else for(const tube of fit.tubes)for(const p of tube){
     const r=p[3]*l;
     out.push(oval(position(local(p)),forward,vertical,side,r,r,r));
    }
@@ -265,6 +277,8 @@ export function envelope(a,{l,w,h},land,mouth){
   const {len:d,spiral,form,seed}=a.hermit.home,[x,y,z]=housePose(a);
   if(spiral){
    for(const [f,u,b,v] of whorls(d))out.push(oval(point(x+f*d,y,z),forward,vertical,side,d*u,d*v,d*b));
+  }else if(surface){
+   skin(form,seed,d,([u,v,b])=>point(x+u*d,y+v*d,z+b*d));
   }else{
    for(const tube of shellFit(form,seed).tubes){
     for(const [u,v,b,r] of tube)out.push(oval(point(x+u*d,y+v*d,z+b*d),forward,vertical,side,d*r,d*r,d*r));

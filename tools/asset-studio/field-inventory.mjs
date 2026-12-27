@@ -66,7 +66,7 @@ for(const s of REGIONAL_FAUNA){
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
- 'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can glance off the curved back of the occupied one.');
+ 'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
  'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
 add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note+' A deep enough patch of stable limestone or coquina can shelter a young colony.');
@@ -112,11 +112,11 @@ group('Beach','Animals','Seagrass & seabed',[
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
- ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. A firm pull can free one ribbon while the rest of its shoot stays rooted.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade rises and drifts with the current.'],
- ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand.'],
- ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can tear free from its neighbors.'],
- ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
+ ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. Pull a ribbon through its neighbors and it can catch, then slip past a tip. A well-lit shoot can replace a torn ribbon.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade stirs the water as it rises. New growth starts at the base if the shoot stays submerged and clear of deep sand.'],
+ ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand. A loose strand can snag among these leaves and drift free again.'],
+ ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can snag on a blade of grass. Where the base survives a tear, new growth depends on light and nutrients.'],
+ ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. A torn upright fork can grow back from its base. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[
@@ -253,12 +253,12 @@ for(const r of records){
   r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+'Can take cover beneath a low overhang '+habitat+'.';
   if(cover.interior)r.note+=typeof cover.water==='number'?' A dry, empty hobbleshell can offer a snug hiding place.':
    ' A sufficiently wide shell opening or submerged sponge canal can also provide cover.';
-  if(r.id==='hobbleshell')r.note+=' After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away. The carried shell can deflect a falling case.';
+  if(r.id==='hobbleshell')r.note+=' After death the hollow case can shelter small animals. A narrow spine can slip inside the flared lip and catch on the way out. Wide openings let large hermit crabs take the shell away. The carried shell can deflect a falling case.';
   if(r.id==='violet-lookout')r.note+=' Its flexible nose can dip beneath an edge, provided the thick tip still fits.';
  }
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
- if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Falling shells can strike the one it carries. Giants can carry hobbleshells.';
+ if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. A falling shell can glance off a spine or lodge between the ridges of the one it carries. Giants can carry hobbleshells.';
  const motion={
   sanderling:'Watch a planted foot stay in the sand while the other steps past it on a turn. In deeper wash the moving foot pushes against water.',
   'wilsons-plover':'Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed.',

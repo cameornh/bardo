@@ -182,7 +182,8 @@ export class ShoreCoupling{
   // a paused camera must not accelerate a drop or skip bed contact.
   this.soil?.advance(this.timer);
   this.timber?.prepare(this.timer);
-  const active=this.props?.dynamicGroups?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
+  this.props?.canopyWater?.(this.timer);
+  const active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);

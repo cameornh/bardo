@@ -1,6 +1,7 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
 import {grainMass} from '../shore-bedload.js';
+import {bindHandled,collideCases,rememberStart} from './case-contact.js';
 import {animalContacts} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
@@ -123,11 +124,12 @@ function accelerate(s,dt,sea,props,pores,soil){
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-export function collide(a,b,rocks,links){
+export function collide(a,b,rocks,links,dt){
  if(a.held&&b.held){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
  }
+ if((a.caseReach||b.caseReach)&&!a.gel&&!b.gel&&!a.matKey&&!b.matKey)return collideCases(a,b,dt);
  const dx=b.px-a.px,dz=b.pz-a.pz;
  // Adjacent sections overlap at rest. Preserve their spacing on release
  // while still letting a peeled section land on the rest of its mat.
@@ -210,6 +212,11 @@ function candidate(a,b,pairs,dt,steps){
  if(a===b||b.awake&&(b.sweep>a.sweep||b.sweep===a.sweep&&b.order<a.order))return steps;
  if((b.px-a.px)**2+(b.pz-a.pz)**2>(a.sweep+b.sweep)**2)return steps;
  a.paired=b.paired=true;pairs.push(a,b);
+ if(a.caseReach||b.caseReach){
+  a.precise=b.precise=true;
+  const spin=s=>Math.hypot(s.wx,s.wy,s.wz);
+  steps=Math.max(steps,Math.min(48,Math.ceil(dt*(spin(a)+spin(b))/.05)));
+ }
  const travel=(a.speed+b.speed)/(a.radius+b.radius)+2*Math.abs(a.vy-b.vy)/(a.thickness+b.thickness);
  return Math.max(steps,Math.min(48,Math.ceil(dt*travel)));
 }
@@ -267,6 +274,7 @@ export class SwashBodies{
    const sweptHand=s.held&&rocks&&s.carrier;
    if(sweptHand){
     rocks.prepare(s,dt);
+    if(s.caseReach)bindHandled(s,s.carrier);
     if(this.soil&&(s.embed||s.vy<0))this.soil.pull(s,bed(s.px,s.pz),sea.height(s.px,s.pz),dt);
    }
    else if(s.held){
@@ -294,15 +302,15 @@ export class SwashBodies{
      s.awake=true;
     }else s.awake=accelerate(s,dt,sea,props,bedPores,this.soil);
    }
-   s.paired=false;s.order=bodies.length;bodies.push(s);
+   s.precise=false;s.paired=false;s.order=bodies.length;bodies.push(s);
   }
   if(this.gels.patches.size||this.gels.coated.size)this.gels.advance(dt,local,this.timber,sea);
   for(const s of bodies){
    const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
    s.next=bins.get(id);bins.set(id,s);
-   s.sweep=s.radius+dt*s.speed;maxSweep=Math.max(s.sweep,maxSweep);
+   s.sweep=(s.caseReach??s.radius)+dt*s.speed;maxSweep=Math.max(s.sweep,maxSweep);
    if(s.awake)active++;
-   else restRadius=Math.max(restRadius,s.radius);
+   else restRadius=Math.max(restRadius,s.caseReach??s.radius);
   }
   this.active=active;
   if(this.timber)steps=this.timber.candidates(this.held.length?bodies.concat(this.held):bodies,dt,bins,bucket,this.held.length?Infinity:maxSweep);
@@ -328,10 +336,15 @@ export class SwashBodies{
   const sub=dt/steps;
   for(let step=0;step<steps;step++){
    if(this.mats.live.length)this.mats.solve(sub,step);
+   for(const s of bodies)if(s.precise)rememberStart(s);
    for(const s of bodies){
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
-    if(!s.flight){move(s,interval,props,bedPores,this.soil,animals,step*sub);continue;}
+    if(!s.flight){
+     move(s,interval,props,bedPores,this.soil,animals,step*sub);
+     if(s.precise&&!s.held)rotate(s,interval);
+     continue;
+    }
     // Resolve the crossing locally. A thin valve can enter and leave
     // within one swash tick. Never multiply the work of unrelated pairs.
     const count=s.paired?Math.ceil(s.flight/steps):s.flight;
@@ -342,7 +355,7 @@ export class SwashBodies{
      rotate(s,h);
     }
    }
-   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels);
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub);
    rocks?.solve();
    this.timber?.solve((step+1)/steps,dt);
   }
@@ -352,7 +365,7 @@ export class SwashBodies{
    const prev=s.floor;
    ground(s,bed,false);
    if(s.lift>0||!s.embed&&prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
-   if(!s.flight)rotate(s,dt);
+   if(!s.flight&&!s.precise)rotate(s,dt);
    s.dx=s.px-s.x;s.dz=s.pz-s.z;
    s.travel=s.dx*s.ux+s.dz*s.uz;
    s.speed=Math.hypot(s.vx,s.vz);s.revision++;

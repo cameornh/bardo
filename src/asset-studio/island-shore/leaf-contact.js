@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {bladeLength} from './leaf-renewal.js';
 import {bedloadPose} from '../shore-bedload.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from '../coastal-climate.js';
 import {propRadiusSquared} from './timber-surface.js';
@@ -156,9 +157,9 @@ const ramp=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2
 const endpoint=new Vector3(),start=new Vector3(),probe=new Vector3(),fork=new Vector3(),delta=new Vector3();
 // CPU counterpart of poseBenthos for contact and picking. Unobstructed
 // leaves stay on the GPU. All segments of a blade use one growth and surge.
-export function poseLeaf(props,rows,first,end,grid,write){
+export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  const src=rows[first],root=src.grassRoot,[x,y,z]=root;
- const u=props.uniforms,day=u.benthicDay.value;
+ const day=u.benthicDay.value;
  const alga=src.benthic[3]>=4;
  if(!alga)canopy(root,props.ecology,props.land,props.view.sea);
  const age=(day*(alga?2:5)/365+src.benthic[3])%1;
@@ -172,16 +173,18 @@ export function poseLeaf(props,rows,first,end,grid,write){
  const dx=shear*u.benthicHeading.value.x,dz=shear*u.benthicHeading.value.y;
  start.set(x,y,z);
  if(scale<.035||!alga&&projectLeaf(grid,start,.001,true))return false;
+ const reach=scale*bladeLength(src);
+ if(reach<1e-5)return false;
  const tint=alga?0:.43*ramp(.68,.97,age);
  for(let i=first;i<end;i++){
   if(alga&&i===first+2)start.copy(fork);
-  const e=rows[i],h=(e.cy+e.ay-y)*scale;
-  endpoint.set(x+(e.cx+e.ax-x)*scale+dx*h,y+h,z+(e.cz+e.az-z)*scale+dz*h);
+  const e=rows[i],h=(e.cy+e.ay-y)*reach;
+  endpoint.set(x+(e.cx+e.ax-x)*reach+dx*h,y+h,z+(e.cz+e.az-z)*reach+dz*h);
   const radius=scale*Math.hypot(e.bx,e.by,e.bz);
   // Stop a span cutting across a convex surface even when both ends
   // are clear. Resolve the interior constraint back onto its free end.
   if(grid?.size){
-   const rest=delta.set(e.ax+dx*e.ay,e.ay,e.az+dz*e.ay).length()*2*scale;
+   const rest=delta.set(e.ax+dx*e.ay,e.ay,e.az+dz*e.ay).length()*2*reach;
    if(delta.subVectors(endpoint,start).lengthSq()>rest*rest)endpoint.copy(start).add(delta.setLength(rest));
    for(let j=1;j<=4;j++){
     probe.lerpVectors(start,endpoint,j/4);
@@ -223,7 +226,7 @@ export function contactLeaves(props,geometry,full){
    while(j<rows.length&&rows[j].grassRoot===e.grassRoot&&rows[j].benthic[3]===e.benthic[3])j++;
    const [x,y,z]=e.grassRoot;
    const tip=rows[j-1],r=1.85*(Math.hypot(tip.cx-x,tip.cy-y,tip.cz-z)+tip.boundR);
-   let near=false;
+   let near=bladeLength(e)<1;
    for(let u=Math.floor(x-r);!near&&u<=x+r;u++)for(let v=Math.floor(z-r);!near&&v<=z+r;v++){
     const bucket=grid.get(bin(u,v));
     if(bucket)for(const o of bucket)if((x-o.center.x)**2+(z-o.center.z)**2+(y-o.center.y)**2<(o.bound+r)**2){near=true;break;}

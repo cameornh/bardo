@@ -139,6 +139,7 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   row[oxygenIndex]=Math.min(1.8,row[oxygenIndex]+oxygen-respiration);
   row[grassIndex]+=leaf-shed;
   b.grassGrowth+=share*leaf;
+  if('origins' in eco)b.leafRenewal=(b.leafRenewal??0)+share*leaf/(.15+grass);
   b.leafFall+=share*shed;
   b.filmGrowth+=share*coat;
   b.wormFeeding+=share*ingestion;

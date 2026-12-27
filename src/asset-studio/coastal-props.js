@@ -68,8 +68,9 @@ import * as T from 'three';
 import {wrackFronds,FROND_RANGE} from './strandline-fronds.js';
 import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
+import {advanceShoots} from './island-shore/leaf-renewal.js';
 import {canopy,contactLeaves,updateSponge} from './island-shore/leaf-contact.js';
-import {gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
+import {localCanopy,gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -3308,14 +3309,21 @@ export class CoastalPropsView {
    ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }
+ rootedContacts(blades,dt){
+  return localCanopy(this,appendProp,dt,blades);
+ }
+ canopyWater(dt){
+  localCanopy(this,appendProp,dt);
+ }
  stepDynamic(dt, land, sandTerrain = null) {
+  advanceShoots(this,land,sandTerrain);
   let anyMoved = solveStock(this,dt,land,sandTerrain);
   const eStep = 0.24;
   const sim=this.view?.activePhysics,islands=sim?.matter?.capillary?.islands;
   const sea=sim?.shore&&(sim.pondSea??this.view.sea);
   const gravity=sim?.shore?-(sim.world?.gravity?.y??-9.81):9.81;
   const hAt=(x,z)=>sandTerrain?.height?.(x,z)??land.height(x,z)+(sandTerrain?.offset(x,z)??0);
-  let water;
+  let water,falling;
   for (const st of this.dynamicGroups.values()) {
    if(st.g.footprint)sandTerrain?.base?.aeolian?.checkFootprint?.(st);
    if(!st.held&&st.g.coral?.retract>0){
@@ -3326,7 +3334,7 @@ export class CoastalPropsView {
    // Once a stone rolls off a built support, bedload owns its new
    // contact. Rechecking the abandoned seat would teleport it back.
    if(st.sleeping&&st.g.grain?.stone&&this.view.sea?.stones?.distance(st.g))continue;
-   if(st.falling){settleBlades(this,st,dt);anyMoved=true;continue;}
+   if(st.falling){(falling??=[]).push(st);anyMoved=true;continue;}
    const before=st.g.baseH+st.dy+(st.g.seat??0);
    const {g} = st;
    const incoming=-st.vy;
@@ -3440,6 +3448,7 @@ export class CoastalPropsView {
    anyMoved = true;
   }
   water?.finish();
+  if(falling)settleBlades(this,falling,dt);
   return anyMoved;
  }
 

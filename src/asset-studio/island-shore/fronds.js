@@ -1,6 +1,7 @@
 import {Quaternion,Vector3} from 'three';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
-import {drapeWrack,makeDrape} from './wrack-drape.js';
+import {bindWound,wound} from './leaf-renewal.js';
+import {drapeWrack,makeDrape,advanceBlades} from './wrack-drape.js';
 import {ledgeFringe} from './shell-bed.js';
 
 const down=new Vector3(0,-1,0),force=new Vector3(),rot=new Quaternion(),v=new Vector3();
@@ -103,8 +104,9 @@ export function holdFrond(props,key,tile,g,point,name){
 // keeps the same identity and mass across tile eviction and re-entry.
 export function appendFrond(tile,cut){
  const bank=cut.leaf?tile:tile.groups[cut.bank];
- if(!bank||bank.plucked?.has(cut.id))return;
+ if(!bank||bank.plucked?.has(cut.id)&&!cut.wound)return;
  (bank.plucked??=new Set()).add(cut.id);
+ bindWound(tile,cut);
  let x=0,z=0,y=Infinity,r=0;
  for(const e of cut.rows){x+=e.cx;z+=e.cz;y=Math.min(y,e.cy-Math.hypot(e.ay,e.by,e.ny));}
  x/=cut.rows.length;z/=cut.rows.length;
@@ -132,6 +134,7 @@ export function releaseFrond(props,st,sector,drape){
  }
  const fringe={bank:g.carrier?.anchor.id,id:g.frond,leaf:g.leaf,materialId:g.materialId,label:st.tile.items[0].label,mass:g.mass,sector,
   rows:g.rows.map(({anchor,benthic,holdfastHeight,...e})=>({...e,maxRange:Math.max(8,e.maxRange)}))};
+ if(g.leaf)fringe.wound=wound(owner,g,props.ecology);
  const loose=appendFrond(owner,fringe);
  if(!loose)return;
  if(!props.cuts.has(key))props.cuts.set(key,[]);
@@ -172,11 +175,29 @@ export function resumeFlight(st){
  fallFree(st,drape);
 }
 
-export function settleBlades(props,st,dt){
- const sim=props.view.activePhysics,{drape,g}=st;
- if(g.leaf)sim.shore?.trackShore?.(g.x,g.z,g.r+1);
+export function settleBlades(props,falling,dt){
+ const sim=props.view.activePhysics;
+ const blades=falling.filter(st=>st.g.leaf);
+ for(const {g} of blades)sim.shore?.trackShore?.(g.x,g.z,g.r+1);
  const count=Math.max(1,Math.ceil(dt*90));
- for(let i=0;i<count;i++)drapeWrack(st,sim,dt/count,[]);
+ const roots=blades.length?props.rootedContacts?.(blades,dt):null;
+ // A single orbital sweep spans the entire shore tick.
+ const targets=roots?.map(row=>row.p.map((p,j)=>({end:p.clone(),start:row.prev[j].clone()})));
+ for(let i=0;i<count;i++){
+  for(const [k,row] of roots?.entries()??[]){
+   for(let j=0;j<2;j++){
+    const {start,end}=targets[k][j];
+    row.prev[j].lerpVectors(start,end,i/count);
+    row.p[j].lerpVectors(start,end,(i+1)/count);
+   }
+  }
+  if(blades.length)advanceBlades(blades,sim,dt/count,[],roots);
+  for(const st of falling)if(!st.g.leaf)drapeWrack(st,sim,dt/count,[]);
+ }
+ for(const st of falling)recordSettlement(props,st,dt,count);
+}
+function recordSettlement(props,st,dt,count){
+ const sim=props.view.activePhysics,{drape,g}=st;
  let x=0,z=0,y=Infinity,grounded=0,speed2=0;
  for(const n of drape.nodes){
   x+=n.p.x;z+=n.p.z;y=Math.min(y,n.p.y-n.r);
