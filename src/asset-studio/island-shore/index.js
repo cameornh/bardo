@@ -62,6 +62,9 @@ export class IslandShore{
  }
  connect(sim){
   if(!sim.pondSea||!sim.sandTerrain)return;
+  // The first grab can start play and run before the first rendered frame.
+  // Publish the same live world to the picker, the hands and the solver now.
+  this.view.activePhysics=sim;
   sim.shore=new ShoreCoupling(sim);
   sim.shore.pools.momentum=new FaceMomentum();
   sim.shore.props=this.view.garden?.props;

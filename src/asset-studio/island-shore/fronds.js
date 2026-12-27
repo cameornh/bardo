@@ -79,8 +79,9 @@ export function* selectable(tile,ray,sea){
  yield* nearby(tile,ray,sea);
 }
 
-export function gripFronds(props,point,radius,overlaps){
+export function gripFronds(props,point,radius,overlaps,target){
  for(const [key,tile] of props.tiles)for(const g of nearby(tile,null,props.view.sea,point,radius)){
+  if(target&&g!==target)continue;
   if(!g.rows.some(e=>overlaps(e,point,radius)))continue;
   holdFrond(props,key,tile,g,point,label);
  }
@@ -148,7 +149,7 @@ export function fallFree(st,drape){
  st.swashHeld={dx:0,dy:0,dz:0,travel:0};
  st.dx=st.dy=st.dz=st.pitch=st.roll=0;
  st.g.shift=0;
- if(st.g.leaf)recordFlight(st);
+ recordFlight(st);
 }
 
 function recordFlight({g,drape}){
@@ -201,6 +202,6 @@ export function settleBlades(props,st,dt){
   st.drape=null;st.falling=false;st.sleeping=true;
   st.vx=st.vy=st.vz=0;
   delete st.swashReleaseTime;delete g.fringe.flight;
- }else if(g.leaf)recordFlight(st);
+ }else recordFlight(st);
  props._savePose(st);
 }

@@ -1406,13 +1406,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     physics.beachHands??=new BeachHands(physics,view.garden,sea);
     physics.beachHands.select(handUI.index);
    }
-   let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
-   if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
-   if(view.garden?.fauna?.beginGrab?.(point,radius,hit.animal))grabbed++;
+   // A precise hit takes one object. A volume grab in open water or on
+   // the ground can still scoop independent materials together.
+   const focus=liveBeach&&!hit.instanceId&&!!(hit.animal||hit.propGroup&&!hit.propGroup.outcrop);
+   let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit,focus);
+   if((!focus||!hit.animal)&&view.garden?.props?.beginGrab?.(point,radius,hit.propGroup,hit.propSlot))grabbed++;
+   if((!focus||!hit.propGroup)&&view.garden?.fauna?.beginGrab?.(point,radius,hit.animal))grabbed++;
    physics.beachHands?.syncAnimals();
    if(aimPoint){
-    if(grabBulkMaterials(physics,view.sea,point,radius))grabbed++;
-   }else{
+    if(!focus&&grabBulkMaterials(physics,view.sea,point,radius))grabbed++;
+   }else if(!focus){
     if(hit.bedMaterial&&disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;
     const bed=physics.matter.groundHeight(physics,point.x,point.z);
     if(view.sea){

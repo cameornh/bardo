@@ -45,6 +45,7 @@ The [slipped reed hitch](CONSTRUCTION-TESTS.md#coral-lamps) now has a [loaded tw
 
 ## Evidence
 
+- [Underwater releases](SHORELINE.md#underwater-releases) · [Checks on the live beach model](../../tests/studio-loose-release.test.js) cover one blade in a dense runner, adjacent loose strands, live and empty sand dollars, a compound sea star, dry release, density changes, water reaction and reload during descent. Check angular response and settling rates of porous bodies in breaking waves.
 - [Wildlife impacts](SHORELINE.md#wildlife-impacts) · Fast throws, rebounds and rolling stones share a swept contact test. The [checks](../../tests/studio-wildlife-impact.test.js) include momentum, support, water drag, steering, occupied habitats and a placed crab. Next compare off-centre strikes with joint motion and rotation on the articulated bodies.
 
 - [Quicksand](QUICKSAND.md) · December 23. Shared pore pressure on the beach changes support under walking, impacts and graded loads, including sleeping timber on a falling tide. Check packing history, individual animal feet and contact coverage for other rigid bodies.

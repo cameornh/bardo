@@ -4,6 +4,7 @@ import {Vector3,Quaternion} from 'three';
 
 // Bulk wet density including trapped gas, in kg/m³.
 export const leafDensity=940;
+const axialStiffness=.93;
 
 // A small chain follows the long axis of each Gaussian stroke. Connect
 // strokes at the closest pair of material points, leaving free ends free.
@@ -32,7 +33,10 @@ export function makeDrape(st){
     const d=p.distanceToSquared(other.p);
     if(d<best){best=d;join=[n,other];}
    }
-   if(j)addLink(part[j-1],n,.93);
+   if(j){
+    addLink(part[j-1],n,axialStiffness);
+    if(blades)n.arc=(part[j-1].arc??0)+links.at(-1).length;
+   }
    if(j>=2)addLink(part[j-2],n,.13*(1-.6*(st.g.treatment?.flake??0)),true);
    part.push(n);
   }
@@ -172,7 +176,14 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    // Peeling starts at the most loaded edge of the common disc.
    // Averaging over the mat would hide opposing shear from two hands.
    const stress=modulus*.052;
-   if(h.pins.some(p=>p.correction.length()*scale>p.n.area*stress)){
+   // A fast pull can travel farther than a short strand in one step.
+   // Stress propagation through a finite number of solver passes can
+   // lag. Even a perfectly straightened strand must bear this strain.
+   const root=h.pins.length===1&&h.pins[0].n;
+   const taut=root&&handles.some(hand=>hand!==h&&hand.grip.carrier&&hand.pins.some(({n})=>
+    n.arc>0&&axialStiffness*modulus*(root.p.distanceTo(n.p)/n.arc-1)>stress&&
+    pointLimit(hand)>=root.area*stress));
+   if(taut||h.pins.some(p=>p.correction.length()*scale>p.n.area*stress)){
     st.torn=true;st.holdfast=null;
    }
   }

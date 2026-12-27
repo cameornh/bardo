@@ -90,19 +90,20 @@ function deformableSites(sim,center,radius){
  return [...matches.values()];
 }
 
-export function softGrip(sim,center,radius){
- const soft=deformableSites(sim,center,radius);
+export function softGrip(sim,center,radius,focused=false){
+ const soft=focused?[]:deformableSites(sim,center,radius);
  sim.sphereGrip={target:center.clone(),items:[],packets:[],soft,bounded:true,mass:soft.reduce((m,s)=>m+s.mass,0)};
  return soft.length;
 }
 
-export function physicalGrip(sim,center,radius,hit){
+export function physicalGrip(sim,center,radius,hit,focused=false){
  sim.stand?.around(center,radius);
  if(hit?.reedSite)sim.stand?.activate(hit.reedSite);
  if(sim.shore&&sim.stand)sim.world.propagateModifiedBodyPositionsToColliders();
- softGrip(sim,center,radius);
+ softGrip(sim,center,radius,focused);
  const grip=sim.sphereGrip;
  if(sim.shore){grip.forceLimit=2*handForce;grip.radius=radius;}
+ if(focused)return 0;
  const records=new Map();
  for(const r of [...sim.bodies.values(),...(sim.stand?.records.values()??[])])records.set(r.body.handle,r);
  const chunks=new Map([...sim.chunks.values()].map(c=>[c.body.handle,c]));

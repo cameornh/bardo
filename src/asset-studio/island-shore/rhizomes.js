@@ -217,18 +217,22 @@ export function pickLeaves(props,tile,g,ray){
 const center=new Vector3(),span=new Vector3();
 // A hand grasps the nearest material line, even where several blades of
 // the same shoot cross. Do not promote an entire runner into a rigid body.
-export function gripLeaf(props,point,radius,target,append,labels){
+export function gripLeaf(props,point,radius,target,append,labels,slot){
  let best=Infinity,choice;
  function consider(key,tile,g){
   if((g.x-point.x)**2+(g.z-point.z)**2>(g.r*1.6+radius+.35)**2)return;
-  for(const {id,leaf,i} of leaves(props,tile,g,props.view.activePhysics.shore))for(const e of leaf){
-   span.set(e.ax,e.ay,e.az);
-   center.set(e.cx,e.cy,e.cz).sub(point);
-   if(target)center.y+=(g.site?g.rows:tile.ellipsoids)[i].grassRoot.bedOffset??0;
-   const t=Math.max(-1,Math.min(1,-center.dot(span)/Math.max(1e-14,span.lengthSq())));
-   const dist=center.addScaledVector(span,t).length()-Math.hypot(e.bx,e.by,e.bz);
-   if(dist<best&&dist<=radius){
-    best=dist;choice={key,tile,g,id,leaf};
+  for(const {id,leaf,i,slots} of leaves(props,tile,g,props.view.activePhysics.shore)){
+   if(slot!=null&&!slots.includes(slot))continue;
+   const shift=target?(g.site?g.rows:tile.ellipsoids)[i].grassRoot.bedOffset??0:0;
+   for(const e of leaf){
+    e.cy+=shift;
+    span.set(e.ax,e.ay,e.az);
+    center.set(e.cx,e.cy,e.cz).sub(point);
+    const t=Math.max(-1,Math.min(1,-center.dot(span)/Math.max(1e-14,span.lengthSq())));
+    const dist=center.addScaledVector(span,t).length()-Math.hypot(e.bx,e.by,e.bz);
+    if(dist<best&&dist<=radius){
+     best=dist;choice={key,tile,g,id,leaf};
+    }
    }
   }
  }

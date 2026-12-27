@@ -3,10 +3,11 @@ import {advancePhysicalGrip} from './physical-hand.js';
 import {selectScoop} from './scoop-fragments.js';
 import {detachSphere} from './fracture.js';
 
-export function grabBodies(sim,point,radius,hit){
+export function grabBodies(sim,point,radius,hit,focused=false){
  sim.stand?.around(point,radius);
  if(hit?.reedSite)sim.stand?.activate(hit.reedSite);
  const grip={target:point.clone(),items:[],packets:[]},seen=new Set();
+ if(focused){sim.sphereGrip=grip;return 0;}
  function hold(body){
   if(seen.has(body.handle)||!body.isDynamic())return;
   seen.add(body.handle);

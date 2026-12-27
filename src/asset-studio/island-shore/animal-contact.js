@@ -46,6 +46,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
  let geo;
  const land=sim.land;
  forEachAnimal(sim,(a,key)=>{
+  if(sim.habitatTravel&&sample&&sample!==a)return;
   const x=a.x-p.x,z=a.z-p.z;
   if(a.motor&&!ray&&x*x+z*z>(radius+2*a.width+2*a.len)**2)return;
   const current=a.motor?wavePose(a,sea):a;

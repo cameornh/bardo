@@ -999,7 +999,7 @@ const inventory=[
   "id": "live-sand-dollar",
   "name": "Live sand dollar",
   "latin": "Mellita tenuis",
-  "note": "A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds."
+  "note": "A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds. Lift one from the bed and watch the current carry it sideways as it sinks."
  },
  {
   "status": "Beach",
@@ -1026,7 +1026,7 @@ const inventory=[
   "id": "shoal-grass",
   "name": "Shoal grass",
   "latin": "Halodule wrightii",
-  "note": "A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. Watch a torn blade rise and drift with the current."
+  "note": "A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade rises and drifts with the current."
  },
  {
   "status": "Beach",
@@ -1195,7 +1195,7 @@ const inventory=[
   "id": "sand-dollar",
   "name": "Bleached sand dollar",
   "latin": "Mellita tenuis",
-  "note": "Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.",
+  "note": "Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth. In water the broad face slows its descent.",
   "sources": [
    "live-sand-dollar"
   ]

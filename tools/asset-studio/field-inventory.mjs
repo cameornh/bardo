@@ -108,12 +108,12 @@ group('Beach','Animals','Seagrass & seabed',[
  ['pore-sponge','Porous mound sponge','','A low, porous mound on limestone. Look past the rolled rim for a small invertebrate sheltering in the submerged passage.'],
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on exposed reef stone or a submerged structure. A block can support a fan if it stays still long enough and has room in the current.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
- ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],
+ ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds. Lift one from the bed and watch the current carry it sideways as it sinks.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
  ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. A firm pull can free one ribbon while the rest of its shoot stays rooted.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. Watch a torn blade rise and drift with the current.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade rises and drifts with the current.'],
  ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand.'],
  ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged surface that stays in place within reach of sunlight. Two lobes share a stalk that can tear free from its neighbors.'],
  ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet ledges. Short turf can also cover sunlit patches of limestone or settled coquina blocks. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
@@ -149,7 +149,7 @@ group('Beach','Animals','Seagrass & seabed',[
 group('Shore finds','Remains','Open beach',[
  [vacant.id,vacant.name,'','A broad, hollow shell with a fluted shoulder and a rolled lip tucked under the base. Most arrive from offshore with a Lantern hermit inside. A vacant shell looks the same at rest. Lift it clear of the sand and walk in from below.',['hobbleshell',lantern.id]],
  ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
- ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.',['live-sand-dollar']],
+ ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth. In water the broad face slows its descent.',['live-sand-dollar']],
  ['shell-calc','Mollusk shell','','The surf sorts coquina valves and spiral periwinkle shells along older waterlines. Turn a coquina valve over to see the violet lining inside.',['coquina-clam','marsh-periwinkle']],
  ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.',['floating-sargassum']]
 ]);

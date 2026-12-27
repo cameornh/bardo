@@ -137,6 +137,7 @@ export function heldPropFloor(props,item,point,sim){
 export function poseHeld(props,item,point){
  const {st,grip}=item,sim=props.view.activePhysics;
  if(!grip||!st.handles?.size)return false;
+ if(grip.direct)grip.carrier.position.copy(point);
  if(st.span&&item!==st.span.b)return true;
  if(item.swing&&!st.span){
   // Direct physics callers may omit the carrier's floor callback.

@@ -4609,7 +4609,7 @@ export class CoastalFaunaView {
    this.endGrab();
    const hand=[];
    const physics=this.view.activePhysics;
-   collectHand(this.sim,point,radius,hand,this.sim.habitatTravel?null:aimed,physics,this.view.sea);
+   collectHand(this.sim,point,radius,hand,aimed,physics,this.view.sea);
    const caught=hand.length>0||!!physics?.sphereGrip?.items?.some(i=>i.record?.asset?.fauna);
    alertSculpts(physics?.shore,this.sim.placedLinks,point,radius,caught);
    if(!hand.length){

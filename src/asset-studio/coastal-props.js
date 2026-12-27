@@ -20,6 +20,8 @@ import {hollowSponges} from './refuge-interiors.js';
 import {travelBedGroups} from './wildlife-paths.js';
 import {coquinaGLSL,coquinaSeed,valveDepth} from './coquina.js';
 import {dollarGLSL} from './sand-dollar.js';
+import {WaterExchange} from './animal-water.js';
+import {immerseLoose} from './island-shore/water-entry.js';
 import {originPresent} from './coastal-origins.js';
 import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
@@ -2864,6 +2866,7 @@ export class CoastalPropsView {
    st.savedCord=settled.cord;
    st.validateContacts=settled.supportedByBody;
    st.parcel=settled.parcel;
+   if(settled.velocity)[st.vx,st.vy,st.vz,st.vPitch,st.vRoll]=settled.velocity;
    st.onSand=settled.onSand;st.embedded=settled.embedded;
    if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
    st.depositOrigin=settled.depositOrigin;st.depositAtRelease=settled.depositAtRelease;
@@ -3075,7 +3078,8 @@ export class CoastalPropsView {
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
-     st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
+     st.sleeping = !this.settledEdits.get(gKey).velocity&&
+      (st.wood||!!this.view.sea?.stones?.body(g)||!(sandTerrain?.version>0&&Math.abs(sandTerrain.offset(g.x+st.dx,g.z+st.dz))>.010));
      resumeFlight(st);
     } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
@@ -3160,22 +3164,29 @@ export class CoastalPropsView {
   if (touched) this.signature = undefined;
  }
 
- beginGrab(point,radius,target){
+ beginGrab(point,radius,target,slot){
   this.endGrab();
   this.hand=[];
   const liveShore=this.view?.islandShore,lobe={};
-  const pinch=liveShore&&this.view.activePhysics?.sphereGrip?.bounded;
-  if(liveShore&&!pinch&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
-  if(pinch){
-   this.view.activePhysics.shore?.trackShore?.(point.x,point.z,radius);
-   if(gripLeaf(this,point,radius,target,appendProp,PROP_LABELS)){
-    strandGrip(this,this.view.activePhysics,point,radius,wrackSize);
+  const sim=this.view.activePhysics,shore=liveShore&&sim?.shore;
+  // Only the historical viewer without a simulation lifts a whole runner.
+  if(liveShore&&!shore&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
+  if(shore){
+   shore.trackShore?.(point.x,point.z,radius);
+   if(gripLeaf(this,point,radius,target,appendProp,PROP_LABELS,slot)){
+    strandGrip(this,sim,point,radius,wrackSize);
     return this.hand.length;
    }
-   gripFronds(this,point,radius,overlapsLobe);
+   if(!target||target.frond)gripFronds(this,point,radius,overlapsLobe,target);
   }
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
-   if(g.outcrop||pinch&&leafGroup(tile,g))continue;
+   if(g.outcrop||shore&&leafGroup(tile,g))continue;
+   // A ray identifies one object. Retain its attached growth and the
+   // other parts of a wound colony. A scoop without a hit still uses volume.
+   if(shore&&target&&g!==target&&g.substrate!==target){
+    const colony=target.coral?.colony;
+    if(!colony||g.coral?.colony!==colony&&!(tile.groups[target.id]===target&&g.id===colony.cord))continue;
+   }
    // At finger scale pick one continuous piece of cord at a crossing.
    if(target?.cord&&radius<=.03&&g!==target)continue;
    const size=wrackSize(g,this.ecology);
@@ -3214,6 +3225,7 @@ export class CoastalPropsView {
    }else if(g!==target&&Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
    const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
+   if(shore){st.supported=false;st.immersion=null;}
    if(g.coral&&!g.coral.shed){g.coral.retract=3;noteColony(this,g);this.signature=undefined;}
    if(liveShore&&g.shift){st.dy+=g.shift;center.y+=g.shift;g.shift=0;this._applyGroupTransform(st);}
    if(p){
@@ -3286,6 +3298,8 @@ export class CoastalPropsView {
  }
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
+   ...(this.view?.activePhysics?.shore&&!st.sleeping&&!st.held&&!st.falling&&!st.wood&&!st.g.shaft&&!st.g.cord?
+    {velocity:[st.vx,st.vy,st.vz,st.vPitch,st.vRoll]}:{}),
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0,k.shed,k.moisture]]))}:{}),
    ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
@@ -3297,6 +3311,11 @@ export class CoastalPropsView {
  stepDynamic(dt, land, sandTerrain = null) {
   let anyMoved = solveStock(this,dt,land,sandTerrain);
   const eStep = 0.24;
+  const sim=this.view?.activePhysics,islands=sim?.matter?.capillary?.islands;
+  const sea=sim?.shore&&(sim.pondSea??this.view.sea);
+  const gravity=sim?.shore?-(sim.world?.gravity?.y??-9.81):9.81;
+  const hAt=(x,z)=>sandTerrain?.height?.(x,z)??land.height(x,z)+(sandTerrain?.offset(x,z)??0);
+  let water;
   for (const st of this.dynamicGroups.values()) {
    if(st.g.footprint)sandTerrain?.base?.aeolian?.checkFootprint?.(st);
    if(!st.held&&st.g.coral?.retract>0){
@@ -3310,7 +3329,14 @@ export class CoastalPropsView {
    if(st.falling){settleBlades(this,st,dt);anyMoved=true;continue;}
    const before=st.g.baseH+st.dy+(st.g.seat??0);
    const {g} = st;
-   st.vy -= 9.81 * dt;
+   const incoming=-st.vy;
+   st.vy-=gravity*dt;
+   if(sea?.height&&!st.wood){
+    const id=st.tile.items[g.itemIndices[0]]?.materialId;
+    const material=sim.materialWorld?.palette?.get(id)??this.view.library?.materials?.find(m=>m.id===id);
+    water??=new WaterExchange({sea},dt);
+    immerseLoose(st,water,hAt,dt,gravity,material?.density);
+   }
    st.dx += st.vx * dt;
    st.dy += st.vy * dt;
    st.dz += st.vz * dt;
@@ -3318,8 +3344,6 @@ export class CoastalPropsView {
    st.roll += st.vRoll * dt;
 
    let wx = g.x + st.dx, wz = g.z + st.dz;
-   const hAt = (qx, qz) => sandTerrain?.height?.(qx,qz)??land.height(qx,qz)+(sandTerrain?.offset(qx,qz)??0);
-   const sim=this.view?.activePhysics,islands=sim?.matter?.capillary?.islands;
    let pile=null,grip=0;
    if(islands?.length){
     // A wave may already have carried the shell several metres from its origin.
@@ -3341,7 +3365,7 @@ export class CoastalPropsView {
     }else pile=null;
    }
    if(g.wrackSector&&st.vy<=0){
-    const sim=this.view.activePhysics,base=g.baseH+st.dy+(g.seat??0);
+    const base=g.baseH+st.dy+(g.seat??0);
     const top=sim?.materialWorld?.liquids?.support(sim,wx,wz,before,base);
     if(top>(pile?.height??hAt(wx,wz)))pile={height:top,hx:0,hz:0};
    }
@@ -3372,10 +3396,10 @@ export class CoastalPropsView {
    const targetPitch = -Math.atan(hz)-st.basePitch;
    const targetRoll = Math.atan(hx)-st.baseRoll;
 
-   st.supported=st.dy<=floorDy+.002;
+   st.supported=st.dy<=floorDy||(st.dy<=floorDy+.002&&(!sim?.shore||st.vy<=0));
    if (st.supported) {
-    // Subtract the step's gravity so a supported prop never sounds like a fresh landing.
-    const arrival=-st.vy-9.81*dt;
+    // Continuous support should never sound like a new landing.
+    const arrival=sim?.shore?Math.min(incoming,-st.vy):-st.vy-9.81*dt;
     if(arrival>.12&&wrackSize(g,this.ecology))this.onLand?.(st.tile.items[g.itemIndices[0]]?.materialId,
      {x:wx,y:groundNow+.006,z:wz},g.r,g.mass,arrival);
     st.dy = floorDy;
@@ -3415,6 +3439,7 @@ export class CoastalPropsView {
    this._savePose(st);
    anyMoved = true;
   }
+  water?.finish();
   return anyMoved;
  }
 
@@ -3868,7 +3893,7 @@ export class CoastalPropsView {
     }
     const it=g.site?g.item:g.frond?{materialId:g.materialId,label:'Intertidal algal turf'}:tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&(!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)))continue;
-    const leaves=liveShore&&this.view.activePhysics?.shore&&leafGroup(tile,g)?pickLeaves(this,tile,g,ray):null;
+    const leaves=liveShore&&(this.view.liveStudio||this.view.activePhysics?.shore)&&leafGroup(tile,g)?pickLeaves(this,tile,g,ray):null;
     for(const i of leaves?leaves.keys():g.indices){
      const source=g.frond||g.site?g.rows[i]:tile.ellipsoids[Math.floor(i)];
      if(withdrawn(source)||missingLeaf(tile,source))continue;
@@ -3881,7 +3906,7 @@ export class CoastalPropsView {
      if(!(e.planes?hitCell(local,e.planes,hit,source.carving):local.intersectSphere(unit,hit)))continue;
      hit.applyMatrix4(transform);
      const distance=hit.distanceTo(ray.origin);
-     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSection:source.section};
+     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSlot:leaves?i:undefined,propSection:source.section};
     }
    }
   }

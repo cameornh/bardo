@@ -18,6 +18,9 @@ const mid=e=>new Vector3(e.cx,e.cy,e.cz);
 const axis=e=>new Vector3(e.ax,e.ay,e.az);
 const volume=e=>length(e,'a')*length(e,'b')*length(e,'n');
 const isWrack=g=>g.wrackSector&&g.grain;
+// A single free blade carries its own material points. A shared
+// wrack sector does not connect it to the strands of a windrow.
+const windrow=g=>isWrack(g)&&!g.detachedAlgae;
 
 // Worker-safe subset. Never retain the full render tile or its pose methods.
 export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId,origin,originRank}){
@@ -27,7 +30,7 @@ export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank,stone
 // Couple the nearest overlapping clumps in each unhandled windrow. Store
 // references to the same two rest poses so sampling order cannot move them.
 export function pairWrack(groups){
- const mats=groups.filter(g=>isWrack(g)&&g.indices.length&&!g.manual);
+ const mats=groups.filter(g=>windrow(g)&&g.indices.length&&!g.manual);
  for(let i=0;i<mats.length;i++){
   const a=mats[i];if(a.tangle)continue;
   let mate,best=1;
@@ -316,7 +319,7 @@ function tearLoadedLink(props,sim,st){
 function nearby(props,point,radius,sizeOf){
  const links=[];
  for(const [key,tile] of props.tiles)for(const g of tile.groups){
-  if(!isWrack(g)||g.manual?.held||!g.indices.length)continue;
+  if(!windrow(g)||g.manual?.held||!g.indices.length)continue;
   const x=g.x+(g.manual?.dx??0),z=g.z+(g.manual?.dz??0);
   if(Math.hypot(point.x-x,point.z-z)>radius+g.r+7)continue;
   const p=props.grainPose(g,tile,props.land,props.sand),size=sizeOf(g,props.ecology);
@@ -324,7 +327,7 @@ function nearby(props,point,radius,sizeOf){
   const home=new Vector3(x+p.dx,g.baseH+(g.manual?.dy??0)+p.dy,z+p.dz);
   if(home.distanceTo(point)>radius+.6+g.r)continue;
   for(const {st} of props.hand){
-   if(!isWrack(st.g))continue;
+   if(!windrow(st.g))continue;
    const center=new Vector3(st.g.x+st.dx+(st.swashHeld?.dx??0),st.g.baseH+st.dy+(st.swashHeld?.dy??0),st.g.z+st.dz+(st.swashHeld?.dz??0));
    if(home.distanceTo(center)>.87*(st.g.r+size*g.r)+.055)continue;
    const other=props._activateGroup(key,tile,g);
@@ -468,7 +471,15 @@ function solveHolds(props,sim,item,dt){
 
 export function strandGrip(props,sim,point,radius,sizeOf){
  const grip=sim?.sphereGrip,hand=props.hand;
- if(!grip?.bounded||!hand.length)return;
+ if(!hand.length)return;
+ if(!grip?.bounded){
+  // The direct drag supplies a kinematic handle. The same material
+  // constraints decide whether a rooted strand pulls free.
+  for(const item of hand)if(item.st.g.frond||item.st.g.detachedAlgae){
+   attachPoint(item,{direct:true,carrier:{position:point.clone()}},point,radius);
+  }
+  return;
+ }
  grip.slot=sim.beachHands?.index??0;
  grip.points=hand;
  let wrack=false;
@@ -485,7 +496,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
    st.locked=!!st.support;
    st.embedded=false;
    if(!st.locked)sim.shore.strandBed?.follow?.(st);
-  }else if(isWrack(st.g)){
+  }else if(windrow(st.g)){
    wrack=true;
   }
  }
@@ -505,7 +516,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     }
    }
    if(st.drape){
-    if(!st.g.frond&&(!st.span||st.span.b===item))tearLoadedLink(props,sim,st);
+    if(windrow(st.g)&&(!st.span||st.span.b===item))tearLoadedLink(props,sim,st);
    }else if(st.locked||st.span){
     // Rolling contacts integrate their blocked mode on the swash clock.
     if(!st.g.grain?.stone&&(!st.span||st.span.b===item)){
