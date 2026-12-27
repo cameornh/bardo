@@ -2,7 +2,8 @@ import {broodState} from './horseshoe-life.js';
 import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
 import {openNursery,takeYoung} from './coastal-fish-nursery.js';
 import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
-import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
+import {advanceDrift} from './pelagic-drift.js';
+import {startOrigins,advanceOrigins,landingRate,ecologyHoursPerSecond} from './coastal-origins.js';
 import {shoreSketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
 import {advanceMarsh,startMarsh,restoreMarsh,noteScrapes} from './coastal-marsh.js';
@@ -223,7 +224,10 @@ export class CoastalEcologySim {
   this.migration=initialMigration(this.briefSquid);
   this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
-  if(!climate)advanceMigration(this,0,this);
+  if(!climate){
+   advanceMigration(this,0,this);
+   if(this.origins)advanceDrift(this.origins.rafts.field,96/ecologyHoursPerSecond,this.forcing());
+  }
   if(this.jellyStrandings){
    const f=this.forcing(climate);
    f.flightHabitats=flightHabitats(this);
@@ -774,7 +778,7 @@ export class CoastalEcologySim {
 
  advanceRealSeconds(dtSec, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   if (!(dtSec > 0)) return;
-  this.step(dtSec * 0.08, climate, wind, weather, {fixed:true});
+  this.step(dtSec * ecologyHoursPerSecond, climate, wind, weather, {fixed:true});
  }
 
  sandMobilityMultiplier() {
@@ -1404,6 +1408,7 @@ export class CoastalEcologySim {
  restore(snapshot) {
   this.reset(snapshot.seed);
   const defaults=this.energyFlow,resources=this.resources,guilds=this.guilds;
+  const drift=this.origins?.rafts.field;
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
@@ -1485,6 +1490,8 @@ export class CoastalEcologySim {
   this.molluskBudgets.marshPeriwinkles.audit??=startPreyAudit(this,'marshPeriwinkles',this.molluskBudgets.marshPeriwinkles);
   restoreMarsh(this);
   if(this.origins&&!snapshot.origins)this.origins=startOrigins(this);
+  // Legacy saves have region totals and integrated advection only.
+  if(this.origins&&!snapshot.origins?.rafts?.field)this.origins.rafts.field=drift;
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);

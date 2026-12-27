@@ -1124,7 +1124,7 @@ const inventory=[
   "id": "floating-sargassum",
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
-  "note": "Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach."
+  "note": "Converging currents gather loose branches into mats. Golden gas bladders lift each branch toward the light. A downward current can pull the less buoyant ones below their neighbors. Onshore drift feeds beach wrack."
  },
  {
   "status": "Beach",

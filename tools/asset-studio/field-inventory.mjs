@@ -136,7 +136,7 @@ group('Beach','Plants & algae','Woodland',[
  ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first.']
 ]);
 group('Beach','Plants & algae','Gulf surface',[
- ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
+ ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. Golden gas bladders lift each branch toward the light. A downward current can pull the less buoyant ones below their neighbors. Onshore drift feeds beach wrack.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],

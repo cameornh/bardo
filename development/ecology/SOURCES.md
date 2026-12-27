@@ -326,3 +326,8 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 - [NOAA, Sapelo Island National Estuarine Research Reserve](https://coast.noaa.gov/nerrs/reserves/sapelo-island.html) · Chat · Barrier island and estuary context for the [coastal comparisons](../environment/TIDAL-HABITATS.md#sapelo-island-georgia).
 - User sketch IMG_0061.jpg · Chat · Ivory eyed crab with large white, dark-rimmed eyes, six walking legs and long club arms. The [movement and growth checks](../../tests/studio-eyed-crab.test.js) describe the invented proportions and behavior. The two follow-up beach images guide the [fixed eye rims and cream edging](../../tests/results/shell-island-field-guide/eyed-crab.webp). The marked close-up shows fine stippling where each rim crosses the white. The user observed the tracking issue in Orbit.
 - [USDA Forest Products Laboratory, Understanding Extractive Bleed](https://research.fs.usda.gov/download/treesearch/37757.pdf#page=2) · Chat · Water mobilizes soluble wood extractives. The [driftwood model](HISTORY.md#driftwood-weathering) approximates deposition on drying and draws on the [Wood Handbook](../physics/SOURCES.md) for moisture transport.
+
+## 2026-12-27
+
+- [Woodcock (1950), Subsurface pelagic Sargassum](https://elischolar.library.yale.edu/journal_of_marine_research/722/) · Chat · Observed 4.5–7.2 cm/s rise speeds guide the [branch buoyancy and drag estimates](TRANSFERS.md#floating-sargassum).
+- [Goodwin et al. (2022), North Atlantic Sargassum distribution and aggregation](https://pmc.ncbi.nlm.nih.gov/articles/PMC9509670/) · Chat · Coexistence of scattered branches, windrows and mats. Compare gathering under convergence with dispersal in rough seas.

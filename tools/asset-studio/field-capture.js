@@ -23,7 +23,7 @@ import {walkBottom} from '../../src/asset-studio/benthic-walker.js';
 const microLife=microSurvey.filter(s=>!s.walker);
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
-import {visitRafts} from '../../src/asset-studio/shore-sources.js';
+import {raftView} from '../../src/asset-studio/shore-sources.js';
 import {originPresent} from '../../src/asset-studio/coastal-origins.js';
 import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
 // Isolated specimen photography. Use the live Shell Island pipeline and
@@ -166,9 +166,8 @@ export async function openField(){
   });
  }
  const [rx,rz]=worldAtShore(land,-26,0);
- visitRafts(land,sea,g.ecology,{x:rx,y:sea.seaLevel,z:rz},60,worldAtShore,p=>{
-  if(!sites.has('floating-sargassum')||sites.get('floating-sargassum').r<p.r)sites.set('floating-sargassum',p);
- });
+ const drift=raftView(land,sea,g.ecology,{x:rx,y:sea.seaLevel,z:rz},60,worldAtShore);
+ if(drift)sites.set('floating-sargassum',drift);
  sites.set('epiphytes',sites.get('seagrass-bed'));
  // Look across the seaward undercut from the sand. This ledge is part
  // of the ordinary seed 2187 shoreline and stays fixed when the bed moves.

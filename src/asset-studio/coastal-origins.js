@@ -1,3 +1,4 @@
+import {driftField,advanceDrift} from './pelagic-drift.js';
 import {occupied} from './hermit-house.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 
@@ -5,6 +6,7 @@ import {recordSwashMeal} from './coastal-meal-audit.js';
 // bodies are separate *occurrence* tracers, never a second edible ration.
 // Rates use accelerated ecological hours. Opening cohorts represent an
 // established coast with the same sources and turnover before time zero.
+export const ecologyHoursPerSecond=.08;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const fraction=(rate,h)=>-Math.expm1(-rate*h);
 const feeders={
@@ -53,7 +55,8 @@ export function startOrigins(e,prior){
  }
  const {offshore=3,approach=1.2,along=0,inland=0,stranded=Math.max(0,e.resources.wrack-.02)*.8}=prior?.rafts??{};
  const s={bed,drift,version:0,cover:{},rafts:{offshore,approach,opening:offshore+approach,
-  landed:0,growth:0,incoming:0,exported:0,along,inland,stranded}};
+  landed:0,growth:0,incoming:0,exported:0,along,inland,stranded,
+  field:prior?.rafts.field??driftField(e.seed)}};
  refreshCover(s);
  return s;
 }
@@ -81,6 +84,9 @@ function advanceRafts(s,h,f,q,wrack){
  r.incoming+=incoming;r.growth+=growth;r.exported+=lost+swept;r.landed+=h*q.offshore;
  r.inland+=h*current*4;
  r.along+=h*f.alongWind*.42;
+ // Local circulation rides the same accepted transport clock as the
+ // regional stock. The display samples never add a second edible stock.
+ advanceDrift(r.field,h/ecologyHoursPerSecond,f);
  // Keep the Sargassum share separate from storm-sheared seagrass.
  const available=Math.max(0,wrack-.02);
  const loss=h*(q.wrackGrazed+q.fragmentation+q.remobilized);

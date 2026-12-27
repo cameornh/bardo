@@ -61,7 +61,7 @@ import {AuthoredWaveContacts} from './authored-wave-contacts.js';
 import {looseKind} from './loose-matter.js';
 import {windAt} from './wind.js';
 import {Wetland} from './wetland.js';
-import {visitRafts} from './shore-sources.js';
+import {raftView} from './shore-sources.js';
 import {worldAtShore,findVault} from './coastal-fauna.js';
 import {vaultKinds} from './lantern-hermit.js';
 import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,gulfTideState,stationPressure,lunarGeometry,seasonalRegime} from './coastal-climate.js';
@@ -795,16 +795,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(views&&liveBeach&&key==='floating-sargassum'){
     const [x,y,z]=views.nearshore.target;
-    let closest=Infinity;
-    visitRafts(land,sea,view.garden.ecology,{x,y,z},72,worldAtShore,p=>{
-     const d=Math.hypot(x-p.x,z-p.z)+Math.max(0,land.shoreDistance(p.x,p.z)+19)*3;
-     if(d<closest){
-      const reach=4.2*p.r;
-      vp={target:[p.x,p.y,p.z],position:[p.x+.28*reach,p.y+reach,p.z+.55*reach]};
-      closest=d;
-     }
-    });
-    if(!vp)return notice('No drifting Sargassum nearby.');
+    const p=raftView(land,sea,view.garden.ecology,{x,y,z},72,worldAtShore);
+    if(!p)return notice('No drifting Sargassum nearby.');
+    const reach=3.1*p.r;
+    vp={target:[p.x,p.y,p.z],position:[p.x+.28*reach,p.y+reach,p.z+.55*reach]};
    }
    if(views&&view.sketchWildlife&&(key==='white-coral'||key==='stelae')){
     vp=view.garden?.props.offshoreView(land,views.nearshore.target,key==='stelae');
