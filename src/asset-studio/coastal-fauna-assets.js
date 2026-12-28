@@ -1,4 +1,4 @@
-import {featherProperties} from './organism-materials.js';
+import {eyeProperties,featherProperties,keratinProperties} from './organism-materials.js';
 import {sculptFish,fishProfiles} from './fish-form.js';
 import {terrapinForm} from './barrier-residents.js';
 import {sculptTerrapin} from './terrapin.js';
@@ -38,9 +38,9 @@ const FAUNA_MAT_DEFS = [
  ['bird-plumage', 'Coastal plumage white', '#ece8df', featherProperties],
  ['bird-slate', 'Shorebird grey-brown', '#6f7378', {roughness: 0.52, porosity: 0.08, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['gull-hood-black', 'Gull hood black', '#15171b', {roughness: 0.48, porosity: 0.06, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
- ['tern-bill-orange', 'Tern orange bill', '#e85b14', {roughness: 0.24, porosity: 0.03, density: 1200, youngModulus: 2.4e9, tensileStrength: 1.0e7, yieldStress: 1.5e7, cohesion: 5e5, adhesion: 3e5}],
+ ['tern-bill-orange', 'Tern orange bill', '#e85b14', keratinProperties],
  ['tapetal-eye','Reflective animal eye','#192a25',{roughness:.22,retroreflection:.32,density:1100,porosity:.01}],
- ['fauna-eye-gloss', 'Glossy animal eye', '#0d0e11', {roughness: 0.10, porosity: 0.01, density: 1100, youngModulus: 1.2e8, tensileStrength: 3.0e6, yieldStress: 4.0e6, cohesion: 3e5, adhesion: 2e5}],
+ ['fauna-eye-gloss', 'Glossy animal eye', '#0d0e11', eyeProperties],
  ['stingray-skin', 'Atlantic stingray disc', '#8a734a', {roughness: 0.22, porosity: 0.04, density: 1090, youngModulus: 4.5e7, tensileStrength: 2.0e6, yieldStress: 3.0e6, cohesion: 3e5, adhesion: 2e5}],
  ['shark-skin', 'Bonnethead shark skin', '#57645c', {roughness: 0.32, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],
  ['shark-ventrum', 'Bonnethead underside', '#d6d6c7', {roughness: 0.20, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],

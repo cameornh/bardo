@@ -6,6 +6,7 @@ import {curveProxy,pickVolume} from './curve-ray.js';
 import {curveSurface,hitCurve} from './curve-stroke.js';
 import * as T from 'three';
 import {surfaceTufts} from './surface-tufts.js';
+import {pigmentColor} from './surface-pigment.js';
 import {markProfile,ribbonWidth,supportedMark} from './gaussian-marks.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {birdSounds} from './sound-synthesis.js';
@@ -106,7 +107,7 @@ function geometry(records,materials){
  for(const [name,key] of [['axis','axis'],['markUp','up'],['root','root']])add(name,3,marks.flatMap(m=>m[key]));
  add('profile',2,marks.flatMap(markProfile));
  add('style',4,marks.flatMap(m=>[m.length,m.width,m.curl,m.kind==='curve'?(m.section==='soft'?3:2):Number(m.kind==='dab')]));
- add('tint',3,marks.flatMap(m=>new T.Color(materials.get(m.materialId).color).toArray()));
+ add('tint',3,marks.flatMap(m=>pigmentColor(new T.Color(materials.get(m.materialId).color),m.pigment).toArray()));
  add('coat',2,marks.flatMap(m=>{const f=materials.get(m.materialId);return [finishIndex(f.structuralFinish),f.opticalScale??1];}));
  add('retro',1,marks.map(m=>materials.get(m.materialId).retroreflection??0));
  add('props',4,marks.flatMap(m=>{const p=materials.get(m.materialId);return [p.roughness,p.metallic,p.opacity,p.emission];}));

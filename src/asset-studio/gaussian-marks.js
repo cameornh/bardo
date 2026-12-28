@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {validatePigment} from './surface-pigment.js';
 import {field} from './sculpt.js';
 import {retention} from './physics-data.js';
 
@@ -19,6 +20,7 @@ export function validateMarks(part, materials) {
   if (!Array.isArray(part.marks) || part.marks.length > MAX_MARKS) throw Error('Invalid Gaussian brush count.');
   const ids = new Set();
   for (const m of part.marks) {
+    validatePigment(m);
     if (m && legacyProfiles.has(m.kind)) {
       [m.bias,m.taper] = markProfile(m);
       m.kind = 'ribbon';

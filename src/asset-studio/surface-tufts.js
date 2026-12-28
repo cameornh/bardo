@@ -16,7 +16,7 @@ export function surfaceTufts(part,surface,materials){
  const random=randomSequence(seed),p=new Vector3(),n=new Vector3(),dir=new Vector3(),across=new Vector3();
  const budget=analytic?300:Math.min(420,surface.materials.length);
  for(let i=0;i<budget;i++){
-  let material=s.materialId;
+  let material=s.materialId,pigment=s.pigment;
   if(analytic){
    if(s.shape==='sphere'){
     const y=1-2*(i+.5)/budget,phi=i*2.39996323+.09*random(),r=Math.sqrt(1-y*y);
@@ -33,6 +33,7 @@ export function surfaceTufts(part,surface,materials){
   }else{
    const k=Math.floor((i+random())*surface.materials.length/budget);
    p.fromArray(surface.positions,3*k);n.fromArray(surface.normals,3*k);material=surface.materials[k];
+   pigment=surface.pigments?.[k];
   }
   const amount=strength(materials.get(material));
   if(amount<=.08||random()>amount)continue;
@@ -44,7 +45,7 @@ export function surfaceTufts(part,surface,materials){
   const length=size*amount*(.055+.12*random());
   p.addScaledVector(n,-length*.14);
   const up=n.clone().addScaledVector(dir,-n.dot(dir)).normalize();
-  rows.push({mark:{kind:'dab',materialId:material,root:p.toArray(),axis:dir.toArray(),up:up.toArray(),
+  rows.push({mark:{kind:'dab',materialId:material,...(pigment?{pigment}:{}),root:p.toArray(),axis:dir.toArray(),up:up.toArray(),
    length,width:.13+.10*random(),curl:0}});
  }
  return rows;

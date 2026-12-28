@@ -15,7 +15,7 @@ export function exportAsset(library, assetId) {
 }
 
 // A material file may have been reserialized with different property order.
-function sameValue(a, b) {
+export function sameValue(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
   const keys = Object.keys(a);

@@ -2,6 +2,7 @@ import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import * as T from 'three';
+import {pigmentColor} from './surface-pigment.js';
 import {spline,strokeFrame} from './curve-tree.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 
@@ -129,7 +130,7 @@ export function curveProxy(mark,material,uniforms,lighting){
  const frame=strokeFrame(mark);
  const shader=new T.ShaderMaterial({vertexShader:projectionGLSL(uniforms)+vertexShader,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+fragment,
   side:T.BackSide,transparent:true,uniforms:{...uniforms,mount:{value:frame},nodes:{value:nodes},segments:{value:0},
-   pigment:{value:new T.Color(material.color)},selectedStroke:{value:0},volumeMode:{value:Number(mark.section==='volume')},
+   pigment:{value:pigmentColor(new T.Color(material.color),mark.pigment)},selectedStroke:{value:0},volumeMode:{value:Number(mark.section==='volume')},
    coat:{value:new T.Vector2(finishIndex(material.structuralFinish),material.opticalScale??1)},retro:{value:material.retroreflection??0},finishStroke:{value:new T.Vector4(material.roughness,material.metallic,material.opacity,material.emission)}}});
  shader.name='Studio swept curve';
  function update(points){

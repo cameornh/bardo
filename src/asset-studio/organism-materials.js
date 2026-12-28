@@ -6,6 +6,13 @@ import {frondDensity,frondMaterial} from './pelagic-drift.js';
 // studio's resolution, not the mass of the whole animal or a gas-filled raft.
 export const featherProperties={roughness:.56,porosity:.08,density:620,youngModulus:1.2e8,
  tensileStrength:5.5e6,yieldStress:8.5e6,cohesion:3e5,adhesion:2e5};
+export const eyeProperties={roughness:.10,porosity:.01,density:1100,youngModulus:1.2e8,
+ tensileStrength:3e6,yieldStress:4e6,cohesion:3e5,adhesion:2e5};
+export const keratinProperties={roughness:.24,porosity:.03,density:1200,youngModulus:2.4e9,
+ tensileStrength:1e7,yieldStress:1.5e7,cohesion:5e5,adhesion:3e5};
+export const birdMaterials=Object.freeze({
+ feather:'bird-plumage',bill:'keratin',eye:'fauna-eye-gloss',leg:'scaled-skin'
+});
 const wet={heatCapacity:3500,thermalConductivity:.5,porosity:.04,waterContent:.75};
 const definitions=[
  ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
@@ -19,7 +26,13 @@ const definitions=[
   youngModulus:7.9e10,tensileStrength:1.2e8,yieldStress:3e7,heatCapacity:129,
   thermalConductivity:318,electricalConductivity:4.1e7,meltingPoint:1337,boilingPoint:3129}],
  [frondMaterial,'Sargassum tissue','#b88c3d',{...wet,density:frondDensity,roughness:.65,
-  youngModulus:4e6,tensileStrength:1e6,yieldStress:6e5,waterContent:.84}]
+  youngModulus:4e6,tensileStrength:1e6,yieldStress:6e5,waterContent:.84}],
+ // Use the old eye record in place. Keratin follows the original bill
+ // specimen, and the flexible skin is a bulk layer including its scales.
+ [birdMaterials.eye,'Glossy animal eye','#0d0e11',{...eyeProperties,waterContent:.35}],
+ [birdMaterials.bill,'Keratin','#fae8ce',{...keratinProperties,waterContent:.35}],
+ [birdMaterials.leg,'Scaled skin','#d4ac8d',{...wet,roughness:.42,density:1090,
+  youngModulus:4.5e7,tensileStrength:2e6,yieldStress:3e6,cohesion:3e5,adhesion:2e5}]
 ].map(args=>material(...args));
 
 export function installOrganismMaterials(library){

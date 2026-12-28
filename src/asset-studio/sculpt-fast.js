@@ -2,6 +2,7 @@
 // independent reference; grid, CSG order, surface coverage and material ties are unchanged.
 import {gridSpec,smoothMin} from './sculpt.js';
 import {LIMITS} from './model.js';
+import {addSurfaceMaterial} from './surface-pigment.js';
 export function sampleGridFast(stamps,g){
  const data=new Float32Array(g.count*2),[nx,ny]=g.dims;
  for(let i=0;i<g.count;i++){
@@ -19,7 +20,8 @@ export function sampleGridFast(stamps,g){
 const corners=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
 export function extractSurfaceFast(data,g,stamps,cellVertices){
  if(!g)return {positions:[],normals:[],materials:[],spacing:0,truncated:false};
- const positions=[],normals=[],materials=[],[nx,ny,nz]=g.dims,offsets=[0,2,nx*2,(nx+1)*2,nx*ny*2,(nx*ny+1)*2,(nx*ny+nx)*2,(nx*ny+nx+1)*2],ds=new Float64Array(8);let truncated=false;
+ const surface={materials:[]};
+ const positions=[],normals=[],[nx,ny,nz]=g.dims,offsets=[0,2,nx*2,(nx+1)*2,nx*ny*2,(nx*ny+1)*2,(nx*ny+nx)*2,(nx*ny+nx+1)*2],ds=new Float64Array(8);let truncated=false;
  for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
   const base=(x+nx*(y+ny*z))*2;let negative=0;
   for(let i=0;i<8;i++){ds[i]=data[base+offsets[i]];negative+=ds[i]<0;}
@@ -32,7 +34,8 @@ export function extractSurfaceFast(data,g,stamps,cellVertices){
   if(cellVertices)cellVertices[base/2]=positions.length/3;
   positions.push(g.origin[0]+(x+p[0])*g.h,g.origin[1]+(y+p[1])*g.h,g.origin[2]+(z+p[2])*g.h);normals.push(n[0]/len,n[1]/len,n[2]/len);
   let nearest=0;for(let i=1;i<8;i++)if(Math.abs(ds[i])<Math.abs(ds[nearest]))nearest=i;
-  materials.push(stamps[Math.round(data[base+offsets[nearest]+1])]?.materialId||stamps[0].materialId);
- }return {positions,normals,materials,spacing:g.h,truncated};
+  const winner=stamps[Math.round(data[base+offsets[nearest]+1])]??stamps[0];
+  addSurfaceMaterial(surface,winner.materialId,winner.pigment);
+ }return {positions,normals,...surface,spacing:g.h,truncated};
 }
 export function bakeFast(stamps,spacing){const grid=gridSpec(stamps,spacing);return grid?extractSurfaceFast(sampleGridFast(stamps,grid),grid,stamps):extractSurfaceFast(null,null,stamps);}

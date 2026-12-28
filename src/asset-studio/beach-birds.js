@@ -84,7 +84,7 @@ export function billLandmarks(a,probeDepth){
   radius:depth*L,length:bill*L};
 }
 
-export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
+export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,materials){
  density*=ramp(0,.88,a.hatchProgress??1);
  if(density<.002)return;
  const {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head,tail,spread:normalSpread}=beachBirdPose(a,day);
@@ -104,8 +104,11 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
   if(row){
    row.micro=true;
    if(type===0||(type>=4&&type<=8)||type===10){
-    row.materialId='bird-plumage';
+    row.materialId=materials?.feather??'bird-plumage';
     row.proceduralPigment=true;
+   }else if(materials){
+    // The same rounded primitive is used for the eyes, ankles and toes.
+    row.materialId=name==='eye'?materials.eye:name==='bill'?materials.bill:materials.leg;
    }
    row.bird={name,tag:[type,+plover,plumage,-9],frame,pose};
   }

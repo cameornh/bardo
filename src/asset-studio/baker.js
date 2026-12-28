@@ -50,7 +50,8 @@ export class Baker{
    // Share each material record across all of its marks in the message.
    if(paged&&values){
     const materials=new Map();
-    stamps=stamps.map(({materialId})=>{
+    stamps=stamps.map(({materialId,pigment})=>{
+     if(pigment)return {materialId,pigment};
      if(!materials.has(materialId))materials.set(materialId,{materialId});
      return materials.get(materialId);
     });

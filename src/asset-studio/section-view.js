@@ -7,6 +7,7 @@ import {cellOwner} from './fracture-cells.js';
 import {nearestRegion} from './fracture-grid.js';
 import {bakeFast} from './sculpt-fast.js';
 import {field} from './sculpt.js';
+import {addSurfaceMaterial} from './surface-pigment.js';
 
 function emptySurface(spacing){return {spacing,positions:[],normals:[],materials:[],supportMin:[],supportMax:[]};}
 function partitionSkin(s,surface){
@@ -16,7 +17,8 @@ function partitionSkin(s,surface){
   const material=surface.materials[i];if(!solids.has(material))continue;
   const p=Array.from(surface.positions.slice(i*3,i*3+3));
   const n=nearestRegion(s.grid,p,s.indices,material),out=skin[n];
-  out.positions.push(...p);out.normals.push(...surface.normals.slice(i*3,i*3+3));out.materials.push(material);
+  out.positions.push(...p);out.normals.push(...surface.normals.slice(i*3,i*3+3));
+  addSurfaceMaterial(out,material,surface.pigments?.[i]);
   for(let k=0;k<3;k++){out.supportMin.push(surface.supportMin?.[i*3+k]??-Infinity);out.supportMax.push(surface.supportMax?.[i*3+k]??Infinity);}
  }
  return skin;
@@ -42,7 +44,8 @@ function fragmentSurfaces(s,skin,changed){
     for(const plane of planes){const gap=plane.d-plane.n.dot(p);if(gap>=-1e-6&&gap<dist){dist=gap;nearest=plane;}}
     out.seamPlanes.push(...(nearest?[...nearest.n.toArray(),nearest.d]:[0,0,0,0]));
    }
-   for(const key of ['positions','normals','materials','supportMin','supportMax'])for(const value of node[key])out[key].push(value);
+   for(let j=0;j<node.materials.length;j++)addSurfaceMaterial(out,node.materials[j],node.pigments?.[j]);
+   for(const key of ['positions','normals','supportMin','supportMax'])for(const value of node[key])out[key].push(value);
   }
  }
  // Tessellate each newly exposed convex face in its own tangent frame. Both

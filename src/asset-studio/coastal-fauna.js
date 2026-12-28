@@ -1,4 +1,4 @@
-import {OrganismSurfaces} from './organism-materials.js';
+import {birdMaterials,OrganismSurfaces} from './organism-materials.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {sampleSpine} from './serpentine.js';
 import {startBell,primeBell,carryBell} from './night-life/bell.js';
@@ -2938,7 +2938,7 @@ function joinBodySkin(out, start, animal, nearby, plumage = false, dimensions=an
   forwardZ:Math.sin(animal.yaw),length:dimensions.len*(plumage?.245:.49),width:dimensions.width*.5,height:dimensions.height*.45} : null;
  for (let i=start;i<out.length;i++) {
   const lobe=out[i];
-  lobe.plumage=plumage && lobe.rough>=.44 && lobe.rough<=.55;
+  lobe.plumage=plumage && (lobe.materialId?lobe.materialId===birdMaterials.feather:lobe.rough>=.44 && lobe.rough<=.55);
   if (trunk && lobe.soft<.24 && (plumage ? lobe.plumage : lobe.rough>=.15))
    lobe.trunk=trunk;
  }
@@ -3369,10 +3369,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   if (shorebirdForms[a.speciesId]) {
    const firstLobe=out.length;
    if(sim.shapedBeachBirds&&beachBirds[a.speciesId]){
-    drawBeachBird(a,out,pushEllipsoid,dens,dist,dimensions,sim.land?.climate?.dayOfYear,calls?.gape(a));
+    drawBeachBird(a,out,pushEllipsoid,dens,dist,dimensions,sim.land?.climate?.dayOfYear,calls?.gape(a),sim.birdMaterials);
    }else{
     renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a),
-     sim.shapedBeachBirds?'bird-plumage':undefined);
+     sim.shapedBeachBirds?sim.birdMaterials??{feather:'bird-plumage'}:undefined);
     joinBodySkin(out,firstLobe,a,true,true,dimensions);
    }
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
@@ -3781,7 +3781,7 @@ export class CoastalFaunaView {
   this.sim.shapedBeachMouse=!!view.islandShore;
   this.sim.shapedTerrapin=!!view.islandShore;
   this.ellipsoids = [];
-  this.hover = new WildlifeHover();
+  this.hover = new WildlifeHover({surfacePicking:!!view.islandShore});
   this.maxDist = 68;
   this._activeLand = null;
 
@@ -3825,7 +3825,10 @@ export class CoastalFaunaView {
 
   const g = opaque.g;
 
-  if(view.islandShore)this.organismSurfaces=new OrganismSurfaces();
+  if(view.islandShore){
+   this.organismSurfaces=new OrganismSurfaces();
+   this.sim.birdMaterials=birdMaterials;
+  }
   this.uniforms = {
    ...this.organismSurfaces?.uniforms,
    ...wetlandSurfaceUniforms(),

@@ -43,7 +43,6 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  };
  installCoastalMaterials(library,live);
  installCoastalFaunaMaterials(library);
- if(live)installIslandFinishes(library);
 
  if(live){library.world.coastVersion=1;library.world.barrierRunup=initialRunup;}
  const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'),library.world.coastVersion,library.world.barrierRunup);
@@ -96,6 +95,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   library.families.push({id:'example-dune-scrub',name:'Dune scrub',members:[{assetId:shrub.id,weight:1}]});
  }
  installCoastalFaunaAssets(library, seed, live);
+ if(live)installIslandFinishes(library);
 
  // Place a curated 6-species focal transect near the opening swale/foredune bank
  // totaling 28 parts (<= 32 LIMITS.previewParts), while all 14 species populate

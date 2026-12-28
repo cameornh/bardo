@@ -1,5 +1,56 @@
 // Body coordinates in bill-to-tail lengths. Feather tracts live on the posed
 // surface so a turn or a probing stroke carries the markings with the head.
+// CPU counterpart of the shaped surface below for one pointer ray. o is
+// the closest point in unit covariance space, d points towards the viewer.
+const join=(a,b,k)=>Math.min(a,b)-.25*Math.max(0,k-Math.abs(a-b))**2/k;
+export function beachBirdDepth({tag,frame,pose},o,d){
+ const [part,plover]=tag,r2=o.lengthSq();
+ if(part===0){
+  const [x,y,growth]=frame,[ca,sa,ct,st]=pose;
+  const radius=.132+((plover?.118:.097)-.132)*growth;
+  const cx=.5*(x-.218),cy=.4*y,sx=.312+cx,sy=.156+Math.abs(cy);
+  const dx=sx*d.x,dy=sy*d.y,dz=.154*d.z;
+  const step=.87/Math.hypot(dx,dy,dz),nx=x-.107,ny=y-.019;
+  let depth=Math.sqrt(Math.max(0,2.58-r2));
+  for(let i=0;i<=32;i++){
+   const px=cx+sx*o.x+dx*depth,py=cy+sy*o.y+dy*depth,pz=.154*o.z+dz*depth;
+   const aft=Math.min(1,Math.max(0,-3*px))**2;
+   const belly=Math.hypot((px+.038)*(.696-.17*growth),(py-.054*aft)*(1+.29*aft),pz*(1.045+.32*aft))-.157;
+   const f=(px-x)*ca+pz*sa;
+   const head=Math.hypot(.927*(f*ct+(py-y)*st),(py-y)*ct-f*st,1.134*(pz*ca-(px-x)*sa))-radius;
+   const t=Math.min(1,Math.max(0,((px-.107)*nx+(py-.019)*ny)/Math.max(.0001,nx*nx+ny*ny)));
+   const neck=Math.hypot(px-.107-t*nx,py-.019-t*ny,pz)-(.127+(.797*radius-.127)*t);
+   const h=join(join(belly,neck,.074),head,.048+.01*plover);
+   if(h<(i===32?.00064:.00022))return depth;
+   depth-=h*step;
+   if(depth< -1.61)break;
+  }
+  return -Infinity;
+ }
+ if(part===9){
+  const u=.29**2-1,vv=1+u*d.x*d.x,t=-u*o.x*d.x/vv;
+  const dt=Math.sqrt((.935-r2-u*o.x*o.x)/vv+t*t);
+  const hit=Math.min(t+dt,Math.abs(d.x)<.0001?5:(Math.sign(d.x)-o.x)/d.x);
+  return hit>=t-dt&&Math.abs(o.x+hit*d.x)<=1.001?hit:-Infinity;
+ }
+ const k=part===8?.94:part===6?.86:part===1||part===2||part===10?.78:0;
+ if(!k)return r2<=1?Math.sqrt(1-r2):-Infinity;
+ // The tapered section has a cubic boundary. Bracket the visible root
+ // between the minimum and the end of the lobe, as in the shader.
+ const a=-k*d.x**3,b=1-3*k*o.x*d.x*d.x,c=k*d.x*(1-3*o.x*o.x),f=r2-1+k*o.x*(1-o.x*o.x);
+ const disc=b*b-3*a*c;
+ if(disc<=0)return -Infinity;
+ let lo=b>=0?-c/(b+Math.sqrt(disc)):(-b+Math.sqrt(disc))/(3*a);
+ let hi=Math.abs(d.x)<.0001?1.34:Math.min(1.34,(Math.sign(d.x)-o.x)/d.x);
+ const field=t=>((a*t+b)*t+c)*t+f;
+ if(Math.abs(o.x+lo*d.x)>1||field(lo)>0)return -Infinity;
+ for(let i=0;i<10;i++){
+  const mid=.5*(lo+hi);
+  if(field(mid)<0)lo=mid;else hi=mid;
+ }
+ return .5*(lo+hi);
+}
+
 export const beachBirdGLSL=/* glsl */`
  float birdJoin(float a,float b,float k){
   float w=max(0.,k-abs(a-b));

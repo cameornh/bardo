@@ -124,12 +124,15 @@ export class MarkBrush{
    if(!this.validRodControls())return false;
    const edited=editCurve(this.$,part.marks[i],action);
    if(!edited){this.notice('Use distinct, valid control points.');return false;}
-   before();edited.materialId=material.id;part.marks[i]=edited;this.choose(part,edited.id);return true;
+   before();
+   if(edited.materialId!==material.id)delete edited.pigment;
+   edited.materialId=material.id;part.marks[i]=edited;this.choose(part,edited.id);return true;
   }
   before();
   if(remove){part.marks=removeTree(part.marks,this.selected);this.selected=null;}
   else{
    const m=part.marks[i];
+   if(m.materialId!==material.id)delete m.pigment;
    Object.assign(m,readSettings(this.$),brushFrame(new Vector3(...m.axis),new Vector3(...m.up),value(this.$('mark-roll'))*Math.PI/180),{materialId:material.id});
    this.choose(part,m.id);
   }

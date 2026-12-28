@@ -17,6 +17,11 @@ function appearance(m, index) {
   };
 }
 
+function setTint(colors,i,base,pigment){
+  if (!pigment) return colors.set(base, i*3);
+  for(let k=0;k<3;k++)colors[3*i+k]=base[k]*pigment[k];
+}
+
 function setBounds(geometry, surface, maxFiber) {
   geometry.boundingBox = new THREE.Box3().setFromArray(surface.positions).expandByScalar(2 * (surface.spacing + maxFiber));
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
@@ -59,7 +64,7 @@ export function studioGeometry(surface, materials) {
     }
     coat.set(style.coat,2*i);
     retro[i]=style.retro[0];
-    colors.set(style.tint, 3*i);
+    setTint(colors,i,style.tint,surface.pigments?.[i]);
     props.set(style.properties, 4*i);
     grains.set(style.grainSettings, 4*i);
     phases.set(style.phaseId, 2*i);
@@ -84,7 +89,9 @@ export function updateMaterialAttribute(geometry, surface, materials, material, 
   const attr = geometry.getAttribute(name);
   const value = appearance(material, materials.indexOf(material))[name];
   for (let i = 0; i < surface.materials.length; i++) {
-    if (surface.materials[i] === material.id) attr.array.set(value, i * attr.itemSize);
+    if (surface.materials[i] !== material.id) continue;
+    if(name==='tint')setTint(attr.array,i,value,surface.pigments?.[i]);
+    else attr.array.set(value, i * attr.itemSize);
   }
   attr.needsUpdate = true;
   if(['opacity','metallic','roughness'].includes(field))updateMaterialAttribute(geometry,surface,materials,material,'phase');

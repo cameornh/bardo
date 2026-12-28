@@ -5,6 +5,7 @@ import * as T from 'three';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {sampleGridFast} from './sculpt-fast.js';
+import {pigmentColor} from './surface-pigment.js';
 import {solidOptics} from './material-reactions.js';
 import {looseKind} from './loose-matter.js';
 
@@ -68,7 +69,7 @@ export function partField(part,materials){
  const first=part.stamps[0];
  if(part.stamps.length===1&&first.shape!=='capsule'){
   return {box,strength,tex:neutralVolume,origin:new T.Vector3(...first.position),span:new T.Vector3(1,1,1),
-   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:new T.Color(m.color),coat,retro:m.retroreflection??0,props};
+   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:pigmentColor(new T.Color(m.color),first.pigment),coat,retro:m.retroreflection??0,props};
  }
  const padding=strength*.5;
  const region=box.clone().expandByScalar(padding),size=region.getSize(new T.Vector3());
@@ -76,7 +77,7 @@ export function partField(part,materials){
  const dims=size.toArray().map(x=>Math.max(3,Math.ceil(x/h)+1));
  const count=dims[0]*dims[1]*dims[2];
  const sampled=sampleGridFast(part.stamps,{origin:region.min.toArray(),dims,count,h});
- const colors=part.stamps.map(s=>new T.Color(materials.get(s.materialId)?.color??0xffffff));
+ const colors=part.stamps.map(s=>pigmentColor(new T.Color(materials.get(s.materialId)?.color??0xffffff),s.pigment));
  const data=new Uint16Array(count*4),half=T.DataUtils.toHalfFloat;
  const finishes=mixed?new Uint8Array(count*2):null;
  const layers=mixed?part.stamps.map(s=>materials.get(s.materialId)):null;

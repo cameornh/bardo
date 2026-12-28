@@ -4,6 +4,7 @@
 import {gridSpec,primitive,smoothMin} from './sculpt.js';
 import {LIMITS} from './model.js';
 import {strokeLimit} from './sculpt-strokes.js';
+import {addSurfaceMaterial} from './surface-pigment.js';
 const B=8,corners=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
 const sameGrid=(a,b)=>a&&b&&a.h===b.h&&a.count===b.count&&a.origin.every((v,i)=>v===b.origin[i])&&a.dims.every((v,i)=>v===b.dims[i]);
 const empty=()=>({positions:[],normals:[],materials:[],spacing:0,truncated:false});
@@ -93,7 +94,13 @@ export class IncrementalSculpt {
   // Restore global z/y/x order, including the original truncation policy. Brick
   // order must never change Gaussian blending order or which samples survive.
   const surface=empty();surface.spacing=g.h;
-  for(let i=0;i<this.active.length;i++)if(this.active[i]){if(surface.materials.length===LIMITS.splats){surface.truncated=true;break;}const o=i*7;for(let k=0;k<3;k++){surface.positions.push(this.records[o+k]);surface.normals.push(this.records[o+3+k]);}surface.materials.push(stamps[this.records[o+6]]?.materialId||stamps[0].materialId);}
+  for(let i=0;i<this.active.length;i++)if(this.active[i]){
+   if(surface.materials.length===LIMITS.splats){surface.truncated=true;break;}
+   const o=i*7;
+   for(let k=0;k<3;k++){surface.positions.push(this.records[o+k]);surface.normals.push(this.records[o+3+k]);}
+   const winner=stamps[this.records[o+6]]??stamps[0];
+   addSurfaceMaterial(surface,winner.materialId,winner.pigment);
+  }
   this.source=source;this.signatures=signatures;return {surface,stats};
  }
  clear(){for(const key of ['grid','values','distance','material','records','active','dirty','signatures','source'])this[key]=undefined;this.bytes=0;}

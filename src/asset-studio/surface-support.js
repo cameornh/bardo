@@ -1,6 +1,7 @@
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {LIMITS} from './model.js';
 import {field} from './sculpt.js';
+import {addSurfaceMaterial} from './surface-pigment.js';
 
 // For sharp box CSG the stamp planes partition the solid into rectangular cells.
 // A Gaussian on an exposed rectangle can cover all the way to its true edge.
@@ -28,7 +29,9 @@ export function planarSurface(stamps, spacing) {
    const n=[0,0,0],p=lo.slice();n[axis]=sign;p[axis]=sign>0?hi[axis]:lo[axis];
    for(let a=0;a<nu;a++)for(let b=0;b<nv;b++){
     p[u]=lo[u]+(a+.5)*(hi[u]-lo[u])/nu;p[v]=lo[v]+(b+.5)*(hi[v]-lo[v])/nv;
-    out.positions.push(...p);out.normals.push(...n);out.materials.push(stamps[field(p,stamps)[1]].materialId);
+    out.positions.push(...p);out.normals.push(...n);
+    const winner=stamps[field(p,stamps)[1]];
+    addSurfaceMaterial(out,winner.materialId,winner.pigment);
     out.supportMin.push(...lo);out.supportMax.push(...hi);
    }
   }

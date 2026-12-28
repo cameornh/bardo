@@ -2,6 +2,7 @@ import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {solidOptics} from './material-reactions.js';
+import {pigmentColor} from './surface-pigment.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {surfaceRelief,grainParams} from './surface-grain.js';
 import * as THREE from 'three';
@@ -31,13 +32,13 @@ export class ImplicitSurfaces {
   if(!mat){
    mat=new THREE.ShaderMaterial({side:sphere?THREE.BackSide:THREE.FrontSide,defines:sphere?{ELLIPSOID:1}:{},
     uniforms:{coat:{value:new THREE.Vector2()},retro:{value:0},fleckAmount:{value:0},grainMap:this.grainMap,grain:{value:new THREE.Vector3()},...this.clipUniforms,...this.sunUniforms,environment:this.environment,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},
-    vertexShader:projectionGLSL(this.clipUniforms)+`flat varying vec3 coatAxis;varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
+    vertexShader:projectionGLSL(this.clipUniforms)+`flat varying vec3 coatAxis;varying vec3 finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;
     #else
      varying vec3 faceNormal;
     #endif
-    void main(){finishTint=instanceColor.r;mat4 transform=modelMatrix*instanceMatrix;vec4 world=transform*vec4(position,1.);
+    void main(){finishTint=instanceColor;mat4 transform=modelMatrix*instanceMatrix;vec4 world=transform*vec4(position,1.);
      coatAxis=normalize(transform[0].xyz);mat3 normalTransform=transpose(inverse(mat3(transform)));worldPoint=world.xyz;dimensions=vec3(length(transform[0].xyz),length(transform[1].xyz),length(transform[2].xyz));detailCoord=position*dimensions;detailNormal=normal;
     #ifdef ELLIPSOID
      localPosition=position;eye=(inverse(transform)*vec4(cameraPosition,1.)).xyz;normalToWorld=normalTransform;
@@ -45,7 +46,7 @@ export class ImplicitSurfaces {
      faceNormal=normalize(normalTransform*normal);
     #endif
      gl_Position=rasterClip(projectionMatrix*viewMatrix*world);}`,
-    fragmentShader:reflectedSurfaceClip+this.lighting+studioSpectralGLSL+surfaceRelief+`varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;uniform mat4 projectionMatrix;uniform vec3 grain;flat varying vec3 coatAxis;uniform vec2 coat;uniform float retro,fleckAmount;uniform vec3 color;uniform vec4 properties;
+    fragmentShader:reflectedSurfaceClip+this.lighting+studioSpectralGLSL+surfaceRelief+`varying vec3 finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;uniform mat4 projectionMatrix;uniform vec3 grain;flat varying vec3 coatAxis;uniform vec2 coat;uniform float retro,fleckAmount;uniform vec3 color;uniform vec4 properties;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;
     #else
@@ -75,6 +76,7 @@ export class ImplicitSurfaces {
   }
   mat.uniforms.coat.value.set(finishIndex(m.structuralFinish),m.opticalScale??1);mat.uniforms.retro.value=m.retroreflection??0;mat.uniforms.fleckAmount.value=m.fleckAmount??0;mat.uniforms.grain.value.set(...grainParams(m));mat.uniforms.color.value.set(m.color);mat.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   const proxy=new THREE.Object3D();proxy.position.fromArray(stamp.position);proxy.scale.fromArray(stamp.size);proxy.userData.implicit=stamp.shape;
+  proxy.userData.pigment=stamp.pigment;
   let batch=this.batches.get(key);
   if(!batch){
    const mesh=new THREE.InstancedMesh(this.geometry,mat,LIMITS.previewParts);mesh.frustumCulled=false;mesh.count=0;mesh.setColorAt(0,finishColor.setScalar(1));
@@ -105,7 +107,8 @@ export class ImplicitSurfaces {
     const parent=part.parent,body=sim?.get(parent.parent.userData.instanceId,parent.userData.partId);
     let finish=0,area=0;for(const s of body?.field?.sites??[])if(!s.mark){finish+=s.finish*s.area;area+=s.area;}
     part.shadowBatch=mesh;part.userData.shadowIndex=count;
-    mesh.setColorAt(count,finishColor.setScalar(1-(area?finish/area:0)));mesh.setMatrixAt(count++,part.matrixWorld);
+    finishColor.setScalar(1-(area?finish/area:0));
+    mesh.setColorAt(count,pigmentColor(finishColor,part.userData.pigment));mesh.setMatrixAt(count++,part.matrixWorld);
    }mesh.count=count;mesh.instanceColor.needsUpdate=true;
    mesh.instanceMatrix.needsUpdate=true;
   }
