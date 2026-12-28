@@ -14,7 +14,7 @@ const tau=2*Math.PI,stillWater={x:0,z:0};
 
 // Reuse the sector's surveyed bottom. Keep mobile settlers out of the
 // camera's microscopic sample grid, including when looking through a lens.
-export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false){
+export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false){
  const level=land.climate?.seaLevelOffset??0;
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  const blades=sand.filter(p=>p.patch>=.36);
@@ -37,7 +37,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
    gait:tau*random(),state:'foraging',stateLabel:s.form};
   if(s.pool==='sandAmphipods')amphipod=spec;
   spec.vacant=!canSettle(s,ecology,key,site);
-  if(s.walker)surveyBrood(spec,plots,land,level,random,create,fresh?ecology:null);
+  if(s.walker)surveyBrood(spec,plots,land,level,random,create,fresh?ecology:null,separateAdults);
   else create(spec);
  }
 }

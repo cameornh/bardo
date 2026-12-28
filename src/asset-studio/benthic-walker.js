@@ -129,7 +129,7 @@ export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=hors
 // Foot servos request a tangential ground velocity at each planted foot.
 // The substrate reacts against slip with bounded traction. Integrate the
 // sum of impulses and moments, including drag and off-centre pushes.
-export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},plan=horseshoe){
+export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},plan=horseshoe,resolveFringe=true){
  const w=a.walk??=createWalker(a,plan),l=a.len*a.sizeScale,clearance=.5*a.height*a.sizeScale;
  const c=cos(a.yaw),s=sin(a.yaw),error=wrap(heading-a.yaw);
  const turn=limit(error*2.6,2.05),stride=speed/l;
@@ -211,5 +211,5 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
   if(f.plant&&f.reachRatio>=.994){f.plant=false;w.contacts--;}
  }
  articulate(a,w,plan,dt,land,water,flow,true);
- if(plan===horseshoe)stepFringe(a,dt,land,water,flow);
+ if(resolveFringe&&plan===horseshoe)stepFringe(a,dt,land,water,flow);
 }

@@ -10,6 +10,7 @@ import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {setCrabStage,growCrab,crabMolts} from './crab-development.js';
 import {advanceMolt,restoreHatches} from './horseshoe-life.js';
+import {recentTide,tidalShore,visitTide} from './spawning-shore.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
@@ -168,6 +169,7 @@ export function rememberSector(sim, key, away=false) {
 
 export function archiveSector(sim,key) {
  const saved=rememberSector(sim,key,true);
+ if(tidalShore(sim))saved.tidalFlat=true;
  if(sim.habitatTravel)archiveSites(saved,sim.land,swaleWater(sim),sim.time);
  recordBedAbsence(saved,sim.land,swaleWater(sim),sim.time);
  const rec=sim.sectorRecords.get(key);
@@ -217,9 +219,46 @@ export function archiveSector(sim,key) {
    if(!entry.confined&&!entry.rows.some(row=>row[24]?.pocket)){oldest=name;break;}
   }
   const old=sim.archive.get(oldest);
+  // Even an empty flat is a survey. Retain its walkers and any hatchlings
+  // after the larger scenery record is evicted, without repeating a flood.
+  if(old.tidalFlat)sim.tidalFlats.set(oldest,{
+   hour:old.hour,bedAwaySince:old.bedAwaySince,bedHatches:old.bedHatches,
+   rows:old.rows.filter(row=>bedById.get(row[0])?.walker)
+  });
   for(const a of old.raftCensus??old.raftAnimals??[])departure(a,sim.ecology);
   sim.archive.delete(oldest);
  }
+}
+
+function restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,migration){
+ const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,,,sizeScale,rank,sex]=row;
+ if(age+elapsed>=maxAge)return;
+ const s=bedById.get(id);
+ // Deduct the directed walk from the time available for undirected travel.
+ const tideHours=migration&&s.walker&&lifeStage==='adult'?Math.min(24,elapsed):0;
+ const pose=awaySeconds==null?structuredClone(row[24]):returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
+  swaleWater(sim),.5*height*sizeScale,Math.max(0,awaySeconds-tideHours/.08),bedRandom);
+ if(!pose)return;
+ const a=rec.create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
+  skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
+  ...(s.walker?{sex,...row[17]}:{}),...pose},true);
+ Object.assign(a,{energy,satiation,sizeScale,...pose});
+ if(a.worm&&!pose.spine)sim._initAgentRig(a,sim.land);
+ if(a.walk&&elapsed>0){
+  if(a.softHours)a.softHours=Math.max(0,a.softHours-elapsed);
+  if(a.lifeStage!=='adult'&&sim.ecology)advanceMolt(a,sim.ecology,elapsed);
+ }
+ restoreReserve(a,row[27],awaySeconds??0);
+ if(row[23]?.until>sim.time)a.handMemory={...row[23]};
+ return a;
+}
+
+function resumeFlat(sim,group,elapsed){
+ if(!group.length||!(elapsed>0)||!tidalShore(sim))return;
+ // Beyond one tidal cycle the intervening foraging is unresolved. Never
+ // charge eggs or reconstruct a new roster for the unobserved earlier days.
+ const {at}=recentTide(sim.land,sim.ecology);
+ visitTide(sim,group,at,Math.min(24,elapsed));
 }
 
 export function openSector(sim,key,habitat,create,random,bedRandom) {
@@ -281,6 +320,16 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   }
  }
  if (!saved){
+  const flat=sim.tidalFlats?.get(key);
+  if(flat&&sim.smallBedWildlife){
+   sim.tidalFlats.delete(key);
+   sim.agents=sim.agents.filter(a=>a.sectorKey!==key||!a.walk);
+   const hours=Math.max(0,sim.bioHours-flat.hour);
+   const seconds=Math.max(sim.time-flat.bedAwaySince,hours/.08);
+   const walkers=flat.rows.map(row=>restoreBed(sim,rec,row,hours,seconds,bedRandom,true));
+   resumeFlat(sim,walkers.filter(a=>a?.lifeStage==='adult'),hours);
+   if(flat.bedHatches)restoreHatches(sim,rec,flat.bedHatches,swaleWater(sim),bedRandom);
+  }
   if(replace.size){
    rec.nurseries=rec.nurseries?.filter(s=>!replace.has(colonyKey(s.parent)));
    sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(colonyKey(a)) || (previousHermits&&firstSurvey(a)));
@@ -304,7 +353,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    !saved.rows.some(row=>row[0]===a.speciesId)));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.
- const dependent=[];
+ const dependent=[],walkers=[];
  for (const row of saved.rows) {
   const [savedId,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
   const id=nightId(savedId);
@@ -328,23 +377,8 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   // A migrant can outlive the meadow or settle on an unsurveyed shore.
   // Restore the individual without making its destination a nursery.
   if(saved.bedResidents&&sim.smallBedWildlife&&bedById.get(id)?.bed){
-   if(age+elapsed>=maxAge)continue;
-   const s=bedById.get(id);
-   const pose=awaySeconds==null?(row[24]?.walk||row[24]?.spine?structuredClone(row[24]):row[24]):returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
-    swaleWater(sim),.5*height*sizeScale,awaySeconds,bedRandom);
-   if(!pose)continue;
-   const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
-    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
-    ...(s.walker?{sex,...row[17]}:{}),...pose},true);
-   Object.assign(a,{energy,satiation,sizeScale,...pose});
-   if(a.worm&&!pose.spine)sim._initAgentRig(a,sim.land);
-   if(a.walk&&elapsed>0){
-    if(a.softHours)a.softHours=Math.max(0,a.softHours-elapsed);
-    // On return the first wet, supported molt can finish at the sampled site.
-    if(a.lifeStage!=='adult'&&sim.ecology)advanceMolt(a,sim.ecology,elapsed);
-   }
-   restoreReserve(a,row[27],awaySeconds??0);
-   if(row[23]?.until>sim.time)a.handMemory={...row[23]};
+   const a=restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,saved.tidalFlat);
+   if(saved.tidalFlat&&a?.walk&&a.lifeStage==='adult')walkers.push(a);
    continue;
   }
   if(sites?.[0]?.guild==='hermitCrabs' && (replace.has('hermitCrabs') || age+elapsed>=maxAge) && row[17]){
@@ -433,6 +467,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  }
  for(const {a} of dependent)if((a.guild==='sheepsheadMinnows'||a.guild==='baitfish') && !a.natalSite)releaseMinnow(a,a.guild==='baitfish'?.064:undefined);
  for(const colony of returning)restoreColony(rec,colony,sim,key);
+ resumeFlat(sim,walkers,elapsed);
  if(saved.bedHatches&&sim.smallBedWildlife)restoreHatches(sim,rec,saved.bedHatches,swaleWater(sim),bedRandom);
  if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }

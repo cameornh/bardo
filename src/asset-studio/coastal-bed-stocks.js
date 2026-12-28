@@ -44,7 +44,6 @@ export const intertidalGrazers=[
   note:'Look for an ivory crab with cream along the shell edge and leg joints. Approach from the front and watch the round black pupils turn toward you or a passing animal. The slate rims stay put, with a fine stippled edge against the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt.'}
 ];
 export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral,...intertidalGrazers].map(s=>[s.id,s]));
-export const bedPools=smallBed.map(s=>s.pool);
 
 export function bedPlots(s,sand,level){
  if(!s.maxDepth)return sand;
@@ -53,10 +52,10 @@ export function bedPlots(s,sand,level){
  return open.length?open:shallow;
 }
 
-// Partition previously pooled biomass when opening an older live beach.
-// The new inedible reserve floors are booked separately.
-export function splitBenthos(r,previous,budget){
- for(const [to,from,share] of [
+// The same ordered expansion defines the live solver columns and the
+// reserve floors charged when an older beach first acquires these stocks.
+// Attached filter feeders ride on weed and have no walking survey entry.
+const partition=[
   ['bedDiatoms','marineNutrients',.14],['sandAmphipods','plankton',.09],
   ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046],
   ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074],
@@ -64,7 +63,11 @@ export function splitBenthos(r,previous,budget){
   ['horseshoeCrabs','bedWorms',.027],
   // Attached microscopic filter feeders were pooled with suspended prey.
   ['raftFilm','plankton',.02]
- ]){
+];
+export const bedPools=partition.map(([pool])=>pool);
+
+export function splitBenthos(r,previous,budget){
+ for(const [to,from,share] of partition){
   if(previous?.[to]!==undefined)continue;
   const split=share*Math.max(0,r[from]-.02);
   r[from]-=split;

@@ -11,8 +11,8 @@ import {bladeTransmission} from './coastal-bed-life.js';
 // Gulf shelf oxygen coupling: doi:10.5194/bg-12-2063-2015.
 export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes','dissolvedOrganics','protozoa','meiofauna'];
 const columns=[...marineStocks,'marineOxygen','seagrassHealth'];
-const liveColumns=[...columns,...bedPools,'raftFilm'];
-const liveStocks=[...marineStocks,...bedPools,'raftFilm'];
+const liveColumns=[...columns,...bedPools];
+const liveStocks=[...marineStocks,...bedPools];
 export const stocksFor=eco=>eco.resources.bedDiatoms===undefined?marineStocks:liveStocks;
 const oxygenIndex=columns.indexOf('marineOxygen'),grassIndex=columns.indexOf('seagrassHealth');
 // Incubating eggs and exported cuticle have already left edible tissue.

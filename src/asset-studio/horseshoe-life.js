@@ -5,6 +5,7 @@ import {barriers,blocked} from './wildlife-barriers.js';
 import {notice} from './animal-attention.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {samplePocket} from './coastal-bed-travel.js';
+import {horseshoe,walkerPoint} from './benthic-walker.js';
 
 const {min,max,abs,exp,hypot,cos,sin,atan2,PI}=Math;
 const sat=x=>max(0,min(1,x));
@@ -27,27 +28,28 @@ export function setInstar(a,stage=terminal(a.sex)){
 }
 export const tailFraction=stage=>stage==null?1:min(1,.44*stage);
 
-// Newly surveyed nursery flats contain more than one age class. Keep the
-// sexes, ages and progress through the present molt on their own RNG stream.
-export function surveyBrood(spec,plots,land,level,random,create,history){
- const flat=plots.filter(p=>level-p.bed<.5);
- const nursery=flat.length>0;
- const adult=(sex,x,z)=>{
+export function adultTraits(land,random,sex,x,z){
   const len=species.span*(sex==='F'?1.12:.89)*(.92+.16*random());
   const age=24*(moltDays(terminal(sex))+random()*2450);
   const bedY=land.height(x,z);
-  return {...spec,x,z,homeX:x,homeZ:z,bedY,len,width:len*species.width,height:len*species.height,
+  return {x,z,homeX:x,homeZ:z,bedY,len,width:len*species.width,height:len*species.height,
    sex,age,maxAge:24*(6800+1800*random()),instar:terminal(sex),y:bedY+.5*len*species.height};
- };
+}
+
+// Newly surveyed nursery flats contain more than one age class. Keep the
+// sexes, ages and progress through the present molt on their own RNG stream.
+export function surveyBrood(spec,plots,land,level,random,create,history,separateAdults=false){
+ const flat=plots.filter(p=>level-p.bed<.5);
+ const adult=(sex,x,z)=>({...spec,...adultTraits(land,random,sex,x,z)});
+ // Standalone bottom surveys share their adult and nursery stream. Retain
+ // its draw order for the young even with a separate intertidal survey.
  const first=adult(random()<.5?'F':'M',spec.x,spec.z);
- create(first);
- if(!nursery)return;
- // Independent samples of a loose aggregation. A second arrival may
- // be the same sex. Neither settling together nor crowding fertilizes eggs.
+ if(!separateAdults)create(first);
+ if(!flat.length)return;
  if(random()<.82){
   const q=2*PI*random(),d=.42+.47*random();
   const next=adult(random()<.5?'F':'M',first.x+d*cos(q),first.z+d*sin(q));
-  if(next.bedY<level-.07)create(next);
+  if(!separateAdults&&next.bedY<level-.07)create(next);
  }
  const site=flat[Math.floor(random()*flat.length)];
  const juvenile=adult(random()<.5?'F':'M',site.x,site.z);
@@ -117,16 +119,16 @@ function recordCast(eco,key,stage,len,x,z,yaw,{tailScale,hinge,tilt,sweep}){
  return true;
 }
 
-function breedingDrive(ctx){
+function breedingDrive(ctx,a,floor,tide,level){
  const {ecology:e,land}=ctx;
- const tide=e?.tide;
- if(!tide||!e.benthicBrood)return 0;
+ if(!tide||!e?.benthicBrood)return 0;
  const day=land.climate?.dayOfYear??e.season?.day??155;
  const season=.19+.81*max(exp(-(((day-96)/47)**2)),exp(-(((day-276)/46)**2)));
  const rising=sat(.5+(tide.tideRateMPerHr??0)*12);
  const spring=.62+.38*(tide.springNeap??0);
- return season*spring*warmth(e)*sat(1.32-3.3*(tide.waveRunupM??.09))*
-  sat(.46+.4*rising+2.8*(tide.astroTideM??0));
+ const exposure=land.barrierRunup?land.windExposure?.(a.x,a.z,floor)??1:1;
+ return season*spring*warmth(e)*sat(1.32-3.3*exposure*(tide.waveRunupM??.09))*
+  sat(.46+.4*rising+2.8*level);
 }
 const ready=(a,hour)=>a.lifeStage==='adult'&&a.energy>.48&&a.alive!==false&&
  !a.carried&&!a.falling&&!a.releaseAlarm&&!(a.spawnAfter>hour);
@@ -135,7 +137,7 @@ const ready=(a,hour)=>a.lifeStage==='adult'&&a.energy>.48&&a.alive!==false&&
 // ordinary foot contacts can get the animal there. No snap or pairing joint.
 function followDepth(a,land,level,depth){
  let best=abs(land.height(a.x,a.z)-level+depth),angle=a.yaw;
- const d=min(1.2,2.7*a.len);
+ const d=min(1.2,2.7*a.len,max(.25,best*7));
  for(let i=0;i<8;i++){
   const q=a.yaw+i*PI/4;
   const err=abs(land.height(a.x+d*cos(q),a.z+d*sin(q))-level+depth);
@@ -143,38 +145,125 @@ function followDepth(a,land,level,depth){
  }
  return angle;
 }
+
+// Match the speed of the flooding contour on a gentle slope. A flat or
+// rapidly flooding beach can outrun the animal's available walking pace.
+function shoreward(a,ctx,tide,floor,target){
+ const heading=followDepth(a,ctx.land,ctx.seaLevel,target);
+ const rise=max(0,tide.tideRateMPerHr??0)*.08;
+ const slope=(ctx.land.height(a.x+a.len*cos(heading),a.z+a.len*sin(heading))-floor)/a.len;
+ const pace=1.28+rise/(species.speed*max(.025,slope));
+ return {heading,pace:min(3.4,pace),state:'approaching shore'};
+}
+
+// Both lateral eyes are fixed to the helmet. A bank can screen an animal
+// even in the absence of player-built obstacles.
+function sees(a,b,land,d){
+ const [x,y,z]=horseshoe.eye;
+ const field=barriers(land),top=b.y+.32*b.height;
+ for(const side of [z,-z]){
+  const eye=walkerPoint(a,x,y,side);
+  if(blocked(field,eye.x,eye.y,eye.z,b.x,top,b.z,.002))continue;
+  let clear=true;
+  for(let i=.12;i<d;i+=.12){
+   const t=i/d;
+   if(land.height(eye.x+(b.x-eye.x)*t,eye.z+(b.z-eye.z)*t)>eye.y+(top-eye.y)*t){clear=false;break;}
+  }
+  if(clear)return true;
+ }
+ return false;
+}
+
+// Search the rear half of the shield. Space occupied by another carapace
+// makes a lateral approach cheaper. A position is never reserved or pinned.
+function approach(a,mate,neighbors,land,water){
+ const radius=.265*(mate.len+a.len),field=barriers(land);
+ let best=Infinity,aim;
+ for(const j of [0,-1,1,-2,2,-3,3,-4,4]){
+  const angle=mate.yaw+j*PI/8;
+  const x=mate.x-radius*cos(angle),z=mate.z-radius*sin(angle);
+  const gap=hypot(x-a.x,z-a.z);
+  let cost=.038*abs(j)+.22*gap;
+  if(cost>=best)continue;
+  const bed=land.height(x,z),y=bed+.5*a.height;
+  if(y>water||blocked(field,a.x,a.y,a.z,x,y,z,.38*a.width))continue;
+  for(const b of neighbors){
+   if(b===a||b===mate||b.carried||b.falling||b.alive===false)continue;
+   const spacing=.53*(a.width+b.width);
+   cost+=max(0,spacing-hypot(b.x-x,b.z-z))*3;
+  }
+  if(cost>=best)continue;
+  best=cost;
+  const dx=(mate.vx??0)+.46*(x-a.x),dz=(mate.vz??0)+.46*(z-a.z);
+  const speed=hypot(dx,dz);
+  aim={heading:speed<.009?angle:atan2(dz,dx),pace:min(3.6,speed/species.speed),
+   state:abs(j)>1?'attending pair':'following mate'};
+ }
+ return aim;
+}
+
+// Reduce closing speed and turn around a neighbor within one stride.
+// This changes the requested gait only. Feet still need purchase.
+function makeRoom(a,aim,neighbors){
+ if(!aim||!aim.pace)return aim;
+ let dx=species.speed*aim.pace*cos(aim.heading),dz=species.speed*aim.pace*sin(aim.heading);
+ for(const b of neighbors){
+  if(b===a||b.carried||b.falling||b.alive===false)continue;
+  const u=b.x-a.x,v=b.z-a.z,d=hypot(u,v);
+  if(d<.001||d>.8*(a.width+b.width))continue;
+  const close=((dx-(b.vx??0))*u+(dz-(b.vz??0))*v)/d,limit=1.4*(d-.51*(a.width+b.width));
+  if(close<=limit)continue;
+  const side=close>.055?.045*Math.sign(u*dz-v*dx||1):0;
+  dx-=((close-limit)*u+side*v)/d;
+  dz-=((close-limit)*v-side*u)/d;
+  aim.pace=min(3.6,hypot(dx,dz)/species.speed);
+  if(aim.pace>.05)aim.heading=atan2(dz,dx);
+ }
+ return aim;
+}
+
 export function spawningIntent(a,dt,ctx,floor,water){
- const drive=breedingDrive(ctx),hour=ctx.bioHours??0;
- if(drive<.125||!ready(a,hour)){a.dig=0;return;}
- let mate,range=2.65;
- for(const other of ctx.nearList?.('spawners',a)??[]){
+ const neighbors=ctx.nearList?.('spawners',a)??[];
+ return makeRoom(a,tidalGoal(a,dt,ctx,floor,water,neighbors),neighbors);
+}
+
+function tidalGoal(a,dt,ctx,floor,water,neighbors){
+ const tide=ctx.tide??ctx.ecology?.tide,hour=ctx.bioHours??0;
+ const level=tide?.effectiveDatumM!=null?tide.effectiveDatumM-(ctx.land.climate?.seaLevelOffset??0):tide?.astroTideM??0;
+ const depth=ctx.seaLevel-floor,target=.12*a.len;
+ const drive=breedingDrive(ctx,a,floor,tide,level);
+ const ebb=tide?.tideRateMPerHr<-.035;
+ if(drive<.125||!ready(a,hour)||ebb){
+  a.dig=0;
+  if(ctx.land.barrierRunup&&tide&&(ebb||tide.tideRateMPerHr<=0||a.spawnAfter>hour)&&
+     depth<a.len*.76&&!a.carried&&!a.falling&&!a.releaseAlarm)
+   return {heading:followDepth(a,ctx.land,ctx.seaLevel,a.len),pace:1.22,transit:true,state:'returning to flats'};
+  return;
+ }
+ let mate,range,score=0;
+ for(const other of neighbors){
   if(other.sex===a.sex||!ready(other,hour))continue;
   const d=hypot(other.x-a.x,other.z-a.z,other.y-a.y);
-  if(d<range){mate=other;range=d;}
+  if(d>=2.65)continue;
+  const watching=a.attention?.kind==='mate'&&a.attention.id===other.id&&a.attention.until>ctx.time;
+  const apparent=(watching?1.16:1)*other.width/max(.05,d);
+  if(apparent>score&&sees(a,other,ctx.land,d)){mate=other;range=d;score=apparent;}
  }
- const target=.12*a.len,depth=ctx.seaLevel-floor;
- let heading=followDepth(a,ctx.land,ctx.seaLevel,target);
  if(!mate){
   a.dig=0;
-  if(drive>.24&&depth>target+.07)return {heading,pace:1.28,transit:true,state:'approaching shore'};
+  if(drive>.24&&depth>target+.07)return {...shoreward(a,ctx,tide,floor,target),transit:true};
   return;
  }
  notice(a,mate.id,'mate',mate.x,mate.y,mate.z,.66,ctx.time,1.2);
- if(a.sex==='M'){
-  const back=.265*mate.len+.265*a.len;
-  const dx=mate.x-back*cos(mate.yaw)-a.x,dz=mate.z-back*sin(mate.yaw)-a.z;
-  const gap=hypot(dx,dz);
-  return {heading:gap<.043?mate.yaw:atan2(dz,dx),pace:min(2.45,gap*6),state:'following mate'};
- }
- const tide=ctx.ecology.tide;
+ if(a.sex==='M')return approach(a,mate,neighbors,ctx.land,water);
  const near=abs(depth-target)<.048;
- const high=tide.astroTideM>.035&&tide.tideRateMPerHr>-.035;
+ const high=level>.035&&tide.tideRateMPerHr>-.035;
  const paired=range<.36*(a.len+mate.len)&&!blocked(barriers(ctx.land),a.x,a.y,a.z,mate.x,mate.y,mate.z,.015);
  const contact=paired&&near&&high&&water>floor+.015&&a.walk.contacts>=3&&mate.walk.contacts>=3;
  a.dig=contact?(a.dig??0)+dt*drive:0;
  if(a.dig>1.5)layClutch(a,mate,ctx,floor);
- return {heading:near?a.yaw:heading,pace:near?0:range>.62?.32:1.12,
-  state:contact?'digging nest':near?'waiting at tideline':'approaching shore'};
+ return near&&depth<=target+.021?{heading:a.yaw,pace:0,state:contact?'digging nest':'waiting at tideline'}:
+  shoreward(a,ctx,tide,floor,target);
 }
 
 function layClutch(a,mate,ctx,floor){
@@ -247,7 +336,7 @@ function develop(p,ctx,air,hours){
  const bed=land.height(p.x,p.z);
  const water=(sea?.height?.(p.x,p.z)??seaLevel)-bed;
  const wet=water>.004;
- const wash=eco.tide?.waveRunupM??0;
+ const wash=(ctx.tide??eco.tide)?.waveRunupM??0;
  // Shallow oscillating wash can turn over the top layer. A deeper
  // excavation can uncover eggs directly. Loose eggs settle onto the bed.
  let cover=bed-p.y;
@@ -276,10 +365,10 @@ function develop(p,ctx,air,hours){
  if(wet&&delay<=hours&&ventilation>0)return 'hatched';
 }
 
-export function incubate(sim,ctx,hours){
+export function incubate(sim,ctx,hours,first=0){
  const eco=ctx.ecology,life=eco?.benthicBrood;
  if(!(hours>0)||!life?.clutches.length)return;
- for(let i=life.clutches.length-1;i>=0;i--){
+ for(let i=life.clutches.length-1;i>=first;i--){
   const nest=life.clutches[i],key=nest.key,air=oxygen(eco,key);
   const patches=distribute(nest,eco.seed);
   for(let j=patches.length-1;j>=0;j--){
@@ -297,7 +386,7 @@ export function incubate(sim,ctx,hours){
    const rec=sim.sectorRecords.get(key),{x,z}=p;
    if(rec?.create)recruit(rec,ctx.land,x,z);
    else{
-    const saved=sim.archive.get(key);
+    const saved=sim.archive.get(key)??sim.tidalFlats?.get(key);
     if(saved)(saved.bedHatches??=[]).push({x,z,hour:sim.bioHours});
    }
   }

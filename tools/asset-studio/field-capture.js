@@ -24,6 +24,10 @@ import {microSurvey,sampleView} from '../../src/asset-studio/coastal-microhabita
 import {walkBottom} from '../../src/asset-studio/benthic-walker.js';
 const microLife=microSurvey.filter(s=>!s.walker);
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
+import {CoastalWeatherSim} from '../../src/asset-studio/coastal-weather.js';
+import {establishEcology} from '../../src/asset-studio/island-shore/ecology-history.js';
+import {DEFAULT_COASTAL_CLIMATE} from '../../src/asset-studio/coastal-climate.js';
+import {initialRunup} from '../../src/asset-studio/barrier-geology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
 import {raftSpecies,openRaftHabitat,findSwimmer} from '../../src/asset-studio/raft-fauna.js';
 import {raftView} from '../../src/asset-studio/shore-sources.js';
@@ -37,9 +41,37 @@ import {lantern,vacant,vaultKinds,stepLantern} from '../../src/asset-studio/lant
 import {REGIONAL_FAUNA,CoastalFaunaSim,findVault,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
 import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
 import {meadowSite} from '../../src/asset-studio/submerged-cover.js';
-import {REED_TILE} from '../../src/asset-studio/wetland.js';
+import {REED_TILE,Wetland} from '../../src/asset-studio/wetland.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
+
+// Photograph the gathering from the June survey. Translate the whole group
+// onto the guide's common bed, retaining each heading and relative position.
+function spawningGroup(ground,x,z,water){
+ const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:9.8},null,1,initialRunup);
+ const c=land.climate,wind={speed:c.prevailingWindSpeed,heading:c.prevailingWindHeading,turbulence:.72};
+ const weather=new CoastalWeatherSim(seed,{evolvingClouds:true});
+ const ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife:true,briefSquid:true,shoreGels:true});
+ weather.reset(seed,weather.mode,c,wind);
+ establishEcology(ecology,seed,c,wind,weather);
+ land.surfaceWetness=weather.surfaceWetness;
+ land.sandMobilityMultiplier=ecology.sandMobilityMultiplier();
+ const sim=new CoastalFaunaSim(seed);
+ Object.assign(sim,{smallBedWildlife:true,articulatedWorms:true,articulatedBirds:true,marineCarrion:true,
+  subtidalLife:true,spectralWildlife:true,sketchWildlife:true,habitatTravel:true,ecology});
+ sim.spawnSector(-5,land,'gulf');
+ const group=sim.agents.filter(a=>a.walk&&a.lifeStage==='adult');
+ const dx=x-group[0].x,dz=z-group[0].z;
+ for(const a of group){
+  a.x+=dx;a.z+=dz;
+  a.bedY=ground.height(a.x,a.z);
+  a.y=a.bedY+.5*a.height;
+  a.ashore=a.y>water;
+  a.walk.fringe=undefined;
+  for(let i=0;i<20;i++)walkBottom(a,1/60,ground,water,a.bedY,a.yaw,0);
+ }
+ return group;
+}
 
 export async function openField(){
  const closeups=new URLSearchParams(location.search).has('micro');
@@ -93,7 +125,6 @@ export async function openField(){
  bottom.spawnSector(0,land,'gulf');
  for(const a of bottom.agents)if(a.walk&&a.lifeStage==='adult')animals.set(a.speciesId,{a});
  bottom.spawnSector(-2,land,'bay');
- const youngCrab=bottom.agents.find(a=>a.walk&&a.sectorKey==='bay:-2'&&a.lifeStage==='juvenile');
  const young=new Map();
  bottom.sketchWildlife=true;bottom.subtidalLife=true;bottom.pelagicNight=true;
  for(let i=1;i<=5;i++)for(const band of ['gulf','bay'])bottom.spawnSector(i,land,band);
@@ -339,12 +370,6 @@ export async function openField(){
     notice(crab,'visitor','player',x+.68,y+.59,z+.308,.65,0,1);
     for(let i=1;i<=24;i++)driveWalker(crab,1/60,{land:wildlife.land,seaLevel:sea.seaLevel,time:i/60});
    }
-   if(a.walk){
-    a.walk.yaw=a.yaw;
-    a.y=bed+.5*a.height*a.sizeScale;
-    a.ashore=a.y>sea.seaLevel;
-    for(let i=0;i<20;i++)walkBottom(a,1/60,land,sea.seaLevel,bed,a.yaw,0);
-   }
    if(id==='snakes'){
     a.spine=null;a.phase=0;
     const heading=a.yaw+.52;
@@ -439,14 +464,7 @@ export async function openField(){
      }
      wildlife.agents.push(p);
     }
-    if(a.walk&&youngCrab){
-     // Compare the shields at the same world scale on a common bed.
-     const p=structuredClone(youngCrab),px=x-.14,pz=z+.187,h=land.height(px,pz);
-     Object.assign(p,{x:px,z:pz,y:h+.5*p.height*p.sizeScale,bedY:h,yaw:.62,visibility:1,emerged:true});
-     p.walk.yaw=p.yaw;p.ashore=p.y>sea.seaLevel;
-     for(let i=0;i<20;i++)walkBottom(p,1/60,land,sea.seaLevel,h,p.yaw,0);
-     wildlife.agents.push(p);
-    }
+    if(a.walk)wildlife.agents=spawningGroup(land,x,z,sea.seaLevel);
     if(id==='hobbleshell'){
      // Show the four growth forms, with a walker among resting shells.
      wildlife.agents=[0,1,2,3].map((form,j)=>{

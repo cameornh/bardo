@@ -31,6 +31,7 @@ import {poseLag} from './wildlife-follow.js';
 import {OrbitGaze} from './orbit-gaze.js';
 import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
+import {recentTide,surveyFlats,tidalShore,visitTide} from './spawning-shore.js';
 import {bedPrey} from './coastal-bed-stocks.js';
 import {backshoreExtension} from './coastal-morphology.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
@@ -513,6 +514,7 @@ export class CoastalFaunaSim {
   this._recruitClock = 0;
   this.bioHours = 0;
   this.archive = new Map();
+  this.tidalFlats = new Map();
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
@@ -760,7 +762,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   this.beforeWorldEdit?.('save');
-  return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
+  return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,tidalFlats:[...this.tidalFlats],
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    gnatColonies:[...this.gnatColonies],
    flyColonies:[...this.flyColonies],
@@ -802,6 +804,7 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  this.tidalFlats=new Map(structuredClone(state.tidalFlats??[]));
   // Legacy saves also stored a full pose in each inactive sector. We do
   // not know when it left the active set, so start its travel clock now.
   for(const [key,entry] of state.archive){
@@ -1029,6 +1032,7 @@ export class CoastalFaunaSim {
   this._recruitClock = 0;
   this.bioHours = 0;
   this.archive = new Map();
+  this.tidalFlats = new Map();
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
@@ -1332,8 +1336,17 @@ export class CoastalFaunaSim {
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay',this.smallBedWildlife);
+   const tidal=tidalShore(this),knownFlat=this.tidalFlats.has(secKey);
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
-    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh,band==='gulf'&&this.articulatedWorms);
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
+    fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal);
+   if(tidal&&fresh&&!knownFlat){
+    const {at,low}=recentTide(land,this.ecology);
+    const sites=surveyFlats(land,this.ecology,secKey,at(low).effectiveDatumM,worldAtShore,
+     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+31279)));
+    const group=sites.map(site=>pushAgent(site));
+    visitTide(this,group,at,low);
+   }
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
@@ -1351,7 +1364,7 @@ export class CoastalFaunaSim {
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
-   const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
+   const bedRandom=this.smallBedWildlife&&(!fresh||knownFlat)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
    if(fresh&&this.smallBedWildlife)for(const a of this.agents){
