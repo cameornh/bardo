@@ -69,6 +69,7 @@ export class FireDynamics{
   }
   if(p.wrack){
    s.wrack=p.wrack;
+   if(p.wrack.fuel!=null){s.fuel=p.wrack.fuel;s.charFuel=p.wrack.charFuel??0;}
    s.water+=(.065*s.mass-s.water)*p.wrack.exposure;
   }
   if(this.exhausted.has(p.key))[s.fuel,s.charFuel]=this.exhausted.get(p.key);

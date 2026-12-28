@@ -143,7 +143,7 @@ group('Beach','Plants & algae','Woodland',[
  ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first.']
 ]);
 group('Beach','Plants & algae','Gulf surface',[
- ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack.']
+ ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
@@ -154,7 +154,7 @@ group('Shore finds','Remains','Open beach',[
  ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
  ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth. In water the broad face slows its descent.',['live-sand-dollar']],
  ['shell-calc','Mollusk shell','','The surf sorts coquina valves and spiral periwinkle shells along older waterlines. Turn a coquina valve over to see the violet lining inside.',['coquina-clam','marsh-periwinkle']],
- ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.',['floating-sargassum']]
+ ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Look for small branching fronds among the flat ribbons of seagrass. Onshore drift brings in the Sargassum. Strong waves tear up the grass. Beach hoppers and crabs feed on the local mix, and the swash can carry part of it back out.',['floating-sargassum']]
 ]);
 group('Shore finds','Remains','Seagrass & seabed',[
  ['ribbed-valve','Ribbed shell valve','','After a bay scallop dies, currents shift its detached valves into pockets of coarse shell gravel.',['bay-scallop']],

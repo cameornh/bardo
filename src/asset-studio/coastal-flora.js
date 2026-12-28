@@ -10,6 +10,7 @@ import {buildPalm, palmProfiles} from './coastal-palms.js';
 import {nectarGuilds} from './coastal-phenology.js';
 import {marshScale} from './salt-marsh.js';
 import {jointDefaults} from './physics-data.js';
+import {wrackMaterials} from './wrack-materials.js';
 
 const TAU = 2 * Math.PI;
 const GOLDEN = 2.399963229728653;
@@ -76,8 +77,7 @@ export function installCoastalMaterials(library,live=false) {
   ['coquina-rock', 'Coastal limestone', '#b5aa96', {porosity: 0.18, density: 2350, youngModulus: 3.5e10, crackOpening: .00004, tensileStrength: 2.5e6, yieldStress: 1.8e7, cohesion: 3e6, adhesion: 1.5e6, roughness: 0.88, grainDepth: 4.0, moisture: 0.06, fuelEnergy: 0, burnRate: 0}],
   ['pebble-quartz', 'Beach quartz pebble', '#9a9387', {porosity: 0.01, density: 2620, youngModulus: 7e10, crackOpening: .000012, tensileStrength: 6e6, yieldStress: 3.5e7, cohesion: 8e6, adhesion: 2e6, roughness: 0.58, grainDepth: 1.1, moisture: 0.01, fuelEnergy: 0, burnRate: 0}],
   ['pebble-dark', 'Dark mineral pebble', '#383532', {porosity: 0.01, density: 2950, youngModulus: 7.5e10, tensileStrength: 7e6, yieldStress: 4e7, cohesion: 9e6, adhesion: 2e6, roughness: 0.62, grainDepth: 1.3, moisture: 0.01, fuelEnergy: 0, burnRate: 0}],
-  ['sargassum-wrack', 'Sargassum seaweed wrack', '#7a6228', {...baseHerb, density: 420, roughness: 0.68, moisture: 0.34, fuelEnergy: 1.2e7, burnRate: 0.018}],
-  ['seagrass-wrack', 'Seagrass wrack', '#4d5232', {...baseHerb, density: 360, roughness: 0.78, moisture: 0.22, fuelEnergy: 1.35e7, burnRate: 0.025}],
+  ...wrackMaterials.map(({id,name,color,properties})=>[id,name,color,{...baseHerb,...properties}]),
   ['seagrass-bed', 'Submerged turtle grass', '#2d5431', {...baseHerb, density: 920, roughness: 0.42, moisture: 0.86, waterContent: 0.82, fuelEnergy: 4e6, burnRate: 0.002}],
   ['sand-dollar', 'Sand dollar test', '#eae6dc', {porosity: 0.14, density: 2300, youngModulus: 4e10, tensileStrength: 2e6, yieldStress: 1.2e7, cohesion: 3e6, adhesion: 1e6, roughness: 0.72, grainDepth: 0.8, moisture: 0.02, fuelEnergy: 0, burnRate: 0}],
   ['sea-star', 'Dried sea star', '#9f7856', {porosity: 0.22, density: 1450, youngModulus: 1.5e9, tensileStrength: 2e6, yieldStress: 6e6, cohesion: 1e6, adhesion: 5e5, roughness: 0.78, grainDepth: 1.6, moisture: 0.08, fuelEnergy: 8e6, burnRate: 0.01}],
@@ -130,6 +130,7 @@ export function installCoastalMaterials(library,live=false) {
  for (const [id, name, color, opts] of defs) {
   const idx = library.materials.findIndex(m => m.id === id);
   if (idx >= 0) {
+   if(live&&wrackMaterials.some(m=>m.id===id))continue;
    Object.assign(library.materials[idx], {color, ...opts});
   } else if (library.materials.length < LIMITS.materials) {
    library.materials.push(material(id, name, color, opts));

@@ -649,7 +649,8 @@ export async function openField(){
   // Low, raking daylight picks out the ridges on a basking shell.
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   const foliage=!!reeds.placed[0]?.leafSite;
-  if(bask||wader||shellCase||foliage){
+  const daylight=bask||wader||shellCase||foliage||id==='sargassum-wrack'||id==='floating-sargassum';
+  if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
@@ -677,7 +678,6 @@ export async function openField(){
   wildlife._lastStreamKey=wildlife.streamKey(camera.position.x,camera.position.z,land);
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
-  if(nocturnal||bask||wader||shellCase||foliage)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);
@@ -690,6 +690,7 @@ export async function openField(){
     draw.call(view);
    }
   }
+  if(nocturnal||daylight)view.applyClimate(light,view.groundSurface);
   view.headlampIntensity=intensity;
   if(errors.length)throw Error(errors.join('\n'));
   return {data:renderer.domElement.toDataURL('image/webp',.94),log:[fauna.ellipsoids.length,height.toFixed(3)]};

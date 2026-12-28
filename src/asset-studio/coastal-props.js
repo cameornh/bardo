@@ -38,7 +38,9 @@ import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
-import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
+import {FAUNA_SECTOR_M,PATCH_COUNT,reserve,relocateWrack,wrackSupply} from './coastal-food.js';
+import {referenceWeedShare} from './wrack-stock.js';
+import {WrackSurfaces,wrackMaterials} from './wrack-materials.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance,displayShift,displayedLobe,wrackPose,seatLooseProp} from './island-shore/prop-contact.js';
@@ -1125,11 +1127,12 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   },
   end(x,z,r,materialId,label,source){
    const mat=bank&&materialId==='sargassum-wrack';
+   if(liveShore)activeGroup.wrackSurface=1+wrackMaterials.findIndex(m=>m.id===materialId);
    if(liveShore&&source!=='strandline'&&source!=='storm line')
     Object.defineProperty(activeGroup,'litter',{value:activeGroup.indices.map(i=>ellipsoids[i])});
    if(mat)activeGroup.wrackBank=true;
-   if(liveShore&&materialId==='sargassum-wrack')activeGroup.origin='sargassum-wrack';
    if(source==='strandline'||source==='storm line'){
+    if(liveShore)activeGroup.origin=materialId;
     // Waterlogged strands slide as a whole. Their thin profile gives little
     // leverage to roll them; intact logs and rooted plants stay anchored.
     const normal=surfaceNormalAndSlope(land,x,z,activeGroup.baseH);
@@ -1716,17 +1719,20 @@ const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
  if((!manual||group?.whorl||group?.emptyShell)&&!originPresent(group,ecology))return 0;
  if(!group?.wrackSector||group.detachedAlgae||!ecology)return 1;
+ if(group.spent)return 0;
  const floor=reserve('wrack');
- const available=Math.max(0,ecology.foodAt('wrack',manual?.parcel?.sector??group.wrackSector)-floor);
+ const id=ecology.origins&&group.origin;
+ const available=wrackSupply(ecology,manual?.parcel?.sector??group.wrackSector,id);
  // A delivered parcel stays visible even on an otherwise empty strand.
  // Draw down its share as food disappears, without regrowing it on pickup.
  if(manual?.parcel){
   const {amount,supply}=manual.parcel;
-  return amount>0?Math.cbrt(amount*massPerUnit/group.mass*Math.min(1,available/supply)):0;
+  return amount>0&&available>0&&supply>0?Math.cbrt(amount*massPerUnit/group.mass*Math.min(1,available/supply)):0;
  }
- const s=group.origin==='sargassum-wrack'&&ecology.origins;
- const share=s?Math.min(1,s.rafts.stranded/Math.max(1e-9,.8*(ecology.resources.wrack-floor))):1;
- const stock=available*share/(1-floor);
+ // Slot densities were sampled at the reference composition. Each set
+ // now thins independently, without depending on the other constituent.
+ const share=id==='sargassum-wrack'?referenceWeedShare:id==='seagrass-wrack'?1-referenceWeedShare:1;
+ const stock=available/(share*(1-floor));
  const t=Math.min(1,Math.max(0,(stock-.68*group.wrackRank)/.32));
  const scale=t*t*(3-2*t)*Math.min(1.42,stock**.23);
  return scale<.01?0:scale;
@@ -1780,6 +1786,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
  varying float vFade,vSoft,vRough,vHaze,vFinish;
  #ifdef SHELL_SURFACES
   flat varying int vTimber;
+  flat varying int vWrack;
   flat varying float woodBottom;
  #endif
  // Empty shells keep the animal's fitted tangent curvature as they roll.
@@ -1854,6 +1861,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    // Flat blades return before the ray-intersection path. Never let an
    // uninitialised wood index override their normal and pigment.
    vTimber=-1;woodBottom=0.;
+   vWrack=propEco.x>.5&&propEco.x<1.5?int(propEco.y)-1:-1;
   #endif
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -2076,6 +2084,7 @@ function uploadPropRows(mesh, rows) {
   // The first channel below .5 is unused on dry stock. The second
   // belongs to joins, mineral facets, and holdfast heights.
   if(e.etch)ecoAttr.setXY(idx,e.etch[0],e.etch[1]);
+  else if(e.anchor?.wrackSurface)ecoAttr.setXY(idx,e.ecoKind||1,e.anchor.wrackSurface);
   else ecoAttr.setXY(idx,e.anchor?.timber ? .375 : (e.anchor?.footprint?.r??e.ecoKind??0),e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
  if (rows.length > 0) {
@@ -2206,7 +2215,10 @@ export class CoastalPropsView {
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
   };
-  if(view.islandShore)this.uniforms.timberJoins=new TimberJoins();
+  if(view.islandShore){
+   this.uniforms.timberJoins=new TimberJoins();
+   this.wrackSurfaces=new WrackSurfaces(this.uniforms);
+  }
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
   const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL+timberSurfaceGLSL(propRadiusSquared):'') + `
@@ -2219,6 +2231,11 @@ export class CoastalPropsView {
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
    varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
    varying float vFade,vSoft,vRough,vHaze,vFinish;
+   #ifdef SHELL_SURFACES
+    flat varying int vWrack;
+    uniform vec4 wrackTint[2];
+    uniform vec2 wrackMetal;
+   #endif
    void main(){
     if(vFade<=.02)discard;
 
@@ -2237,7 +2254,7 @@ export class CoastalPropsView {
     }
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
-    float rough=vRough;
+    float rough=vRough,metal=0.;
     vec2 grainOrigin=vBrushUV.xy;
     #ifdef SHELL_SURFACES
      vec2 patina=vec2(0.);
@@ -2379,6 +2396,14 @@ export class CoastalPropsView {
      if(vTimber>=0)normal=shellNormal;
      else if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}
     #endif
+    #ifdef SHELL_SURFACES
+     if(vWrack>=0){
+      vec4 sampleTint=wrackTint[vWrack];
+      painted*=sampleTint.rgb;
+      rough=clamp(rough+sampleTint.a,0.,1.);
+      metal=wrackMetal[vWrack];
+     }
+    #endif
     float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
     // Sediment gathers against the bed and catches on upper ledges. Keep
     // the coating thin on flexible shoots and preserve sponge openings.
@@ -2389,7 +2414,7 @@ export class CoastalPropsView {
     float silt=vFinish<0.? .16*skirt : (.43*skirt+.19*cap)*(vFinish>.5?.58:1.);
     dust=rootDustAmount*clamp(dust+wet*silt*clamp(.92+.75*mark,.25,1.4),0.,1.);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
-    vec4 material=vec4(mix(rough,.91,dust),0.,1.,0.);
+    vec4 material=vec4(mix(rough,.91,dust),metal*(1.-dust),1.,0.);
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)
      :shade(painted,normal,surface,material);
@@ -3297,8 +3322,22 @@ export class CoastalPropsView {
   if(from===to)return;
   this.view.garden?.fauna.sim.beforeWorldEdit?.('wrack transfer');
   const volume=(size??wrackSize(g,eco))**3;
-  const amount=relocateWrack(eco,from,to,g.mass*volume/massPerUnit);
-  st.parcel={sector:to,amount,supply:eco.foodAt('wrack',to)-reserve('wrack')};
+  const amount=relocateWrack(eco,from,to,g.mass*volume/massPerUnit,g.origin);
+  st.parcel={sector:to,amount,supply:wrackSupply(eco,to,g.origin)};
+ }
+ burnWrack(g,kg){
+  const eco=this.ecology;
+  if(!eco?.origins||!g.wrackSector||!g.origin||!(kg>0))return;
+  const parcel=g.manual?.parcel,sector=parcel?.sector??g.wrackSector;
+  this.view.garden?.fauna.sim.beforeWorldEdit?.('wrack combustion');
+  const before=wrackSupply(eco,sector,g.origin);
+  const lost=eco.burnWrack(sector,g.origin,kg/(massPerUnit*PATCH_COUNT))*PATCH_COUNT;
+  if(parcel&&lost>0){
+   // The thermal solver already reduced the parcel's physical mass.
+   // Carry forward only its uneaten remainder at the new local supply.
+   const amount=parcel.supply>0?parcel.amount*Math.min(1,before/parcel.supply):0;
+   g.manual.parcel={sector,amount:Math.max(0,amount-lost),supply:wrackSupply(eco,sector,g.origin)};
+  }
  }
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
@@ -3639,6 +3678,7 @@ export class CoastalPropsView {
   if (!land) {this.mesh.visible = false; this.softMesh.visible = false;if(this.spillMesh)this.spillMesh.visible=false;return;}
   const sea = land.climate?.seaLevelOffset ?? 0;
   const water=this.view?.sea,u=this.uniforms;
+  this.wrackSurfaces?.update(this.view.library?.materials);
   if(u?.benthicDay){
    u.benthicFeeding.value.set(this.view.activePhysics?.time??water?.time??0,Math.min(1,this.ecology?.resources?.plankton??1));
    u.benthicDay.value=land.climate?.dayOfYear??155;u.benthicDatum.value=sea;

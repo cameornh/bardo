@@ -1,6 +1,7 @@
 import {driftField,advanceDrift} from './pelagic-drift.js';
 import {occupied} from './hermit-house.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
+import {openWrackBudget,wrackError} from './wrack-stock.js';
 
 // The plankton and mollusk ledgers track tissue. Tests, valves and dried
 // bodies are separate *occurrence* tracers, never a second edible ration.
@@ -56,11 +57,12 @@ export function startOrigins(e,prior,priorMollusks){
   drift[id]={loose,fresh,settled,reference,opening:loose+fresh+settled,pending:(old?.pending??0)+uncounted,
    input:0,exported:0,paid:bed[source]?0:losses(e.molluskBudgets[source])};
  }
- const {offshore=3,approach=1.2,along=0,inland=0,stranded=Math.max(0,e.resources.wrack-.02)*.8}=prior?.rafts??{};
+ const {offshore=3,approach=1.2,along=0,inland=0,stranded}=prior?.rafts??{};
  const s={bed,drift,version:0,cover:{},rafts:{offshore,approach,opening:offshore+approach,
   landed:0,growth:0,incoming:0,exported:0,along,inland,stranded,
   transport:prior?.rafts.transport??transport(e.forcing()),
   field:prior?.rafts.field??driftField(e.seed)}};
+ openWrackBudget(s.rafts,Math.max(0,e.resources.wrack-.02));
  refreshCover(s);
  return s;
 }
@@ -81,7 +83,7 @@ function transport(f){
  return {along:f.alongWind*.42*ecologyHoursPerSecond,inland:current*4*ecologyHoursPerSecond,
   windSpeed:f.windSpeed,alongWind:f.alongWind,onshoreWindMs:f.onshoreWindMs,waveEnergy:f.waveEnergy};
 }
-function advanceRafts(s,h,f,q,wrack){
+function advanceRafts(s,h,f,q){
  const r=s.rafts,light=clamp(f.marineLight),warmth=clamp(f.waterTempFactor);
  const incoming=.32*h*f.season.sargassumFlux;
  const growth=r.offshore*h*.28*light*warmth*clamp(1-r.offshore/6);
@@ -98,11 +100,6 @@ function advanceRafts(s,h,f,q,wrack){
  // Local circulation rides the same accepted transport clock as the
  // regional stock. The display samples never add a second edible stock.
  advanceDrift(r.field,h/ecologyHoursPerSecond,f);
- // Keep the Sargassum share separate from storm-sheared seagrass.
- const available=Math.max(0,wrack-.02);
- const loss=h*(q.wrackGrazed+q.fragmentation+q.remobilized);
- const before=Math.max(0,available+loss-h*q.wrackStranding);
- r.stranded=Math.min(available,Math.min(r.stranded,before)*(1-clamp(loss/(before||1)))+h*q.offshore);
 }
 
 export function advanceOrigins(e,h,f,q){
@@ -111,7 +108,7 @@ export function advanceOrigins(e,h,f,q){
  // drives hypoxic mortality in the sheltered seabed population.
  const hypoxia=clamp((.19-e.resources.marineOxygen)/.17);
  const waves=clamp(f.waveEnergy/2),current=clamp(.42+.04*f.onshoreWindMs+.38*waves+.22*f.tide.strandingPulse);
- advanceRafts(s,h,f,q,e.resources.wrack);
+ advanceRafts(s,h,f,q);
  for(const id in feeders){
   const {food,intake,loss}=feeders[id],b=s.bed[id];
   const predator=food==='coquinaClams',pool=predator?e.guilds:e.resources;
@@ -172,6 +169,7 @@ export function originPresent(group,eco){
 export function originError(s){
  const r=s.rafts;
  let err=Math.abs(r.opening+r.growth+r.incoming-r.exported-r.landed-r.approach-r.offshore);
+ if(r.wrackBudget)err=Math.max(err,Math.abs(wrackError(r)));
  for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
  for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));
  return err;

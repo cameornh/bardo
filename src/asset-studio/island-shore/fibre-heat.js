@@ -1,4 +1,5 @@
 import {sharePatch} from '../particle-heat.js';
+import {activeMass} from '../material-reactions.js';
 import {Vector3} from 'three';
 
 import {surfaceReservoir} from './timber-weather.js';
@@ -88,7 +89,11 @@ export function finishFibres(sim,s){
  if(!g||s.fuel>=1)return;
  if(state.band!=null)return finishRing(sim,s,tile,g);
  if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
- if(!charFibres(tile,g,s.fuel,s.charFuel??0))return;
+ // Fuel includes residual char. Only the mass leaving the solid phase
+ // leaves the shore inventory. Re-rendering a char band spends nothing.
+ const loss=s.wrack&&g.origin&&props.ecology?.origins?activeMass(s)*((g.fuel??1)-s.fuel):0;
+ if(loss>0)props.burnWrack(g,loss);
+ if(!charFibres(tile,g,s.fuel,s.charFuel??0)&&!(loss>0))return;
  for(const h of g.manual.handles??[])h.grip.mass=Math.max(.001,h.grip.mass-(state.lastMass??g.dryMass)+g.mass);
  state.lastMass=g.mass;
  props._savePose(g.manual);props.signature=undefined;

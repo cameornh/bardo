@@ -51,10 +51,29 @@ export function installOrganismMaterials(library){
 // encode age, individual markings or a conductor's surrounding medium.
 // Store the variation relative to the reference sample in linear light.
 // Resolve before visual compaction. Procedural pigments finish on the GPU.
+export class SurfaceSample {
+ constructor(preset){
+  this.preset=typeof preset==='string'?definitions.find(p=>p.id===preset):preset;
+  this.reference=new Color(this.preset.color);
+  this.tint=new Color();
+  this.finish=new Vector2(this.preset.roughness,this.preset.metallic??0);
+ }
+ read(materials){
+  const {preset,reference,tint,finish}=this;
+  const m=materials.find(x=>x.id===preset.id)??preset;
+  if(this.color!==m.color){
+   this.color=m.color;
+   tint.set(m.color);
+   tint.setRGB(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b);
+  }
+  finish.set(m.roughness,m.metallic??0);
+  return this;
+ }
+}
+
 export class OrganismSurfaces {
  constructor(){
-  this.samples=new Map(definitions.map(p=>[p.id,{preset:p,reference:new Color(p.color),
-   tint:new Color(),finish:new Vector2(p.roughness,p.metallic)}]));
+  this.samples=new Map(definitions.map(p=>[p.id,new SurfaceSample(p)]));
   const lining=this.samples.get('burgundy-lining');
   this.uniforms={
    liningTint:{value:lining.tint},liningFinish:{value:lining.finish},
@@ -63,16 +82,7 @@ export class OrganismSurfaces {
   };
  }
  apply(materials,rows){
-  for(const sample of this.samples.values()){
-   const {preset,reference,tint,finish}=sample;
-   const m=materials.find(x=>x.id===preset.id)??preset;
-   if(sample.color!==m.color){
-    sample.color=m.color;
-    tint.set(m.color);
-    tint.setRGB(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b);
-   }
-   finish.set(m.roughness,m.metallic);
-  }
+  for(const sample of this.samples.values())sample.read(materials);
   for(const e of rows){
    if(!e.materialId)continue;
    const sample=this.samples.get(e.materialId);

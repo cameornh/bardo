@@ -1296,7 +1296,7 @@ const inventory=[
   "id": "floating-sargassum",
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
-  "note": "Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack."
+  "note": "Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds."
  },
  {
   "status": "Beach",
@@ -1373,7 +1373,7 @@ const inventory=[
   "id": "sargassum-wrack",
   "name": "Sargassum wrack",
   "latin": "Sargassum spp.",
-  "note": "Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.",
+  "note": "Look for small branching fronds among the flat ribbons of seagrass. Onshore drift brings in the Sargassum. Strong waves tear up the grass. Beach hoppers and crabs feed on the local mix, and the swash can carry part of it back out.",
   "sources": [
    "floating-sargassum"
   ]

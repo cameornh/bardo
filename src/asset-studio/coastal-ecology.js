@@ -23,7 +23,8 @@ import {recordBaitMeal,startBaitAudit,drifterFeedingCost,baitMortality,baitFeedi
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,stocksFor,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
-import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
+import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,openingWrack,PATCH_COUNT,takeStage} from './coastal-food.js';
+import {changeWrack,restoreWrackBudget} from './wrack-stock.js';
 import {blueOnlyPrey,acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore,drifterUnits} from './gulf-offshore.js';
@@ -314,7 +315,7 @@ export class CoastalEcologySim {
  shoreBalance(){
   const b=this.shoreBudget;
   const wrack=b.openingWrack+b.offshore+b.seagrass+b.deposits
-   -b.remobilized-b.grazed-b.fragmented-b.wrackMeals-b.wrackOverflow;
+   -b.remobilized-b.grazed-b.fragmented-b.wrackMeals-b.wrackOverflow-(b.wrackBurned??0);
   const litter=b.openingLitter+b.fragmented+b.grazerWaste+b.plantLitter+(b.hopperDeaths??0)+(b.crabReturns??0)+b.stageReturns+b.mealWaste
    -b.insectMeals-b.litterMeals-b.mineralized-b.washedOut-b.litterOverflow-(b.diverted??0);
   return {carrionError:carrionBalance(this.carrionBudget),wrackError:this.resources.wrack-wrack,litterError:this.cycles.detritusPool-litter};
@@ -697,6 +698,8 @@ export class CoastalEcologySim {
     midC[k] = clamp(this.cycles[k] + 0.5 * h * k1.dC[k], lo, hi);
    }
    if('origins' in this)this.setBoundary(f2);
+   // Settlement below can redistribute feeding between occupied stretches.
+   const wrack=this.origins?openingWrack(this):null;
    const k2 = this._derivatives(midR, midN, midC, f2, h, true,k1.fluxes.flight.rates);
    // Count only the accepted midpoint. Excess above capacity leaves the
    // system. A lower-bound correction will show up as a balance error.
@@ -740,7 +743,9 @@ export class CoastalEcologySim {
    b.plantLitter+=h*q.litter;
    b.mineralized+=h*q.wrackMineralization;
    b.washedOut+=h*q.washedOut;
-   b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
+   const overflow=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
+   b.wrackOverflow+=overflow;
+   if(wrack)wrack.overflow=overflow;
    const litterSpill=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
    b.litterOverflow+=litterSpill;
    const litterInput=h*(k2.dC.detritusPool+q.wrackMineralization+q.washedOut);
@@ -787,7 +792,7 @@ export class CoastalEcologySim {
    advanceMarsh(this,h,q,f2);
    if(this.origins)advanceOrigins(this,h,f2,q);
    if(this.gelStock)advanceDeposits(this.gelStock,h,f2,q.filtered,midR.benthicAlgae);
-   mixFood(this,h,k2.fluxes);
+   mixFood(this,h,k2.fluxes,wrack);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide,f2.litterActivity);
    advanceInsects(this,h,f2.season.day,f2);
@@ -963,13 +968,21 @@ export class CoastalEcologySim {
   return localStock(this,source,sector)??this.guilds[source];
  }
 
- depositFood(source,sector,amount){
+ depositFood(source,sector,amount,materialId){
   if(!Object.hasOwn(this.resources,source) || !(amount>0) || !Number.isFinite(amount))return 0;
-  const added=changeFood(this,source,sector,amount);
+  const added=changeFood(this,source,sector,amount,source==='wrack'?materialId:undefined);
   if(stocksFor(this).includes(source))this.marineBudget.deposits+=added;
   this.energyFlow.deposited+=added;
   if(source==='wrack')this.shoreBudget.deposits+=added;
   return added;
+ }
+
+ burnWrack(sector,id,amount){
+  if(!this.origins||!(amount>0)||!Number.isFinite(amount))return 0;
+  const burned=-changeFood(this,'wrack',sector,-amount,id,'burned');
+  const b=this.shoreBudget;
+  b.wrackBurned=(b.wrackBurned??0)+burned;
+  return burned;
  }
 
  // Keep a meal's tissue, excretion and detritus at the feeding site.
@@ -1140,7 +1153,11 @@ export class CoastalEcologySim {
   else if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
   else if(sector)amount=-changeFood(this,source,sector,-amount,crabId);
   else if((isHunter(source)||this._residentBudget(source)||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
-  else pool[source] -= amount/units;
+  else if(source==='wrack' && this.origins){
+   const {stock,share}=openingWrack(this);
+   changeWrack(this.origins.rafts,stock,-amount,share);
+   pool[source]=amount===stock ? .02 : pool[source]-amount;
+  }else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(insect)insectCatch(singerBudget,consumer,amount,true,stage);
   if(sector&&(localMeal||namedCrab||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&acceptsPrey(consumer,source)){
@@ -1552,6 +1569,7 @@ export class CoastalEcologySim {
   if(this.origins){
    this.origins.rafts.field??=initialRafts.field;
    this.origins.rafts.transport??=initialRafts.transport;
+   restoreWrackBudget(this);
   }
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);

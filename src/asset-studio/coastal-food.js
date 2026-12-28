@@ -1,4 +1,5 @@
 import {wrackLoad} from './coastal-detritus.js';
+import {referenceWeedShare,changeWrack,settleWrack} from './wrack-stock.js';
 
 // The regional index represents 128 equivalent stretches of coast. Keep at
 // most half explicit, with the remainder pooled as open habitat. Each weight
@@ -194,17 +195,62 @@ export function relocateResident(eco,guild,from,to,count,id){
  return share*mean/PATCH_COUNT;
 }
 
+// The fraction travels with the tissue. Eviction returns a cell's two
+// constituents to unresolved habitat. New cells sample that remainder,
+// including when several landings compete for the last slot.
+function pooledWeed(field,regional){
+ if(!field||regional<=0||regional>=1)return regional;
+ let weight=PATCH_COUNT,weed=regional*PATCH_COUNT;
+ for(const key of field.keys){
+  const c=field.cells[key];
+  if(c.weedShare==null)continue;
+  weight-=c.weight;
+  weed-=c.weight*c.weedShare;
+ }
+ return weight>1e-12?Math.max(0,Math.min(1,weed/weight)):regional;
+}
+export function openingWrack(eco){
+ const stock=edible(eco.resources.wrack,'wrack');
+ const share=stock>0?Math.min(1,eco.origins.rafts.stranded/stock):referenceWeedShare;
+ return {stock,share,pooled:pooledWeed(eco.foodPatches.wrack,share)};
+}
+const weedPart=(id,mixed)=>id==='sargassum-wrack'?1:id==='seagrass-wrack'?0:mixed;
+const component=(id,share)=>id==='sargassum-wrack'?share:id==='seagrass-wrack'?1-share:1;
+function mixShare(stock,share,change,part){
+ if(stock+change<=0)return 0;
+ return Math.max(0,Math.min(1,(stock*share+change*part)/(stock+change)));
+}
+
+// Inspection, contact and carrying are read-only until the actual transfer.
+export function wrackSupply(eco,key,id){
+ const amount=edible(eco.foodAt('wrack',key),'wrack');
+ if(!eco.origins||!id||!amount)return amount;
+ const weed=eco.origins.rafts.stranded,mean=edible(eco.resources.wrack,'wrack');
+ const f=eco.foodPatches?.wrack;
+ const share=weed<=0?0:weed>=mean?1:!key?weed/mean:f?.cells[key]?.weedShare??pooledWeed(f,weed/mean);
+ return amount*component(id,share);
+}
+
 // Transfer in local units, even at the regional capacity. Two independent
 // changeFood calls could lose a source record on eviction or count a landing.
-export function relocateWrack(eco,from,to,amount){
+export function relocateWrack(eco,from,to,amount,id){
  if(!from||!to||from===to||!Number.isFinite(amount)||amount<=0)return 0;
  const mean=edible(eco.resources.wrack,'wrack');
- if(!mean||localStock(eco,'wrack',from)<=reserve('wrack'))return 0;
+ if(!mean||!wrackSupply(eco,from,id))return 0;
  const f=eco.foodPatches.wrack??={keys:[],cells:{},sum:0};
  finishLandings(f,eco.seed);
  const ends=[from,to];
  const source=track(f,from,eco.seed,true,ends),dest=track(f,to,eco.seed,true,ends);
- const share=Math.min(source.weight,amount/mean);
+ let share=Math.min(source.weight,amount/mean);
+ if(eco.origins){
+  const {pooled}=openingWrack(eco);
+  const src=source.weedShare??pooled,dst=dest.weedShare??pooled;
+  share=Math.min(share,source.weight*component(id,src));
+  if(!share)return 0;
+  const carried=weedPart(id,src);
+  source.weedShare=mixShare(source.weight,src,-share,carried);
+  dest.weedShare=mixShare(dest.weight,dst,share,carried);
+ }
  source.weight-=share;
  dest.weight+=share;
  for(const name of returns.wrack){
@@ -279,7 +325,7 @@ function finishLandings(f,seed){
 
 // Signed regional units. Change only this cell's absolute balance, then
 // renormalize its neighbours so a meal cannot reduce their food as well.
-export function changeFood(eco,source,key,delta,id){
+export function changeFood(eco,source,key,delta,id,loss){
  const pool=poolFor(eco,source);
  if(!key||!delta||!pool)return 0;
  const name=stages.get(source)?.name??source;
@@ -291,9 +337,17 @@ export function changeFood(eco,source,key,delta,id){
  const f=eco.foodPatches[source];
  const named=source==='swimmingCrabs' && swimmingSpecies(id);
  const total=before*(target?.weight??0)/PATCH_COUNT;
- const change=Math.max(-total*(named?crabShare(target,key,id):1),Math.min(delta,limit-pool[name]));
+ const wrack=source==='wrack'&&eco.origins;
+ const local=wrack?((total?target?.weedShare:undefined)??openingWrack(eco).pooled):0;
+ const fraction=named?crabShare(target,key,id):wrack?component(id,local):1;
+ const change=Math.max(-total*fraction,Math.min(delta,limit-pool[name]));
  if(named && change)adjustShare(target,key,id,total,change);
  if(!change)return 0;
+ if(wrack){
+  const share=weedPart(id,local);
+  if(target)target.weedShare=mixShare(total,local,change,share);
+  changeWrack(eco.origins.rafts,before,change,share,loss);
+ }
  if(target)for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
   if(!dest.cells[key])track(dest,key,eco.seed,false,undefined,f);
@@ -339,9 +393,20 @@ function route(eco,from,to,amount,pending){
 
 export {route as routeFood};
 
-export function mixFood(eco,h,flux){
+export function mixFood(eco,h,flux,opening){
  const stranding=flux.wrackStranding;
  finishLandings(eco.foodPatches.wrack,eco.seed);
+ let wrack;
+ if(opening){
+  const f=eco.foodPatches.wrack;
+  let afterMeals=opening.pooled;
+  if(f)for(const key of f.keys){
+   const c=f.cells[key];
+   c.weedShare??=opening.pooled;
+   afterMeals+=c.weight*(c.weedShare-opening.pooled)/PATCH_COUNT;
+  }
+  wrack=settleWrack(eco.origins.rafts,opening.stock,afterMeals,h,flux,opening.overflow);
+ }
  route(eco,'detritusPool','sedimentFood',h*flux.washedOut);
  route(eco,'duneNutrients','duneFloraVigor',h*flux.duneUptake);
  route(eco,'swaleNutrients','swaleFloraVigor',h*flux.swaleUptake);
@@ -458,7 +523,8 @@ export function mixFood(eco,h,flux){
   // Population-only trials have a regional shelf but no individual schools.
   const needDonor=source==='royalTerns'||source==='laughingGulls'||source==='shorebirds'||source==='coastalSharks'||source==='rays'||source==='southernFlounder'||source==='spottedSeatrout'||source==='redDrum'||source==='baitfish'||source==='surfFish'?eco.individualExchange:finiteColony(source);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);
-  const influx=source==='wrack'?Math.min(1,h*stranding/Math.max(1e-9,edible(eco.resources.wrack))):0;
+  const mix=source==='wrack'&&wrack;
+  const influx=source==='wrack'?mix?.influx??Math.min(1,h*stranding/Math.max(1e-9,edible(eco.resources.wrack))):0;
   // Jacobi exchange along each coast. Unresolved neighbours draw from the
   // pooled remainder. Half the exchange is with regional habitat directly.
   let landings=0;
@@ -470,6 +536,13 @@ export function mixFood(eco,h,flux){
    // With an attached swarm, adult flights already move their own mass.
    if((source==='sandGnats'||source==='kelpFlies'||source==='dragonlets'||source==='tigerBeetles'||source==='racerunners') && eco.individualExchange)c.next=c.weight;
    else c.next=needDonor && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
+   if(mix){
+    // Diffuse component amounts, not concentrations, on the same stencil.
+    const a=f.cells[c.left],b=f.cells[c.right],pool=rest*opening.pooled;
+    const nearWeed=((a?a.weight*a.weedShare:pool)+(b?b.weight*b.weedShare:pool))*.5;
+    const weed=c.weight*c.weedShare;
+    c.nextWeed=weed+exchange*((nearWeed+mix.resident)*.5-weed);
+   }
    landings+=.2+1.6*c.load;
   }
   // Population-only runs have no individual rosters. Found an empty bed
@@ -497,7 +570,9 @@ export function mixFood(eco,h,flux){
   f.sum=0;
   for(const key of f.keys){
    const c=f.cells[key];
-   c.weight=c.next*(1-influx)+influx*norm*(.2+1.6*c.load);
+   const added=influx*norm*(.2+1.6*c.load);
+   c.weight=c.next*(1-influx)+added;
+   if(mix)c.weedShare=c.weight?Math.min(1,(c.nextWeed*(1-influx)+added*mix.arrivalShare)/c.weight):0;
    f.sum+=c.weight;
   }
  }

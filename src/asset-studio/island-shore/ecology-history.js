@@ -4,6 +4,7 @@ import {lunarClockHours} from '../coastal-astronomy.js';
 import {intervalClimate} from '../coastal-ecology.js';
 import {normalizeClimate} from '../coastal-climate.js';
 import {driftField} from '../pelagic-drift.js';
+import {restoreWrackBudget} from '../wrack-stock.js';
 import {shoreSketches} from '../sketch-fauna/residents.js';
 import {visitShoreWeather} from './strand-history.js';
 import archive from './coastal-history.json' with {type:'json'};
@@ -17,6 +18,7 @@ export function regionalSample(seed,dayOfYear){
  const index=Math.floor((dayOfYear-1)%365/spacing);
  const bytes=Uint8Array.from(atob(samples[region][index]),c=>c.charCodeAt(0));
  const state=JSON.parse(strFromU8(gunzipSync(bytes)));
+ restoreWrackBudget(state);
  return {state,days:Math.floor((dayOfYear-1)%365)-first-index*spacing};
 }
 
