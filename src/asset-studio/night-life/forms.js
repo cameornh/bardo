@@ -2,7 +2,7 @@ import {bellShape} from './marine-anatomy.js';
 import {gold,wetGold} from './sea-surface.js';
 import {oceanBody,oceanColony} from './sea-forms.js';
 import {collar,cowlShell} from './cowl.js';
-import {capProfile} from './porcelain.js';
+import {capFace,capProfile} from './porcelain.js';
 import {spinePose,links} from '../serpentine.js';
 import {axisPoint} from '../reptile-anatomy.js';
 import {nightCommunity} from './residents.js';
@@ -186,27 +186,23 @@ export function nightShape(a,oval,link,detail=true,surface=false){
 const blueGrey=[.039,.045,.07];
 
 function porcelain(a,p,oval,link,H,W){
+ if(!(H>0&&W>0))return;
  const profile=capProfile(a.rank),{fan,lean}=profile;
  const w=W*(.164+.145*fan),h=H*(.303-.079*fan),depth=W*(.13+.048*fan);
  // Scale the lean with the aspect ratio of the emerging bud.
  const angle=Math.atan(Math.tan(lean)*Math.sqrt(a.nightGrowth));
  const stalk=p(0,.096,0),top=p(0,.564-.04*fan,-.107*sin(angle));
  const cap=oval(top,w,h,depth,a.color,a.yaw+PI/2,angle);
- if(cap)cap.porcelain=profile;
- // Grow two round, dark cups at the actual surface of each shoulder.
- // Map their centres through the cap deformation without stretching
- // the sockets when one side of the cap expands faster.
- const {pores,shape}=profile;
- for(const i of [0,2]){
-  const u=pores[i],v=pores[i+1],brim=fan*u*u;
-  const across=w*u/(1-shape[1]*u);
-  const high=h*((.975-.188*fan+.51*brim+shape[1]*u)*v-.607*brim+shape[2]*u);
-  const front=depth*Math.sqrt(Math.max(0,1-u*u-v*v));
+ const {pits,radius,mouth}=capFace(profile,w,h,depth,angle);
+ if(cap){
+  cap.porcelain=profile;
+  cap.mouth=mouth;
+ }
+ for(const {across,high,front} of pits){
   const side=cos(angle)*across-sin(angle)*high;
   const centre={x:top.x+front*cos(a.yaw)-side*sin(a.yaw),
    y:top.y+sin(angle)*across+cos(angle)*high,z:top.z+front*sin(a.yaw)+side*cos(a.yaw)};
-  const r=.186*min(w,h);
-  oval(centre,r,r,r,black);
+  oval(centre,radius,radius,radius,black);
  }
  link(p(0,-.034,0),stalk,.067*W,chalk);
  link(stalk,top,.047*W,chalk);

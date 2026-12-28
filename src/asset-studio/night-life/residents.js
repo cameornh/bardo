@@ -10,7 +10,7 @@ export const decomposers=[
  {id:'ink-horn',name:'Ink horn',form:'horn',length:.145,width:.092,height:.184,color:ink,
   note:'A single black crescent rises from each root. Look for tiny hooks coming through black mats and much taller horns in sheltered litter.'},
  {id:'porcelain-cap',name:'Porcelain cap',form:'cap',length:.145,width:.126,height:.123,color:[.875,.815,.815],
-  note:'A pale fungus with two round spore pits flanking a narrow slit. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits.'},
+  note:'A pale fungus with two round spore pits and a short, nearly horizontal mouth. The mouth can slant either way and narrows when the pits grow close together. Each cap grows on its own stalk. Some spread into fans, others lean to one side or swell into uneven bells.'},
  {id:'wine-fan',name:'Wine fan',form:'fan',length:.12,width:.083,height:.19,color:plum,
   note:'A slime mold that raises a branching wine-colored fan tipped with silver spore sacs.'},
  {id:'black-mat',name:'Black mat',form:'mat',length:.26,width:.182,height:.024,color:blue,aggregate:true,

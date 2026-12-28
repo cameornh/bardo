@@ -16,9 +16,40 @@ export function capProfile(rank){
  };
 }
 
+// Place the round pits on the expanded shoulders first. Use the same
+// deformed coordinates to fit the slit, including on a growing, narrow cap.
+export function capFace({pores,shape,slit},w,h,depth,angle){
+ const unit=Math.min(w,h),radius=.186*unit;
+ function pit(i){
+  const u=pores[i],v=pores[i+1],brim=shape[0]*u*u;
+  return {
+   across:w*u/(1-shape[1]*u),
+   high:h*((.975-.188*shape[0]+.51*brim+shape[1]*u)*v-.607*brim+shape[2]*u),
+   front:depth*Math.sqrt(Math.max(0,1-u*u-v*v))
+  };
+ }
+ const left=pit(0),right=pit(2);
+ // The mouth grows between the pits, a little below their midpoint.
+ // On a fan the lower edge turns up between the shoulders.
+ const mx=(left.across+right.across)*.5,my=(left.high+right.high)*.5;
+ const y=Math.max(-(.50-.21*shape[0])*h,my+(.45*slit[1]-.3)*unit);
+ // Follow the perpendicular bisector as the pits stagger, limited to
+ // the central band so a steep pair cannot push a corner over the rim.
+ const slope=(right.high-left.high)/(right.across-left.across);
+ const shift=(my-y)*slope+.35*slit[0]*unit;
+ const x=mx+Math.max(-.10*unit,Math.min(.10*unit,shift));
+ // Its long radius bounds the entire ellipse at any angle. Reserve
+ // .16 of the shorter cap radius for the soft edges and exposed skin.
+ const distance=pit=>Math.hypot(x-pit.across,y-pit.high);
+ const room=Math.min(distance(left),distance(right))-radius;
+ const half=Math.max(0,Math.min(slit[2],room/unit-.16));
+ // The mouth retains a quarter of the stalk's lean plus its own slant.
+ // Express its angle in the tilted face frame, independent of the camera.
+ return {pits:[left,right],radius,mouth:[x/unit,y/unit,half,slit[3]-.75*angle]};
+}
+
 // In this covariance x runs across the cap, -y faces out and -z is up.
-// Undo lateral growth, the downward curl at the hem and uneven shoulders
-// together. One material coordinate serves the surface and its three pits.
+// Undo lateral growth, the downward curl at the hem and uneven shoulders.
 export const porcelainGLSL=/* glsl */`
  vec3 capBud(vec3 p,vec3 shape){
   float u=p.x/max(.68,1.+shape.y*p.x);
@@ -50,12 +81,14 @@ export const porcelainGLSL=/* glsl */`
   vec3 g=e.xyy*capField(p+e.xyy,shape)+e.yyx*capField(p+e.yyx,shape)
         +e.yxy*capField(p+e.yxy,shape)+e.xxx*capField(p+e.xxx,shape);
   normal=normalize(axes*(g/size));
-  // Pigment belongs to the front skin. Scale by the shorter radius
-  // to leave clearance between the three pits even on a slender bud.
-  vec2 scale=size.xz/min(size.x,size.z);
-  vec2 d=q.xy-slit.xy;
-  float aperture=length(vec2((d.x+slit.w*d.y)*scale.x/.099,d.y/slit.z));
-  float aa=clamp(.5*fwidth(aperture),.04,.65);
+  // Measure on the expanded front in equal units along both axes.
+  // A fan and a tall bell then have the same mouth aspect and slant.
+  if(slit.z<=0.)return;
+  vec2 d=vec2(p.x,-p.z)*size.xz/min(size.x,size.z)-slit.xy;
+  vec2 along=vec2(cos(slit.w),sin(slit.w));
+  float aperture=length(vec2(dot(d,along)/slit.z,dot(d,vec2(-along.y,along.x))/min(.105,.36*slit.z)));
+  // Keep the softened edge within the reserved strip of pale skin.
+  float aa=clamp(.5*fwidth(aperture),.04,min(.65,.055/slit.z));
   float ink=(1.-smoothstep(1.-aa,1.+aa,aperture))*smoothstep(.1,.4,q.z);
   color=mix(color,vec3(.004,.003,.007),ink);
  }`;

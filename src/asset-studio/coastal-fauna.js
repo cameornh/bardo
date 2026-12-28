@@ -3702,7 +3702,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  }
  if(e.porcelain){
   core.set(e.porcelain.shape,i4);
-  buffers.mate.set(e.porcelain.slit,i4);
+  buffers.mate.set(e.mouth,i4);
  }
  if(e.eye){
   const r=Math.hypot(e.ax,e.az);

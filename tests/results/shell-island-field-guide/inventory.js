@@ -703,7 +703,7 @@ const inventory=[
   "id": "porcelain-cap",
   "name": "Porcelain cap",
   "latin": "Imagined species",
-  "note": "A pale fungus with two round spore pits flanking a narrow slit. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits. Grows and feeds only at night.",
+  "note": "A pale fungus with two round spore pits and a short, nearly horizontal mouth. The mouth can slant either way and narrows when the pits grow close together. Each cap grows on its own stalk. Some spread into fans, others lean to one side or swell into uneven bells. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
