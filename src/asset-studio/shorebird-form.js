@@ -68,7 +68,11 @@ export function faceFrame(a,p,L,point,probing){
  return {beg,tilt,hfx,hfz,headPoint};
 }
 
-export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0){
+export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0,plumageId){
+ const featherFrom=start=>{
+  if(plumageId)for(let i=start;i<out.length;i++)out[i].materialId=plumageId;
+ };
+ const torso=out.length;
  const {ellipsoid,span,segment,foot,primaries}=tools;
  const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
@@ -102,6 +106,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   face(-p.head*(.16+1-extent),p.head*(.35+.14*extent),0,p.head*1.05*extent,p.head*.85,p.head*.54,cap);
   if(tern&&full)for(let i=-1;i<=1;i++)face(-p.head*(1.14-.12*Math.abs(i)),p.head*.23,i*p.head*.28,p.head*.54,p.head*.21,p.head*.10,cap,p.head*.15);
  }
+ featherFrom(torso);
  const {hinge:billBase,base,height,tip}=billProfile(p);
  // The maxilla lifts slightly. Both halves pivot in the moving head frame,
  // including a chick's raised begging pose. Keep the resting silhouette.
@@ -117,10 +122,13 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  }else if(beg>.08)face(billBase+p.bill*.41,-.018+p.bill*.40*(tilt-beg*.60),0,p.bill*.51,p.head*.14,p.head*.09,bill,p.bill*.51*(tilt-beg*.60),.25);
  if(full)for(const s of [-1,1]){
   if(!sander&&!tern&&!juv){
+   const brow=out.length;
    for(const edge of [-1,1])face(p.head*.27,p.head*(.13+edge*.19),s*p.head*.818,p.head*.17,p.head*.084,p.head*.047,chalk);
+   featherFrom(brow);
   }
   face(p.head*.27,p.head*.14,s*p.head*.84,p.head*(juv?.154:.126),p.head*.072,p.head*(juv?.152:.122),[.010,.009,.009],0,.12);
  }
+ const vanes=out.length;
  // Natal mottling is registered to the surface of the crown and scapulars.
  if(full&&juv&&p.face<.998){
   const seed=(a.natalIndex??0)*.91+(a.natalSite?.start??0)*.15;
@@ -162,6 +170,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
    if(sander)lobe(.082,.036,s*p.width*.87,.052,.021,.052,ash);
   }
  }
+ featherFrom(vanes);
  if(mid&&!a.tucked&&(!a.airborne||rig?.motion)&&rig?.legs){
   const legs=sander||tern?soot:juv?[.235,.185,.14]:[.23,.083,.07];
   for(const leg of rig.legs){

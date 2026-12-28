@@ -115,6 +115,7 @@ export const beachBirdGLSL=/* glsl */`
     down*smoothstep(-.075,.064,p.y)*(.91-.72*face*(1.-smoothstep(.12,.47,q.y))));
   return color*(1.+.206*grain);
  }
+ uniform vec3 featherTint;
  void beachBirdSurface(vec3 o,vec3 d,mat3 axes,vec3 size,vec3 data,vec4 frame,vec4 pose,
                        out float depth,inout vec3 color,out vec3 normal){
   float part=data.x;
@@ -144,7 +145,7 @@ export const beachBirdGLSL=/* glsl */`
                birdField(p+e.yxz,skull,pose,radius,frame.z,data.y),
                birdField(p+e.zyx,skull,pose,radius,frame.z,data.y))-a;
    normal=normalize(axes*n);
-   color=birdPlumage(p,skull,pose,radius,data,frame,color);
+   color=birdPlumage(p,skull,pose,radius,data,frame,color)*featherTint;
    return;
   }
   // The folded wing is broad at the wrist and narrows into projecting
@@ -211,5 +212,6 @@ export const beachBirdGLSL=/* glsl */`
    color*=.89+.11*smoothstep(.04,.19,fract(p.x*7.+p.y*.31+.03*fine));
   }else if(part==7.)color*=.67+.45*smoothstep(-.4,.36,p.y);
   else if(part==1.)color*=1.-.87*(1.-smoothstep(.076,.147,length((p.xy-vec2(-.42,.13))*vec2(.44,1.))));
+  if((part>=4.&&part<=8.)||part==10.)color*=featherTint;
  }
 `;

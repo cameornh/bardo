@@ -1,3 +1,4 @@
+import {OrganismSurfaces} from './organism-materials.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {sampleSpine} from './serpentine.js';
 import {startBell,primeBell,carryBell} from './night-life/bell.js';
@@ -3370,7 +3371,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    if(sim.shapedBeachBirds&&beachBirds[a.speciesId]){
     drawBeachBird(a,out,pushEllipsoid,dens,dist,dimensions,sim.land?.climate?.dayOfYear,calls?.gape(a));
    }else{
-    renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a));
+    renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a),
+     sim.shapedBeachBirds?'bird-plumage':undefined);
     joinBodySkin(out,firstLobe,a,true,true,dimensions);
    }
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
@@ -3823,7 +3825,9 @@ export class CoastalFaunaView {
 
   const g = opaque.g;
 
+  if(view.islandShore)this.organismSurfaces=new OrganismSurfaces();
   this.uniforms = {
+   ...this.organismSurfaces?.uniforms,
    ...wetlandSurfaceUniforms(),
    ...(view.islandShore?fishUniforms:{}),
    ...view.uniforms,
@@ -4108,6 +4112,7 @@ export class CoastalFaunaView {
         }
        #endif
        if(alpha<.03)discard;`}
+    vec2 finish=vMat.xy;
     #ifdef ISLAND_FORMS
      #ifdef THIN_TISSUE
       WallPath wall;
@@ -4119,7 +4124,7 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
+      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,finish);
       #ifdef THIN_TISSUE
        vec3 offset=axes*(vBrush.xyz*(vFlatN+ray*dome));
        vec3 incident=normalize(vCenter+offset-cameraPosition);
@@ -4259,7 +4264,7 @@ export class CoastalFaunaView {
     #ifdef ISLAND_FORMS
      if(shaped)painted=formTint;
     #endif
-    vec4 material=vec4(vMat.x,vMat.y,1.,0.);
+    vec4 material=vec4(finish,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
     // attached as a wing turns through edge-on and reveals its underside.
     float scattering=feathered?vFlatBlend*1.45:0.;
@@ -4683,6 +4688,7 @@ export class CoastalFaunaView {
    turnCarried(this.ellipsoids,this.hover.owners,this.hand);
    turnCarried(this.ellipsoids,this.hover.owners,physics.beachHands.parked.animals);
   }
+  if(this.view.library)this.organismSurfaces?.apply(this.view.library.materials,this.ellipsoids);
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
    focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange,!!outside):this.ellipsoids;

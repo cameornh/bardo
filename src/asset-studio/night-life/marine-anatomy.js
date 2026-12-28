@@ -9,11 +9,18 @@ const mantle=[.232,.084,.146],sable=[.017,.011,.033],pearl=[.519,.56,.56];
 export function skull(a,pose,oval,surface){
  const {face,yaw,pitch}=pose,H=a.height;
  const m=maskProfile(a.rank),{span,chin,form,sockets}=m;
- const shell=(x,y,z,l,h,w,c)=>oval(face(x,y,z),l*H,h*H,w*H,c,yaw,pitch);
+ const shell=(x,y,z,l,h,w,c,id='turquoise')=>{
+  const e=oval(face(x,y,z),l*H,h*H,w*H,c,yaw,pitch);
+  if(e)e.materialId=id;
+  return e;
+ };
+ const inlay=(x,y,z,l,h,w)=>shell(x,y,z,l,h,w,gold,'gold');
  if(surface){
   const e=shell(0,0,0,.184,.291,span+.055,lagoon);
   if(e){
    e.rough=.35;
+   e.liningMaterialId='burgundy-lining';
+   e.proceduralPigment=true;
    e.seaForm={tag:[H,form,H,-14],design:m.design,frame:[span,chin,m.rise,m.toothSpan],aux:sockets};
   }
  }else{
@@ -27,17 +34,17 @@ export function skull(a,pose,oval,surface){
   // moving inlay and every tooth share an identical gold finish.
   const b=(a.gazeWeight??0)*sin(a.gazeYaw??0)*.48;
   const up=(a.gazeWeight??0)*sin(a.gazePitch??0)*.45;
-  if(!surface)shell(.056,y,side*z,.04,m.orbit,r,wine);
+  if(!surface)shell(.056,y,side*z,.04,m.orbit,r,wine,'burgundy-lining');
   const size=Math.min(m.orbit,r)*.43;
-  shell(.056+.039*Math.sqrt(1-b*b-up*up),y+up*m.orbit+side*sockets[3]*b*r,side*z+b*r,.014,size,size,gold);
+  inlay(.056+.039*Math.sqrt(1-b*b-up*up),y+up*m.orbit+side*sockets[3]*b*r,side*z+b*r,.014,size,size);
  }
  for(let i=0;i<m.count;i++){
   const [x,y,z]=incisor(m,i);
   const width=m.toothSpan/(m.slots-1)*.939;
   if(surface){
-   const e=shell(x,y+.006,z,.029,.038,width*1.27,gold);
+   const e=inlay(x,y+.006,z,.029,.038,width*1.27);
    if(e)e.seaForm={tag:[H,width,H,-17]};
-  }else shell(x,y,z,.021,toothRadius,width,gold);
+  }else inlay(x,y,z,.021,toothRadius,width);
  }
 }
 

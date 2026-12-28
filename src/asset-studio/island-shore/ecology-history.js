@@ -22,7 +22,7 @@ export function regionalSample(seed,dayOfYear){
 
 // Called only when creating the live beach. A save or a worker transfer
 // already has these stocks, including any subsequent local disturbances.
-export function establishEcology(eco,seed,climate,wind,weather,history=visitShoreWeather){
+export function establishEcology(eco,seed,climate,wind,weather,history=visitShoreWeather,tissue){
  const arrival=normalizeClimate(climate);
  arrival.lunarHours=lunarClockHours(arrival);
  const {state,days}=regionalSample(seed,arrival.dayOfYear);
@@ -37,7 +37,7 @@ export function establishEcology(eco,seed,climate,wind,weather,history=visitShor
  const dawn=intervalClimate(arrival,-arrival.solarHour);
  history({seed,climate:arrival},(day,past,hours,sky,motion)=>{
   if(day < -days || day>=0)return;
-  if(day===-4&&past.solarHour===0)rafts.field=driftField(seed);
+  if(day===-4&&past.solarHour===0)rafts.field=driftField(seed,undefined,tissue);
   let hour=past.solarHour;
   if(day===-1&&hours<.125){
    // The timber film resolves individual waves. Sample its atmosphere

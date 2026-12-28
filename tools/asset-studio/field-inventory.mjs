@@ -45,12 +45,12 @@ const habitats={
 };
 const fieldNotes={
  racerunner:'Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot.',
- 'laughing-gull':'Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood.',
- 'royal-tern':'The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface.',
+ 'laughing-gull':'Pale feathers trace two short arcs around each eye on a dark hood. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood.',
+ 'royal-tern':'A narrow crest of dark feathers projects behind the head. The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface.',
  'ghost-crab':'During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops.',
- sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand.',
- 'wilsons-plover':'Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
- 'american-oystercatcher':'Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
+ sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale feathers of the head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand.',
+ 'wilsons-plover':'A dark band of feathers crosses the pale breast. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
+ 'american-oystercatcher':'Dark feathers on the head set off the long orange bill. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
  'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats. The paddling feet leave small currents beneath the shell that can run against the surface drift.',
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
@@ -143,7 +143,7 @@ group('Beach','Plants & algae','Woodland',[
  ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first.']
 ]);
 group('Beach','Plants & algae','Gulf surface',[
- ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. Gas bladders lift each branch toward the light. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack.']
+ ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],

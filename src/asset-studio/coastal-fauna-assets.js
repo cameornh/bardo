@@ -1,3 +1,4 @@
+import {featherProperties} from './organism-materials.js';
 import {sculptFish,fishProfiles} from './fish-form.js';
 import {terrapinForm} from './barrier-residents.js';
 import {sculptTerrapin} from './terrapin.js';
@@ -34,7 +35,7 @@ const FAUNA_MAT_DEFS = [
  ['scallop-shell', 'Scallop mottled valve', '#6b5642', {roughness: 0.34, porosity: 0.04, density: 1850, youngModulus: 3.8e9, tensileStrength: 1.8e7, yieldStress: 2.5e7, cohesion: 9e5, adhesion: 6e5}],
  ['scallop-mantle', 'Scallop sapphire & mantle', '#2876d8', {roughness: 0.18, metallic: 0.24, porosity: 0.03, density: 1120, youngModulus: 1.2e8, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['animal-hide', 'Dune animal hide', '#b49372', {roughness:.68,porosity:.08,density:970,youngModulus:1.2e6,tensileStrength:3e6,yieldStress:1.2e6,cohesion:3e5,adhesion:2e5}],
- ['bird-plumage', 'Coastal plumage white', '#ece8df', {roughness: 0.56, porosity: 0.08, density: 620, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
+ ['bird-plumage', 'Coastal plumage white', '#ece8df', featherProperties],
  ['bird-slate', 'Shorebird grey-brown', '#6f7378', {roughness: 0.52, porosity: 0.08, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['gull-hood-black', 'Gull hood black', '#15171b', {roughness: 0.48, porosity: 0.06, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['tern-bill-orange', 'Tern orange bill', '#e85b14', {roughness: 0.24, porosity: 0.03, density: 1200, youngModulus: 2.4e9, tensileStrength: 1.0e7, yieldStress: 1.5e7, cohesion: 5e5, adhesion: 3e5}],

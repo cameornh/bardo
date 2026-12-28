@@ -591,7 +591,15 @@ export class StudioView{
    const name=layers?.length?layers.slice(top,top+3).map(l=>l.name).join(' over '):this.groundSurface?.name||'Sand';
    return `${name} · ${hit.point.y>=0?'+':''}${hit.point.y.toFixed(2)} m · moist ${(env.moisture*100).toFixed(0)}% · salt ${env.saltSpray.toFixed(2)} · wind ${env.windExposure.toFixed(2)}×`;
   }
-  if(hit.propLabel)return hit.propLabel;
+  if(hit.propLabel){
+   if(this.islandShore&&hit.animal&&hit.materialId){
+    // Picking resolves the supporting Gaussian. Name both materials for
+    // a compound surface whose boundary is only resolved in the shader.
+    const names=[hit.materialId,hit.liningMaterialId].map(id=>this.library.materials[this.materialIndices.get(id)]?.name).filter(Boolean);
+    if(names.length)return hit.propLabel+' · '+names.join(' + ');
+   }
+   return hit.propLabel;
+  }
   const mat=hit.chunk?hit.chunk.material:hit.looseGroup?this.activePhysics.matter.parts.get(hit.looseGroup)?.material:this.library.materials[this.materialIndices.get(hit.bedMaterial??hit.materialId)];
   if(hit.reedSite&&hit.assetName&&mat)return `${hit.assetName} · ${mat.name}`;
   return mat?.name;

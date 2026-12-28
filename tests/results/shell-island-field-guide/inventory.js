@@ -379,7 +379,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a planted foot stay in the sand while the other steps past it on a turn. In deeper wash the moving foot pushes against water."
+  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale feathers of the head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a planted foot stay in the sand while the other steps past it on a turn. In deeper wash the moving foot pushes against water."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
+  "note": "Pale feathers trace two short arcs around each eye on a dark hood. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest, helping it feed its own brood. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
  },
  {
   "status": "Beach",
@@ -397,7 +397,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
+  "note": "A narrow crest of dark feathers projects behind the head. The pair takes turns on a single egg and can defend it against raiding gulls and crabs. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
  },
  {
   "status": "Beach",
@@ -548,7 +548,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed."
+  "note": "A dark band of feathers crosses the pale breast. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed."
  },
  {
   "status": "Beach",
@@ -557,7 +557,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch the long legs stir the shallows, then pause as the bird plants its feet and lowers its bill to reach a meal."
+  "note": "Dark feathers on the head set off the long orange bill. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch the long legs stir the shallows, then pause as the bird plants its feet and lowers its bill to reach a meal."
  },
  {
   "status": "Beach",
@@ -835,7 +835,7 @@ const inventory=[
   "id": "giltjaw",
   "name": "Giltjaw",
   "latin": "Imagined species",
-  "note": "A midnight-blue scavenger with a turquoise mosaic skull. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. A single pear-shaped opening pierces the mask. The gold pupils follow movement. Five to eight tooth sockets line the burgundy gums. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
+  "note": "A scavenger with midnight-blue hide and a turquoise mosaic skull. The same burgundy lining shows in the eye sockets and along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. A single pear-shaped opening pierces the mask. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": true,
   "gallery": [
@@ -1296,7 +1296,7 @@ const inventory=[
   "id": "floating-sargassum",
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
-  "note": "Converging currents gather loose branches into mats. Gas bladders lift each branch toward the light. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack."
+  "note": "Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack."
  },
  {
   "status": "Beach",

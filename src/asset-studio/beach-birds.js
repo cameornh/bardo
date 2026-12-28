@@ -103,6 +103,10 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
   const row=oval(out,a.x+x,a.y+y-L*lower,a.z+z,...world(d,L*l),...world(u,L*h),w/h,...col,density,.057,0,rough);
   if(row){
    row.micro=true;
+   if(type===0||(type>=4&&type<=8)||type===10){
+    row.materialId='bird-plumage';
+    row.proceduralPigment=true;
+   }
    row.bird={name,tag:[type,+plover,plumage,-9],frame,pose};
   }
  }

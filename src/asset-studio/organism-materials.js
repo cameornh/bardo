@@ -1,0 +1,76 @@
+import {Color,Vector2} from 'three';
+import {LIMITS,material} from './model.js';
+import {frondDensity,frondMaterial} from './pelagic-drift.js';
+
+// Standard studio solids. Mechanical values describe bulk samples at the
+// studio's resolution, not the mass of the whole animal or a gas-filled raft.
+export const featherProperties={roughness:.56,porosity:.08,density:620,youngModulus:1.2e8,
+ tensileStrength:5.5e6,yieldStress:8.5e6,cohesion:3e5,adhesion:2e5};
+const wet={heatCapacity:3500,thermalConductivity:.5,porosity:.04,waterContent:.75};
+const definitions=[
+ ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
+ ['midnight-hide','Midnight hide','#483579',{...wet,density:1160,roughness:.54,
+  youngModulus:2e6,tensileStrength:1.2e6,yieldStress:8e5}],
+ ['burgundy-lining','Burgundy lining','#873438',{...wet,density:1040,roughness:.35,
+  youngModulus:1.8e5,tensileStrength:1.1e5,yieldStress:7e4}],
+ ['turquoise','Turquoise','#53c9c1',{density:2700,roughness:.35,youngModulus:4e10,
+  tensileStrength:7e6,yieldStress:9e7,porosity:.025}],
+ ['gold','Gold','#fbe5ab',{density:19300,roughness:.248,metallic:1,porosity:0,
+  youngModulus:7.9e10,tensileStrength:1.2e8,yieldStress:3e7,heatCapacity:129,
+  thermalConductivity:318,electricalConductivity:4.1e7,meltingPoint:1337,boilingPoint:3129}],
+ [frondMaterial,'Sargassum tissue','#b88c3d',{...wet,density:frondDensity,roughness:.65,
+  youngModulus:4e6,tensileStrength:1e6,yieldStress:6e5,waterContent:.84}]
+].map(args=>material(...args));
+
+export function installOrganismMaterials(library){
+ for(const preset of definitions){
+  const saved=library.materials.find(m=>m.id===preset.id);
+  // Keep the old sculpt ID and every edited property when upgrading a library.
+  if(saved){
+   if(saved.id==='bird-plumage'&&saved.name==='Coastal plumage white')saved.name=preset.name;
+  }else if(library.materials.length<LIMITS.materials)library.materials.push({...preset});
+ }
+ return library;
+}
+
+// A part carries a material ID and a pigment variation, which may also
+// encode age, individual markings or a conductor's surrounding medium.
+// Store the variation relative to the reference sample in linear light.
+// Resolve before visual compaction. Procedural pigments finish on the GPU.
+export class OrganismSurfaces {
+ constructor(){
+  this.samples=new Map(definitions.map(p=>[p.id,{preset:p,reference:new Color(p.color),
+   tint:new Color(),finish:new Vector2(p.roughness,p.metallic)}]));
+  const lining=this.samples.get('burgundy-lining');
+  this.uniforms={
+   liningTint:{value:lining.tint},liningFinish:{value:lining.finish},
+   turquoiseTint:{value:this.samples.get('turquoise').tint},
+   featherTint:{value:this.samples.get('bird-plumage').tint}
+  };
+ }
+ apply(materials,rows){
+  for(const sample of this.samples.values()){
+   const {preset,reference,tint,finish}=sample;
+   const m=materials.find(x=>x.id===preset.id)??preset;
+   if(sample.color!==m.color){
+    sample.color=m.color;
+    tint.set(m.color);
+    tint.setRGB(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b);
+   }
+   finish.set(m.roughness,m.metallic);
+  }
+  for(const e of rows){
+   if(!e.materialId)continue;
+   const sample=this.samples.get(e.materialId);
+   if(!sample)continue;
+   const {tint,finish}=sample;
+   if(!e.proceduralPigment){
+    e.r*=tint.r;
+    e.g*=tint.g;
+    e.b*=tint.b;
+   }
+   e.rough=finish.x;
+   e.metal=finish.y;
+  }
+ }
+}

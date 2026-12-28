@@ -1,5 +1,5 @@
 import {heaveTime} from './wave-support.js';
-import {reach} from './pelagic-drift.js';
+import {frondMaterial,reach} from './pelagic-drift.js';
 import {pigmentAnimal} from './individual-traits.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {randomSequence} from './family.js';
@@ -118,7 +118,10 @@ export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record,disp
   else drawFrond(p,sea,rows,segment);
   if(start===rows.length)continue;
   // The stems are suspended in water, even over a shallow patch of sand.
-  for(let i=start;i<rows.length;i++)rows[i].bedAligned=true;
+  for(let i=start;i<rows.length;i++){
+   rows[i].bedAligned=true;
+   rows[i].materialId=frondMaterial;
+  }
   if(land.regionalPalms)pigmentAnimal(land.seed,{speciesId:'floating-sargassum',id:p.seed},rows,start,rows.length);
   const below=p.level-p.y-p.h;
   record({speciesId:'floating-sargassum',commonName:'Floating Sargassum',preReduced:!!display,

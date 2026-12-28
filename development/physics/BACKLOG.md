@@ -8,6 +8,8 @@
 
 Keep the original interaction geometry. Changing the view must preserve world evolution. Verify contact, conservation and wake-up behavior before adopting any shortcut.
 
+The [living materials comparison](LIVING-MATERIALS.md#working-in-shell-island-beach) covers six shared materials. In the live editor, increasing tissue density reversed the vertical slip of floating Sargassum. Undo restored its buoyancy. See [material and interaction goals](#material-and-interaction-goals) for the next checks.
+
 ## Fluid motion
 
 [Air and liquid currents](CURRENTS.md) · [Vertical sections](../../tools/asset-studio/wake-section.html) · [Cylinder comparison](../../tools/asset-studio/current-section.html). The local water solver transports the wake itself vertically. Heat and obstacles drive pressure and circulation in small air volumes. Stirring a mobile deposit now transfers momentum in both directions. The cylinder sheds alternating vortices at Reynolds number 100. Increasing viscosity fivefold suppresses sustained shedding.
@@ -84,6 +86,8 @@ The [first experiment](REPEATED-MOTION.md) covers a prescribed shaft with finite
 For larger systems, investigate adaptive scheduling, conservative spatial fields, grain and continuum exchange, probabilistic shoreline transport, wind-driven vegetation, wave packets and animal populations. Preserve individually significant objects and use shared fluxes across regions. Include long absences and the return to detailed simulation in each comparison.
 
 ## Material and interaction goals
+
+- **[Materials in living bodies](LIVING-MATERIALS.md).** Six studio records now drive live surfaces. Floating Sargassum uses its tissue density for buoyancy. Next inventory unassigned parts, migrate pigment variations and measure occupied volumes. Then compare a two-link assembly with and without a Soul core and contractile Spirit fibers. Check local loss of control on severance.
 
 - **Generalized material properties:** continuous wetness-dependent cohesion, adhesion, yielding, settling, drag and particulate emission rather than dry/wet behavior tiers. Previously wet sand retains some shape memory as it dries; stress can break unsupported structures. New materials should eventually be property variations, not new hardcoded behavior trees. Existing continuous sand work is a starting point, not a finished general material system.
 - **Coupled air and water.** Retain field diagnostics for pressure, velocity, temperature and humidity. The studio already evaporates surface moisture into sparse, ventilated air. Rain can wet surfaces. Track atmospheric condensation, buoyancy-driven flow, sealed volumes and pressure work separately in the [construction plan](CONSTRUCTION.md#heat-air-and-water). Cloud formation remains a wider environment problem. Keep experimental GPU coupling measurable against the CPU reference.

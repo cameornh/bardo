@@ -336,5 +336,8 @@ export function drawNight(a,out,ell,segment,density,distance,bed,level=0){
   }
   colony(a,oval,link,detail,distance>17);
  }else if(a.stride||a.spine||a.jet)nightShape(a,oval,link,detail,true);
- for(let i=first;i<out.length;i++)out[i].micro=true;
+ for(let i=first;i<out.length;i++){
+  out[i].micro=true;
+  if(s.bodyMaterial)out[i].materialId??=s.bodyMaterial;
+ }
 }

@@ -185,8 +185,10 @@ export const seaSurfaceGLSL=/* glsl */`
   return 1.-exp(-frame.y*path.travel);
  }
  #endif
+ uniform vec3 turquoiseTint,liningTint;
+ uniform vec2 liningFinish;
  void seaSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec4 tag,vec4 frame,vec4 aux,
-                 out float depth,inout vec3 color,out vec3 normal){
+                 out float depth,inout vec3 color,out vec3 normal,inout vec2 finish){
   vec3 scale=size/vec3(tag.x,tag.x,-tag.z);
   vec3 dir=ray*scale;
   float pixel=max(length(dFdx(o*scale)),length(dFdy(o*scale)));
@@ -247,12 +249,13 @@ export const seaSurfaceGLSL=/* glsl */`
   #else
   if(tag.w== -14.){
    vec3 relief=g;
-   color=maskInlay(p,frame,aux,tag.y,pixel,relief,color);
+   color=maskInlay(p,frame,aux,tag.y,pixel,relief,color)*turquoiseTint;
    float lens=smoothstep(-.001,.001,f.x);
    float gum=smoothstep(-.001,.001,f.z);
    g=mix(relief,normalize(g),max(gum,lens));
-   color=mix(color,vec3(.182,.017,.027),gum);
-   color=mix(color,vec3(.244,.034,.039),lens);
+   color=mix(color,vec3(.182,.017,.027)*liningTint,gum);
+   color=mix(color,vec3(.244,.034,.039)*liningTint,lens);
+   finish=mix(finish,liningFinish,max(gum,lens));
   }else if(tag.w== -16.){
    color=mix(vec3(.144,.194,.265),vec3(.515,.63,.621),smoothstep(.09,.97,f.x+.17*f.y));
    color=mix(color,vec3(.779,.608,.497),smoothstep(.92,1.,f.x));

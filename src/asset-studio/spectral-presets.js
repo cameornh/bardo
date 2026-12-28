@@ -1,3 +1,4 @@
+import {installOrganismMaterials} from './organism-materials.js';
 import {asset,material,part,stamp,LIMITS} from './model.js';
 import {finishes} from './spectral-optics.js';
 
@@ -52,5 +53,5 @@ export function installIslandFinishes(library){
   library.materials.push(material(id,name,color,{structuralFinish:finish,opticalScale:scale,
    density,roughness,fleckAmount:0,grainDepth:0}));
  }
- return library;
+ return installOrganismMaterials(library);
 }

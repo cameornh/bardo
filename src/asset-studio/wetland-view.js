@@ -1,3 +1,4 @@
+import {frondMaterial,setFrondDensity} from './pelagic-drift.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {leafHabitat} from './coastal-leaf-life.js';
 import {submergedCoverGLSL} from './submerged-cover.js';
@@ -726,11 +727,12 @@ export class WetlandView{
   this.fauna.sim.marshCrowns=this.props.crownsForTile;
   this.fauna.sim.marshAssets=assets;
   this.props.configure(land);
+  const tissue=this.view.islandShore?library.materials.find(m=>m.id===frondMaterial)?.density:undefined;
   if(this._faunaSeed!==land.seed){
    if(this.view.islandShore){
     const wind=library.world.wind;
     this.weather.reset(land.seed,this.weather.mode,climate,wind);
-    this.view.islandShore.establishEcology(this.ecology,land.seed,climate,wind,this.weather);
+    this.view.islandShore.establishEcology(this.ecology,land.seed,climate,wind,this.weather,undefined,tissue);
     this.reeds.succession=this.ecology.succession;
     land.surfaceWetness=this.weather.surfaceWetness;
     land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
@@ -742,6 +744,7 @@ export class WetlandView{
    this._lastSimClock=undefined;
    this._faunaSeed=land.seed;
   }
+  if(this.view.islandShore)setFrondDensity(this.ecology.origins?.rafts.field,tissue);
   this.fauna.syncPlaced(library,land);
   this.bindPlantGroups();
  }

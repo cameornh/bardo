@@ -4,13 +4,15 @@ import {randomSequence} from './family.js';
 // along the coast and inland, relative to the integrated bulk transport.
 // The periodic boundary applies to water and contact, not the shore or stock.
 export const reach=60;
-const tau=2*Math.PI,k=tau/reach,water=1025,tissue=1060,air=1.2,g=9.81;
+export const frondDensity=1060;
+export const frondMaterial='sargassum-tissue';
+const tau=2*Math.PI,k=tau/reach,water=1025,air=1.2,g=9.81;
 
 // Vertical drag at terminal speed. Use tissue volume as the unit, with
 // gas volume relative to it at one atmosphere. Tissue spans the whole
 // canopy, bladders its upper half. Positive depth points into the water.
 // thickness = tissue volume / effective drag area (including Cd).
-export function buoyancy(gas,thickness,density=water){
+export function buoyancy(gas,thickness,density=water,tissue=frondDensity){
  const weight=(tissue+air*gas)/density;
  const excess=1+gas-weight;
  return {gas,weight,drag:2*g*thickness,rise:Math.sign(excess)*Math.sqrt(2*g*thickness*Math.abs(excess))};
@@ -35,13 +37,21 @@ export function immerse(p,down,dt){
  return Math.max(-h,Math.min(h,draft),p.depth+dt*(down-rise));
 }
 
-export function driftField(seed,count=144){
+// Changing the bulk material replaces mass at fixed tissue volume. Keep
+// the gas, orientation and position. The next drift step resolves the draft.
+export function setFrondDensity(field,tissue=frondDensity){
+ if(!field||(field.tissue??frondDensity)===tissue)return;
+ field.tissue=tissue;
+ for(const p of field.parts)Object.assign(p,buoyancy(p.gas,p.drag/(2*g),water,tissue));
+}
+
+export function driftField(seed,count=144,tissue=frondDensity){
  const rand=randomSequence(seed^0x8253b7);
- const field={phase:tau*rand(),time:0,drift:0,parts:[]};
+ const field={phase:tau*rand(),time:0,drift:0,tissue,parts:[]};
  for(let i=0;i<count;i++){
   const u=rand()*reach,v=rand()*reach,r=.19+.31*rand();
   const gas=.079+.06*rand(),h=.115*r;
-  const p={u,v,r,h,yaw:rand()*tau,depth:0,...buoyancy(gas,.00235)};
+  const p={u,v,r,h,yaw:rand()*tau,depth:0,...buoyancy(gas,.00235,water,tissue)};
   p.depth=immerse(p,0,0);
   field.parts.push(p);
  }
