@@ -63,6 +63,7 @@ function forgetBoundary(pool,k){
 function connect(pool,c){
  const {cells}=pool;
  const links=c[adjacent]=[null,null,null,null];
+ links.column=c;
  forgetBoundary(pool,c.k);
  attach(pool,links,c.x,c.z);
  pool.include(c.x,c.z);
@@ -642,7 +643,7 @@ export class Pools{
   return exchanged;
  }
  exchangeFaces(dt,runoff,exchanged){
-  const {cells,momentum,falls}=this,gravity=9.81*(dt/CELL)**2;
+  const {cells,momentum}=this;
   for(const c of cells.values()){
    const links=c[adjacent];
    if(momentum)momentum.read(c,links.slot);
@@ -663,6 +664,9 @@ export class Pools{
     else{
      const outside=this.exterior(k,c.x+dx*CELL,c.z+dz*CELL);
      bed=outside.bed;level=outside.level;depth=Math.max(0,level-bed);head=bed+depth;
+     // A dry exterior can receive tracked runoff only. An unavailable
+     // outlet must not draw pressure or a share of the donor's water.
+     if(momentum&&!depth&&!c.carried)continue;
     }
     if(!depth&&!c.d){
      if(dx>0)c.qx=0;else if(dz>0)c.qz=0;
@@ -676,18 +680,22 @@ export class Pools{
     const left=Math.max(0,c.head-sill)-(finite?0:Math.max(0,c.datum-sill));
     const right=Math.max(0,head-sill)-(finite?0:Math.max(0,level-sill));
     const dynamic=b&&(finite||c.fluid||b.fluid||kick||c.tx||c.tz||c.qx||c.qz);
-    // A wet interior face accelerates its existing discharge under
-    // g*h*grad(surface). At an open end or a dry sill there is no
-    // connected inertial column. Use the outgoing wave characteristic.
-    const rate=momentum&&dynamic&&Math.min(c.head,head)>sill?Math.min(.215,gravity*.5*(depth+c.d)):
-     Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
-    // External pressure changes head, never stored volume.
-    let flux=(left-right+((c.pressure||0)-(b?.pressure||0)))*rate;
-    if(c.pressure||b?.pressure)flux=clamp(flux,-.239*Math.max(0,head-sill),.239*Math.max(0,c.head-sill));
+    let impulse=0;
     if(kick){
      const velocity=dx?dx*((c.du??0)+(b?.du??0)):dz*((c.dw??0)+(b?.dw??0));
-     flux+=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);
+     impulse=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);
     }
+    // External pressure changes head, never stored volume.
+    const gradient=left-right+((c.pressure||0)-(b?.pressure||0));
+    if(momentum){
+     momentum.propose(links.slot,f,c,b,sill,head,!!dynamic,gradient,impulse);
+     continue;
+    }
+    // The original and centered experiments retain their explicit update.
+    const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
+    let flux=gradient*rate;
+    if(c.pressure||b?.pressure)flux=clamp(flux,-.239*Math.max(0,head-sill),.239*Math.max(0,c.head-sill));
+    flux+=impulse;
     if(dynamic){
      const q=dx?c.tx:c.tz;
      const above=Math.max(0,c.head-sill),other=Math.max(0,head-sill);
@@ -702,32 +710,45 @@ export class Pools{
      if(dx)c.qx=discharge;else c.qz=discharge;
     }else flux=clamp(flux,-.239*depth,.239*c.d);
     if(!b&&c.lee&&flux<0||Math.abs(flux)<1e-12)continue;
-    const donor=flux>0?c:b;
-    const tracer=donor?.carried&&donor.d?flux*donor.carried/donor.d:0;
-    if(!b&&!depth&&flux>0){
-     if(tracer<.000015)continue;
-     const next=runoff.get(k)??cell(c.x+dx*CELL,c.z+dz*CELL,k,bed,level,1,0);next.wet=1;
-     next.d+=flux;next.carried+=tracer;project(next);
-     runoff.set(k,next);
-    }
-    const into=flux>0?b:c;
-    // Keep discharge crossing a vertical step in flight with its tracer.
-    if(b&&finite&&donor.bed-into.head>CELL*.55&&Math.abs(flux)>.000025){
-     const drop=donor.bed-into.head,depth=Math.abs(flux);
-     const flight=Math.sqrt(2*drop/9.81);
-     falls.push({from:donor,into,top:donor.bed,drop,depth,tracer:Math.abs(tracer),flight,t:0,dt});
-     this.transit+=depth*AREA;
-     into.incoming=(into.incoming??0)+1;
-     donor.delta-=depth;donor.tracerDelta-=Math.abs(tracer);
-     donor.flow+=depth;donor.mx+=dx*flux;donor.mz+=dz*flux;
-     continue;
-    }
-    c.tracerDelta-=tracer;
-    c.delta-=flux;c.flow+=Math.abs(flux);c.mx+=dx*flux;c.mz+=dz*flux;
-    if(b){
-     b.tracerDelta+=tracer;b.delta+=flux;b.flow+=Math.abs(flux);b.mx+=dx*flux;b.mz+=dz*flux;
-    }else if(depth)exchanged-=flux;
+    exchanged=this.transfer(dt,runoff,exchanged,c,b,f,flux);
    }
+  }
+  if(momentum){
+   momentum.solve();
+   return momentum.apply(this,dt,runoff,exchanged);
+  }
+  return exchanged;
+ }
+ transfer(dt,runoff,exchanged,c,b,f,flux){
+  const dx=faces[f][0],dz=faces[f][1];
+  const donor=flux>0?c:b;
+  const tracer=donor?.carried&&donor.d?flux*donor.carried/donor.d:0;
+  if(!b){
+   const k=c.k+steps[f],{bed,level}=this.boundary.get(k);
+   if(level>bed)exchanged-=flux;
+   else if(flux>0){
+    if(tracer<.000015)return exchanged;
+    const next=runoff.get(k)??cell(c.x+dx*CELL,c.z+dz*CELL,k,bed,level,1,0);next.wet=1;
+    next.d+=flux;next.carried+=tracer;project(next);
+    runoff.set(k,next);
+   }
+  }
+  const into=flux>0?b:c;
+  // Keep discharge crossing a vertical step in flight with its tracer.
+  if(b&&(c.finite||b.finite||c.isolated||b.isolated)&&donor.bed-into.head>CELL*.55&&Math.abs(flux)>.000025){
+   const drop=donor.bed-into.head,depth=Math.abs(flux);
+   const flight=Math.sqrt(2*drop/9.81);
+   this.falls.push({from:donor,into,top:donor.bed,drop,depth,tracer:Math.abs(tracer),flight,t:0,dt});
+   this.transit+=depth*AREA;
+   into.incoming=(into.incoming??0)+1;
+   donor.delta-=depth;donor.tracerDelta-=Math.abs(tracer);
+   donor.flow+=depth;donor.mx+=dx*flux;donor.mz+=dz*flux;
+   return exchanged;
+  }
+  c.tracerDelta-=tracer;
+  c.delta-=flux;c.flow+=Math.abs(flux);c.mx+=dx*flux;c.mz+=dz*flux;
+  if(b){
+   b.tracerDelta+=tracer;b.delta+=flux;b.flow+=Math.abs(flux);b.mx+=dx*flux;b.mz+=dz*flux;
   }
   return exchanged;
  }
