@@ -1,7 +1,12 @@
 // Contact against finite patches of a hollow rigid body. The same three
 // half axes that bound a patch for the bed define its support function.
 // Do not convexify the union. The throat, spines and gaps are significant.
-import {Vector3 as V} from 'three';
+import {Vector3 as V,Quaternion} from 'three';
+import {advanceRotation,balanceLoads,separate,spinSpeed} from './patch-load.js';
+export {inertia,spinSpeed,torque} from './patch-load.js';
+
+const epsilon=1e-7;
+const margin=s=>Math.max(epsilon,Math.min(5e-4,.02*s.thickness));
 
 function patch(c,a,b,n,out={}){
  const xx=a.x*a.x+b.x*b.x+n.x*n.x,xy=a.x*a.y+b.x*b.y+n.x*n.y,xz=a.x*a.z+b.x*b.z+n.x*n.z;
@@ -38,6 +43,19 @@ export function envelopeTree(rows){
   p.y.clone().multiplyScalar(p.h),p.z.clone().multiplyScalar(p.w))));
 }
 
+// A turning ellipsoid's support point has less leverage than its full
+// radius. Its normal component is at least the inscribed radius. Bound
+// the squared outer and inner radii by the row sums of the axes' Gram
+// matrix (Gershgorin), then bound the tangential component by Pythagoras.
+// In particular a sphere centred on the pivot cannot sweep out a gap.
+function turnRadius(c,a,b,n){
+ const x=a.lengthSq(),y=b.lengthSq(),z=n.lengthSq();
+ const u=Math.abs(a.dot(b)),v=Math.abs(a.dot(n)),w=Math.abs(b.dot(n));
+ const outer=Math.min(x+y+z,Math.max(x+u+v,y+u+w,z+v+w));
+ const inner=Math.max(0,Math.min(x-u-v,y-u-w,z-v-w));
+ return c.length()+Math.sqrt(outer-inner);
+}
+
 // Store the small physical copy only. A travelling case must never keep
 // its birth tile, a grip or a generated view alive.
 const cases=new WeakMap(),ra=new V(),rb=new V(),rn=new V();
@@ -47,34 +65,36 @@ export function bindCase(s,g,rows,st){
  const origin=new V(g.x+(st?.dx??0),g.baseH+(st?.dy??0)+(g.seat??0),g.z+(st?.dz??0));
  const pivot=vector(rows[0],'c').sub(origin);
  const height=p=>p.y-s.slopeX*p.x-s.slopeZ*p.z;
- let rest=Infinity,reach=0;
+ let rest=Infinity,reach=0,turnReach=0;
  const parts=rows.map(e=>{
   const c=vector(e,'c').sub(origin).sub(pivot),a=vector(e,'a'),b=vector(e,'b'),n=vector(e,'n');
   rest=Math.min(rest,height(c)-Math.hypot(height(a),height(b),height(n)));
   reach=Math.max(reach,c.length()+Math.hypot(a.length(),b.length(),n.length()));
-  return {c,a,b,n};
+  const radius=turnRadius(c,a,b,n);
+  turnReach=Math.max(turnReach,radius);
+  return {c,a,b,n,row:{c:new V(),turnRadius:radius}};
  });
  s.caseReach=reach+Math.hypot(pivot.x,pivot.z);
  const wash=st?.swashHeld;
  const carried=wash?(wash.dy??0)-(wash.bedRise??0)-(wash.lift??0):0;
- cases.set(s,{parts,pivot,height,rest,carried});
+ cases.set(s,{parts,pivot,height,rest,carried,turnReach});
 }
 export function bindHandled(s,st){
  if(st.g.openings||st.g.whorl)bindCase(s,st.g,st.g.indices.map(i=>st.tile.ellipsoids[i]),st);
 }
 
-function bodyTree(s){
+function bodyTree(s,q=s.rotation){
  const src=cases.get(s);
  if(!src){
   const h=.5*(s.bearingHeight??s.thickness);
   return patch(new V(0,h,0),new V(s.radius,0,0),new V(0,h,0),new V(0,0,s.radius));
  }
- const q=s.rotation,{height,pivot,parts,rest}=src;
+ const {height,pivot,parts,rest}=src;
  if(src.q?.equals(q)&&src.held===s.held)return src.tree;
  (src.q??=q.clone()).copy(q);src.held=s.held;
  let bottom=Infinity;
  for(const e of parts){
-  const row=e.row??={c:new V()};
+  const row=e.row;
   const p=row.c.copy(e.c).applyQuaternion(q);
   ra.copy(e.a).applyQuaternion(q);rb.copy(e.b).applyQuaternion(q);rn.copy(e.n).applyQuaternion(q);
   bottom=Math.min(bottom,height(p)-Math.hypot(height(ra),height(rb),height(rn)));
@@ -119,25 +139,38 @@ function separation(a,b,d,v){
 
 // Delta is first origin minus second origin. Cast the whole union
 // through the interval, culling disjoint subtrees before solving lobes.
-export function sweepPatches(A,B,delta,v,dt,accept){
+export function sweepPatches(A,B,delta,v,dt,accept,arc,manifold,band=epsilon){
  if(!A||!B)return;
  let best,limit=dt;
  function visit(a,b){
-  const x=v.x*limit,y=v.y*limit,z=v.z*limit;
-  if(a.x+delta.x+Math.min(0,x)>b.X||a.X+delta.x+Math.max(0,x)<b.x||
-     a.y+delta.y+Math.min(0,y)>b.Y||a.Y+delta.y+Math.max(0,y)<b.y||
-     a.z+delta.z+Math.min(0,z)>b.Z||a.Z+delta.z+Math.max(0,z)<b.z)return;
+  // Once a closer separating plane limits the next advance, more
+  // distant branches cannot shorten it. Revisit them at the next pose.
+  const horizon=arc?Math.min(limit,arc.step):limit;
+  const x=v.x*horizon,y=v.y*horizon,z=v.z*horizon;
+  const pad=band+(arc?arc.pad*horizon:0);
+  if(a.x+delta.x+Math.min(0,x)>b.X+pad||a.X+delta.x+Math.max(0,x)<b.x-pad||
+     a.y+delta.y+Math.min(0,y)>b.Y+pad||a.Y+delta.y+Math.max(0,y)<b.y-pad||
+     a.z+delta.z+Math.min(0,z)>b.Z+pad||a.Z+delta.z+Math.max(0,z)<b.z-pad)return;
   if(a.left&&(!b.left||a.size>b.size)){visit(a.left,b);visit(a.right,b);return;}
   if(b.left){visit(a,b.left);visit(a,b.right);return;}
   let t=0;
   for(let k=0;k<24;k++){
    diff.subVectors(a.c,b.c).add(delta).addScaledVector(v,t);
    const gap=separation(a,b,diff,v),speed=normal.dot(v);
-   if(gap<1e-7){
-    if(accept&&!accept(normal,pa,t))return;
-    if(t===limit&&best&&gap>=-best.depth)return;
-    best={time:t,depth:Math.max(0,-gap),normal:normal.clone(),armA:pa.clone(),armB:pb.clone()};
+   if(gap<epsilon||!t&&gap<band&&(v.lengthSq()-speed*speed)*dt*dt<=band*band){
+    if(accept&&!accept(normal,pa,t,pb))return;
+    const hit={time:t,depth:manifold?-gap:Math.max(0,-gap),normal:normal.clone(),armA:pa.clone(),armB:pb.clone()};
+    if(manifold){
+     if(t<limit)manifold.length=0;
+     manifold.push(hit);
+    }
+    if(!best||t<limit||gap< -best.depth)best=hit;
     limit=t;return;
+   }
+   if(arc){
+    const closing=(arc.A?.bound(normal,a)??0)+(arc.B?.bound(normal,b)??0)-speed;
+    if(closing>0)arc.step=Math.min(arc.step,gap/closing);
+    return;
    }
    if(speed>=0||(t-=gap/speed)>limit)return;
   }
@@ -146,47 +179,136 @@ export function sweepPatches(A,B,delta,v,dt,accept){
  return best;
 }
 
+// Along a fixed separating normal, rotation changes the support by at
+// most |omega cross n| times the patch turn radius. The projected
+// bottom moves too. Bound it with the same law along the bed gradient.
+class Turn{
+ constructor(s,from,axis,rate,src){
+  this.s=s;this.from=from;this.axis=axis;this.rate=rate;
+  this.q=new Quaternion();
+  this.speed=src.turnReach*rate;
+  this.rise=this.speed*new V(-s.slopeX,1,-s.slopeZ).cross(axis).length();
+ }
+ pose(t){
+  return this.q.setFromAxisAngle(this.axis,this.rate*t).multiply(this.from);
+ }
+ bound(n,part){
+  const c=this.axis.dot(n);
+  return this.rate*part.turnRadius*Math.sqrt(Math.max(0,1-c*c))+this.rise*Math.abs(n.y);
+ }
+}
+function turn(s,dt,moved){
+ const src=cases.get(s);
+ if(!dt||!src||s.held)return;
+ const q=s.rotation;
+ if(moved&&src.start){
+  const from=src.start;
+  // Recover the integrated arc even if water drag changed the spin
+  // during the step. Free rotation can also cover more than half a turn.
+  const travel=s.angle-src.angle;
+  if(!(travel>Math.PI)){
+   if(q.equals(from))return;
+   const d=q.clone().multiply(from.clone().conjugate());
+   const axis=new V(d.x,d.y,d.z),length=axis.length();
+   if(!length)return;
+   return new Turn(s,from,axis.multiplyScalar((d.w<0?-1:1)/length),
+    2*Math.atan2(length,Math.abs(d.w))/dt,src);
+  }
+ }
+ const axis=new V(s.wx,s.wy,s.wz),rate=axis.length();
+ if(rate)return new Turn(s,moved&&src.start?src.start:q,axis.multiplyScalar(1/rate),rate,src);
+}
+
+function pivotHeight(s){
+ return cases.get(s)?.center.y??.5*(s.bearingHeight??s.thickness);
+}
+// A previously stationary case may start spinning at impact too.
+function contactPose(s,turn,time){
+ const src=cases.get(s);
+ if(!src||s.held)return;
+ return {s,time,q:turn?.q??src.start??s.rotation.clone(),rate:turn?.rate??0,height:src.center.y};
+}
 function lever(s,arm){
  const center=cases.get(s)?.center;
  if(center)return arm.sub(center);
- arm.y-=.5*(s.bearingHeight??s.thickness);
+ arm.y-=pivotHeight(s);
  return arm;
 }
+
+// A deep initial overlap can involve thousands of patch pairs. Keep the
+// deepest point, then cover the spread of contact normals and moment arms.
+// This bounds the load solve without changing the first crossing time.
+function reduceContacts(points,a,b){
+ if(points.length<=8)return;
+ const ra=a.caseReach??a.radius,rb=b.caseReach??b.radius;
+ let best=0;
+ for(let i=1;i<points.length;i++)if(points[i].depth>points[best].depth)best=i;
+ for(let i=0;i<8;i++){
+  const p=points[best];
+  points[best]=points[i];points[i]=p;
+  let largest=0;
+  for(let j=i+1;j<points.length;j++){
+   const q=points[j];
+   const distance=p.normal.distanceToSquared(q.normal)+p.armA.distanceToSquared(q.armA)/(ra*ra)
+    +p.armB.distanceToSquared(q.armB)/(rb*rb);
+   q.nearest=Math.min(q.nearest??Infinity,distance);
+   if(q.nearest>largest){largest=q.nearest;best=j;}
+  }
+  if(!largest){points.length=i+1;return;}
+ }
+ points.length=8;
+}
+
+// A moving plane may cease to separate long before the two end poses
+// overlap. Advance to the earliest lower bound across the whole union,
+// refit there, and use the actual oriented patches to decide contact.
+const at=new V();
+function cast(a,b,target,delta,v,dt,accept,manifold){
+ const A=turn(a,dt,!!manifold),B=b&&turn(b,dt,!!manifold);
+ const fixedA=A?null:bodyTree(a),fixedB=B?null:b?bodyTree(b):target;
+ const arc=A||B?{A,B,pad:(A?A.speed+A.rise:0)+(B?B.speed+B.rise:0)}:null;
+ // Nearby resting patches can come to bear as lower layers take load.
+ // Keep the signed gap and allow that much closing motion. Never expand
+ // a fast sweep or bridge an opening with the support tolerance.
+ const band=manifold&&dt?Math.min(margin(a),margin(b)):epsilon;
+ const nearby=((A?.speed??0)+(B?.speed??0))*dt<=band?band:epsilon;
+ let t=0;
+ const filter=accept&&((n,p,u,q)=>accept(n,lever(a,p.clone()),t+u,b&&lever(b,q.clone())));
+ for(let i=0;i<64;i++){
+  const left=A?bodyTree(a,A.pose(t)):fixedA,right=B?bodyTree(b,B.pose(t)):fixedB;
+  if(arc)arc.step=Infinity;
+  const hit=sweepPatches(left,right,at.copy(delta).addScaledVector(v,t),v,dt-t,filter,arc,manifold,t?epsilon:nearby);
+  if(hit){
+   if(manifold)reduceContacts(manifold,a,b);
+   const poseA=manifold&&dt&&contactPose(a,A,t+hit.time);
+   const poseB=manifold&&dt&&contactPose(b,B,t+hit.time);
+   for(const h of manifold??[hit]){
+    h.time+=t;
+    lever(a,h.armA);
+    if(b)lever(b,h.armB);
+    if(manifold){h.turnA=poseA;h.turnB=poseB;}
+   }
+   return hit;
+  }
+  if(!arc||arc.step>dt-t||!(arc.step>0))return;
+  t+=arc.step;
+ }
+}
 export function sweepBody(s,target,delta,v,dt,accept){
- const hit=sweepPatches(bodyTree(s),target,delta,v,dt,accept&&((n,p,t)=>accept(n,lever(s,p.clone()),t)));
- if(hit)lever(s,hit.armA);
- return hit;
+ return cast(s,null,target,delta,v,dt,accept);
 }
 export function sweepCases(a,b,delta,v,dt,accept){
- const hit=sweepBody(a,bodyTree(b),delta,v,dt,accept);
- if(hit)lever(b,hit.armB);
- return hit;
+ return cast(a,b,null,delta,v,dt,accept);
 }
 
-// Same spherical moment approximation as the granular solver. Rotation
-// is prescribed while in the hand. A free case can turn out of a snag.
-export const inertia=s=>s.held?0:2.5*s.invMass/(s.radius*s.radius);
-export const spinSpeed=(s,axis)=>s.held?0:s.wx*axis.x+s.wy*axis.y+s.wz*axis.z;
-export function torque(s,axis,j){
- const f=inertia(s)*j;
- s.wx+=f*axis.x;s.wy+=f*axis.y;s.wz+=f*axis.z;
-}
-
-const axisA=new V(),axisB=new V(),velocity=new V(),offset=new V(),slip=new V(),spin=new V();
 export function rememberStart(s){
  (s.contactStart??=new V()).set(s.px,s.floor+s.lift,s.pz);
+ const src=cases.get(s);
+ if(src&&!s.held){(src.start??=new Quaternion()).copy(s.rotation);src.angle=s.angle;}
 }
-function shift(s,n,f,vertical){
- s.px+=n.x*f;s.pz+=n.z*f;
- if(!vertical)return;
- if(s.held)s.floor+=n.y*f;
- else s.lift=Math.max(0,s.lift+n.y*f);
-}
-function kick(s,n,f,vertical){
- s.vx+=n.x*f;s.vz+=n.z*f;
- if(vertical)s.vy+=n.y*f;
-}
-export function collideCases(a,b,dt=0){
+
+const offset=new V(),velocity=new V(),axis=new V();
+export function collideCases(a,b,dt=0,batch){
  // Use the actual path including any prior collision or bed correction.
  offset.set(a.px-b.px,a.floor+a.lift-b.floor-b.lift,a.pz-b.pz);
  if(dt&&a.contactStart&&b.contactStart){
@@ -194,38 +316,117 @@ export function collideCases(a,b,dt=0){
   offset.subVectors(a.contactStart,b.contactStart);
   velocity.sub(offset).divideScalar(dt);
  }else{velocity.setScalar(0);dt=0;}
- const hit=sweepCases(a,b,offset,velocity,dt,(n,p,t)=>t>0||n.dot(velocity)<=0);
- if(!hit)return;
- const {normal:n,armA,armB,time,depth}=hit;
- const liftA=a.held||a.lift>0||n.y>0,liftB=b.held||b.lift>0||n.y<0;
- const ia=a.invMass,ib=b.invMass;
- const inverse=u=>ia*(liftA?1:1-u.y*u.y)+ib*(liftB?1:1-u.y*u.y);
- const weight=inverse(n);
- if(!(weight>0))return;
- const correction=(depth-velocity.dot(n)*(dt-time))/weight;
- if(correction>0){
-  shift(a,n,ia*correction,liftA);shift(b,n,-ib*correction,liftB);
+ const contacts=[];
+ // An outgoing patch must not mask a later obstruction inside the case.
+ const outward=Math.min(margin(a),margin(b));
+ const accept=(n,p,t,q)=>t>0||dt*(n.dot(velocity)+spinSpeed(a,axis.crossVectors(p,n))
+  -spinSpeed(b,axis.crossVectors(q,n)))<=outward;
+ if(!cast(a,b,null,offset,velocity,dt,accept,contacts))return;
+ for(const c of contacts){
+  c.a=a;c.b=b;
+  c.bias=!c.time&&dt?Math.max(0,-c.depth)/dt:0;
+  c.anchor=offset.clone().addScaledVector(velocity,c.time).addScaledVector(c.normal,c.depth);
+  if(batch)batch.push(c);
  }
- a.awake=b.awake=true;
- const relative=()=>{
-  slip.set(a.vx-b.vx,(liftA?a.vy:0)-(liftB?b.vy:0),a.vz-b.vz);
-  if(!a.held)slip.add(spin.set(a.wx,a.wy,a.wz).cross(armA));
-  if(!b.held)slip.sub(spin.set(b.wx,b.wy,b.wz).cross(armB));
- };
- function impulse(u,speed,limit){
-  axisA.crossVectors(armA,u);axisB.crossVectors(armB,u);
-  const w=inverse(u)+axisA.lengthSq()*inertia(a)+axisB.lengthSq()*inertia(b);
-  if(!(w>0))return 0;
-  const j=Math.min(limit,speed/w);
-  kick(a,u,ia*j,liftA);kick(b,u,-ib*j,liftB);
-  torque(a,axisA,j);torque(b,axisB,-j);
-  return j;
+ if(!batch)solveCases(contacts,dt);
+}
+
+const turnDelta=new Quaternion(),endArm=new V();
+function follow(path,arm,anchor,sign){
+ if(!path)return;
+ // Project the material point at impact to its final position. Account
+ // for the shift of the pivot as a different part comes to bear.
+ const q=turnDelta.copy(path.q).conjugate().premultiply(path.s.rotation);
+ endArm.copy(arm).applyQuaternion(q).sub(arm);
+ endArm.y+=pivotHeight(path.s)-path.height;
+ anchor.addScaledVector(endArm,sign);
+}
+// A load on one lip can rock a shell. Let the patches that actually
+// reach the bed oppose that moment, using the same bottom projection
+// as the moving geometry. The bed is the fixed vertical support here.
+const fixed={held:true,invMass:0,vx:0,vy:0,vz:0},up=new V(0,1,0),origin=new V();
+function support(s,contacts,dt){
+ const src=cases.get(s);
+ if(s.held||s.lift>0)return;
+ if(!src){
+  contacts.push({a:s,b:fixed,armA:new V(0,-pivotHeight(s),0),armB:origin,normal:up,bed:true,bias:0});
+  return;
  }
- relative();
- const closing=-slip.dot(n);
- if(closing<=0)return;
- const j=impulse(n,closing,Infinity);
- relative();
- const speed=slip.addScaledVector(n,-slip.dot(n)).length();
- if(speed>0)impulse(slip.multiplyScalar(-1/speed),speed,.38*j);
+ bodyTree(s);
+ const ground=axis.set(-s.slopeX,1,-s.slopeZ);
+ const bottom=src.height(src.pivot)+src.rest;
+ for(const {row} of src.parts){
+  const h=product(row,ground,pa);
+  const gap=src.height(row.c)-h-bottom;
+  if(gap>(dt?margin(s):epsilon))continue;
+  const armA=row.c.clone().sub(src.center).addScaledVector(pa,-1/Math.max(1e-14,h));
+  contacts.push({a:s,b:fixed,armA,armB:origin,normal:up,bed:true,bias:dt?Math.max(0,gap)/dt:0});
+ }
+}
+
+// Report the extra load transmitted through the stack once per water
+// tick. The bed already handles the seated body's own weight and landing.
+function bedReaction(contacts,first,dt,loads){
+ for(let i=first;i<contacts.length;i++){
+  const {a,armA,load}=contacts[i];
+  if(!load)continue;
+  // Motion below the contact resolution cannot start a new flight
+  // and generate another landing impulse on the next gravity step.
+  if(dt&&Math.abs(a.vy)*dt<epsilon)a.vy=0;
+  if(!loads)continue;
+  const pivot=cases.get(a)?.pivot;
+  let p=loads.get(a);
+  if(!p)loads.set(a,p={x:0,z:0,j:0});
+  p.x+=load*(a.px+(pivot?.x??0)+armA.x);
+  p.z+=load*(a.pz+(pivot?.z??0)+armA.z);
+  p.j+=load;
+ }
+}
+export function solveCases(contacts,dt,loads){
+ if(!contacts.length)return;
+ const bodies=new Set(),count=contacts.length;
+ for(const {a,b} of contacts){bodies.add(a);bodies.add(b);}
+ for(const s of bodies)support(s,contacts,dt);
+ balanceLoads(contacts);
+ bedReaction(contacts,count,dt,loads);
+ contacts.length=count;
+ let turns;
+ for(const c of contacts)for(const path of [c.turnA,c.turnB]){
+  if(!path||!c.load)continue;
+  const s=path.s;
+  if(!path.rate&&!s.wx&&!s.wy&&!s.wz)continue;
+  turns??=new Map();
+  if(!turns.has(s)||turns.get(s).time>path.time)turns.set(s,path);
+ }
+ if(turns){
+  for(const [s,path] of turns){
+   const left=dt-path.time;
+   s.rotation.copy(path.q);
+   s.angle=(s.angle??path.rate*dt)-path.rate*left;
+   advanceRotation(s,left);
+  }
+  for(const s of bodies)if(cases.has(s))bodyTree(s);
+  for(const c of contacts){
+   follow(c.turnA,c.armA,c.anchor,-1);
+   follow(c.turnB,c.armB,c.anchor,1);
+  }
+ }
+ separate(contacts);
+ if(!turns)return;
+ // A new facet can come to bear after the first impact changes the
+ // angular velocity. Refit the turned pairs for a geometric correction
+ // without applying the original impact or bed reaction a second time.
+ const end=[];
+ for(let pass=0;pass<3;pass++){
+  end.length=0;
+  let previous;
+  for(const c of contacts){
+   const {a,b}=c;
+   if(previous?.a===a&&previous.b===b)continue;
+   previous=c;
+   if(turns.has(a)||turns.has(b))collideCases(a,b,0,end);
+  }
+  if(!end.some(c=>c.depth>epsilon))break;
+  separate(end);
+ }
 }

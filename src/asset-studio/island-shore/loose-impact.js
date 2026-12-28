@@ -6,7 +6,8 @@ import {wavePose} from '../raft-motion.js';
 import {pushAnimal} from '../wildlife-recoil.js';
 import {cementHolds} from '../ivory-barnacle.js';
 import {bedBodies,movedParts,pushBedBody} from './bed-impact.js';
-import {sweepBody,envelopeTree,spinSpeed,inertia,torque} from './case-contact.js';
+import {sweepBody,envelopeTree} from './case-contact.js';
+import {advanceRotation,spinSpeed,inertia,torque} from './patch-load.js';
 import {key} from './hydraulic-grid.js';
 
 // Grain thickness controls displaced volume. A hollow object can stand
@@ -195,6 +196,9 @@ class AnimalContacts{
    const j=-closing/weight;
    s.px+=time*s.vx;s.pz+=time*s.vz;
    if(s.held)s.floor+=time*s.vy;else s.lift+=time*s.vy;
+   // The old spin carries the striking patch up to contact. The new
+   // angular velocity acts only over the remaining flight.
+   if(axis)advanceRotation(s,time);
    dt-=time;elapsed+=time;
    s.vx+=j*x*s.invMass;s.vz+=j*z*s.invMass;
    if(rockY)s.vy+=j*y*s.invMass;

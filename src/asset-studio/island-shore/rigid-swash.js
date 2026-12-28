@@ -1,7 +1,8 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
 import {grainMass} from '../shore-bedload.js';
-import {bindHandled,collideCases,rememberStart} from './case-contact.js';
+import {bindHandled,collideCases,rememberStart,solveCases} from './case-contact.js';
+import {advanceRotation} from './patch-load.js';
 import {animalContacts} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
@@ -13,7 +14,7 @@ import {entrain} from '../coastal-bubbles.js';
 import {CELL,key} from './pools.js';
 
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
-const axis=new Vector3(),delta=new Quaternion();
+const axis=new Vector3();
 const bucket=.42;
 
 export function makeBody(g,travel,speed,tile){
@@ -124,12 +125,12 @@ function accelerate(s,dt,sea,props,pores,soil){
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-export function collide(a,b,rocks,links,dt){
+export function collide(a,b,rocks,links,dt,contacts){
  if(a.held&&b.held){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
  }
- if((a.caseReach||b.caseReach)&&!a.gel&&!b.gel&&!a.matKey&&!b.matKey)return collideCases(a,b,dt);
+ if((a.caseReach||b.caseReach)&&!a.gel&&!b.gel&&!a.matKey&&!b.matKey)return collideCases(a,b,dt,contacts);
  const dx=b.px-a.px,dz=b.pz-a.pz;
  // Adjacent sections overlap at rest. Preserve their spacing on release
  // while still letting a peeled section land on the rest of its mat.
@@ -215,25 +216,19 @@ function candidate(a,b,pairs,dt,steps){
  if(a.caseReach||b.caseReach){
   a.precise=b.precise=true;
   const spin=s=>Math.hypot(s.wx,s.wy,s.wz);
-  steps=Math.max(steps,Math.min(48,Math.ceil(dt*(spin(a)+spin(b))/.05)));
+  // A supported layer is still above the ground. Resolve it between
+  // flight updates so water drag never acts on a fictitious free fall.
+  steps=Math.max(steps,a.flight,b.flight,Math.min(48,Math.ceil(dt*(spin(a)+spin(b))/.05)));
  }
  const travel=(a.speed+b.speed)/(a.radius+b.radius)+2*Math.abs(a.vy-b.vy)/(a.thickness+b.thickness);
  return Math.max(steps,Math.min(48,Math.ceil(dt*travel)));
-}
-
-function rotate(s,dt){
- const omega=Math.hypot(s.wx,s.wy,s.wz);
- if(omega){
-  axis.set(s.wx,s.wy,s.wz).multiplyScalar(1/omega);
-  s.rotation.premultiply(delta.setFromAxisAngle(axis,omega*dt)).normalize();
-  s.angle+=omega*dt;
- }
 }
 
 function move(s,dt,props,pores,soil,animals,elapsed){
  if(animals)dt=animals.sweep(s,dt,elapsed);
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
+ if(s.caseReach)advanceRotation(s,dt);
  if(s.lift>0||s.vy){
   if(s.gel&&s.vy<=0){
    const sim=props?.view?.activePhysics;
@@ -333,7 +328,8 @@ export class SwashBodies{
      for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps);
   }
   const animals=animalContacts(props,sea,dt,bedPores,bodies);
-  const sub=dt/steps;
+  const sub=dt/steps,contacts=[];
+  let loads;
   for(let step=0;step<steps;step++){
    if(this.mats.live.length)this.mats.solve(sub,step);
    for(const s of bodies)if(s.precise)rememberStart(s);
@@ -342,7 +338,7 @@ export class SwashBodies{
     const interval=s.paired?sub:dt;
     if(!s.flight){
      move(s,interval,props,bedPores,this.soil,animals,step*sub);
-     if(s.precise&&!s.held)rotate(s,interval);
+     if(s.precise&&!s.caseReach)advanceRotation(s,interval);
      continue;
     }
     // Resolve the crossing locally. A thin valve can enter and leave
@@ -352,20 +348,26 @@ export class SwashBodies{
     for(let i=0;i<count;i++){
      accelerate(s,h,sea,props,bedPores,this.soil);
      move(s,h,props,bedPores,this.soil,animals,step*sub+i*h);
-     rotate(s,h);
+     if(!s.caseReach)advanceRotation(s,h);
     }
    }
-   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub);
+   contacts.length=0;
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub,contacts);
+   if(contacts.length){
+    if(bedPores)loads??=new Map();
+    solveCases(contacts,sub,loads);
+   }
    rocks?.solve();
    this.timber?.solve((step+1)/steps,dt);
   }
+  if(loads&&dt>0)for(const [s,{x,z,j}] of loads)bedPores.press(x/j,z/j,s.radius,j/dt);
   for(const s of bodies){
    if(!s.awake)continue;
    if(s.held){rocks.project(s);continue;}
    const prev=s.floor;
    ground(s,bed,false);
    if(s.lift>0||!s.embed&&prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
-   if(!s.flight&&!s.precise)rotate(s,dt);
+   if(!s.flight&&!s.precise&&!s.caseReach)advanceRotation(s,dt);
    s.dx=s.px-s.x;s.dz=s.pz-s.z;
    s.travel=s.dx*s.ux+s.dz*s.uz;
    s.speed=Math.hypot(s.vx,s.vz);s.revision++;
