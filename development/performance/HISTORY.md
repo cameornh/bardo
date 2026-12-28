@@ -2,6 +2,37 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Shore pressure and wake transport
+
+December 28, 2026 · [Edited beach windows](shore-pressure-2026-12-28.csv) · [Rebuild and wake checks](../../tests/studio-shore-reuse.test.js) · [Pressure law and resolution](../physics/SHORE-WAKE.md#pressure-and-grid-resolution)
+
+The CPU solver still advances 12.5 cm columns and 6.25 cm local wakes. It gathers bed elevation, sea level, applied pressure and impulses per column before exchanging water. When a falling sheet lands, it refreshes the receiving column. This uses six additional doubles per allocated column (48 bytes). The pressure correction starts at zero, so only the diagonal contributes on the first of the six sweeps. Two wet sides above the same sill exchange water and tracer directly. A drop below that sill can still put both in flight. Only the scratch corrections reset each step. A sustained external load keeps its remaining impulse and duration.
+
+Wake transport, contact impulses, simulation resolution, the time step and worker payloads are unchanged. Both wake maps remain available to callers. The optional profiling mode measures stages from outside the solver.
+
+**Identical inputs.** Run `node tools/asset-studio/bench-pool-exchange.mjs /path/to/control` and `node tools/asset-studio/bench-shore-kernels.mjs --wake-cycle /path/to/control` with a checkout of `bdf0bad` and dependencies. Node 22.22.2 on the i9-8950HK, 160 steps per comparison, alternating order each step, last 120 steps timed. The water comparison applies the same changing wind, tide, bed and loads at 24 Hz to 5,005 columns. The wake comparison covers contact sampling, impulses, transport and writing the next snapshot. It matched all 415,238 serialized face records.
+
+| Matched pair | Control median / p95, ms | Updated median / p95, ms | Median reduction |
+| --- | ---: | ---: | ---: |
+| Water 1 | 5.832 / 7.013 | 4.931 / 6.189 | 15.4% |
+| Water 2 | 5.643 / 6.785 | 4.868 / 5.983 | 13.7% |
+| Water 3 | 5.616 / 6.465 | 4.783 / 5.827 | 14.8% |
+
+Every pressure comparison matched all 800,800 column records plus airborne transfers and the exchange and impulse accounts. The peak water budget residual was below 1.57 × 10⁻¹³ m³. The original and centered transport controls separately matched all 800,800 column records each, with residuals below 2 × 10⁻¹³ m³. Compare within each pair. Absolute times vary, including against the [earlier pressure comparison](../physics/SHORE-WAKE.md#cpu-cost).
+
+**Live beach.** Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/pressure pressureEdits` with the [local setup](#what-ran). This repeats the [fourteen edits](#pool-exchange) on a fresh page at seed 2187 and 200% LOD, 1632 × 918 in muted headless Chrome on the Radeon Pro 560X. The pressure sweep ran inside the solve on the older build, so its separate field is empty. Weight rates by wall time, stage costs by simulated seconds and per-unit costs by counts.
+
+| Run | Physics rate | Pool ms / sim s | Exchange µs / column | Wake µs / donor |
+| --- | ---: | ---: | ---: | ---: |
+| 1 · updated | 0.618× | 375 | 0.901 | 1.408 |
+| 2 · bdf0bad | 0.612× | 410 | 1.069 | 1.437 |
+
+The updated build spent 94.9 ms per simulated second on face exchange. Gathering and staging transfers took 57.6 ms, the pressure solve took 14.1 ms including 9.3 ms for all six sweeps, and applying the corrected transfers took 23.3 ms. In the CSV, assembly is the exchange time left after subtracting solve and application. Wake preparation is the wake time left after transport, covering velocity sampling, strain and substep selection. It took 73.5 ms, close to transport at 76.3 ms. Packing the outgoing wake took 1.0 ms of the 4.5 ms pool snapshot. Nested times overlap.
+
+Face exchange took 15.7% less time per column. The full scene ran at nearly the same rate. Holding rose from 0.509× to 0.570× and the first settling window fell from 0.583× to 0.477×. These windows have different contact histories and column counts, so one pair cannot establish a change in overall playback. The Mac reported a 100% CPU speed limit at all 94 readings two seconds apart. That limit does not measure the actual clock frequency. Both runs reported maximum WebGL film error 1.2 × 10⁻⁶ and no scene GL errors.
+
+**Wake trials.** The timing boundaries matter. Reusing the transport index in place of the two wake maps cut the isolated cycle median by 7–10%, with exact agreement on all 415,238 exported faces. But the previous donor buffer was unavailable for the [induced current check](../../tests/studio-currents.test.js). Two instrumented runs also reached only 0.400× and 0.399× physics speed against 0.467× and 0.468× for the control. A second trial kept both maps and reused the column lookup for two halves of the same column. Its median cycle time ranged from 0.8% lower to 4.1% higher across three pairs, again with exact outputs. Both trials were dropped. Keep the full cycle in comparisons so moving work between contact, transport and publication cannot masquerade as a gain.
+
 ## Pool exchange
 
 December 28, 2026 · [Recorded windows](pool-exchange-2026-12-28.csv) · [Numerical checks](../../tests/studio-pool-exchange.test.js) · [Rock and pool currents](../physics/SHORE-WAKE.md#flow-after-shoreline-changes)

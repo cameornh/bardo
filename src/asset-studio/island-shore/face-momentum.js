@@ -23,10 +23,15 @@ function flux(q,h,u,v,left,right,mu,t){
 const E=0,N=1,W=2,S=3,D=4,Y=5,Q=6,V=8,H=10,U=12,T=14,M=16,B=17,R=18;
 // Two positive face conductances, diagonal, net inflow, alternating
 // pressure iterates and total requested share of the donor column.
-const K=19,A=21,F=22,P=23,OUT=25,row=26;
+const K=19,A=21,F=22,P=23,OUT=25;
+// The pressure step reads one frozen set of heads and loads, including
+// arrivals from falls. Integer casts below address slots, never water data.
+const BED=26,LEVEL=27,DU=28,DW=29,LOAD=30,FLAGS=31,row=32;
+const RESOLVED=1,KICK=2,LIQUID=4,SCREEN=8,PERTURBED=16;
 const offset=[E,W,N,S];
 // Scratch records for the active faces only, in the original sweep order.
 const SOURCE=0,SIDE=1,LEFT=2,RIGHT=3,FLUX=4,RESPONSE=5,BLOCK=6,INERTIAL=7,width=8;
+const SCREENED=2;
 const theta=.5,maxOut=.6,maxTravel=1.5;
 
 export class FaceMomentum{
@@ -72,11 +77,16 @@ export class FaceMomentum{
   v[k+R]=(1-resolvedFraction(c))*.0012/(CELL*CELL);
   v[k+K]=v[k+K+1]=v[k+F]=v[k+P]=v[k+P+1]=v[k+OUT]=0;
   v[k+A]=1;
+  v[k+BED]=c.bed;v[k+LEVEL]=c.datum;
+  v[k+DU]=c.du;v[k+DW]=c.dw;v[k+LOAD]=c.pressure||0;
+  v[k+FLAGS]=(c.finite||c.isolated?RESOLVED:0)|(c.du||c.dw?KICK:0)|
+   (c.fluid?LIQUID:0)|(c.spans?SCREEN:0)|(c.diff||c.pressure?PERTURBED:0);
  }
  read(c,k){
   const v=this.data;
   c.tx=v[k+T];c.tz=v[k+T+1];
   c.qx=v[k+Q];c.qz=v[k+Q+1];
+  return (v[k+FLAGS]&(RESOLVED|KICK|PERTURBED))||c.tx||c.tz||c.qx||c.qz;
  }
  advance(dt,viscosity){
   this.count=0;
@@ -89,12 +99,12 @@ export class FaceMomentum{
     v[k+H]=v[k+H+1]=v[k+U]=v[k+U+1]=v[k+Q]=v[k+Q+1]=0;
     continue;
    }
-   const e=v[k+E],n=v[k+N],w=v[k+W],s=v[k+S];
+   const e=v[k+E]|0,n=v[k+N]|0,w=v[k+W]|0,s=v[k+S]|0;
    const strain=strainRate(v[e+V]-v[w+V],0,v[n+V+1]-v[s+V+1],0,0,v[e+V+1]-v[w+V+1]+v[n+V]-v[s+V]);
    v[k+M]=min(.1,(viscosity+eddyViscosity(CELL,strain*.5/CELL))*t/CELL);
    // No shared water when the higher bed is above the lower waterline.
    for(let a=0;a<2;a++){
-    const i=v[k+a],b=v[i+D],dy=v[i+Y]-y;
+    const i=v[k+a]|0,b=v[i+D],dy=v[i+Y]-y;
     // Average the two depths *above the common sill*. The water below
     // a vertical step cannot carry horizontal momentum across that step.
     const h=b>.0003&&dy<b&&dy> -d ? .5*(b+d-abs(b-d-dy)) : 0;
@@ -108,23 +118,23 @@ export class FaceMomentum{
   // shared by four. Use the same stress from either orientation.
   for(let k=row;k<end;k+=row){
    if(v[k+D]<=.0003)continue;
-   v[k+B]=v[v[k+W]+Q]-v[k+Q]+v[v[k+S]+Q+1]-v[k+Q+1];
+   v[k+B]=v[(v[k+W]|0)+Q]-v[k+Q]+v[(v[k+S]|0)+Q+1]-v[k+Q+1];
    for(let a=0;a<2;a++){
     const h=v[k+H+a];
     if(!h)continue;
     const b=1-a;
-    const i=v[k+a],j=v[k+b],p=v[k+a+2],s=v[k+b+2];
+    const i=v[k+a]|0,j=v[k+b]|0,p=v[k+a+2]|0,s=v[k+b+2]|0;
     const u=v[k+U+a],q=v[k+Q+a],m=.5*(v[k+M]+v[i+M]);
     let increment=0;
     if(v[i+H+a]){
      const transfer=flux(.5*(q+v[i+Q+a]),.5*(h+v[i+H+a]),u,v[i+U+a],
-      v[p+U+a],v[v[i+a]+U+a],v[i+M],t);
+      v[p+U+a],v[(v[i+a]|0)+U+a],v[i+M],t);
      increment-=transfer;v[i+T+a]+=transfer;
     }else increment-=q*m;
     if(v[j+H+a]&&v[k+H+b]&&v[i+H+b]){
-     const corner=.5*m+.25*(v[j+M]+v[v[j+a]+M]);
+     const corner=.5*m+.25*(v[j+M]+v[(v[j+a]|0)+M]);
      const transfer=flux(.5*(v[k+Q+b]+v[i+Q+b]),.5*(h+v[j+H+a]),u,v[j+U+a],
-      v[s+U+a],v[v[j+b]+U+a],corner,t);
+      v[s+U+a],v[(v[j+b]|0)+U+a],corner,t);
      increment-=transfer;v[j+T+a]+=transfer;
     }else increment-=q*m;
     // Stationary wall shear acts on both sides of the dual cell.
@@ -144,8 +154,8 @@ export class FaceMomentum{
    for(let a=0;a<2;a++){
     const h=v[k+H+a];
     if(!h)continue;
-    const i=v[k+a],b=1-a,u=v[k+U+a];
-    const transverse=.25*(v[k+U+b]+v[i+U+b]+v[v[k+b+2]+U+b]+v[v[i+b+2]+U+b]);
+    const i=v[k+a]|0,b=1-a,u=v[k+U+a];
+    const transverse=.25*(v[k+U+b]+v[i+U+b]+v[(v[k+b+2]|0)+U+b]+v[(v[i+b+2]|0)+U+b]);
     const nu=.5*(v[k+M]+v[i+M])*CELL/t;
     const drag=.5*(v[k+R]+v[i+R])+(3*nu/h+.004*sqrt(u*u+transverse*transverse))/h;
     const wave=t*sqrt(9.81*h);
@@ -157,21 +167,39 @@ export class FaceMomentum{
  // Stage a single signed transfer, in column metres. Interior pressure
  // acts on the connected water. A free edge instead has a fixed exterior
  // head and the outgoing characteristic. A dry step has no pressure link.
- propose(k,f,c,b,sill,head,dynamic,gradient,kick){
-  const v=this.data,a=offset[f],i=v[k+a],t=this.ratio;
-  const left=max(0,c.head-sill),right=max(0,head-sill);
+ propose(k,f,outside){
+  const v=this.data,a=offset[f],i=v[k+a]|0,t=this.ratio;
+  const flags=v[k+FLAGS]|v[i+FLAGS],moving=v[k+T]||v[k+T+1]||v[k+Q]||v[k+Q+1];
+  if(!(flags&(RESOLVED|KICK|PERTURBED))&&!moving)return;
+  const bed=i?v[i+BED]:outside.bed,level=i?v[i+LEVEL]:outside.level;
+  const head=i?v[i+Y]:bed+max(0,level-bed),sill=max(bed,v[k+BED]);
+  const left=max(0,v[k+Y]-sill),right=max(0,head-sill);
   if(!left&&!right)return;
+  const finite=flags&RESOLVED;
+  const dynamic=i&&(finite||(flags&(KICK|LIQUID))||moving);
+  // Subtract native flow only on the open sea. External loads change
+  // head, never volume. A neighbouring impact enters this face once.
+  const from=finite?left:left-max(0,v[k+LEVEL]-sill);
+  const to=finite?right:right-max(0,level-sill);
+  const gradient=from-to+(v[k+LOAD]-v[i+LOAD]);
+  let kick=0;
+  if(flags&KICK){
+   const d=f<2?DU:DW;
+   const velocity=(f%2?-1:1)*(v[k+d]+v[i+d]);
+   kick=.5*t*velocity*(velocity>0?left:right);
+  }
   const h=dynamic?v[k+H+a]:0;
   // Bound the stencil reach for the fixed iteration budget in deep water.
   // Keep the existing 12 mm regularisation of the thin-film signal
   // speed. It provides no head, momentum or additional water.
   const rate=h?min(maxTravel**2,9.81*t*t*h):min(maxTravel,t*sqrt(9.81*max(.012,left,right)));
   const flux=(dynamic?v[k+T+a]:0)+rate*gradient+kick;
-  const blocked=dynamic&&(c.spans||b.spans)?obstructed(c.spans,b.spans,sill,flux>0?c.head:head):0;
+  const screened=dynamic&&(flags&SCREEN);
+  const blocked=screened?obstructed(this.slots[k/row].column.spans,this.slots[i/row].column.spans,sill,flux>0?v[k+Y]:head):0;
   // Midpoint pressure does work against the mean of the old and new
   // heads. Below that weight, even a standing wave can gain energy.
   // Beyond one cell per step put more weight on the new level.
-  const coefficient=h?max(theta*rate,rate-.5):(!b&&left&&!c.lee ? theta*rate : 0);
+  const coefficient=h?max(theta*rate,rate-.5):(!i&&left&&!this.slots[k/row].column.lee ? theta*rate : 0);
   const conductance=coefficient*(1-blocked);
   if(coefficient){
    const flow=flux*(1-blocked);
@@ -180,36 +208,41 @@ export class FaceMomentum{
   }
   const r=this.faces,n=this.count;
   r[n+SOURCE]=k;r[n+SIDE]=f;r[n+LEFT]=left;r[n+RIGHT]=right;
-  r[n+FLUX]=flux;r[n+RESPONSE]=coefficient;r[n+BLOCK]=blocked;r[n+INERTIAL]=dynamic;
+  r[n+FLUX]=flux;r[n+RESPONSE]=coefficient;r[n+BLOCK]=blocked;r[n+INERTIAL]=screened?SCREENED:dynamic?1:0;
   this.count+=width;
  }
- solve(){
+ sweep(){
   const v=this.data,end=this.end;
   // For a change p in water level the face transfers F + K*(pL-pR).
   // Balance each column against the same flux on its neighbour. Damped
   // Jacobi is independent of insertion order. Each sweep reads one buffer
   // and writes the other. The final transfer stays paired even with an
   // approximate pressure, when the donor limit binds, or over a dry lip.
-  for(let pass=0;pass<6;pass++){
+  // Neighbour corrections are exactly zero on the first sweep.
+  for(let k=row;k<end;k+=row)if(v[k+A]!==1)v[k+P+1]=.8*v[k+F]/v[k+A];
+  for(let pass=1;pass<6;pass++){
    const read=P+(pass&1),write=P+1-(pass&1);
    for(let k=row;k<end;k+=row){
     if(v[k+A]===1)continue;
-    const w=v[k+W],s=v[k+S];
-    const q=v[k+K]*v[v[k+E]+read]+v[k+K+1]*v[v[k+N]+read]+
+    const w=v[k+W]|0,s=v[k+S]|0;
+    const q=v[k+K]*v[(v[k+E]|0)+read]+v[k+K+1]*v[(v[k+N]|0)+read]+
      v[w+K]*v[w+read]+v[s+K+1]*v[s+read];
     v[k+write]=.8*(v[k+F]+q)/v[k+A]+.2*v[k+read];
    }
   }
-  const r=this.faces;
+ }
+ solve(){
+  this.sweep();
+  const v=this.data,r=this.faces;
   for(let n=0;n<this.count;n+=width){
-   const k=r[n+SOURCE],f=r[n+SIDE],i=v[k+offset[f]],left=r[n+LEFT],right=r[n+RIGHT];
+   const k=r[n+SOURCE]|0,f=r[n+SIDE]|0,i=v[k+offset[f]]|0,left=r[n+LEFT],right=r[n+RIGHT];
    const flux=max(-right,min(left,r[n+FLUX]+r[n+RESPONSE]*(v[k+P]-v[i+P])));
    // The pressure correction may reverse a current. Check the screen
    // against the waterline on the side that actually supplies the flow.
    let blocked=r[n+BLOCK];
-   if(r[n+INERTIAL]&&(flux>0)!==(r[n+FLUX]>0)){
-    const links=this.slots[k/row],c=links.column,b=links[f];
-    if(c.spans||b.spans)blocked=obstructed(c.spans,b.spans,max(c.bed,b.bed),flux>0?c.head:b.head);
+   if(r[n+INERTIAL]===SCREENED&&(flux>0)!==(r[n+FLUX]>0)){
+    const links=this.slots[(k/row)|0],c=links.column,b=links[f];
+    blocked=obstructed(c.spans,b.spans,max(c.bed,b.bed),flux>0?c.head:b.head);
    }
    const reaction=flux*blocked,sent=flux-reaction;
    r[n+BLOCK]=reaction;
@@ -224,7 +257,7 @@ export class FaceMomentum{
  apply(pool,dt,runoff,exchanged){
   const v=this.data,r=this.faces;
   for(let n=0;n<this.count;n+=width){
-   const k=r[n+SOURCE],f=r[n+SIDE],links=this.slots[k/row],c=links.column,b=links[f];
+   const k=r[n+SOURCE]|0,f=r[n+SIDE]|0,links=this.slots[(k/row)|0],c=links.column,b=links[f];
    let flux=r[n+FLUX];
    const out=v[(flux>0?k:v[k+offset[f]])+OUT];
    if(out>maxOut)flux*=maxOut/out;
@@ -237,7 +270,9 @@ export class FaceMomentum{
     }
    }
    if(abs(flux)<1e-12||!b&&c.lee&&flux<0)continue;
-   exchanged=pool.transfer(dt,runoff,exchanged,c,b,f,flux);
+   // Two wet sides above their common sill rule out a free fall.
+   if(b&&r[n+LEFT]&&r[n+RIGHT])pool.pair(c,b,f,flux);
+   else exchanged=pool.transfer(dt,runoff,exchanged,c,b,f,flux);
   }
   return exchanged;
  }

@@ -1,5 +1,6 @@
 // Run with a second checkout as the argument to compare against its CPU
 // kernels. The controls, contact order and all forcing come from this file.
+// Pass --wake-cycle to include receiving loads and exporting the next state.
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -14,6 +15,7 @@ async function kernels(root){
  return {root,WakeField,cutSolid,wake:[],cut:[]};
 }
 
+const cycle=process.argv.includes('--wake-cycle');
 function water({WakeField}){
  const dt=1/24,level=.245,land={height:(x,z)=>.024*Math.cos(8*x+2*z)};
  let current=.3;
@@ -25,6 +27,7 @@ function water({WakeField}){
  const wake=p.wake=new WakeField();
  return tick=>{
   current=tick%40<20?.3:-.3;
+  const begin=cycle?performance.now():0;
   const e=new WaterExchange({sea,land},dt);
   for(let n=0;n<32;n++)for(let k=0;k<6;k++){
    const t=tick/6+3*k+5*n;
@@ -33,8 +36,12 @@ function water({WakeField}){
    fluidImpulse({vx:0,vy:0,vz:0},.091,c,.02,-.014,.01);
   }
   e.finish();
-  const start=performance.now();
+  const start=cycle?begin:performance.now();
   wake.advance(p,dt);
+  if(cycle){
+   const state=wake.snapshot();
+   return {ms:performance.now()-start,state};
+  }
   const ms=performance.now()-start;
   return {ms,state:wake.snapshot()};
  };
@@ -71,7 +78,8 @@ function cutting({cutSolid}){
  };
 }
 
-const builds=await Promise.all([process.cwd(),...process.argv.slice(2)].map(kernels));
+const roots=process.argv.slice(2).filter(x=>x!=='--wake-cycle');
+const builds=await Promise.all([process.cwd(),...roots].map(kernels));
 for(const [name,create] of [['wake',water],['cut',cutting]]){
  const runs=builds.map(create),order=runs.map((_,i)=>i);
  let count=0,hits=0;
@@ -90,6 +98,6 @@ for(const [name,create] of [['wake',water],['cut',cutting]]){
  else{assert.ok(hits>0&&hits<160);console.log(hits,'bites and',160-hits,'misses');}
  for(const build of builds){
   const times=build[name].sort((a,b)=>a-b);
-  console.log(build.root,name,'median / p95 ms',...[.5,.95].map(f=>times[Math.floor(times.length*f)].toFixed(3)));
+  console.log(build.root,cycle&&name==='wake'?'wake-cycle':name,'median / p95 ms',...[.5,.95].map(f=>times[Math.floor(times.length*f)].toFixed(3)));
  }
 }

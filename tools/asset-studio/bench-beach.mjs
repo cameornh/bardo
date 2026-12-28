@@ -2,6 +2,7 @@
 // running with remote debugging on localhost and an empty profile:
 // node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/beach school long
 // Omit the scenario names to run the entire suite. No existing tabs are used.
+// pressureEdits repeats poolEdits with nested pressure, wake and snapshot timers.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -13,7 +14,7 @@ const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits','poolEdits'].includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits','poolEdits','pressureEdits'].includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
@@ -102,12 +103,12 @@ async function capture(mode){
     if(all.samples[0].contact)assert.ok(all.samples.some(s=>s.contact.faces>0),'No transported wake samples');
     if(all.samples[0].swash){
      assert.ok(all.samples.every(s=>s.swash.length&&s.calls.filmStep===s.swash.length&&s.incl.filmSurvey>0),'Incomplete film trace');
-     if(mode==='swashEdits'||mode==='poolEdits'){
+     if(mode==='swashEdits'||mode==='poolEdits'||mode==='pressureEdits'){
       assert.ok(all.samples.some(s=>s.bed.grains>0),'Missing active grains');
       assert.ok(all.samples.some(s=>s.bed.replaced>0),'Missing terrain changes');
      }
     }
-    if(mode==='poolEdits'){
+    if(mode==='poolEdits'||mode==='pressureEdits'){
      assert.ok(all.samples.some(s=>s.pool.donors>0),'Missing wake transport');
      assert.ok(all.samples.every(s=>s.pool.steps===s.calls.pools&&s.pool.cells>0),'Incomplete pool trace');
     }
@@ -182,7 +183,16 @@ function rows(mode,run){
     wake_us_donor:ms('wake')*1000/total('donors'),transport_ms_sim_s:cost('transport')
    });
    // Earlier builds ran these stages inline. Leave unavailable timings blank.
-   for(const k of ['forceColumns','exchangeFaces','settleColumns'])
+   const stages=['forceColumns','exchangeFaces','settleColumns'];
+   if(mode==='pressureEdits'){
+    stages.push('pressure_solve','pressure_apply','pressure_sweep','packPool','packWake');
+    // Measure the rest of each step by subtraction. Timing individual
+    // velocity samples or faces would dominate the work being measured.
+    if(samples.some(s=>s.calls.pressure_solve&&s.calls.pressure_apply))
+     values.assembly_ms_sim_s=cost('exchangeFaces')-cost('pressure_solve','pressure_apply');
+    values.wake_prep_ms_sim_s=cost('wake')-cost('transport');
+   }
+   for(const k of stages)
     if(samples.some(s=>s.calls[k]))values[k+'_ms_sim_s']=cost(k);
   }
   for(const [key,value] of Object.entries(values))if(typeof value!=='string'){
@@ -195,7 +205,8 @@ function rows(mode,run){
 }
 
 async function bench(mode){
- const poolEdits=mode==='poolEdits',swash=mode==='opticsSwash'||mode==='swashEdits'||poolEdits;
+ const pressureEdits=mode==='pressureEdits',poolEdits=mode==='poolEdits'||pressureEdits;
+ const swash=mode==='opticsSwash'||mode==='swashEdits'||poolEdits;
  if(swash)mode=mode==='opticsSwash'?'opticsMixed':'long';
  const paths=performance.getEntriesByType('resource').map(e=>e.name);
  function asset(p){
@@ -367,6 +378,10 @@ async function bench(mode){
   timed(Object.getPrototypeOf(sim.sandTerrain.base.aeolian),'solve','survey');
   if(poolEdits){
    timed(p,'reconstruct','banks');
+   if(pressureEdits){
+    for(const k of ['solve','apply','sweep'])if(p.momentum?.[k])timed(p.momentum,k,'pressure_'+k);
+    timed(p,'snapshot','packPool');
+   }
    for(const k of ['forceColumns','exchangeFaces','settleColumns'])if(p[k])timed(p,k,k);
   }
   // Bind the field that actually received impulses, including late creation.
@@ -380,6 +395,7 @@ async function bench(mode){
    if(this.wake&&field!==this.wake){
     field=this.wake;
     if(poolEdits){
+     if(pressureEdits)timed(field,'snapshot','packWake');
      const transport=field.transport;
      field.transport=function(...a){
       if(cur)cur.pool.donors+=this.rows.size;
