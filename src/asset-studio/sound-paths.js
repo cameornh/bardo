@@ -1,6 +1,8 @@
 import {Box3, Matrix3, Matrix4, Ray, Vector3} from 'three';
 import {acousticMedium,air,integrateMedia,layerTops,worldLayers} from './sound-media.js';
 import {acousticMaterial} from './sound-synthesis.js';
+import {shoreSolids,shoreIntersections} from './sound-props.js';
+import {diffraction,combinedPath} from './sound-diffraction.js';
 
 const EPS=.012, RANGE=65;
 const axes=['x','y','z'];
@@ -107,7 +109,10 @@ function boundaryResponse(face,incident,other){
 }
 
 export class AcousticScene{
- constructor(){this.layers=[];this.profiles=new Map();this.floorEnabled=true;this.cache=new WeakMap();this.objects=[];this.probes=[];this.floorNormal=new Vector3(0,1,0);this.floorPoint=new Vector3();}
+ constructor(live=false){
+  this.live=live;this.shore=[];this.layers=[];this.profiles=new Map();this.floorEnabled=true;
+  this.cache=new WeakMap();this.objects=[];this.probes=[];this.floorNormal=new Vector3(0,1,0);this.floorPoint=new Vector3();
+ }
  sync(view,physics){
   this.physics=physics;
   const ear=view.camera.position;
@@ -128,6 +133,7 @@ export class AcousticScene{
    n:normal(above).negate(),material:this.layers[above].material,
    response:boundaryResponse(this.layers[above].material,inside,this.profile(this.layers[nextLayer]?.material))};
   this.objects.length=0;
+  if(this.live)this.shore=shoreSolids(view,physics,ear,RANGE);
   if(!physics){
    if(this.palette!==view.library.materials||this.bakeRevision!==view.shadowRevision){
     this.palette=view.library.materials;this.bakeRevision=view.shadowRevision;
@@ -174,6 +180,7 @@ export class AcousticScene{
    const h=authoredHit(proxy,origin,dir,limit);
    if(h&&(!hit||h.t<hit.t))hit=h;
   }
+  if(this.shore.length)hit=shoreIntersections(this.shore,origin,dir,hit?.t??limit)??hit;
   return hit;
  }
  profile(material){
@@ -181,7 +188,7 @@ export class AcousticScene{
   if(!this.profiles.has(material))this.profiles.set(material,acousticMedium(material));
   return this.profiles.get(material);
  }
- transport(from,to,emitters){
+ spans(from,to,emitters){
   const dir=to.clone().sub(from),length=dir.length(),spans=[];
   if(length>1e-7){
    dir.divideScalar(length);
@@ -206,10 +213,30 @@ export class AcousticScene{
      if(b>a)spans.push({a,b,material:span.material});
     }
    }
+   if(this.shore.length)shoreIntersections(this.shore,from,dir,length,spans);
    // Deterministic medium ownership for intersecting colliders, in either direction.
    spans.sort((a,b)=>(b.material?.density??0)-(a.material?.density??0));
   }
-  return integrateMedia(from,to,this.layers,spans,mat=>this.profile(mat));
+  return spans;
+ }
+ leg(from,to,emitters){
+  return integrateMedia(from,to,this.layers,this.spans(from,to,emitters),mat=>this.profile(mat));
+ }
+ clearLeg(from,to,medium,emitters){
+  const survey={ridge:[]};
+  integrateMedia(from,to,this.layers,this.spans(from,to,emitters),mat=>this.profile(mat),survey);
+  return !survey.blocked&&!survey.mixed&&survey.fluid===medium;
+ }
+ // Search only primary paths. Reflection legs must not recursively diffract.
+ transport(from,to,emitters){
+  if(!this.live)return this.leg(from,to,emitters);
+  const spans=this.spans(from,to,emitters),survey={ridge:[]};
+  const route=integrateMedia(from,to,this.layers,spans,mat=>this.profile(mat),survey);
+  route.bend=diffraction(this,from,to,route,survey,spans,emitters);
+  return route;
+ }
+ continuous(from,to,emitters){
+  return combinedPath(this.transport(from,to,emitters));
  }
  transmission(from,to){return this.transport(from,to).transmission;}
  traceRoom(listener){
@@ -264,12 +291,12 @@ export class AcousticScene{
    if(!c.p.prefix){
     let seconds=0,gain=1,cutoff=650+9500*c.p.highs,origin=listener;
     for(const point of c.p.via){
-     const leg=this.transport(origin,point);
+     const leg=this.leg(origin,point);
      seconds+=leg.seconds;gain*=leg.transmission;cutoff=Math.min(cutoff,leg.cutoff);origin=point;
     }
     c.p.prefix={seconds,gain,cutoff};
    }
-   const prefix=c.p.prefix,last=this.transport(c.p.via.at(-1),source,emitters);
+   const prefix=c.p.prefix,last=this.leg(c.p.via.at(-1),source,emitters);
    const gain=c.strength*prefix.gain*last.transmission;
    if(gain>.014)echoes.push({length:c.total,seconds:prefix.seconds+last.seconds,gain,
     polarity:c.p.polarity??1,direction:c.p.first,cutoff:Math.min(prefix.cutoff,last.cutoff)});

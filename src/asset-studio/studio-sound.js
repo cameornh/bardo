@@ -9,7 +9,7 @@ import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
 import {fillRain,activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
-import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
+import {createRoomReverb,endWallReturn,roomResponse,LocalReverb} from './room-reverb.js';
 import {ShoreSurf,createShoreVoices,surfCarrier} from './shore-surf.js';
 import {windAt} from './wind.js';
 
@@ -71,7 +71,29 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
   const arrival=path.seconds??path.direct/path.speed;
   const direct=addPath(source,arrival,dryGain(path.transmission),path.cutoff??15480);
   direct.pan.distanceModel='inverse';direct.pan.refDistance=radius;direct.pan.rolloffFactor=1;
-  let tail=arrival;
+  // A bending path has a different arrival time and apparent direction.
+  // One reusable tap can fade in during a call as the listener passes a wall.
+  let edge;
+  function diffraction(listener,route,initial){
+   const b=route.bend,t=ctx.currentTime;
+   if(!b){
+    if(edge)smooth(edge.gain.gain,0,t,.07);
+    return;
+   }
+   const p=listener.clone().addScaledVector(b.direction,route.direct);
+   if(!edge){
+    edge=addPath(p,b.seconds,initial?dryGain(b.gain):0,b.cutoff);
+    edge.filter.Q.value=Math.SQRT1_2;
+    edge.pan.distanceModel='inverse';edge.pan.refDistance=radius;edge.pan.rolloffFactor=1;
+   }
+   if(initial)return;
+   position(edge.pan,p);
+   smooth(edge.gain.gain,dryGain(b.gain),t,.07);
+   smooth(edge.filter.frequency,b.cutoff,t,.07);
+   smooth(edge.delay.delayTime,Math.min(edge.maxDelay,b.seconds),t,.09);
+  }
+  diffraction(ear,path,true);
+  let tail=Math.max(arrival,path.bend?.seconds??0);
   const reflected=[];
   for(const echo of path.echoes){
    const depth=echo.seconds??echo.length/path.speed;
@@ -87,6 +109,7 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
   return {started,duration:buffer.duration/rate+tail,
    track(ear,route){
     const t=ctx.currentTime;
+    diffraction(ear,route,false);
     smooth(direct.filter.frequency,route.cutoff,t,.07);
     smooth(direct.gain.gain,dryGain(route.transmission),t,.07);
     smooth(direct.delay.delayTime,Math.min(direct.maxDelay,route.seconds),t,.09);
@@ -104,9 +127,9 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
 }
 
 export class StudioSound{
- constructor(view,layout){
+ constructor(view,layout,live=false){
   this.roomLayout=layout;
-  this.view=view;this.activity=new StudioActivity();this.acoustics=new AcousticScene();this.volume=.60;
+  this.view=view;this.activity=new StudioActivity();this.acoustics=new AcousticScene(live);this.volume=.60;
   this.voices=new Set();this.cache=new Map();this.cooldowns=new Map();this.pending=[];
   this.heardCrests=new WeakSet();this.heardBolts=new WeakSet();this.random=noiseGenerator(315906);this.serial=0;
   this.heard={};this.tokens=5;this.tokenTime=0;
@@ -186,6 +209,7 @@ export class StudioSound{
   this.ctx=ctx;
   this.output=createStudioOutput(ctx);
   this.master=this.output.master;this.medium=this.output.medium;
+  if(this.acoustics.live&&!this.roomLayout)this.localRoom=new LocalReverb(ctx,this.medium);
   this.wind=this.noiseBed('lowpass',140,false,'ear-wind',this.output.airBus);
   this.surfAir=ctx.createGain();this.surfAir.connect(this.output.airBus);
   this.surfWater=ctx.createGain();this.surfWater.connect(this.medium);
@@ -263,6 +287,7 @@ export class StudioSound{
   this.fire?.stop();this.fire=null;
   for(const voice of this.voices)voice.stop();
   this.room?.dispose();this.room=null;
+  this.localRoom?.dispose();this.localRoom=null;this.acoustics.shore.length=0;
   this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();this.subsurf?.source.stop();this.subsurf=null;
   for(const bed of Object.values(this.localBeds??{}))bed.source.stop();
   void ctx.close().catch(()=>{});
@@ -353,7 +378,8 @@ export class StudioSound{
   if(kind==='breaker'&&this.surfAir)bus=this.surfAir;
   if(kind==='submerged-breaker'&&this.surfWater)bus=this.surfWater;
   const pitch=variation===undefined?1+.055*this.random():1;
-  const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,pitch,indoors?this.room:null,radius);
+  const reverb=indoors?this.room:!arrived&&this.view.mode==='world'?this.localRoom:null;
+  const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,pitch,reverb,radius);
   let bubbles;
   if(submerged){
    const route=this.acoustics.transport(ear,submerged,event.owners);
@@ -424,7 +450,7 @@ export class StudioSound{
   }
   let gain=0;
   if(source){
-   const point=new Vector3().copy(source.point),path=this.acoustics.transport(ear,point);
+   const point=new Vector3().copy(source.point),path=this.acoustics.continuous(ear,point);
    const reach=kind==='patter'?4:kind==='foliage'?2:.8;
    gain=source.level*path.transmission/(1+ear.distanceTo(point)/reach);
    if(source.rate)smooth(bed.source.playbackRate,source.rate,t,.5);
@@ -435,13 +461,17 @@ export class StudioSound{
   }
   smooth(bed.gain.gain,gain,t,.32);
  }
+ syncAcoustics(physics){
+  this.acoustics.sync(this.view,physics);
+  this.localRoom?.update(this.acoustics,this.view.camera.position,this.view.mode==='world');
+ }
  update(now,settings,physics,running){
   if(!this.active)return;
   const view=this.view,ear=view.camera.position,t=this.ctx.currentTime;
   if(view.garden?.props){view.garden.props.onLand=this.propLand;view.garden.props.onWaterEntry=this.propEntry;}
   this.updateListener();
   const traceDue=now>=this.nextTrace||(this.acoustics.physics??null)!==(physics??null);
-  if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}
+  if(traceDue){this.nextTrace=now+250;this.syncAcoustics(physics);}
   const immersion=earImmersion(this.acoustics.layers,ear);
   this.output?.setImmersion(immersion);
   const fire=running&&view.mode==='world'?physics?.materialWorld?.fire:null;
@@ -450,7 +480,7 @@ export class StudioSound{
    const mix=fireMix(fire,ear);
    if(mix&&!this.fire)this.fire=new FireSound(this.ctx,this.output.airBus,panner(this.ctx,mix.point));
    if(this.fire){
-    const route=mix&&this.acoustics.transport(ear,mix.point,mix.owners);
+    const route=mix&&this.acoustics.continuous(ear,mix.point,mix.owners);
     if(!this.fire.update(mix,route,ear))this.fire=null;
    }
   }
@@ -535,7 +565,7 @@ export class StudioSound{
    this.shoreVoices??=createShoreVoices(this.ctx,this.surf.splitter,this.surfAir);
    for(const [i,strip] of strips.entries()){
     const v=this.shoreVoices[i];
-    const rollPath=this.acoustics.transport(ear,strip.toe),edgePath=this.acoustics.transport(ear,strip.edge);
+    const rollPath=this.acoustics.continuous(ear,strip.toe),edgePath=this.acoustics.continuous(ear,strip.edge);
     position(v.toe,strip.toe);position(v.edge,strip.edge);
     for(const [band,level,hz,path,lag] of [[v.roll,strip.breakLevel,strip.breakHz,rollPath,.09],
      [v.wash,strip.washLevel,strip.washHz,edgePath,.14],[v.drain,strip.returnLevel,strip.returnHz,edgePath,.22]]){
@@ -543,7 +573,7 @@ export class StudioSound{
      smooth(band.band.frequency,Math.min(path.cutoff,hz),t,.22);
     }
     if(immersion>0&&strip.bubbleLevel>0){
-     const throughWater=this.acoustics.transport(ear,strip.cloud);
+     const throughWater=this.acoustics.continuous(ear,strip.cloud);
      shoreBubbles=Math.hypot(shoreBubbles,strip.bubbleLevel*throughWater.transmission);
     }
    }
@@ -571,7 +601,7 @@ export class StudioSound{
     washSource=new Vector3(p.x,sea.height(p.x,p.z)+.10,p.z);wash=.16*Math.min(1,sea.whitewater.count.whitewater/24)/(1+.12*ear.distanceTo(p));
    }
   }
-  const surfPath=washSource&&running?this.acoustics.transport(ear,washSource):null;
+  const surfPath=washSource&&running?this.acoustics.continuous(ear,washSource):null;
   if(surfPath)position(this.surf.pan,washSource);
   smooth(this.surf.gain.gain,(surfPath?.transmission??0)*wash*(.7+.3*Math.sin((sea?.time??t)*1.14)),t,.22);
   smooth(this.surf.filter.frequency,Math.min(surfPath?.cutoff??Infinity,640+520*strength),t,.5);

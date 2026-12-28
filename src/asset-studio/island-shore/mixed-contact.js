@@ -185,7 +185,7 @@ export function recordImpact(credits,source,target,p,v,j,k){
 // remembered for wake-up only. It supplies no collision or attachment.
 export function contactIslands(props,dt,rigids){
  const active=new Set(),queue=[],current=new Set(),links=new Map();
- const shore=props.view.activePhysics?.shore,index=shore?.timber;
+ const shore=props.view?.activePhysics?.shore,index=shore?.timber;
  for(const b of rigids){
   current.add(b.body);
   if(b.moving)queue.push({pos:b.end,r:b.reach+b.travel,source:b});

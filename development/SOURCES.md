@@ -11,7 +11,7 @@ Each list runs from the earliest recorded use to the latest. Dates follow the pr
 | Rendering and optics | [90 entries](rendering/SOURCES.md) | [Backlog](rendering/BACKLOG.md) |
 | Physics and materials | [158 entries](physics/SOURCES.md) | [Backlog](physics/BACKLOG.md) |
 | Environment, ocean and sky | [120 entries](environment/SOURCES.md) | [Backlog](environment/BACKLOG.md) |
-| Audio | [22 entries](audio/SOURCES.md) | [Backlog](audio/BACKLOG.md) |
+| Audio | [25 entries](audio/SOURCES.md) | [Backlog](audio/BACKLOG.md) |
 | Studio and authoring | [15 entries](studio/SOURCES.md) | [Backlog](studio/BACKLOG.md) |
 | Performance and native migration | [43 entries](performance/SOURCES.md) | [Backlog](performance/BACKLOG.md) |
 

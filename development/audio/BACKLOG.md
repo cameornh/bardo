@@ -6,9 +6,11 @@
 
 Shell Island Beach starts silent on every visit. Use **Enable studio sound** to listen in the current tab. Opening or refreshing the beach leaves the other studio tests’ audio preference alone.
 
-Check diffraction around corners and occlusion by terrain and coastal props, then late reverberation in arbitrary enclosed sculpts.
+December 28. [Sound around obstacles and inside sculpts](HISTORY.md#sound-around-obstacles-and-inside-sculpts) passed the five-clip comparison and moving listener check. The live path uses the edited ground, wood and rock volumes, and a single dominant detour. Enclosed air volumes derive late decay from the surrounding surfaces. See the [listening test](../../tests/studio-live-acoustics.html) and [numerical checks](../../tests/studio-live-acoustics.test.js).
 
-Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
+Profile the longest full-mix updates with physics running. Separate new voice synthesis, geometry refresh and ray costs under matched loads. Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
+
+For more complex shadows, test staggered obstacles with no common clearing direction, thin pieces and pierced stone lofts. Check visibility outside the physical shore survey. Underwater late decay and interference between multiple edge paths remain open.
 
 ## Evidence
 

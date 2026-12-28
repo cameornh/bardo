@@ -8,6 +8,53 @@ function absorption(material){
   return [.065+.12*p+.07*(1-hard), .088+.55*p+.08*(1-hard), .13+.73*p+.10*(1-hard)];
 }
 
+// In a sculpt there is no room manifest or assumed centre. After the first
+// hit, measure wall-to-wall flights with cosine-weighted diffuse directions.
+// An escaping ray returns zero power. Identical points use identical probes,
+// even while the head turns or a continuous source is playing.
+const directions=Array.from({length:48},(_,i)=>{
+  const y=(i+.5)/24-1,r=Math.sqrt(1-y*y),a=i*2.3999632297;
+  return new Vector3(r*Math.sin(a),y,r*Math.cos(a));
+});
+function scatter(n,i){
+  const u=new Vector3().crossVectors(n,Math.abs(n.y)<.9?new Vector3(0,1,0):new Vector3(1,0,0)).normalize();
+  const v=new Vector3().crossVectors(n,u);
+  const r=Math.sqrt((i*.754877666+.5)%1),a=2*Math.PI*((i*.569840291+.5)%1);
+  return n.clone().multiplyScalar(Math.sqrt(1-r*r)).addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*Math.sin(a));
+}
+export function localResponse(scene,ear){
+  if(scene.underwater||scene.exposure===1)return;
+  let enclosed=0,flights=0,hits=0,distance=0;
+  const kept=[0,0,0];
+  for(const [i,d] of directions.entries()){
+    let origin=ear.clone(),dir=d;
+    for(let j=0;j<4;j++){
+      if(j)flights++;
+      const h=scene.hit(origin,dir,65);
+      if(!h||h.t<.012||h.n.lengthSq()<.1||h.material?.phase==='liquid'||h.material?.phase==='gas')break;
+      if(!j)enclosed++;
+      else{
+        hits++;distance+=h.t;
+        const alpha=absorption(h.material);
+        for(let k=0;k<3;k++)kept[k]+=Math.max(0,1-alpha[k]);
+      }
+      origin.addScaledVector(dir,h.t).addScaledVector(h.n,.018);
+      dir=scatter(h.n,3*i+j);
+    }
+  }
+  if(!hits||!kept[1])return;
+  // Eyring in flight form. After t*c/L bounces the power fraction is
+  // (mean retained power)^(t*c/L), with an independent loss in air.
+  const chord=distance/hits,air=[.0001,.0006,.004];
+  const t60=kept.map((sum,k)=>Math.log(1e6)*chord/(343*(-Math.log(sum/flights)+air[k]*chord)));
+  const capture=enclosed/directions.length,retention=kept[1]/flights;
+  // Send the energy surviving the early bounces to the late field. The
+  // spatial mixer is relative, with a bounded half-metre source radius.
+  const gain=Math.sqrt(capture)*retention**1.5/Math.hypot(1,chord/4);
+  if(gain<.01||t60[1]<.08)return;
+  return {t60,predelay:Math.min(.09,2.2*chord/343),gain,chord,capture,retention};
+}
+
 export function roomResponse(layout,library){
   const {space,panels}=layout,[w,h,d]=space.size,volume=w*h*d, shellArea=2*(w*h+w*d+h*d);
   const materials=new Map(library.materials.map(m=>[m.id,m]));
@@ -71,7 +118,7 @@ export function endWallReturn(scene,response,ear,source,path){
     if(!hit||Math.abs(hit.t-distance)>.08)continue;
     const point=ear.clone().addScaledVector(direction,hit.t-.035);
     const mat=acousticMaterial(hit.material);
-    const a=scene.transport(ear,point),b=scene.transport(point,source);
+    const a=scene.leg(ear,point),b=scene.leg(point,source);
     const gain=mat.reflect*a.transmission*b.transmission/(1+.095*length);
     if(gain>.018&&(!best||gain>best.gain))best={direction,length,gain,seconds:a.seconds+b.seconds,cutoff:Math.min(a.cutoff,b.cutoff,650+9500*(1-mat.damping))};
   }
@@ -104,14 +151,53 @@ export function makeRoomImpulse(response,rate){
   });
 }
 
-export function createRoomReverb(ctx,bus,response){
+function convolver(ctx,bus,response){
   const channels=makeRoomImpulse(response,ctx.sampleRate);
   const buffer=ctx.createBuffer(2,channels[0].length,ctx.sampleRate);
   channels.forEach((ch,i)=>buffer.copyToChannel(ch,i));
   const input=ctx.createConvolver();
   input.normalize=false;input.buffer=buffer;
   const output=ctx.createGain();output.gain.value=0;input.connect(output).connect(bus);
+  return {input,output};
+}
+
+export function createRoomReverb(ctx,bus,response){
+  const {input,output}=convolver(ctx,bus,response);
   return {input,sendLevel:source=>response.gain*interiorWeight(source,response.size),
     listen(ear,enabled=true){output.gain.setTargetAtTime(enabled?interiorWeight(ear,response.size):0,ctx.currentTime,.03);},
     dispose(){input.disconnect();output.disconnect();}};
+}
+
+// All voices keep their send while the listener moves. Keep at most two
+// kernels during a crossfade, and release both after the listener goes out.
+export class LocalReverb{
+  constructor(ctx,bus){
+    this.ctx=ctx;this.bus=bus;this.input=ctx.createGain();
+  }
+  sendLevel(){return 1;}
+  release(slot){
+    if(!slot)return;
+    this.input.disconnect(slot.input);slot.input.disconnect();slot.output.disconnect();
+  }
+  update(scene,ear,enabled){
+    const now=this.ctx.currentTime;
+    if(this.old&&now>=this.until){this.release(this.old);this.old=null;}
+    const r=enabled&&localResponse(scene,ear);
+    const last=this.current?.response;
+    const changed=r&&(!last||r.t60.some((t,i)=>Math.abs(t-last.t60[i])>.15*last.t60[i])||
+      Math.abs(r.predelay-last.predelay)>.008);
+    if(!r||changed&&(!this.old||!this.current)){
+      if(this.current){
+        this.release(this.old);this.old=this.current;this.current=null;
+        this.old.output.gain.setTargetAtTime(0,now,.05);this.until=now+.3;
+      }
+      if(!r)return;
+      this.current={...convolver(this.ctx,this.bus,r),response:r};
+      this.input.connect(this.current.input);
+    }
+    if(this.current)this.current.output.gain.setTargetAtTime(r.gain,now,.05);
+  }
+  dispose(){
+    this.release(this.old);this.release(this.current);this.old=this.current=null;
+  }
 }

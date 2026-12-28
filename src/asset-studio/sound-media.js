@@ -70,15 +70,21 @@ export function earImmersion(layers,ear){
 }
 
 // Interpolate signed height, including each crossing within a sample interval.
-// Flat ground and vertical rays are exact; coastal terrain/waves use at most
-// 24 intervals regardless of range. Object boundaries arrive as exact spans.
-export function integrateMedia(from,to,layers,objects,profile){
+// Flat ground and vertical rays are exact. Use the finer profile for live
+// source paths only. The same samples define the ridge and its shadow.
+export function integrateMedia(from,to,layers,objects,profile,survey){
  const distance=from.distanceTo(to),delta=to.clone().sub(from);
- const steps=layers.some(l=>l.variable)?clamp(Math.ceil(Math.hypot(delta.x,delta.z)/2.5),1,24):1;
+ const run=Math.hypot(delta.x,delta.z);
+ const steps=!layers.some(l=>l.variable)?1:survey?clamp(2*Math.ceil(run/.7),2,96):clamp(Math.ceil(run/2.5),1,24);
  const boundaries=[0,1],sections=[];
  let a=clearances(layers,from);
  for(let i=0;i<steps;i++){
   const b=clearances(layers,from.clone().addScaledVector(delta,(i+1)/steps));
+  if(survey&&i+1<steps)for(let j=layers.length-1;j>=0;j--){
+   if(b[j]<0&&profile(layers[j].material).phase!=='liquid'){
+    survey.ridge.push({t:(i+1)/steps,lift:-b[j]});break;
+   }
+  }
   for(let k=0;k<layers.length;k++)if((a[k]<0)!==(b[k]<0))
    boundaries.push((i+a[k]/(a[k]-b[k]))/steps);
   sections.push([a,b]);a=b;
@@ -93,6 +99,12 @@ export function integrateMedia(from,to,layers,objects,profile){
   let medium=air;
   for(let j=0;j<layers.length;j++)if(lo[j]+(hi[j]-lo[j])*u<0){medium=profile(layers[j].material);break;}
   for(const span of objects)if(span.a<=mid*distance&&span.b>=mid*distance){medium=profile(span.material);break;}
+  if(survey){
+   if(medium.phase==='liquid'||medium.phase==='gas'){
+    if(survey.fluid&&survey.fluid!==medium)survey.mixed=true;
+    survey.fluid=medium;
+   }else survey.blocked=true;
+  }
   if(previous&&previous!==medium){
    const z1=previous.density*previous.speed,z2=medium.density*medium.speed;
    const coupling=4*z1*z2/(z1+z2)**2;

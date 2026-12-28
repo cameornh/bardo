@@ -38,3 +38,9 @@
 
 - [Chadwick and James, Animating Fire with Sound](https://www.cs.cornell.edu/projects/Sound/fire/) · Separate slowly varying simulated flame activity from continuously synthesized broadband sound · Chat
 - [Sounding Solid Combustibles](https://pubmed.ncbi.nlm.nih.gov/28026775/) · Solid fuel as a separate influence on fire timbre · Chat
+
+## 2026-12-28
+
+- [FHWA Noise Barrier Design Handbook, section 3](https://www.fhwa.dot.gov/ENVIRONMENT/noise/noise_barriers/design_construction/design/design03.cfm) · How the extra distance around an edge and the wavelength affect a barrier’s acoustic shadow · Chat
+- [Recent Developments of Noise Attenuation Using Acoustic Barriers for a Specific Edge Geometry](https://www.mdpi.com/2079-3197/9/12/129) · Maekawa–Tatge approximation for a single screen · Chat
+- [Dewesoft RT60 manual, page 6](https://downloads.dewesoft.com/manuals/dewesoft-rt60-manual.pdf#page=6) · Estimating three bands of decay from absorption and mean free path using Eyring’s relation · Chat

@@ -264,7 +264,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const sea=new WindSea(),sand=new WindSand(),authoredWater=new AuthoredWaveContacts();
  let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
  if(live)view.birdCalls=new BirdCalls();
- const sound=new StudioSound(view,test.roomLayout);
+ const sound=new StudioSound(view,test.roomLayout,live);
  const clock=view.studioClock=new StudioClock(performance.now());
  const lightning=view.stormElectricity?lightningControls(view,$,clock):null;
  const fireStudy=lightning?fireControls(view,$,notice,async()=>{
@@ -329,7 +329,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     return;
    }
    // Refresh before the strike so the first sample uses the seat just selected.
-   sound.updateListener();sound.acoustics.sync(view,physics);
+   sound.updateListener();sound.syncAcoustics(physics);
    const path=sound.play(cue.kind,cue.point,cue.material,cue.level,cue.size,0);
    if(!path){
     result.textContent=view.camera.position.distanceTo(cue.point)>65?'Move closer to the source.':'Let the current sound finish, then try again.';
@@ -337,6 +337,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    const loss=-20*Math.log10(Math.max(1e-12,path.transmission));
    result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB path loss · '+path.sourceMedium.name+' → '+path.listenerMedium.name+' · '+(path.seconds*1000).toFixed(1)+' ms · '+path.echoes.length+' early returns';
+   if(path.bend)result.textContent+=' · around edge '+path.bend.length.toFixed(2)+' m, '+(path.bend.seconds*1000).toFixed(1)+' ms';
   };
  }
  $('volume').oninput=()=>sound.setVolume(Number($('volume').value)/100);

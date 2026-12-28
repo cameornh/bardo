@@ -2,6 +2,22 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Sound around obstacles and inside sculpts
+
+December 28, 2026. In the live **Walls and echoes** test the 5 m open and doorway strikes both arrived at 14.6 ms with no direct loss. Behind the stone pier the through path lost 19.3 dB and arrived at 13.4 ms. The path around the edge travelled 5.36 m in air and arrived at 15.6 ms. The [numerical tests](../../tests/studio-live-acoustics.test.js) compare authored and running rigid geometry, travel in both directions, a sealed shell, an edited crest, a waterline crossing, a lifted log, a cut block and a rotating stone. The landing test also runs without a display attached.
+
+The [stereo listening test](../../tests/studio-live-acoustics.html) plays the same synthesized handclap at 5 m and 24 kHz. In this separate wall layout, enabling the 5.11 m edge path raised energy in the first 160 ms by 15.8 dB over transmission and early reflections alone. The clap stayed 8.8 dB below open air. During one continuous voice the listener moved behind the wall and back out. On returning, energy agreed with the unobstructed control to within 0.1%. The same room with stone or cotton walls and ceiling gave estimated mid-band decay times of 1.06 s and 0.19 s. The stone room returned about 59 times as much energy after 160 ms. These are relative playback levels and model estimates.
+
+**Resolution.** The CPU samples live primary paths over variable ground at roughly 35 cm intervals or finer up to 96 intervals. A taut line clears the sampled crest. For solids, four transverse directions search up to 5.12 m from the direct line, checking the legs of each candidate. Only the shortest valid detour within one fluid contributes, for sources within 65 m. Its gain uses a fraction of the blocked power and its filter matches the relative losses at 250 Hz and 4 kHz. Continuous sources combine band powers. Calls and strikes have a separate directional delay. The [barrier and room references](SOURCES.md#2026-12-28) describe the approximations.
+
+Timber and mineral sections use posed covariance axes and surviving rock planes. Live edits supersede the stored physical survey. The 6 m search cells include the full reach of branches. Axes below 2 cm and carved lofts are omitted. Fine openings, unsurveyed props and multiple successive corners can still be missed. A path across the waterline keeps its existing transmission.
+
+**Enclosed air.** For scenes without a room preset, 48 fixed directions sample up to three additional diffuse flights after first contact. Escapes lose their energy. Mean flight length and three-band retention determine the decay. The mixer shares one stereo impulse and crossfades to a replacement on large changes. Leaving the enclosure releases the old response. Outdoors on the beach there was no persistent room effect.
+
+**Runtime check.** In headless Chrome on macOS (x86_64) at 1120 × 720, Shell Island seed 2187 opened muted. With physics and sound enabled for 9.5 seconds the final survey held 785 sections in 107 cells. Median geometry refresh took 4.5 ms across 23 updates, with a 6.7 ms 95th percentile. The 129 primary traces took 0.2 ms at the median and 0.5 ms at the 95th percentile. The whole sound update peaked at 59.3 ms across 39 calls. This short instrumented sample includes source starts and other mixer work. It does not isolate a frame-rate change. The production build and 71 targeted tests passed.
+
+## Earlier measurements
+
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
 **Water impact sound (December 2).** The surface slap and submerged bubble source use the same measured entry footprint, speed and timing. An impulse uses the launched water volume and speed. Parcels sound again when they return. In the [listening comparison](../../tests/studio-water-impact.html) the same slab displaces a 0.84 m footprint flat and 0.36 m edge first. At two metres the stronger impulse measures about 6 dB above the gentler one in air. Keep both listening positions and flight times in regression checks. Cavity closure and entrained air are modeled perceptually, informed by [underwater entry measurements](https://www.jask.or.kr/articles/article/E9Ne/) and [simultaneous droplet recordings in air and water](https://www.nature.com/articles/s41598-018-27913-0).
