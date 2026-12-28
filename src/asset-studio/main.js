@@ -29,7 +29,7 @@ import {lunarClockHours} from './coastal-irradiance.js';
 import {startDecisionWorker} from './wildlife-decision-runner.js';
 import {startWildlifeWorker} from './wildlife-runner.js';
 import {startPerception} from './perception.js';
-import {BeachPresentation,beachDecisionSteps} from './playback-pacing.js';
+import {BeachPresentation,DrawQueue,beachDecisionSteps} from './playback-pacing.js';
 import {advanceIsland} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
@@ -1722,11 +1722,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }catch(e){playing=false;notice(e.message);}
  }
  const beachPresentation=new BeachPresentation();
+ const drawQueue=liveBeach?new DrawQueue(view.renderer.getContext()):null;
  let lastPulse=-1;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
- if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker?decisions.pacing.presentationHz:60))return;
+ const running=playing&&!clock.paused&&physics?.islandClock;
+ if(!beachPresentation.due(now,running&&decisions?.worker?decisions.pacing.presentationHz:60))return;
+ const canDraw=!running||!drawQueue||drawQueue.ready();
  if(physics?.islandClock)physics.islandClock.surveyPaused=!playing;
- lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
+ lastDraw=now;if(canDraw)view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  lightning?.update();
  updateSky?.(now);
@@ -1746,10 +1749,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(gain>0)sea.ripple(x,z,.034*gain,false,2.4);
   }
  }
- if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.decisions?.worker?'CPU worker · decisions and food · ':physics.islandClock.wildlife?physics.islandClock.wildlife.backend+' (wildlife hearing, schools and poses) · ':physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}
+ if(gripCursor)updateSphere();
+ // Continue weather, walking and hand input even when a frame is still in flight.
+ if(!canDraw)return;
+ if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.decisions?.worker?'CPU worker · decisions and food · ':physics.islandClock.wildlife?physics.islandClock.wildlife.backend+' (wildlife hearing, schools and poses) · ':physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}
  }
- try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){performanceOptions?.read();fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
- window.addEventListener('pagehide',()=>{disposed=true;preparation.reset();clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
+ try{view.draw();if(running)drawQueue?.submitted();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;
+ // The animation timestamp can precede already completed solver ticks.
+ const sampledAt=liveBeach?performance.now():now;
+ if(sampledAt-rateAt>1000){performanceOptions?.read();fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(sampledAt-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(sampledAt-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=sampledAt;}}
+ window.addEventListener('pagehide',()=>{disposed=true;drawQueue?.clear();preparation.reset();clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
  if(liveBeach&&view.garden){
   // Populate the visible habitat and compile its initial programs before
   // taking the wildlife snapshot. No physics time is charged for loading.

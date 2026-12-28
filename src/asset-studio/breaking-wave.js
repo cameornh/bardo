@@ -41,7 +41,13 @@ function surfaceBranch(lo,hi,amp,target){
  return breakerProfile[4*lo+1]*(1-f)+breakerProfile[4*hi+1]*f;
 }
 export function crestLevel(c,x,z){
- const f=c.frame,xr=x-f.x,zr=z-f.z,s=(-c.dz*xr+c.dx*zr)/c.span;
+ return crestSection(c,x,z,c.frame,false);
+}
+export function crestColumn(c,x,z,age){
+ return crestSection(c,x,z,crestFrame(c,age),true);
+}
+function crestSection(c,x,z,f,column){
+ const xr=x-f.x,zr=z-f.z,s=(-c.dz*xr+c.dx*zr)/c.span;
  if(Math.abs(s)>=1||!f.gain)return 0;
  const target=(c.dx*xr+c.dz*zr)/c.width-bend(s,c);
  if(Math.abs(target)>1.65)return 0;
@@ -53,7 +59,8 @@ export function crestLevel(c,x,z){
   while(hi-lo>1){const m=(lo+hi)>>1;if(1+amp*segment(m)>=0)lo=m;else hi=m;}
   const peak=hi;lo=steepest;hi=end-1;
   while(hi-lo>1){const m=(lo+hi)>>1;if(1+amp*segment(m)<0)lo=m;else hi=m;}
-  height=Math.max(surfaceBranch(0,peak,amp,target),surfaceBranch(peak,hi,amp,target),surfaceBranch(hi,end,amp,target));
+  const back=surfaceBranch(0,peak,amp,target),under=surfaceBranch(peak,hi,amp,target),front=surfaceBranch(hi,end,amp,target);
+  height=column&&Number.isFinite(under)?back-under+(Number.isFinite(front)?front:0):Math.max(back,under,front);
  }
  return Number.isFinite(height)?height*c.width*amp:0;
 }

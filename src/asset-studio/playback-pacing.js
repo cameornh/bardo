@@ -65,3 +65,27 @@ export class BeachPresentation {
   return true;
  }
 }
+
+// WebGL submissions can block the main thread behind previously submitted
+// work. While the island is playing, let the independent solver timer use
+// that time. Never wait synchronously or change the simulation timestep.
+export class DrawQueue {
+ constructor(gl){this.gl=gl;}
+ ready(){
+  if(!this.fence)return true;
+  const gl=this.gl;
+  if(!gl.isContextLost()&&gl.clientWaitSync(this.fence,0,0)===gl.TIMEOUT_EXPIRED)return false;
+  this.clear();
+  return true;
+ }
+ submitted(){
+  this.clear();
+  const gl=this.gl;
+  this.fence=gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  // The end of requestAnimationFrame flushes the browser's command stream.
+ }
+ clear(){
+  if(this.fence)this.gl.deleteSync(this.fence);
+  this.fence=null;
+ }
+}

@@ -11,6 +11,7 @@ const service={postMessage:data=>bridge.onmessage({data})};
 const bridge={postMessage:data=>service.onmessage({data})};
 const spatial=new WildlifeRunner(bridge,true);
 installWildlifeCompute(service);
+const duneSurvey={};
 
 let loads=[],world,preview,epoch,publishTimer,count=0,solveMs=0,ripples=[];
 function publish(){
@@ -31,6 +32,7 @@ self.onmessage=({data})=>{
     const {input,props,material,coastVersion}=data.warm;
     const {seed,climate,barrierRunup}=input;
     const dry=new DecisionWorld({state:data.preview,seed,climate,barrierRunup,props,material,coastVersion});
+    dry.habitat.duneSurvey=duneSurvey;
     const until=performance.now()+3900;
     for(let tick=1;tick<=24&&performance.now()<until;tick++){
      dry.step({...input,tick,heardThrough:tick-1,dt:beachDecisionSteps/120});
@@ -48,6 +50,7 @@ self.onmessage=({data})=>{
    loads=[];epoch=data.epoch;
    if(data.primed&&!preview)throw Error('Missing wildlife preview');
    world=new DecisionWorld(data.init,data.primed?preview:undefined);preview=null;
+   world.habitat.duneSurvey=duneSurvey;
    world.habitat.spatial=spatial;self.postMessage({epoch,ready:true});return;
   }
   if(data.epoch!==epoch||!world)return;

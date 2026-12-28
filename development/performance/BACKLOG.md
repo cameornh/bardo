@@ -6,6 +6,8 @@
 
 The [December 26 workloads](HISTORY.md#december-26-beach-workload-comparisons) cover 13 cases including storms, multi-source fires, dense fish, plant cover, moving rigid bodies and the seven and fourteen shoreline edits. The **1× goal is open**. The [rolling glass and mirror comparison](HISTORY.md#rolling-glass-and-mirrors) cut pressure search cost from 2,274 to 60 ms per simulated second in the repeat. Check mixed assemblies and profile stone and timber updates during the drop, then contacts and the water film during settling. A complete 8 Hz wildlife tick including publication needs to fit in 125 ms. Profile the crowded school and the arrival in scrub from a cold start and after a long run. Keep publication latency and capture response in the comparison. Log CPU speed limits throughout, repeat with saved terrain and on RTX, and retain the [December 24 control](HISTORY.md#december-24-live-beach-at-200-lod).
 
+The [vertex wobble comparison](HISTORY.md#vertex-wobble-and-beach-playback) found similar physics rates in both directions of the toggle. Repeat on the Windows GPU under camera motion. Isolate contact replay and water work separately from the cost of submitting a frame. Preserve fixed solver steps and the 60 FPS ceiling.
+
 The [live controls](HISTORY.md#live-comparisons) retain per-tab choices through reloads. The live default is FXAA. Choose Off to match earlier unfiltered runs. A forced refresh previously discarded every setting. An automatic reload on selection did not reproduce in Chrome or the in-app browser. If it recurs, record the browser, launch URL and navigation reason alongside any development server reload.
 
 ### Additional paired scenarios to try

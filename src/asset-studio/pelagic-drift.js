@@ -16,6 +16,13 @@ export function buoyancy(gas,thickness,density=water){
  return {gas,weight,drag:2*g*thickness,rise:Math.sign(excess)*Math.sqrt(2*g*thickness*Math.abs(excess))};
 }
 
+// Displaced volume in tissue units. immerse() inverts this curve for
+// sustained drag. A fast pressure pulse can only wet the remaining volume.
+export function displacedVolume({h,gas},depth){
+ const q=Math.max(-1,Math.min(1,depth/h));
+ return .5*(1+q)+gas*Math.max(0,q);
+}
+
 export function immerse(p,down,dt){
  const {h,weight,gas,drag,rise}=p;
  // Equate buoyancy to weight plus the vertical drag of the descending

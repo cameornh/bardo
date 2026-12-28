@@ -2,7 +2,7 @@
 // neighbouring soundings describe the SAME swell cycle, including where it
 // starts to peel. No individual breaker meshes or overlapping wave patches.
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from './coastal-climate.js';
-import {shoreTop,shoreProfilePoint} from './shore-profile.js';
+import {shoreTop,shoreColumn,shoreProfilePoint} from './shore-profile.js';
 const tau=2*Math.PI;
 export const SURF_STEP=2,SURF_COLUMNS=161,SURF_PARTICLES=1800;
 const smooth=(lo,hi,v)=>{const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));return t*t*(3-2*t);};
@@ -204,6 +204,28 @@ export class ShoreBreak{
   if(!l&&!r)return null;
   const x=l??r,y=r??l;
   return [x[0]+u*(y[0]-x[0]),x[1]+u*(y[1]-x[1]),(1-u)*(l?.[2]??0)+u*(r?.[2]??0),(1-u)*(l?.[3]??0)+u*(r?.[3]??0)];
+ }
+ // Recover the local water load at earlier phases without advancing
+ // either the ocean clock or its live section cache. As in height(),
+ // interpolate only coefficients belonging to the same wave cycle.
+ columnHistory(x,z){
+  if(this.sea.speed<.1)return;
+  const f=along(x,z)/SURF_STEP,c=cross(x,z),i=Math.floor(f),u=f-i,l=this.site(i);
+  if(Math.abs(c-l.start)>14)return;
+  const r=this.section(i+1);
+  this.section(i,l);
+  function column(a,b){
+   const start=(a??b)[0],end=(b??a)[0],width=(a??b)[1]+u*((b??a)[1]-(a??b)[1]);
+   const q=(c-start-u*(end-start))/width;
+   if(q< -1||q>2)return 0;
+   const lift=(1-u)*(a?.[3]??0)+u*(b?.[3]??0);
+   return lift?width*lift*shoreColumn(q,(1-u)*(a?.[2]??0)+u*(b?.[2]??0)):0;
+  }
+  return t=>{
+   const j=Math.floor((l.omega*t-l.phase)/tau+.5),k=Math.floor((r.omega*t-r.phase)/tau+.5);
+   const a=this.at(this.event(l,j),t),b=this.at(this.event(r,k),t);
+   return j===k?column(a,b):column(a,null)+column(null,b);
+  };
  }
  height(x,z,base){
   if(this.sea.speed<.1)return 0;

@@ -4,10 +4,10 @@
 // footprint together, retaining the covariance and all local coordinates.
 export const vertexWobbleControls=`
  <label for="studio-wobble">Vertex wobble <output for="studio-wobble" id="studio-wobble-value"></output>
-  <input id="studio-wobble" type="range" min="0" max="100" step="1" value="0"></label>
+  <input id="studio-wobble" type="range" min="0" max="100" step="1" value="100"></label>
  <label for="studio-wobbleRows">Grid height <output for="studio-wobbleRows" id="studio-wobbleRows-value"></output>
-  <input id="studio-wobbleRows" type="range" min="60" max="540" step="1" value="240"></label>
- <small>Move the camera to see vertices step between pixels. Fewer rows give larger steps.</small>`;
+  <input id="studio-wobbleRows" type="range" min="60" max="540" step="1" value="280"></label>
+ <small>Fewer rows give larger steps as you move. The grid leaves image resolution unchanged.</small>`;
 
 export function vertexGrid(aspect,rows,amount){
  return [Math.max(1,Math.round(aspect*rows)),rows,amount];

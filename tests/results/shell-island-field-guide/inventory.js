@@ -1296,7 +1296,7 @@ const inventory=[
   "id": "floating-sargassum",
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
-  "note": "Converging currents gather loose branches into mats. Golden gas bladders lift each branch toward the light. A downward current can pull the less buoyant ones below their neighbors. Onshore drift feeds beach wrack."
+  "note": "Converging currents gather loose branches into mats. Gas bladders lift each branch toward the light. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift feeds beach wrack."
  },
  {
   "status": "Beach",

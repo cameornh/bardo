@@ -56,7 +56,7 @@ export function habitatInput(view,physics,wind){
  if(st?.shoreBed)sand.shoreBed=st.shoreBed;
  let water=null;
  if(sea){
-  water={...pick(sea,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
+  water={...pick(sea,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests','pastCrests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
    bands:sea.bands.map(b=>pick(b,['cos','sin','metres','mix','hz','frames','swell','swellAmplitude','orbitalGain'])),
    pools:sea.pools?.snapshot(),stones:sea.stones?.snapshot(),breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
   if(sea.shoreBreak)water.bands[1].incidentWind=sea.shoreBreak.incidentWind();
@@ -113,7 +113,7 @@ export class WildlifeHabitat {
    if(sand.shoreBed||sandTerrain.shoreBed)sandTerrain.shoreBed=sand.shoreBed;
    const base=sandTerrain.base??=Object.create(WindSand.prototype);
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
-   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock});
+   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock,survey:this.duneSurvey});
    else base.aeolian=null;
    base.aeolian?.restore(input.windBed,input.impacts);
    // The worker owns a frozen bed for exactly this input. Terrain,
@@ -132,7 +132,7 @@ export class WildlifeHabitat {
    // wakes and same-tick animal splashes still go through WindSea.height.
    if(!Object.hasOwn(sea,'bulk'))sea.bulk=cachedSurface(WindSea.prototype.bulk.bind(sea));
    sea.bulk.invalidate();
-   Object.assign(sea,pick(w,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
+   Object.assign(sea,pick(w,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests','pastCrests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
     shoreDeposits:w.deposits&&Object.assign(Object.create(ShoreDeposits.prototype),w.deposits)});
    if(w.stones)sea.stones=RollingStones.fromSnapshot(w.stones);
    else delete sea.stones;

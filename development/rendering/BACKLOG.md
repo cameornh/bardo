@@ -4,7 +4,7 @@
 
 ## Resume here
 
-[Screen-space vertex wobble](HISTORY.md#screen-space-vertex-wobble) passed the projection, stationary view, reset and picking checks. Leave it off for reference captures. At 60–120 rows, compare fine foliage and overlapping edges in a fast pan on the Windows GPU against the same view at 240 rows. Watch for gaps wider than one grid cell.
+[Screen-space vertex wobble](HISTORY.md#screen-space-vertex-wobble) passed the projection, stationary view, reset and picking checks. The live default is 100% at 280 rows. The field guide explicitly selects zero for reference captures. At 60–120 rows, compare fine foliage and overlapping edges in a fast pan on the Windows GPU against the same view at 280 rows. Watch for gaps wider than one grid cell.
 
 [Carved turquoise pillars](HISTORY.md#carved-turquoise-pillars) share one stone surface across relief, shadow, picking and mass. The first offshore group now streams in the background. Check forced immediate contact while work is pending and compare fine feather edges across distance changes. Keep the physical sections independent of display detail.
 

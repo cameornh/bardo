@@ -53,7 +53,7 @@ function mixNode(page,i){
 }
 
 export class AeolianBed{
- constructor(land,climate,threshold,crowns){
+ constructor(land,climate,threshold,crowns,survey){
   this.habitat=Object.create(land.depositionHabitat??land);
   // Freeze initial survey and mean climate even when the storm model changes.
   // Worker habitats may cache bound methods of the evolving landscape.
@@ -68,10 +68,13 @@ export class AeolianBed{
   const a=climate.prevailingWindHeading*Math.PI/180;
   this.wx=Math.cos(a);this.wz=Math.sin(a);
   this.strength=ramp((climate.prevailingWindSpeed-threshold)/3);
-  this.pages=new Map();this.sources=new Map();
+  this.pages=new Map();this.sources=survey?.sources??new Map();
   this.history=new WindHistory();
-  this.responses=new Map();this.profiles=new Map();
-  this.ripples=this.initialRipples=rippleBed(land.seed);
+  this.responses=survey?.responses??new Map();this.profiles=survey?.profiles??new Map();
+  this.ripples=this.initialRipples=survey?.initialRipples??rippleBed(land.seed);
+  // Reuse only the immutable formation solves across wildlife handoffs.
+  // Two timelines can have the same revision and different wind or damage.
+  if(survey)for(const [key,{initial,dry}] of survey.pages)this.pages.set(key,{initial,dry});
   this.impact=(x,z)=>{
    this.ripples=rippleStep(this.ripples,PERIOD,GRAIN_STEP,this.wx*x+this.wz*z,this.wx*z-this.wz*x);
   };
@@ -336,7 +339,7 @@ export class AeolianBed{
  }
 }
 
-export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock}){
+export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock,survey}){
  if(sand?.landscape!==land||!land?.sandMaterial||sand.aeolian?.land===land)return;
  // Cache eviction must never substitute today's plants for those that
  // shaped the original dunes. Only the inputs used by Wetland.crowns
@@ -348,7 +351,11 @@ export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock}){
   placed:placed.map(({x,z,size,vitality,variant})=>({x,z,size,vitality,variant}))
  };
  const crowns=(i,j,habitat)=>plantedCrowns(habitat,i,j,formation.assets,formation.placed);
- const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns);
+ const key=survey&&JSON.stringify([land.seed,land.coastVersion,land.sandMaterial,formation]);
+ const same=survey&&survey.key===key&&survey.stock===stock;
+ const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns,same?survey:null);
+ if(survey)Object.assign(survey,{key,stock,pages:bed.pages,sources:bed.sources,
+  profiles:bed.profiles,responses:bed.responses,initialRipples:bed.initialRipples});
  bed.formation=formation;bed.stock=stock;
  bed.habitat.barrierRunup=formation.runup;
  if(stock)bed.habitat.depositionHabitat=bed.habitat;

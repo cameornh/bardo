@@ -43,7 +43,7 @@ import {Box3,Vector3} from 'three';
 
 export async function openField(){
  const closeups=new URLSearchParams(location.search).has('micro');
- history.replaceState(null,'','?test=wetland&seed=2187');
+ history.replaceState(null,'','?test=wetland&seed=2187&wobble=0');
  const draw=StudioView.prototype.draw;
  let view;
  StudioView.prototype.draw=function(){view=this;};

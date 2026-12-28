@@ -2,6 +2,22 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Vertex wobble and beach playback
+
+December 28, 2026. Shell Island Beach, seed 2187. Chrome headless on macOS, WebGL 2 via ANGLE Metal on a Radeon Pro 560X. Wildlife worker active. Stationary camera, 1920 × 1080 at 85% resolution (1632 × 918), 100% detail. The live grid came up at 498 × 280 and full strength. The grid snaps positions after projection. Triangle counts, Gaussian counts, buffer dimensions and shading resolution are unchanged by the grid.
+
+Measured elapsed simulation time and draw calls in four consecutive windows per launch after an eight-second warmup, allowing 0.65 s after each setting change. The windows lasted 11.1–12.3 s each. World activity evolves during each sequence. Compare the two orders before attributing a change to the grid.
+
+| Order | Physics at 100% | Physics at 0% | FPS at 100% | FPS at 0% |
+| --- | ---: | ---: | ---: | ---: |
+| On, off, off, on | 0.726× | 0.670× | 2.87 | 2.55 |
+| Off, on, on, off | 0.638× | 0.651× | 2.43 | 3.04 |
+| Combined by elapsed time | 0.681× | 0.661× | 2.64 | 2.79 |
+
+The sign of the difference changed with order. On this machine CPU time inside physics advancement accounted for 71–74% of wall time. The beach remains under the real-time target. In earlier instrumented runs some loose-body contacts had to complete pending wildlife decisions immediately. Rebuilding the original dunes during these replays was costly. The [survey cache](../../src/asset-studio/island-shore/aeolian.js) now reuses immutable formation data across compatible snapshots. Wind, erosion, ripple changes and local damage stay private to each history.
+
+The [presentation queue](../../src/asset-studio/playback-pacing.js) polls the last frame's GPU fence with a zero timeout while the beach runs. A busy frame yields to the independent island timer. The same policy applies to both grid settings. In an isolated live test the browser reported a busy fence across both grid settings. With the draw count held at 12, the simulation clock advanced from 2.292 s to 2.883 s with snapping off, then to 3.675 s at 100%. Releasing the test fence let drawing resume. Main-thread rendering and simulation still share time. [Checks](../../tests/studio-beach-presentation.test.js) cover the settings, a busy or lost graphics context and two wind histories that share a revision number.
+
 ## Loose bodies and pressure chambers
 
 December 26, 2026 · [Measured windows](chambers-2026-12-26.csv) · [Geometry and transport checks](../../tests/studio-chamber-remap.test.js)

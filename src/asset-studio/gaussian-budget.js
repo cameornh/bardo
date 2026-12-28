@@ -112,7 +112,9 @@ function moments(rows,lo,hi,animal,compact){
   rebase(out,dominant);
  }
  if(rows.nodes){
-  if(rows[lo].density!==undefined){
+  // Cached actor ellipsoids keep their original material and depth pass.
+  // Only the plant stroke shader uses the crown coverage kernel.
+  if(!animal&&rows[lo].density!==undefined){
    // Several opaque blades in one footprint share a saturating coverage
    // kernel. Area compensation alone still leaves the merged blade pale.
    const crownGain=squeeze ? gain/(1-shrinkLimit)**5 : 1;
@@ -309,7 +311,7 @@ export function reduceActors(rows,owners,eye,scale,out,water,compact=false,join=
   const start=out.length;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
-  if(rows[i].skin||carriesSurface(rows[i])){for(let k=i;k<j;k++)out.push(rows[k]);}
+  if(a?.preReduced||rows[i].skin||carriesSurface(rows[i])){for(let k=i;k<j;k++)out.push(rows[k]);}
   else if(j-i===1)out.push(rows[i]);
   else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j,compact);
   if(join&&a&&!soft)connectActor(out,start,a,eye,scale);

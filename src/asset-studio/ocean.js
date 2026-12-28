@@ -4,6 +4,7 @@ import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
 import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
+import {breakerHeave} from './wave-support.js';
 import {ShoreBreak} from './shore-break.js';
 import {Whitewater,foamLifetime} from './whitewater.js';
 import {ShoreDeposits} from './shore-deposits.js';
@@ -275,13 +276,19 @@ export class WindSea {
   const base=this.bulk(x,z),wave=this.ringHeight(x,z,base);
   return this.resolveHeight(x,z,base,wave);
  }
- resolveHeight(x,z,base,wave,point){
+ // The long swell transports the surrounding water. The extra load
+ // of a short breaker acts on a float with its own response time.
+ supportHeight(x,z,tau,body){
+  const base=this.bulk(x,z),wave=this.ringHeight(x,z,base);
+  return this.resolveHeight(x,z,base,wave,null,breakerHeave(this,x,z,tau,body));
+ }
+ resolveHeight(x,z,base,wave,point,lift){
   const p=this.pools;
   if(!p?.cells.size||p.outside?.(x,z)){
-   const open=this.withCrests(x,z,wave);
+   const open=lift==null?this.withCrests(x,z,wave):wave+lift;
    return (p?.basins??this.restingWater)?.surface(x,z,open,point)??open;
   }
-  return p.surface(x,z,this.withCrests(x,z,base,wave),point)+(wave-base);
+  return p.surface(x,z,lift==null?this.withCrests(x,z,base,wave):base+lift,point)+(wave-base);
  }
  openHeight(x,z,rings=true){
   return this.withCrests(x,z,rings?this.baseHeight(x,z):this.bulk(x,z));
@@ -325,7 +332,7 @@ export class WindSea {
  }
  reset(){
   this.mergedVolume=0;this.impactAir=this.dropAir=null;this.breakOrigin=null;
-  this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
+  this.crests.length=0;this.pastCrests=undefined;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
   if(this.shoreDeposits)this.shoreDeposits.tick=null;
   if(this.foamHistory)this.foamHistory.last=-Infinity;
   this.sampleTime(0);this.driftX=0;this.driftZ=0;
@@ -421,7 +428,7 @@ export class WindSea {
   const seconds=Math.ceil(2+Math.max(5,foamLifetime(this.organicLoad,1)));
   prior.time=-seconds;
   for(let i=1-120*seconds;i<=0;i++)prior.advance(i/120-prior.time);
-  this.crests=prior.crests;this.drops=prior.drops;this.dropAir=prior.dropAir;
+  this.crests=prior.crests;this.pastCrests=prior.pastCrests;this.drops=prior.drops;this.dropAir=prior.dropAir;
   this.whitewater=prior.whitewater;this.breakTick=prior.breakTick;
  }
  advanceBreakers(){
@@ -546,9 +553,18 @@ export class WindSea {
  advance(dt,collide,onHit,air){
   this.sampleTime(this.time+dt);
   this.advanceBreakers();
+  // Retain spent impulses for the heave tail (8 tau < 1.5 s for
+  // half-metre crowns). They no longer produce foam or collisions.
+  if(this.pastCrests)for(let i=this.pastCrests.length-1;i>=0;i--){
+   const c=this.pastCrests[i];
+   if(this.time-c.t-c.duration>1.5)this.pastCrests.splice(i,1);
+  }
   for(let k=this.crests.length-1;k>=0;k--){
    const c=this.crests[k],age=this.time-c.t;
-   if(age>=c.duration){this.crests.splice(k,1);continue;}
+   if(age>=c.duration){
+    (this.pastCrests??=[]).push(c);
+    this.crests.splice(k,1);continue;
+   }
    const emission=Math.floor(age/(.063+.015*Math.cos(c.phase)));
    if(emission!==c.emitted){c.emitted=emission;this.whitewater.emit(this,c,age);}
   }

@@ -55,10 +55,22 @@ function top(node,q,push,sample){
  if(q<Math.min(left,right)||q>Math.max(left,right))return -Infinity;
  const f=right===left?0:(q-left)/(right-left);
  const height=shoreProfile[4*a+1]*(1-f)+shoreProfile[4*b+1]*f;
- return sample?sample((a+f)*step-1,height):height;
+ return sample?sample((a+f)*step-1,height,left,right):height;
 }
 export function shoreTop(q,push,sample){
  const height=top(tree,q,push,sample);return Number.isFinite(height)?height:0;
+}
+
+// Hydrostatic displacement under a folded sheet. An overturning lip
+// contributes only its thickness. Count shared endpoints once, with
+// opposite signs on the forward and returning branches.
+export function shoreColumn(q,push){
+ let sum=0;
+ top(tree,q,push,(_,height,left,right)=>{
+  if(q<Math.max(left,right))sum+=right>left?height:-height;
+  return height;
+ });
+ return sum;
 }
 
 // Rows above the parametric profile describe its upper, visible intersection

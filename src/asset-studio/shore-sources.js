@@ -1,3 +1,4 @@
+import {heaveTime} from './wave-support.js';
 import {reach} from './pelagic-drift.js';
 import {pigmentAnimal} from './individual-traits.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
@@ -40,7 +41,7 @@ export function greyStar(land,x0,z0,span,sea,rand,begin,stroke,item){
 
 // The survey clips an already transported field. Neither observing a
 // patch nor crossing the edge of its periodic sample changes its history.
-export function visitRafts(land,sea,eco,eye,range,worldAtShore,visit){
+export function visitRafts(land,sea,eco,eye,range,worldAtShore,visit,outside){
  const r=eco?.origins?.rafts;
  if(!r?.field||!(r.offshore>0||r.approach>0))return;
  const d=land.shoreDistance(eye.x,eye.z),along=ALONG_DIR_X*eye.x+ALONG_DIR_Z*eye.z;
@@ -65,13 +66,21 @@ export function visitRafts(land,sea,eco,eye,range,worldAtShore,visit){
     if(supply<=0)continue;
     const [x,z]=worldAtShore(land,across,a);
     if((x-eye.x)**2+(z-eye.z)**2>range*range)continue;
-    const level=sea?.height?.(x,z)??land.climate.seaLevelOffset;
+    const datum=sea?.seaLevel??land.climate.seaLevelOffset;
+    if(outside?.({x,y:datum-p.depth,z,size:p.r+1}))continue;
+    // Keep the open-water habitat boundary on the tide. A passing lip
+    // or trough cannot repeatedly recruit and retire the same branch.
     const bed=land.height(x,z);
-    if(bed>level-.28)continue;
-    const y=Math.max(bed+p.h,level-p.depth);
+    if(bed>datum-.28)continue;
+    const level=sea?.height?.(x,z)??datum;
+    // The waterplane of the upper canopy displaces (.5+gas)/h
+    // tissue volumes per metre of immersion (see immerse).
+    const tau=heaveTime(p.r,p.weight*p.h/(.5+p.gas));
+    const support=sea?.supportHeight?.(x,z,tau,p)??level;
+    const y=Math.max(bed+p.h,support-p.depth);
     if((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>range*range)continue;
     const seed=land.seed^(Math.imul(i,19349663)+Math.imul(j,73856093)+Math.imul(slot+1,83492791));
-    visit({x,y,z,seed,level,across,along:a,r:p.r,h:p.h,gas:p.gas,yaw:p.yaw,supply});
+    visit({x,y,z,seed,level,tau,across,along:a,r:p.r,h:p.h,gas:p.gas,depth:p.depth,yaw:p.yaw,supply});
    }
   }
  }
@@ -91,25 +100,28 @@ export function raftView(land,sea,eco,eye,range,worldAtShore){
   score=value;
   const x=local.reduce((v,q)=>v+q.x,0)/local.length,z=local.reduce((v,q)=>v+q.z,0)/local.length;
   const r=Math.max(...local.map(q=>Math.hypot(q.x-x,q.z-z)+q.r));
-  best={x,y:p.level,z,r};
+  best={x,y:p.y,z,r};
  }
  return best;
 }
 
-export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record){
- const visible=[];
- visitRafts(land,sea,eco,eye,17,worldAtShore,p=>{
+export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record,display){
+ const visible=[],range=display?.range??68;
+ visitRafts(land,sea,eco,eye,range,worldAtShore,p=>{
   p.distance=Math.hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z);
   visible.push(p);
- });
- for(const p of visible.sort((a,b)=>a.distance-b.distance)){
+ },display?.outside);
+ visible.sort((a,b)=>a.distance-b.distance);
+ for(const p of visible){
   const start=rows.length;
-  drawFrond(p,sea,rows,segment);
+  if(display)display.append(p,frondAxes(p,sea),drawFrond,rows,segment);
+  else drawFrond(p,sea,rows,segment);
+  if(start===rows.length)continue;
   // The stems are suspended in water, even over a shallow patch of sand.
   for(let i=start;i<rows.length;i++)rows[i].bedAligned=true;
   if(land.regionalPalms)pigmentAnimal(land.seed,{speciesId:'floating-sargassum',id:p.seed},rows,start,rows.length);
   const below=p.level-p.y-p.h;
-  record({speciesId:'floating-sargassum',commonName:'Floating Sargassum',
+  record({speciesId:'floating-sargassum',commonName:'Floating Sargassum',preReduced:!!display,
    state:below>.01?'drifting '+Math.round(100*below)+' cm below the surface':'drifting at the surface'},start,rows.length);
  }
 }
@@ -126,22 +138,28 @@ export function frondStems(p,sea){
 // a resident too. Only collect this larger set when framing a view.
 export function frondScreen(p,sea){
  const screen=[];
- drawFrond({...p,distance:0},sea,screen,(list,x,y,z,u,v,w,r)=>{
+ drawFrond(p,sea,screen,(list,x,y,z,u,v,w,r)=>{
   list.push({a:[x,y,z],b:[u,v,w],r});
  });
  return screen;
 }
 
+// A local frame rotated onto the supported plane. The previous vertical
+// shear stretched the twigs as the opposite ends crossed a breaking lip.
+function frondAxes(p,sea){
+ const {x,z,r,yaw,tau,level}=p;
+ const read=(a,b)=>sea?.supportHeight?.(a,b,tau,p)??sea?.height?.(a,b)??level;
+ const dx=(read(x-r,z)-read(x+r,z))/(2*r),dz=(read(x,z-r)-read(x,z+r))/(2*r);
+ const ny=1/Math.hypot(dx,1,dz),nx=dx*ny,nz=dz*ny,k=1/(1+ny);
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ const u=nx*c+nz*s,v=nz*c-nx*s;
+ return [c-k*nx*u,-u,s-k*nz*u, nx,ny,nz, -s-k*nx*v,-v,c-k*nz*v];
+}
+
 function drawFrond(p,sea,rows,segment,stems){
- const {x,y,z,seed,r,h,yaw,supply,gas,level,distance}=p;
- const rand=randomSequence(seed^0x51b917),c=Math.cos(yaw),s=Math.sin(yaw);
- const near=!!stems||distance<5,mid=!!stems||distance<9;
- const height=(a,b)=>sea?.height?.(a,b)??level;
- const slopeX=(height(x+r,z)-height(x-r,z))*.5,slopeZ=(height(x,z+r)-height(x,z-r))*.5;
- const point=(u,v,w)=>{
-  const a=u*c-v*s,b=u*s+v*c;
-  return [x+r*a,y+h*w+a*slopeX+b*slopeZ,z+r*b];
- };
+ const {x,y,z,seed,r,h,supply,gas}=p,rand=randomSequence(seed^0x51b917);
+ const [ax,ay,az,bx,by,bz,cx,cy,cz]=frondAxes(p,sea);
+ const point=(u,v,w)=>[x+r*(u*ax+v*cx)+h*w*bx,y+r*(u*ay+v*cy)+h*w*by,z+r*(u*az+v*cz)+h*w*bz];
  const width=r*Math.min(1.48,Math.sqrt(supply/.57));
  const shade=.69+.58*rand(),green=.48+.27*rand();
  const stem=(a,b,w)=>stems?stems.push({a,b,r:width*w}):segment(rows,...a,...b,width*w,.245*shade,.125*shade,.023,1,.13,0,.85,.68);
@@ -152,7 +170,7 @@ function drawFrond(p,sea,rows,segment,stems){
   const u=(i+1)/11,bend=phase+u*6.2;
   const x0=1.77*u-.92,z0=curve*(Math.sin(bend)-Math.sin(phase));
   const root=point(x0,z0,.39*Math.sin(bend)-.41);
-  stem(last,root,mid?.023:.065);
+  stem(last,root,.023);
   last=root;
   const side=i%2?1:-1,spread=(.43+.47*rand())*(1-.44*u);
   const tint=shade*(.68+.52*rand()),lean=.69*rand()-.33;
@@ -163,23 +181,22 @@ function drawFrond(p,sea,rows,segment,stems){
    const a=x0+spread*t*(lean+.38*t+.22*Math.sin(curl+4*t));
    const b=z0+side*spread*t*(1-.3*t);
    const tip=point(a,b,.49*Math.sin(curl+4*t)-.09);
-   if(near||mid&&j%2===1){
-    stem(branch,tip,near?.015:.039);
-    branch=tip;
-   }else if(!mid&&j===5)stem(root,tip,.087);
+   stem(branch,tip,.015);
+   branch=tip;
    const lip=j%2?1:-1,span=.13+.16*rand();
    const w=1.58*rand()-.82;
-   if(!stems&&(near||mid&&j===5)){
-    blade(tip,point(a+span*(.68*lip+lean),b+side*span*.63,w),near?.043:.062,tint);
-    if(near&&j<5)blade(tip,point(a-span*.45*lip,b+side*.93*span,-.24-.61*w),.034,.81*tint);
+   if(!stems){
+    blade(tip,point(a+span*(.68*lip+lean),b+side*span*.63,w),.043,tint);
+    if(j<5)blade(tip,point(a-span*.45*lip,b+side*.93*span,-.24-.61*w),.034,.81*tint);
    }
-   if(!stems&&near&&j===buoy){
+   if(!stems&&j===buoy){
     // Total gas volume varies with the cube of vesicle radius.
     const radius=.035*r*Math.cbrt(gas/.11*supply/.57);
     const bladder=point(a-.052,b+.074*side,.84);
     stem(tip,bladder,.012);
-    segment(rows,bladder[0],bladder[1]-radius,bladder[2],bladder[0],bladder[1]+radius,bladder[2],
+    const vesicle=segment(rows,...point(a-.052,b+.074*side,.84-radius/h),...point(a-.052,b+.074*side,.84+radius/h),
      radius,.73*shade,.404*shade,.061,1,.055,0);
+    if(vesicle&&typeof vesicle==='object')vesicle.bladder=true;
    }
   }
  }

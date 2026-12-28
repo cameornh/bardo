@@ -8,6 +8,7 @@ import {habitatInput,habitatPlanting,createHabitat} from './wildlife-habitat.js'
 
 export class DecisionRunner{
  constructor(worker){
+  this.duneSurvey={};
   this.pacing=new WildlifePacing();
   this.worker=worker;this.epoch=0;this.pending=[];this.flight=0;
   this.receivedTicks=0;this.solvedTicks=0;
@@ -192,6 +193,7 @@ export class DecisionRunner{
   if(!work.length)return;
   const {seed,climate,material,props,coastVersion,barrierRunup}=this.definition;
   const habitat=createHabitat(seed,climate,material,props,coastVersion,barrierRunup);
+  habitat.duneSurvey=this.duneSurvey;
   habitat.ripples=this.recentRipples;
   const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read,a.perch.readWood]);
   const existingSectors=new Set(sim.sectorRecords.values());

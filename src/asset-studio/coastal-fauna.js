@@ -85,6 +85,7 @@ import {releaseWildAnimal} from './island-shore/struggle.js';
 import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
+import {FrondView} from './frond-view.js';
 import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {startWorm,wormPlans} from './vermiform.js';
@@ -2807,7 +2808,7 @@ export class CoastalFaunaSim {
   }
  }
 
-function pushSegment(out, x0, y0, z0, x1, y1, z1, radius, r, g, b, density, soft, uw, flatRatio = 1.0, rough = 0.42, metal = 0.0, trans = 0.0, bedClear = 0.05) {
+export function pushSegment(out, x0, y0, z0, x1, y1, z1, radius, r, g, b, density, soft, uw, flatRatio = 1.0, rough = 0.42, metal = 0.0, trans = 0.0, bedClear = 0.05) {
  const ax = (x1 - x0) * 0.5, ay = (y1 - y0) * 0.5, az = (z1 - z0) * 0.5;
  const len = Math.hypot(ax, ay, az);
  if (len < 1e-5) return;
@@ -4667,7 +4668,11 @@ export class CoastalFaunaView {
   else this.orbitGaze=null;
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside,this.orbitGaze,sea);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
-   if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
+   if(ecology?.origins){
+    const fronds=this.fronds??=new FrondView();
+    drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record,
+     fronds.begin(focalPixels||600,this.maxDist,outside,water,MAX_FAUNA_ELLIPSOIDS));
+   }
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
    drawMicroLife({land,eco:ecology,eye:pos,camera,bed:this.groundContact,time:this.sim.time,liveSwales:this.sim.articulatedWorms,
     level:sea?.seaLevel??land.climate.seaLevelOffset,

@@ -6,7 +6,7 @@ Historical notes in their original order. The current backlog takes precedence o
 
 ### Screen-space vertex wobble
 
-December 27, 2026. In **Rendering**, Vertex wobble blends from zero (default) to full snapping. Grid height ranges from 60 to 540 rows and defaults to 240. To repeat the close-up comparison, set 100% and 120 rows and orbit the subject. The live URL retains the settings as `wobble=100&wobbleRows=120`. A historical studio session ignores both.
+December 28, 2026. **Rendering** defaults to full vertex wobble at 280 rows in the live studio. Grid height ranges from 60 to 540 rows. To repeat the December 27 close-up comparison, set 100% and 120 rows and orbit the subject. The live URL retains the override as `wobbleRows=120`. Use `wobble=0` for the previous unsnapped view. The field guide does this explicitly. Historical sessions ignore both settings. See [playback measurements](../performance/HISTORY.md#vertex-wobble-and-beach-playback).
 
 The [shared projection](../../src/asset-studio/vertex-wobble.js) rounds screen coordinates after perspective division and keeps clip depth and W. Grid width follows the camera aspect. Mesh vertices move individually. Each Gaussian moves by its projected center, preserving its covariance and compensating the local ray for depth reconstruction. There is no time input. The maximum shift on each axis is half a grid cell. Picking, light maps and the simulation use the original coordinates, so very coarse grids can separate a visible edge from its hit location or shadow.
 
