@@ -3,15 +3,16 @@ import {CELL,key} from './pools.js';
 
 // Take the upper envelope of the actual surviving convex cells, not the
 // extents of their Gaussian proxies. Interior gaps remain open to flow.
-export function shelfSurface(tile,g){
+export function shelfSurface(tile,g,pitch=CELL){
+ if(!Number.isFinite(pitch)||pitch<=0)throw new RangeError('Survey pitch must be positive');
  const tops=new Map();
  for(const n of g.indices){
   const e=tile.ellipsoids[n];
   if(!e.planes)continue;
   const faces=facePlanes(e),skin=rockTop(e,faces),bounds=rockFootprint(faces);
   const rx=1.6*Math.hypot(e.ax,e.bx,e.nx),rz=1.6*Math.hypot(e.az,e.bz,e.nz);
-  for(let j=Math.ceil((e.cz-rz)/CELL);j*CELL<=e.cz+rz;j++){
-   const z=j*CELL,dz=z-e.cz;
+  for(let j=Math.ceil((e.cz-rz)/pitch);j*pitch<=e.cz+rz;j++){
+   const z=j*pitch,dz=z-e.cz;
    let lo=-rx,hi=rx;
    // Clip one grid row at a time. Round outwards at grazing faces.
    for(const b of bounds){
@@ -21,8 +22,8 @@ export function shelfSurface(tile,g){
     else if(d<0){hi=-Infinity;break;}
     if(hi<lo)break;
    }
-   for(let i=Math.ceil((e.cx+lo)/CELL);i*CELL<=e.cx+hi;i++){
-    const x=i*CELL,h=skin.height(x,z);
+   for(let i=Math.ceil((e.cx+lo)/pitch);i*pitch<=e.cx+hi;i++){
+    const x=i*pitch,h=skin.height(x,z);
     if(h===-Infinity)continue;
     const k=key(i,j);
     if(h>(tops.get(k)?.h??-Infinity))tops.set(k,{x,z,k,h});

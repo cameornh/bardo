@@ -8,7 +8,7 @@ import {shelfSurface,shelfPatch} from '../../src/asset-studio/island-shore/shelf
 import {AREA,key,Pools} from '../../src/asset-studio/island-shore/pools.js';
 import {FaceMomentum} from '../../src/asset-studio/island-shore/face-momentum.js';
 
-export function shelfSurge(){
+export function shelfFixture(){
  const land=new Wetland(2187,undefined,null,1,initialRunup);
  const tile=naturalShelf(land,2,-6),rock=tile.groups.find(g=>g.outcrop);
  const bed=(x,z)=>land.height(x,z),patch=shelfPatch(shelfSurface(tile,rock),bed);
@@ -26,6 +26,11 @@ export function shelfSurge(){
   if(pan.length>largest.length)largest=pan;
  }
  if(!largest.length)throw new Error('No depression in the generated shelf');
+ return {bed,tile,rock,patch,largest};
+}
+
+export function shelfSurge(){
+ const {bed,patch,largest}=shelfFixture();
  return (height,hz)=>{
   let level=0;
   const p=new Pools({openHeight:()=>level},bed);
@@ -49,7 +54,8 @@ export function shelfSurge(){
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const run=shelfSurge();
- for(const height of [.18,.54,.78,1.4])for(const hz of [24,30,60,120]){
-  console.log(JSON.stringify(run(height,hz)));
+ for(const height of [.18,.38,.41,.46,.54,.78,1.4])for(const hz of [24,30,60,120]){
+  const r=run(height,hz);
+  console.log(JSON.stringify({...r,addedLitres:1000*(r.peak-r.initial)}));
  }
 }

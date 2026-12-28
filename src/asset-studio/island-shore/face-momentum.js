@@ -20,7 +20,7 @@ function flux(q,h,u,v,left,right,mu,t){
 // The two horizontal axes use the same stencil. Each row is a column,
 // with an adjacent pair per axis (or one scalar). Index zero is a
 // permanent, dry exterior. Topology work belongs to insertion/retirement.
-const E=0,N=1,W=2,S=3,D=4,Y=5,Q=6,V=8,H=10,U=12,T=14,M=16,B=17,R=18;
+const E=0,N=1,W=2,S=3,D=4,Y=5,Q=6,V=8,H=10,U=12,T=14,M=16,WEIGHT=17,R=18;
 // Two positive face conductances, diagonal, net inflow, alternating
 // pressure iterates and total requested share of the donor column.
 const K=19,A=21,F=22,P=23,OUT=25;
@@ -32,7 +32,22 @@ const offset=[E,W,N,S];
 // Scratch records for the active faces only, in the original sweep order.
 const SOURCE=0,SIDE=1,LEFT=2,RIGHT=3,FLUX=4,RESPONSE=5,BLOCK=6,INERTIAL=7,width=8;
 const SCREENED=2;
-const theta=.5,maxOut=.6,maxTravel=1.5;
+const theta=.5,maxOut=.6;
+// The slowest uniform error contracts by at least .75/A per pass at
+// diagonal A. Keep pass count proportional to A above the usual six.
+// Four wet faces at the highest rate give A = 1 + 4 * (rate - .5).
+// Bound work for exceptional depths and long timesteps.
+const basePasses=6,passesPerDiagonal=.8,maxPasses=96;
+const maxRate=.5+(maxPasses/passesPerDiagonal-1)/4;
+const maxTravel=sqrt(maxRate);
+
+function relax(v,k,read){
+ const w=v[k+W]|0,s=v[k+S]|0;
+ const q=v[k+K]*v[(v[k+E]|0)+read]+v[k+K+1]*v[(v[k+N]|0)+read]+
+  v[w+K]*v[w+read]+v[s+K+1]*v[s+read];
+ const p=v[k+read];
+ return p+v[k+WEIGHT]*(v[k+F]+q-v[k+A]*p);
+}
 
 export class FaceMomentum{
  data=new Float64Array(row*256);
@@ -118,7 +133,6 @@ export class FaceMomentum{
   // shared by four. Use the same stress from either orientation.
   for(let k=row;k<end;k+=row){
    if(v[k+D]<=.0003)continue;
-   v[k+B]=v[(v[k+W]|0)+Q]-v[k+Q]+v[(v[k+S]|0)+Q+1]-v[k+Q+1];
    for(let a=0;a<2;a++){
     const h=v[k+H+a];
     if(!h)continue;
@@ -143,12 +157,7 @@ export class FaceMomentum{
     v[k+T+a]+=increment;
    }
   }
-  // Dampen compression with the gradient of discharge divergence.
-  // A circulating flow with no net accumulation is unaffected.
-  // The pressure solve below already diffuses compression by theta*C²
-  // to first order, where C is gravity wave travel in cells per step.
-  // Keep total diffusion proportional to C up to C=0.6. Beyond that
-  // the pressure solve supplies all of the damping.
+  // Apply bed drag before the shared pressure update.
   for(let k=row;k<end;k+=row){
    if(v[k+D]<=.0003)continue;
    for(let a=0;a<2;a++){
@@ -158,9 +167,7 @@ export class FaceMomentum{
     const transverse=.25*(v[k+U+b]+v[i+U+b]+v[(v[k+b+2]|0)+U+b]+v[(v[i+b+2]|0)+U+b]);
     const nu=.5*(v[k+M]+v[i+M])*CELL/t;
     const drag=.5*(v[k+R]+v[i+R])+(3*nu/h+.004*sqrt(u*u+transverse*transverse))/h;
-    const wave=t*sqrt(9.81*h);
-    const bulk=max(0,.30*wave-theta*wave*wave);
-    v[k+T+a]=t*((v[k+Q+a]+v[k+T+a])*exp(-dt*drag)+bulk*(v[k+B]-v[i+B]));
+    v[k+T+a]=t*(v[k+Q+a]+v[k+T+a])*exp(-dt*drag);
    }
   }
  }
@@ -189,22 +196,29 @@ export class FaceMomentum{
    kick=.5*t*velocity*(velocity>0?left:right);
   }
   const h=dynamic?v[k+H+a]:0;
-  // Bound the stencil reach for the fixed iteration budget in deep water.
   // Keep the existing 12 mm regularisation of the thin-film signal
   // speed. It provides no head, momentum or additional water.
-  const rate=h?min(maxTravel**2,9.81*t*t*h):min(maxTravel,t*sqrt(9.81*max(.012,left,right)));
+  const rate=h?min(maxRate,9.81*t*t*h):min(maxTravel,t*sqrt(9.81*max(.012,left,right)));
   const flux=(dynamic?v[k+T+a]:0)+rate*gradient+kick;
   const screened=dynamic&&(flags&SCREEN);
   const blocked=screened?obstructed(this.slots[k/row].column.spans,this.slots[i/row].column.spans,sill,flux>0?v[k+Y]:head):0;
-  // Midpoint pressure does work against the mean of the old and new
-  // heads. Below that weight, even a standing wave can gain energy.
-  // Beyond one cell per step put more weight on the new level.
-  const coefficient=h?max(theta*rate,rate-.5):(!i&&left&&!this.slots[k/row].column.lee ? theta*rate : 0);
+  // Damp compression using the current predicted level change. Reusing
+  // old interior discharges omits the reservoir flux and can brake a
+  // steady through-current. C is gravity wave travel in cells per step.
+  // Keep the same long-wave damping of .3 C, at least midpoint pressure
+  // (.5 C²), and weight the new head more beyond one cell per step.
+  const coefficient=h?max(.3*sqrt(rate),theta*rate,rate-.5):(!i&&left&&!this.slots[k/row].column.lee ? theta*rate : 0);
   const conductance=coefficient*(1-blocked);
   if(coefficient){
    const flow=flux*(1-blocked);
    v[k+F]-=flow;v[k+A]+=conductance;
    if(i){v[k+K+a]=conductance;v[i+F]+=flow;v[i+A]+=conductance;}
+  }else if(dynamic){
+   // Include the predicted spill on each side already above the sill.
+   // An airborne sheet cannot pressurise the lower pool before landing.
+   const transfer=max(-right,min(left,flux))*(1-blocked);
+   if(left)v[k+F]-=transfer;
+   if(right)v[i+F]+=transfer;
   }
   const r=this.faces,n=this.count;
   r[n+SOURCE]=k;r[n+SIDE]=f;r[n+LEFT]=left;r[n+RIGHT]=right;
@@ -219,16 +233,42 @@ export class FaceMomentum{
   // and writes the other. The final transfer stays paired even with an
   // approximate pressure, when the donor limit binds, or over a dry lip.
   // Neighbour corrections are exactly zero on the first sweep.
-  for(let k=row;k<end;k+=row)if(v[k+A]!==1)v[k+P+1]=.8*v[k+F]/v[k+A];
-  for(let pass=1;pass<6;pass++){
-   const read=P+(pass&1),write=P+1-(pass&1);
-   for(let k=row;k<end;k+=row){
-    if(v[k+A]===1)continue;
-    const w=v[k+W]|0,s=v[k+S]|0;
-    const q=v[k+K]*v[(v[k+E]|0)+read]+v[k+K+1]*v[(v[k+N]|0)+read]+
-     v[w+K]*v[w+read]+v[s+K+1]*v[s+read];
-    v[k+write]=.8*(v[k+F]+q)/v[k+A]+.2*v[k+read];
+  let deep=this.deep,n=0,active=false;
+  for(let k=row;k<end;k+=row){
+   const diagonal=v[k+A];
+   if(diagonal===1)continue;
+   // A row with diagonal A has off-diagonal sum at most A-1.
+   // A full Jacobi step is fastest for weak coupling. Limit the
+   // sign reversal of an alternating error to half its amplitude.
+   const weight=v[k+WEIGHT]=min(1/diagonal,1.5/(2*diagonal-1));
+   v[k+P+1]=weight*v[k+F];
+   if(v[k+F])active=true;
+   if(diagonal*passesPerDiagonal>basePasses){
+    if(!deep||deep.length<this.slots.length)this.deep=deep=new Int32Array(v.length/row);
+    deep[n++]=k;
    }
+  }
+  // Both buffers start at zero. With no net inflow the solution is exact.
+  if(!active)return;
+  for(let pass=1;pass<basePasses;pass++){
+   const read=P+(pass&1),write=P+1-(pass&1);
+   for(let k=row;k<end;k+=row)if(v[k+A]!==1)v[k+write]=relax(v,k,read);
+  }
+  // Give strongly coupled rows more sweeps, keeping finished
+  // neighbours fixed. Publish each pass together so insertion
+  // order cannot steer the correction.
+  for(let pass=basePasses+1;n;pass++){
+   for(let j=0;j<n;j++){
+    const k=deep[j];
+    v[k+P+1]=relax(v,k,P);
+   }
+   let next=0;
+   for(let j=0;j<n;j++){
+    const k=deep[j];
+    v[k+P]=v[k+P+1];
+    if(pass<v[k+A]*passesPerDiagonal)deep[next++]=k;
+   }
+   n=next;
   }
  }
  solve(){
