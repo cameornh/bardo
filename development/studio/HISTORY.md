@@ -2,6 +2,36 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+### Long sculpts
+
+December 28, 2026. The live editor accepts up to **4,096 marks per part**. A recorded brush stroke starts at an offset in the ordered stamp list. **Sculpt / paint → Remove last sculpt stroke** works after save and import. Older files retain their original marks as a base because they carry no stroke boundaries. Normal Undo and Redo still cover 30 edits. Library size remains capped at 8 MiB. Neither exported assets nor libraries include computed surfaces or field checkpoints.
+
+For histories over 512 marks, [field checkpoints](../../src/asset-studio/sculpt-checkpoints.js) store distance and the absolute winning mark index in blocks of up to 8 × 8 × 8 samples. Each block keeps its current field and up to three nearby checkpoints, normally at 64-mark boundaries. Undo can retain a later result for redo as long as the operations agree. A changed prefix invalidates the divergent branch. An older edit can require a cold replay. Growth reuses equal interior blocks when sample spacing and origin match. Changes to either require new samples. The 140,000-sample and 24,000-splat limits still apply.
+
+The [GPU path](../../src/asset-studio/sculpt-page-gpu.js) reads back only blocks a paint stroke can reach. Geometry can affect distances outside the brush, so the GPU samples the full affected history for those blocks. The worker receives the assembled field and rebuilds incident cells on both sides of every changed boundary. The CPU fallback keeps double precision until surface extraction. The separate collision grid evaluates cell centers in double precision at the existing proxy resolution. All these operations leave authored stamps intact.
+
+**Recorded on macOS 15.7.3, Intel UHD 630, Chrome 159 headless, WebGPU and WebGL 2 via Metal.** [Run the comparison](../../tests/studio-long-sculpt.html) · [Raw measurements](../../tests/results/studio-long-sculpt-2026-12-28/benchmark.json) · [Editable test geometry](../../tests/studio-long-sculpt-fixture.js) · [Studio capture](../../tests/results/studio-long-sculpt-2026-12-28/coil-vase.png)
+
+The isolated comparison used 0.093 m spacing and 20,250 samples before growth. Times below measure a request through the finished surface in milliseconds. They exclude drawing, collision and saving. The first request includes setup. Paint is the median of seven edits. The other rows are individual observations. The 4,096-mark case adds 2,048 paint marks after the growth test.
+
+| Edit | WebGPU and worker | GPU readback | Worker extraction on GPU path | CPU worker alone |
+| --- | ---: | ---: | ---: | ---: |
+| Open 2,048 marks | 262.6 | 20.7 | 12.3 | 987.6 |
+| Local paint | 10.5 | 1.4 | 2.0 | 7.1 |
+| Undo to 2,048 | 5.7 | 0 | 2.4 | 8.7 |
+| Undo to 1,984 | 6.6 | 0 | 2.6 | 9.5 |
+| Undo to 1,920 | 4.8 | 0 | 2.3 | 6.7 |
+| Redo to 2,048 | 4.9 | 0 | 2.1 | 6.1 |
+| Extend silhouette | 67.9 | 2.4 | 10.3 | 374.3 |
+| Reach 4,096 | 151.2 | 15.4 | 4.0 | 295.8 |
+| Remove 64 | 6.8 | 0 | 2.1 | 13.1 |
+
+- The paint median was 4,096 bytes of GPU readback against 162,000 bytes for the complete field. Growth reused 16,200 of 22,275 samples. The full and incremental surfaces matched on each backend at the checked endpoints. The 2,049-mark cross-check at 0.174 m had zero sign or material disagreements over 3,570 samples. Maximum distance difference was 2.39 × 10⁻⁷ m. The separate first-use check found zero winning-index errors in 3,993 comparisons.
+- In **Example sculpts**, import the 32-stroke vase at 0.05 m, frame the front and paint at the center. At 1,280 × 860 with the default 280-row wobble this generated 124,200 samples and 10,398 splats. Waiting after every GPU dispatch while drawing the scene took 19.32 s to open. Grouping dispatches brought this to 7.58 s, but redoing a dab still took 1.26 s. Keeping one editor draw in flight during large edits and retaining recent redo results gave 1.35 s to open, 70.4 ms to paint, 18.0 ms to undo and 18.5 ms to redo. These are single live bake timings on this machine. No Windows comparison yet.
+- At 4,095 marks the editor refused a mirrored pair and accepted a single mark. Exporting that asset, importing it and round-tripping the library through temporary disk storage preserved all 4,096 operations and their stroke offsets. Removing the last two strokes returned the part to 2,048 marks. [Regression tests](../../tests/studio-long-sculpt.test.js) also cover material ties, old files, branching, backup recovery and an open collision proxy.
+- On Node 22.22.2, run `node --expose-gc tests/studio-long-sculpt-memory.mjs`. Four runs with 30 undo entries on the vase retained approximately 26.3 MiB with complete library copies and 1.2 MiB with shared pages. This measures JavaScript heap after collection. Separately, four full fields at the grid limit need at most 4.28 MiB of GPU-derived page data or 8.55 MiB of CPU page data, excluding extraction, transfer and temporary buffers.
+- A stress case of 4,096 overlapping alternating box cuts and additions took 20.2 s on the CPU worker at 120,050 samples. Completed blocks renew the worker timeout. Undo restored all samples. This remains an expensive cold operation.
+
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
 **2026-12-04 · Studio full pause.** Pause all (P) freezes the world and audio while keeping the inspection camera available. Preserve the independent physics setting. New autonomous systems should use the studio clocks and skip updates during full pause. Shell Island preview and running physics each produced identical beach captures across a pause. See `tests/studio-full-pause.test.js`.

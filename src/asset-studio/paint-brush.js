@@ -23,7 +23,7 @@ export function brushControls(live){return `
  <label id="studio-repeat-count-row" hidden>Radial copies<input id="studio-repeat-count" type="number" min="2" max="32" step="1" value="6"></label>
  <div id="studio-stamp-settings">
   <label>Stroke<select id="studio-stroke-mode" title="V switches stamp and smear"><option value="smear">Smear along drag</option><option value="stamp">Stamp once</option></select></label>
-  <label id="studio-guide-row">Stroke guide<select id="studio-stroke-guide"><option value="surface">Follow surface</option><option value="plane">Draw on plane at first contact</option></select></label>${range('stroke-spacing','Stamp spacing (radii)',.15,1,.05,.35)}${range('aspect','Vertical brush scale',.1,2,.05,1)}<small id="studio-stamp-count"></small></div>
+  <label id="studio-guide-row">Stroke guide<select id="studio-stroke-guide"><option value="surface">Follow surface</option><option value="plane">Draw on plane at first contact</option></select></label>${range('stroke-spacing','Stamp spacing (radii)',.15,1,.05,.35)}${range('aspect','Vertical brush scale',.1,2,.05,1)}<small id="studio-stamp-count"></small>${live?'<button id="studio-remove-stroke" disabled>Remove last sculpt stroke</button>':''}</div>
  <div id="studio-gaussian-settings" hidden>
   <div id="studio-mark-shape">
   <label>Gaussian brush<select id="studio-mark-kind"><option value="ribbon">Curved ribbon</option><option value="dab">Ellipsoid</option></select></label>

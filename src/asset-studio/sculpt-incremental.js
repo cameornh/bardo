@@ -3,6 +3,7 @@
 // from the exported f32 grid would change normals and material tie decisions.
 import {gridSpec,primitive,smoothMin} from './sculpt.js';
 import {LIMITS} from './model.js';
+import {strokeLimit} from './sculpt-strokes.js';
 const B=8,corners=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
 const sameGrid=(a,b)=>a&&b&&a.h===b.h&&a.count===b.count&&a.origin.every((v,i)=>v===b.origin[i])&&a.dims.every((v,i)=>v===b.dims[i]);
 const empty=()=>({positions:[],normals:[],materials:[],spacing:0,truncated:false});
@@ -74,9 +75,9 @@ export class IncrementalSculpt {
   }this.dirty.fill(0);return {rebuiltBricks:rebuilt,rebuiltCells:cells};
  }
  update(stamps,spacing,sampled){
-  const g=sampled?.grid||gridSpec(stamps,spacing),source=sampled?'gpu':'cpu',signatures=stamps.map(s=>JSON.stringify(s));
+  const g=sampled?.grid||gridSpec(stamps,spacing),source=sampled?.paged?'pages':sampled?'gpu':'cpu',signatures=sampled?.paged?[]:stamps.map(s=>JSON.stringify(s));
   if(!g){this.clear();return {surface:empty(),stats:{mode:'empty',bytes:0,rebuiltBricks:0,rebuiltCells:0,changedSamples:0,stampEvaluations:0}};}
-  if(g.count>LIMITS.grid||stamps.length>LIMITS.stamps)throw Error('Incremental sculpt budget exceeded');
+  if(g.count>LIMITS.grid||stamps.length>(sampled?.paged?strokeLimit:LIMITS.stamps))throw Error('Incremental sculpt budget exceeded');
   if(sampled&&sampled.values.length!==g.count*2)throw Error('Incomplete sampled sculpt grid');
   const compatible=sameGrid(this.grid,g),prefix=compatible&&source===this.source&&this.signatures?.length<=signatures.length&&this.signatures.every((s,i)=>s===signatures[i]);
   if(!compatible)this.allocate(g);

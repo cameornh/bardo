@@ -1,3 +1,4 @@
+import {validateStrokes} from './sculpt-strokes.js';
 import {emitters} from './fire-spectrum.js';
 import {finishes} from './spectral-optics.js';
 import {validateVariation} from './family.js';
@@ -104,7 +105,7 @@ export function validateLibrary(value){
   if(m.opticalScale!==undefined&&!finite(m.opticalScale,.65,1.4))fail('invalid optical spacing');
   if(m.abbeNumber!==undefined&&m.abbeNumber!==0&&!finite(m.abbeNumber,5,120))fail('dispersion requires an Abbe number of 5–120 or zero');
   m.retroreflection??=0;m.fleckAmount??=defaultFlecks(m);m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
- for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);p.partBlend??=DEFAULT_PART_BLEND;if(!finite(p.partBlend,0,1))fail('part blend');if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');if(!Array.isArray(p.stamps)||p.stamps.length>LIMITS.stamps)fail('stamp budget');for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
+ for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);p.partBlend??=DEFAULT_PART_BLEND;if(!finite(p.partBlend,0,1))fail('part blend');if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');validateStrokes(p,LIMITS.stamps);for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
  for(const a of value.assets)validatePhysics(a);
  if(!value.world||!mids.has(value.world.groundMaterialId)||!Array.isArray(value.world.instances)||value.world.instances.length>LIMITS.instances)fail('world');
  if(value.world.barrierRunup!==undefined && (value.world.coastVersion!==1 || !Number.isFinite(value.world.barrierRunup) || value.world.barrierRunup<=0 || value.world.barrierRunup>4))fail('invalid barrier storm record');
@@ -124,4 +125,23 @@ export function sampleTrack(p,time){
  for(const field of ['position','rotation','scale'])out[field]=a[field].map((v,i)=>{let d=c[field][i]-v;if(field==='rotation')d=((d+180)%360+360)%360-180;return v+d*u;});return out;
 }
 export function recordKey(p,time,duration){time=Math.max(0,Math.min(duration,Math.round(time*100)/100));const k={...clone(p.transform),time},old=p.keys.findIndex(x=>Math.abs(x.time-time)<.005);if(old>=0)p.keys[old]=k;else{if(p.keys.length>=LIMITS.keys)throw Error('Keyframe limit reached');p.keys.push(k);}p.keys.sort((a,b)=>a.time-b.time);}
-export class History{constructor(limit=30){this.limit=limit;this.past=[];this.future=[];}push(library){this.past.push(clone(library));if(this.past.length>this.limit)this.past.shift();this.future=[];}undo(current){if(!this.past.length)return current;this.future.push(clone(current));return this.past.pop();}redo(current){if(!this.future.length)return current;this.past.push(clone(current));return this.future.pop();}}
+export class History{
+ constructor(limit=30){this.limit=limit;this.past=[];this.future=[];}
+ capture(library){return clone(library);}
+ restore(snapshot){return snapshot;}
+ push(library){
+  this.past.push(this.capture(library));
+  if(this.past.length>this.limit)this.past.shift();
+  this.future=[];
+ }
+ undo(current){
+  if(!this.past.length)return current;
+  this.future.push(this.capture(current));
+  return this.restore(this.past.pop());
+ }
+ redo(current){
+  if(!this.future.length)return current;
+  this.past.push(this.capture(current));
+  return this.restore(this.future.pop());
+ }
+}

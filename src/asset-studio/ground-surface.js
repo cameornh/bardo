@@ -82,7 +82,14 @@ export function groundSurface(view,lighting){
     worldPosition.y+=(sandHeight(p)+local.x)*fade;
     editSlope=local.yz*fade;
    }
-   gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPosition,1.));}`;
+   vec4 clip=projectionMatrix*viewMatrix*vec4(worldPosition,1.);
+   // The flat floor represents an unbounded plane. Moving a corner almost
+   // 10 km away by half a grid cell can push its depth through nearby objects.
+   // Relief and excavated patches have local vertices that can still snap.
+   #ifndef GROUND_PATCH
+   if(!granular){gl_Position=clip;return;}
+   #endif
+   gl_Position=rasterClip(clip);}`;
  view.groundMaterial.fragmentShader=lighting.replace('n=faceforward(n,-v,n);','')+studioSpectralGLSL+surfaceRelief+groundFinishShader+'\n#ifndef COASTAL_GROUND\n'+causticShader+'\n#endif\n'+bed+`
  #ifndef GROUND_PATCH
  ${cutMask}
