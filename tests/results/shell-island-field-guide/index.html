@@ -191,6 +191,10 @@ function render(){
     const n=photos.push(r)-1;b.onclick=()=>show(n,photos);
    }
    identify(article,r);
+   if(r.gallery){
+    const compare=node(article,'button','Compare '+r.gallery.length+' masks','source');
+    compare.onclick=()=>show(0,r.gallery);
+   }
    if(r.sources){
     const living=r.sources.map(id=>inventory.find(x=>x.id===id));
     for(const source of living){

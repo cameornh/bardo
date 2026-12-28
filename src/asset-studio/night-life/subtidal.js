@@ -4,12 +4,12 @@ export const subtidal=[
  {id:'giltjaw',name:'Giltjaw',form:'mask',length:.52,width:.48,height:1.61,
   color:[.064,.035,.192],pace:.28,hip:.225,shoulder:.419,brow:.799,
   arm:.288,leg:.022,density:1160,
-  note:'A midnight-blue scavenger with a turquoise skull. Look for long mournful faces, low brows over a broad bite, or a split crown above a curling grin. Gold coats the moving pupils and the cutting edges of the teeth. It stoops to feed and quickens after failing prey.'},
+  note:'A midnight-blue scavenger with a turquoise mosaic skull. Look for arched noses, bands of small stones around the eyes and a different pattern on each brow. Long faces bear five gold teeth, broad jaws eight and upswept grins six. The gold pupils track nearby movement. It stoops to feed and quickens after failing prey.'},
  {id:'pearl-rake',name:'Pearl rake',form:'rake',length:.157,width:.067,height:.053,
   color:[.143,.058,.127],pace:.082,pairs:4,leg:.039,density:1125,
   note:'A low scavenger under a flared, ribbed shield. Two ivory combs sweep down to the mouth. Eight pointed feet brace against the current and a tapered, flexible fan trails behind. Several rakes can feed from the same fall.'},
  {id:'dusk-cup',name:'Dusk cup',form:'cup',length:.184,width:.184,height:.205,color:[.229,.055,.221],
-  note:'A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. Light passes through the folded rim. The cup dwindles when the tide exposes its bed.'},
+  note:'A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. You can see the seabed through the thin folds. The thicker stalk hides it. The cup dwindles when the tide exposes its bed.'},
  {id:'star-lace',name:'Star lace',form:'lace',length:.35,width:.32,height:.023,color:[.041,.082,.18],aggregate:true,
   note:'Colonies of bacteria spread along branching veins on the seabed. Silver-blue beads mark the growing ends of the film. A thin violet stain fades back into the sand by morning.'}
 ].map(s=>({...s,cohort:3,subtidal:true}));
@@ -33,17 +33,35 @@ export function standingCrop(gain){
  return 2*baseArea*gain/(Math.sqrt(b*b+4*(1-baseArea)*baseArea*gain*gain)-b);
 }
 
-// Each skull family shares one arc between the sculpted jaw, the
-// individual incisors and the bite. Width and rise vary within a family.
+export const orbitRadii=[.074,.072,.058,.077,.048,.045,.057,.044,.061,.048,.047,.055];
+// Four skull structures per bite family. The orbital rim, mobile inlay
+// and contact proxy all refer to the same tilted socket coordinates.
+// span, chin, bite rise, tooth spread, eye level / spacing / width / slope
+const skulls=[
+ [.156,.226,-.021,.68, .033,.502,.311,-.11],
+ [.164,.245,-.016,.68, .043,.479,.302,-.34],
+ [.18, .218,-.008,.77, .031,.502,.329,-.03],
+ [.151,.234,-.029,.63, .051,.468,.291,-.46],
+ [.219,.187, .002,.85, .022,.484,.328, .14],
+ [.211,.192, .011,.88, .032,.49, .333, .40],
+ [.201,.213,-.015,.84, .041,.483,.316, .07],
+ [.226,.184, .021,.85, .025,.51, .313, .54],
+ [.176,.211, .052,.89, .041,.476,.308, .05],
+ [.199,.226, .071,.88, .036,.51, .324,-.16],
+ [.185,.219, .079,.93, .043,.502,.315, .16],
+ [.207,.197, .054,.81, .026,.479,.289,-.26]
+];
 export function maskProfile(rank=.5){
- const form=Math.min(2,Math.floor(rank*3));
- const span=[.158,.216,.185][form]+.009*Math.sin(47*rank);
- const chin=[.249,.181,.214][form]+.009*Math.cos(28*rank);
- const count=[5,8,6][form];
- const rise=[-.012,.017,.066][form]+.006*Math.sin(26*rank);
- const eyeHeight=[.047,.026,.048][form]+.006*Math.cos(21*rank);
- const sockets=[eyeHeight,span*[.457,.487,.49][form],span*[.302,.335,.284][form],[-.36,.38,.04][form]];
- return {span,chin,count,form,sweep:.038,toothSpan:span*[.663,.877,.914][form],eyeHeight,rise,sockets};
+ const code=clamp(rank)*skulls.length;
+ const variant=Math.min(skulls.length-1,Math.floor(code)),form=Math.floor(variant/4);
+ const [width,length,bend,spread,level,spacing,radius,slope]=skulls[variant];
+ const span=width+.006*Math.sin(47*rank),chin=length+.008*Math.cos(28*rank);
+ const count=[5,8,6][form],rise=bend+.005*Math.sin(26*rank);
+ const eyeHeight=level+.005*Math.cos(21*rank);
+ const sockets=[eyeHeight,span*spacing,span*radius,slope];
+ // Leave a margin at the next integer when converting to Float32.
+ const design=variant+Math.min(.99999,code-variant);
+ return {span,chin,count,form,variant,design,sweep:.038,toothSpan:span*spread,eyeHeight,rise,sockets,orbit:orbitRadii[variant]};
 }
 export function incisor(m,i){
  const t=2*i/(m.count-1)-1;
@@ -54,4 +72,4 @@ export const toothRadius=.024;
 // A separate survey samples the volume above a patch of seabed.
 export const pelagicNight={id:'mourning-bell',name:'Mourning bell',form:'bell',cohort:4,
  subtidal:true,jet:true,pace:.23,density:1001,length:.166,width:.105,height:.105,color:[.061,.076,.201],
- note:'A midnight-blue swimmer with a fluted mantle and two trailing feelers. It squeezes water through its skirt, coasts between strokes and intercepts sinking carrion with a small forward mouth.'};
+ note:'A drifting swimmer with a pleated blue mantle. Pale canals fork along the skirt, with the darker gills visible inside. Each contraction expels water, leaving two fine feelers trailing as it coasts. It catches sinking carrion with a narrow forward mouth.'};

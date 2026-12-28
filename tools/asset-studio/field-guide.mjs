@@ -6,6 +6,7 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {inventory} from './field-inventory.mjs';
+import {portraits} from './giltjaw-gallery.mjs';
 import {microSurvey as microLife} from '../../src/asset-studio/coastal-microhabitat.js';
 
 const dir=new URL('../../tests/results/shell-island-field-guide/',import.meta.url);
@@ -58,11 +59,10 @@ async function capture(base,port,micro,requested){
    // Keep one full animal in the roster and compare the three skull
    // families under identical lighting in the ecology notes.
    if(id==='giltjaw'){
-    for(const [name,rank] of [['long',.15],['brow',.49],['grin',.88]]){
+    for(const {image,rank} of portraits){
      const shot=await evaluate('field.take("giltjaw",'+rank+')');
      assert.ok(shot.data.startsWith('data:image/webp;base64,'));
-     const image=new URL('../../development/ecology/giltjaw-'+name+'.webp',import.meta.url);
-     await writeFile(image,Buffer.from(shot.data.split(',')[1],'base64'));
+     await writeFile(new URL(image,dir),Buffer.from(shot.data.split(',')[1],'base64'));
     }
    }
   }
@@ -93,9 +93,18 @@ for(const r of inventory){
   if(arg==='--portable')r.image='data:image/webp;base64,'+data.toString('base64');
  }
 }
-const js='const inventory='+JSON.stringify(inventory,null,1).replaceAll('<','\\u003c')+';\n';
-if(arg==='--portable'){
- const template=await readFile(new URL('index.html',dir),'utf8');
+// --gallery writes a separate offline contact sheet. The full portable
+// guide also includes the close-ups in its own comparison viewer.
+const gallery=arg==='--gallery',portable=gallery||arg==='--portable';
+for(const row of portraits){
+ const data=await readFile(new URL(row.image,dir));
+ assert.equal(data.toString('ascii',8,12),'WEBP');
+ if(portable)row.image='data:image/webp;base64,'+data.toString('base64');
+}
+const records=gallery?[{gallery:portraits}]:inventory;
+const js='const inventory='+JSON.stringify(records,null,1).replaceAll('<','\\u003c')+';\n';
+if(portable){
+ const template=await readFile(new URL(gallery?'giltjaw-gallery.html':'index.html',dir),'utf8');
  await writeFile(a,template.replace('<script src="./inventory.js"></script>',()=>'<script>'+js+'</script>'));
 }else await writeFile(new URL('inventory.js',dir),js);
-console.log(files.length+' screenshots, '+(inventory.length-files.length)+' planned entries');
+console.log(files.length+' screenshots, '+portraits.length+' mask studies, '+(inventory.length-files.length)+' planned entries');

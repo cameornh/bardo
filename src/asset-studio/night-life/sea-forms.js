@@ -29,9 +29,10 @@ export function oceanBody(a,s,pose,frame,oval,link,detail,surface){
 export function oceanColony(a,s,p,oval,link,H,W,detail){
  const phase=a.rank*2*PI;
  if(s.form==='cup'){
-  const e=oval(p(0,.5,0),W*.503,H*.532,W*.491,a.color,a.yaw);
+  const e=oval(p(0,.5,0),W*.503,H*.532,W*.491,a.color,a.yaw,0,1,.5);
   if(e){
-   e.seaForm={tag:[W,phase,H,-15]};
+   // Extinction in inverse metres, including scattering out of the ray.
+   e.seaForm={tag:[W,phase,H,-15],frame:[0,85,0,0]};
    e.rough=.392;
   }
   return;

@@ -1,3 +1,5 @@
+import {maskGLSL} from './mask-surface.js';
+
 // Johnson & Christy (1972), Au at 659.5, 548.6 and 450.9 nm.
 // The gold is an optically thick plating. Its volume is unresolved.
 // Normal-incidence reflectance at the dielectric/conductor boundary.
@@ -22,69 +24,9 @@ export const seaSurfaceGLSL=/* glsl */`
   float t=max(0.,k-abs(a-b));
   return min(a,b)-.25*t*t/k;
  }
- float maskField(vec3 p,vec3 tag,vec4 bone,vec4 eye,out vec3 pattern){
-  p.y=abs(p.y);
-  float w=bone.x,h=bone.y;
-  float z=p.z;
-  vec3 q=p-vec3(-.015,0.,.052);
-  float d;
-  if(tag.y<.5){
-   // Narrow, almost pear-shaped temples, drooping cheeks.
-   d=seaOval(q,vec3(.14,w+clamp(q.z,-.11,.1)*.24,.155));
-   vec3 b=p-vec3(.032,.781*w,-.048);
-   b.z+=.22*b.y;
-   d=seaMeld(d,seaOval(b,vec3(.075,.059,.054)),.036);
-  }else if(tag.y<1.5){
-   // Low table-top cranium, squared cheek arches and a scowling brow.
-   d=seaBox(q,vec3(.126,w-.019,.108),.078);
-   vec3 b=p-vec3(.092,.475*w,.084);
-   b.z-=.38*b.y;
-   d=seaMeld(d,seaBox(b,vec3(.049,.112,.031),.029),.026);
-   d=seaMeld(d,seaBox(p-vec3(.024,.76*w,-.067),vec3(.072,.059,.033),.024),.025);
-  }else{
-   // Twin peaks divided by a saddle. Tips turn up over round orbits.
-   d=seaOval(q,vec3(.147,w,.128));
-   vec3 b=p-vec3(-.038,w*.59,.119);
-   b.y-=.48*b.z;
-   d=seaMeld(d,seaOval(b,vec3(.097,.079,.107)),.039);
-   b=p-vec3(.031,.91*w,-.043);
-   b.z-=.39*b.y;
-   d=seaMeld(d,seaOval(b,vec3(.073,.069,.033)),.021);
-  }
-  float jaw=clamp((-z-.022)/h,0.,1.);
-  float width=tag.y<.5?.36:tag.y<1.5?.72:.435;
-  vec3 stem=p-vec3(.033+.025*jaw,0.,-.444*h);
-  d=seaMeld(d,seaBox(stem,vec3(.066,w*width,.48*h),.043),.036);
-  // Continuous jaw and turned-up or down corners follow the bite arc.
-  float t=min(1.18,p.y/bone.w);
-  vec3 arch=vec3(p.x-.069+.038*t*t,max(0.,p.y-bone.w*1.034),z+h-.035-bone.z*t*t);
-  d=seaMeld(d,seaBox(arch,vec3(.056,.038,.032),.029),.024);
-  // Excavate both orbital bowls and a bifurcated nasal opening.
-  vec3 a=p-vec3(.131,eye.y,eye.x);
-  a.z-=a.y*eye.w;
-  float hEye=tag.y<.5?.077:tag.y<1.5?.045:.061;
-  float socket=seaOval(a,vec3(.09,eye.z*1.06,hEye));
-  d=-seaMeld(-d,socket,.012);
-  // Shape the membrane in the same tilted frame as the orbit, tucking
-  // the edge into the bone. Only the inset gold pupil moves.
-  float lens=seaOval(a+vec3(.075,0.,0.),vec3(.04,eye.z*.948,hEye*.932));
-  pattern=vec3(d-lens,0.,0.);
-  d=min(d,lens);
-  vec3 nose=p-vec3(.106,.009,-.053);
-  float nares;
-  if(tag.y<.5){
-   nose.y+=.29*nose.z;
-   nares=seaOval(nose,vec3(.154,.018,.041));
-  }else if(tag.y<1.5){
-   nose.y-=.023;
-   nose.z-=.29*nose.y;
-   nares=seaBox(nose,vec3(.177,.016,.022),.015);
-  }else{
-   nares=(abs(nose.z)+.81*p.y-.04);
-   nares=max(nares,-.174-p.x);
-  }
-  return -seaMeld(-d,nares,.007);
- }
+ #ifndef THIN_TISSUE
+ ${maskGLSL}
+ #endif
  // A continuous trumpet wall. Roll the edge by rounding the end of
  // the meridian. The inner surface closes above the stem, leaving a bowl.
  float duskField(vec3 q,float phase,out vec3 petal){
@@ -119,30 +61,66 @@ export const seaSurfaceGLSL=/* glsl */`
   pattern=vec3(r,ribs,t);
   return (length(shell)-1.)*.284;
  }
- float bellField(vec3 p,float radius,float pulse,out vec3 pattern){
-  float a=atan(p.z,p.y+.00001),r=length(p.yz);
-  float train=1.-smoothstep(-.45,.07,p.x);
-  float fold=cos(10.*a+.55*p.x),notch=.5+.5*fold;
-  float width=radius*(.86-.14*pulse*train+.092*train*fold);
-  float hull=seaOval(vec3(max(0.,p.x+.015),p.yz),vec3(.51,width,width));
-  float hem=-.413-.061*fold+.033*pulse;
-  float inside=width-r-.029-.09*smoothstep(-.38,-.16,p.x);
-  pattern=vec3(train,notch,p.x-hem);
-  return max(hull,max(hem-p.x,min(inside,-p.x-.15)));
+ #ifdef THIN_TISSUE
+ // Grow the folds along meridians from the apex. The fluted margin
+ // contracts with the pump radius used for water displacement.
+ float bellField(vec3 p,vec4 frame,float pulse,out vec3 pattern){
+  float a=atan(p.z,p.y+.00001);
+  float train=1.-smoothstep(-.47,.18,p.x);
+  float theta=8.*a+.68*sin(4.*p.x)+.53*train*sin(5.*a+.74*pulse);
+  float fold=cos(theta)+.34*cos(2.*theta+.74)+.16*cos(4.*theta);
+  float hem=-.434-.03*fold-.026*cos(4.*a)+.019*pulse;
+  float skirt=1.-smoothstep(-.455,-.155,p.x);
+  float width=frame.x*(.826+.132*skirt+(.024+.055*skirt)*train*fold)
+             *mix(1.,frame.z,train);
+  float hull=seaOval(vec3(max(0.,p.x),p.yz),vec3(.5,width,width));
+  float wall=.017+.024*smoothstep(-.34,.48,p.x)+.003*fold*train+.01*exp(-abs(p.x-hem)*58.);
+  pattern=vec3(train,theta,p.x-hem);
+  return max(max(hull,-wall-hull),hem-p.x);
  }
+ #endif
  float seaField(vec3 p,vec4 tag,vec4 frame,vec4 aux,out vec3 pattern){
   pattern=vec3(0.);
-  if(tag.w== -14.)return maskField(p,tag.xyz,frame,aux,pattern);
+  #ifdef THIN_TISSUE
   if(tag.w== -15.)return duskField(p,tag.y,pattern);
+  return bellField(p,frame,tag.y,pattern);
+  #else
+  if(tag.w== -14.)return maskField(p,tag.xyz,frame,aux,pattern);
   if(tag.w== -16.)return fanField(p,pattern);
-  if(tag.w== -18.)return bellField(p,frame.x,tag.y,pattern);
+  if(tag.w== -19.){
+   float x=clamp(p.x,-.5,.5);
+   return length(vec3(p.x-x,p.yz))-mix(tag.y,frame.x,x+.5);
+  }
   // A flared, bevelled cutting edge with a rounded root.
   p.y*=1.+clamp((p.z-.006)*6.,-.13,.13);
   p.x+=.18*p.y*p.y/tag.y+.085*p.z*p.z/.03;
   return seaBox(p,vec3(.021,tag.y,.03),.014);
+  #endif
  }
+ #ifdef THIN_TISSUE
+ // Integrate each occupied interval of the ray, including the far wall
+ // and any overlap of folds. Linear interpolation at zero crossings keeps
+ // the minimum step from turning a thin membrane into a binary cutout.
+ float tissueOpacity(vec3 p,vec3 dir,float remaining,vec4 tag,vec4 frame){
+  vec3 unit=normalize(dir),ignored;
+  float metres=length(unit*tag.xxz);
+  float limit=remaining*length(dir),tau=0.;
+  float d=seaField(p,tag,frame,vec4(0.),ignored);
+  for(int i=0;i<80;i++){
+   float stepSize=min(limit,max(.004,.68*abs(d)));
+   p-=stepSize*unit;
+   float nextD=seaField(p,tag,frame,vec4(0.),ignored);
+   float fraction=d*nextD<0. ? -min(d,nextD)/abs(nextD-d) : step(d+nextD,0.);
+   tau+=frame.y*metres*stepSize*fraction;
+   limit-=stepSize;
+   if(tau>5.5 || limit<=0.)break;
+   d=nextD;
+  }
+  return 1.-exp(-tau);
+ }
+ #endif
  void seaSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec4 tag,vec4 frame,vec4 aux,
-                 out float depth,inout vec3 color,out vec3 normal,out float transmission){
+                 out float depth,inout vec3 color,out vec3 normal,out float transmission,out float opacity){
   vec3 scale=size/vec3(tag.x,tag.x,-tag.z);
   vec3 dir=ray*scale;
   float pixel=max(length(dFdx(o*scale)),length(dFdy(o*scale)));
@@ -169,24 +147,52 @@ export const seaSurfaceGLSL=/* glsl */`
         +e.yyx*seaField(p+e.yyx,tag,frame,aux,ignore)
         +e.yxy*seaField(p+e.yxy,tag,frame,aux,ignore)
         +e.xxx*seaField(p+e.xxx,tag,frame,aux,ignore);
-  normal=normalize(axes*(g*vec3(1.,1.,-tag.x/tag.z)));
+
   transmission=0.;
-  if(tag.w== -14.){
-   color=mix(color,vec3(.244,.034,.039),smoothstep(-.001,.001,f.x));
-  }else if(tag.w== -15.){
+  #ifdef THIN_TISSUE
+  opacity=tissueOpacity(p,dir,depth-stop,tag,frame);
+  if(tag.w== -15.){
    float bloom=smoothstep(.12,1.01,f.x+.039*f.y);
    color=mix(color,vec3(.483,.164,.331),bloom);
    color=mix(color,vec3(.78,.452,.621),smoothstep(.68,.955,f.x+.035*f.y));
    color=mix(color,vec3(.33,.093,.287),.46*(1.-smoothstep(-.019,.009,f.z))*bloom);
    transmission=.72*smoothstep(.47,.948,f.x);
-  }else if(tag.w== -18.){
-   float vein=smoothstep(.70,.997,f.y)*smoothstep(-.33,.05,p.x)*(1.-smoothstep(.2,.45,p.x));
-   color=mix(color,vec3(.233,.121,.39),smoothstep(.0,.86,f.x));
-   color=mix(color,vec3(.119,.476,.501),.72*vein);
-   color=mix(color,vec3(.704,.251,.277),1.-smoothstep(.015,.187,f.z));
-   transmission=.55*f.x;
+  }else{
+   // The canals fork towards the hem. Filter the finer cross fibres
+   // before they become smaller than a pixel.
+   float radius=length(p.yz);
+   float phase=abs(fract(f.y/6.283185+.5)-.5);
+   float split=.26*smoothstep(.26,.78,f.x);
+   float gap=abs(phase-split)*radius*.7854;
+   float stripe=1.-smoothstep(.001,.005+pixel,gap);
+   float fibres=sin(f.y*7.+3.*sin(p.x*8.))*sin(f.y*13.-p.x*8.);
+   float detail=1.-smoothstep(.002,.01,pixel);
+   float hem=1.-smoothstep(.0,.09,f.z);
+   float muscle=smoothstep(-.3,.43,p.x);
+   vec3 silk=mix(vec3(.274,.47,.551),color,muscle);
+   silk=mix(silk,vec3(.36,.221,.343),hem*.87);
+   silk+=.103*detail*fibres*f.x;
+   // The smaller vessels branch obliquely between the main canals.
+   float twigs=abs(fract(p.x*28.+phase*3.3+.17*sin(3.*f.y))-.5);
+   float web=(1.-smoothstep(.025,.095,twigs))*exp(-gap*51.);
+   float fan=(.36+.42*f.x)*stripe+.48*web+.12*cos(2.*f.y);
+   float fillet=1.-smoothstep(.006,.021,f.z);
+   color=mix(silk,vec3(.747,.777,.723),clamp(.87*fillet+fan*detail*smoothstep(.06,.19,radius),0.,1.));
+   transmission=.64-.34*muscle;
+  }
+  #else
+  opacity=1.;
+  if(tag.w== -14.){
+   vec3 relief=g;
+   color=maskInlay(p,frame,aux,tag.y,pixel,relief,color);
+   float lining=1.-smoothstep(.001,.005,f.y),lens=smoothstep(-.001,.001,f.x);
+   g=mix(relief,normalize(g),max(lining,lens));
+   color=mix(color,vec3(.012,.016,.022),lining);
+   color=mix(color,vec3(.244,.034,.039),lens);
   }else if(tag.w== -16.){
    color=mix(vec3(.144,.194,.265),vec3(.515,.63,.621),smoothstep(.09,.97,f.x+.17*f.y));
    color=mix(color,vec3(.779,.608,.497),smoothstep(.92,1.,f.x));
   }
- }`
+  #endif
+  normal=normalize(axes*(g*vec3(1.,1.,-tag.x/tag.z)));
+ }`;

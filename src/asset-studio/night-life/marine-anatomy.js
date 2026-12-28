@@ -3,7 +3,7 @@ import {axisPoint} from '../reptile-anatomy.js';
 import {gold} from './sea-surface.js';
 
 const {sin,cos,atan2,hypot}=Math;
-const lagoon=[.032,.735,.745],wine=[.244,.034,.039],bone=[.716,.601,.467];
+const lagoon=[.087,.584,.534],wine=[.244,.034,.039],bone=[.716,.601,.467];
 const mantle=[.232,.084,.146],sable=[.017,.011,.033],pearl=[.519,.56,.56];
 
 export function skull(a,pose,oval,surface){
@@ -14,7 +14,7 @@ export function skull(a,pose,oval,surface){
   const e=shell(0,0,0,.184,.291,span+.055,lagoon);
   if(e){
    e.rough=.35;
-   e.seaForm={tag:[H,form,H,-14],frame:[span,chin,m.rise,m.toothSpan],aux:sockets};
+   e.seaForm={tag:[H,form,H,-14],design:m.design,frame:[span,chin,m.rise,m.toothSpan],aux:sockets};
   }
  }else{
   shell(-.01,.047,0,.137,.146,span,lagoon);
@@ -27,9 +27,9 @@ export function skull(a,pose,oval,surface){
   // moving inlay and every tooth share an identical gold finish.
   const b=(a.gazeWeight??0)*sin(a.gazeYaw??0)*.48;
   const up=(a.gazeWeight??0)*sin(a.gazePitch??0)*.45;
-  const height=form===0?.066:form===1?.044:.054;
-  if(!surface)shell(.056,y,side*z,.04,height,r,wine);
-  shell(.056+.039*Math.sqrt(1-b*b-up*up),y+up*height,side*z+b*r,.015,form===0?.032:.026,form===1?.032:.026,gold);
+  if(!surface)shell(.056,y,side*z,.04,m.orbit,r,wine);
+  const size=Math.min(m.orbit,r)*.43;
+  shell(.056+.039*Math.sqrt(1-b*b-up*up),y+up*m.orbit+side*sockets[3]*b*r,side*z+b*r,.014,size,size,gold);
  }
  for(let i=0;i<m.count;i++){
   const [x,y,z]=incisor(m,i);
@@ -84,32 +84,51 @@ export function rake(a,pose,frame,oval,link,surface,detail){
  }
 }
 
-const iris=[.156,.557,.497],pupil=[.007,.008,.027];
+// Sweep the solved node radii continuously along a link. The two
+// segments meeting at a joint share the same spherical end cap.
+function taperedLink(p,q,r0,r1,c,oval){
+ const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z;
+ const length=hypot(x,y,z),r=Math.max(r0,r1);
+ if(length<1e-6)return oval(q,r,r,r,c);
+ const centre={x:p.x+x*.5,y:p.y+y*.5,z:p.z+z*.5};
+ const e=oval(centre,.5*length+r,r,r,c,atan2(z,x),atan2(y,hypot(x,z)));
+ if(e)e.seaForm={tag:[length,r0/length,length,-19],frame:[r1/length,0,0,0]};
+}
+
+const iris=[.133,.109,.077],pupil=[.005,.006,.014];
 export function bellShape(a,pose,oval,link,surface){
- const {yaw,pitch,point,pulse,root,mouth}=pose,L=a.len,R=a.width*.5;
- const shell=oval(a,L*.5,R,R,a.color,yaw,pitch);
+ const {yaw,pitch,point,pulse,root,mouth,skirt}=pose,L=a.len,R=a.width*.5;
+ const shell=oval(a,L*.5,R,R,a.color,yaw,pitch,1,.5);
  if(surface&&shell){
-  shell.seaForm={tag:[L,pulse,L,-18],frame:[R/L,0,0,0]};
-  shell.rough=.315;
+  shell.seaForm={tag:[L,pulse,L,-18],frame:[R/L,92,skirt/R,0]};
+  shell.rough=.26;
  }
  const glance=(a.gazeYaw??0)*(a.gazeWeight??0);
  const lift=((a.gazePitch??0)-pitch)*(a.gazeWeight??0);
- oval(mouth,R*.09,R*.087,R*.145,mantle,yaw,pitch);
+ // The stomach runs back from the mouth between two dark gill ribbons.
+ // These lie inside the pumped envelope and add no displaced volume.
+ oval(point(.15*L,-.1*R),.266*L,.176*R,.194*R,[.107,.043,.062],yaw,pitch);
+ link(point(.28*L,-.1*R),mouth,.05*R,sable);
+ oval(mouth,R*.036,R*.025,R*.085,sable,yaw,pitch);
  for(const side of [-1,1]){
-  const eye=point(.364*L,.061*R,side*.443*R);
-  oval(eye,R*.18,R*.18,R*.18,iris,yaw,pitch);
-  const az=yaw+side*.53+glance,el=pitch+lift;
-  const forward=.156*R*cos(el);
-  const at={x:eye.x+cos(az)*forward,y:eye.y+.156*R*sin(el),z:eye.z+sin(az)*forward};
-  oval(at,R*.045,R*.101,R*.105,pupil,az,el);
+  const gill=point(.02*L,-.10*R,side*.27*skirt);
+  const eye=point(.354*L,.018*R,side*.452*R);
+  link(root(side),gill,.045*R,mantle);
+  link(gill,eye,.06*R,sable);
+  oval(gill,.20*L,.084*R,.122*R,[.102,.034,.061],yaw-side*.16,pitch+.18);
+  oval(eye,R*.087,R*.087,R*.087,iris,yaw,pitch);
+  const az=yaw+side*.94+glance,el=pitch+lift;
+  const forward=.067*R*cos(el);
+  const at={x:eye.x+cos(az)*forward,y:eye.y+.067*R*sin(el),z:eye.z+sin(az)*forward};
+  const lens=oval(at,R*.036,R*.063,R*.058,pupil,az,el);
+  if(lens)lens.rough=.17;
   let prev=root(side);
   const nodes=a.bell.feelers[side>0?1:0].nodes;
   for(let i=0;i<nodes.length;i++){
    const q=nodes[i],t=(i+1)/nodes.length;
-   const c=[.236+.49*t,.117+.28*t,.367+.036*t];
-   link(prev,q,q.r,c);
-   const scale=i===nodes.length-1?2.4:1;
-   oval(q,q.r*scale,q.r*scale,q.r*scale,c,yaw);
+   const c=[.112+.127*t,.088+.238*t,.152+.239*t];
+   if(surface)taperedLink(prev,q,prev.r??q.r,q.r,c,oval);
+   else link(prev,q,q.r,c);
    prev=q;
   }
  }

@@ -8,6 +8,7 @@ import {readFileSync} from 'node:fs';
 import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
 import {smallBed,bedById,crownCoral,antlerCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {nightCommunity} from '../../src/asset-studio/night-life/residents.js';
+import {portraits} from './giltjaw-gallery.mjs';
 import {shoreSketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {raftSpecies} from '../../src/asset-studio/raft-fauna.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
@@ -79,6 +80,7 @@ for(const s of nightCommunity.values()){
   s.pace?'Crawls over litter at night and retreats after a grab.':'Grows and feeds only at night.';
  add(s.aggregate?'Aggregate':'Beach','Decomposers',s.jet?'Water column':s.subtidal?'Subtidal seabed':'Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
  Object.assign(records.at(-1),{group:'Night decomposers',animal:!!s.pace});
+ if(s.form==='mask')records.at(-1).gallery=portraits;
 }
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);

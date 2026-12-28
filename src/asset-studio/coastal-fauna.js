@@ -3687,8 +3687,9 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.cowl)core.set(e.cowl,i4);
  if(e.seaForm){
-  const {tag,frame,aux}=e.seaForm;
+  const {tag,frame,aux,design}=e.seaForm;
   core.set(tag,i4);
+  if(design!==undefined)core[i4+1]=design;
   if(frame)axis.set(frame,i4);
   if(aux)buffers.mate.set(aux,i4);
  }
@@ -3938,13 +3939,20 @@ export class CoastalFaunaView {
      vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
     }
     #ifdef ISLAND_FORMS
+     #ifdef THIN_TISSUE
+     if(instCore.w == -15. || instCore.w == -18.){
+     #else
      if(instCore.w < -4.5){
+     #endif
       vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
       vRimNormal=instAxis/lA;vDomeNormal=instSide/lB;vBrush=vec4(radii,0.);
-     }else if(instCore.w == -4.){
+     }
+     #ifndef THIN_TISSUE
+     else if(instCore.w == -4.){
       vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
       vFrame=vec4(instAxis/lA,lC/lA);vMate=vec4(instSide/lB,lC/lB);
      }
+     #endif
     #endif
     vJoinRadius=min(lA,min(lB,lC));
     vTint = instTint.rgb;
@@ -3961,7 +3969,8 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+seaSurfaceGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const softDefines=view.islandShore?{ISLAND_FORMS:1,THIN_TISSUE:1}:{};
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4027,6 +4036,13 @@ export class CoastalFaunaView {
     vec3 vert=paired?normalize(cross(forward,side)):vec3(0.,1.,0.);
     vec3 radii=paired?vec3(length(vFrame.xyz),vCore.w,-vFrame.w)*(connected?vec3(1.1):vec3(1.15,1.15,1.)):vec3(vFrame.z,vCore.w,vFrame.w);
     vec3 invR=1./max(radii,vec3(.00001));
+    #ifdef ISLAND_FORMS
+     #ifdef THIN_TISSUE
+      bool shaped=vCore.w == -15. || vCore.w == -18.;
+     #else
+      bool shaped=vCore.w< -3.5;
+     #endif
+    #endif
     ${isOpaque ? `
     float aa=clamp(fwidth(surf),.002,.025);
     bool covered=surf>=.24-aa*.35;
@@ -4075,17 +4091,30 @@ export class CoastalFaunaView {
      if(vCore.w< -3.5)covered=vDensity>.23&&g2<(vCore.w< -4.5?2.58:1.91);
     #endif
     if(!covered)discard;`
-    : `float alpha=clamp(surf,0.,1.);if(alpha<.03)discard;`}
+    : `float alpha=clamp(surf,0.,1.);
+       #ifdef THIN_TISSUE
+        // The covariance bounds a folded wall. Its density profile
+        // must not fade the rim before the wall has been intersected.
+        if(shaped){
+         if(g2>=2.58)discard;
+         alpha=clamp(vDensity,0.,1.);
+        }
+       #endif
+       if(alpha<.03)discard;`}
     #ifdef ISLAND_FORMS
      float wallTransmission=0.;
      vec3 formTint=vTint,formNormal,formOffset;
-     if(vCore.w< -4.5){
+     if(shaped && vCore.w< -4.5){
       mat3 axes=mat3(vRimNormal,vDomeNormal,normalize(cross(vRimNormal,vDomeNormal)));
       // Each splat has its own centre ray. Reconstruct the ray through
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,wallTransmission);
+      float opacity;
+      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,wallTransmission,opacity);
+      #ifdef THIN_TISSUE
+       alpha*=opacity;
+      #else
       else if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
@@ -4094,9 +4123,13 @@ export class CoastalFaunaView {
       else if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
       else fishDetail(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
+      #endif
       formOffset=axes*(vBrush.xyz*(vFlatN+ray*dome));
-     }else if(vCore.w == -4.)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
+     }
+     #ifndef THIN_TISSUE
+     else if(vCore.w == -4.)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
                                  vec2(vFrame.w,vMate.w),vCore.x,false,dome,formTint,formNormal);
+     #endif
     #endif
     if(vCore.w==-.5){
      // Fine relief on the fixed socket breaks up its intersection with the
@@ -4112,7 +4145,7 @@ export class CoastalFaunaView {
     }
     vec3 pSurf=rim+vFrontW*(thick*dome);
     #ifdef ISLAND_FORMS
-     if(vCore.w< -4.5)pSurf=vCenter+formOffset;
+     if(shaped && vCore.w< -4.5)pSurf=vCenter+formOffset;
     #endif
     if (clipWaves && belowReflector(pSurf)) discard;
 
@@ -4137,7 +4170,7 @@ export class CoastalFaunaView {
      nSurf=paired?normalize(mix(nSurf,normal,joinWeight)):normalize(nSurf+blend*normal);
     }
     #ifdef ISLAND_FORMS
-     if(vCore.w< -3.5)nSurf=formNormal;
+     if(shaped)nSurf=formNormal;
     #endif
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
     if(vCore.w == -3.375){
@@ -4207,7 +4240,7 @@ export class CoastalFaunaView {
     if(paired&&joinWeight>0.)pigment=mix(pigment,vJoinTint,joinWeight);
     vec3 painted=coastalDye(pigment,bristle,vBrush.w);
     #ifdef ISLAND_FORMS
-     if(vCore.w< -3.5)painted=formTint;
+     if(shaped)painted=formTint;
     #endif
     vec4 material=vec4(vMat.x,vMat.y,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
@@ -4247,6 +4280,7 @@ export class CoastalFaunaView {
     // For conductors the tint is reflectance, never a diffuse fill.
     // Retain the scene lamp response. Replace the coaxial lamp's
     // Phong lobe with a normalized microfacet distribution.
+    #ifndef THIN_TISSUE
     if(vMat.y>.999){
      vec3 n=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 v=normalize(cameraPosition-pSurf),l=normalize(sunDirection);
@@ -4266,7 +4300,9 @@ export class CoastalFaunaView {
      spec+=sunColor*sunVis*max(0.,dot(n,l))*pow(max(0.,dot(n,normalize(l+v))),ex);
      vec3 fresnel=mix(painted,vec3(1.),pow(1.-clamp(dot(n,v),0.,1.),5.));
      lit=fresnel*(mix(env(reflect(-v,n),0.),env(n,1.),r*r)+spec*((ex+8.)/25.13274)+lamp*response);
-    }else if(vCore.w<=-14.){
+    }else
+    #endif
+    if(shaped && vCore.w<=-14.){
      // The thin wall also accepts illumination on the reverse side.
      if(scattering>0.){
       vec3 spec;
@@ -4320,6 +4356,7 @@ export class CoastalFaunaView {
   });
 
   this.softMaterial = new T.ShaderMaterial({
+   defines:softDefines,
    uniforms: this.uniforms,
    transparent: true,
    depthWrite: false,
@@ -4444,6 +4481,7 @@ export class CoastalFaunaView {
    // would scatter it over the distance to the seabed behind it.
    if(view.islandShore){
     this.waterSkin=new T.Mesh(this.softGeometry,new T.ShaderMaterial({
+     defines:softDefines,
      uniforms:this.aggregateMesh.material.uniforms,transparent:true,depthWrite:false,depthTest:true,
      side:T.DoubleSide,vertexShader,fragmentShader:makeFrag(false,true)
     }));

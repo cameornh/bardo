@@ -835,9 +835,83 @@ const inventory=[
   "id": "giltjaw",
   "name": "Giltjaw",
   "latin": "Imagined species",
-  "note": "A midnight-blue scavenger with a turquoise skull. Look for long mournful faces, low brows over a broad bite, or a split crown above a curling grin. Gold coats the moving pupils and the cutting edges of the teeth. It stoops to feed and quickens after failing prey. Active on submerged beds after dark.",
+  "note": "A midnight-blue scavenger with a turquoise mosaic skull. Look for arched noses, bands of small stones around the eyes and a different pattern on each brow. Long faces bear five gold teeth, broad jaws eight and upswept grins six. The gold pupils track nearby movement. It stoops to feed and quickens after failing prey. Active on submerged beds after dark.",
   "group": "Night decomposers",
-  "animal": true
+  "animal": true,
+  "gallery": [
+   {
+    "rank": 0.032,
+    "name": "High vault",
+    "habitat": "Long faces · 5 teeth",
+    "image": "../../../development/ecology/giltjaw-vault.webp"
+   },
+   {
+    "rank": 0.15,
+    "name": "Weeping arches",
+    "habitat": "Long faces · 5 teeth",
+    "image": "../../../development/ecology/giltjaw-long.webp"
+   },
+   {
+    "rank": 0.176,
+    "name": "Stepped crest",
+    "habitat": "Long faces · 5 teeth",
+    "image": "../../../development/ecology/giltjaw-crest.webp"
+   },
+   {
+    "rank": 0.302,
+    "name": "Swept temples",
+    "habitat": "Long faces · 5 teeth",
+    "image": "../../../development/ecology/giltjaw-keel.webp"
+   },
+   {
+    "rank": 0.392,
+    "name": "Shield brow",
+    "habitat": "Broad brows · 8 teeth",
+    "image": "../../../development/ecology/giltjaw-shield.webp"
+   },
+   {
+    "rank": 0.49,
+    "name": "Scowl",
+    "habitat": "Broad brows · 8 teeth",
+    "image": "../../../development/ecology/giltjaw-brow.webp"
+   },
+   {
+    "rank": 0.542,
+    "name": "Rounded temples",
+    "habitat": "Broad brows · 8 teeth",
+    "image": "../../../development/ecology/giltjaw-dome.webp"
+   },
+   {
+    "rank": 0.593,
+    "name": "Flared brow",
+    "habitat": "Broad brows · 8 teeth",
+    "image": "../../../development/ecology/giltjaw-flare.webp"
+   },
+   {
+    "rank": 0.695,
+    "name": "High cheeks",
+    "habitat": "Upswept jaws · 6 teeth",
+    "image": "../../../development/ecology/giltjaw-arch.webp"
+   },
+   {
+    "rank": 0.81,
+    "name": "Open arches",
+    "habitat": "Upswept jaws · 6 teeth",
+    "image": "../../../development/ecology/giltjaw-arcade.webp"
+   },
+   {
+    "rank": 0.88,
+    "name": "Rising grin",
+    "habitat": "Upswept jaws · 6 teeth",
+    "image": "../../../development/ecology/giltjaw-grin.webp"
+   },
+   {
+    "rank": 0.924,
+    "name": "Winged cheeks",
+    "habitat": "Upswept jaws · 6 teeth",
+    "image": "../../../development/ecology/giltjaw-wing.webp"
+   }
+  ]
  },
  {
   "status": "Beach",
@@ -857,7 +931,7 @@ const inventory=[
   "id": "dusk-cup",
   "name": "Dusk cup",
   "latin": "Imagined species",
-  "note": "A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. Light passes through the folded rim. The cup dwindles when the tide exposes its bed. Active on submerged beds after dark.",
+  "note": "A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. You can see the seabed through the thin folds. The thicker stalk hides it. The cup dwindles when the tide exposes its bed. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -879,7 +953,7 @@ const inventory=[
   "id": "mourning-bell",
   "name": "Mourning bell",
   "latin": "Imagined species",
-  "note": "A midnight-blue swimmer with a fluted mantle and two trailing feelers. It squeezes water through its skirt, coasts between strokes and intercepts sinking carrion with a small forward mouth. Active after dark in the gulf and bay.",
+  "note": "A drifting swimmer with a pleated blue mantle. Pale canals fork along the skirt, with the darker gills visible inside. Each contraction expels water, leaving two fine feelers trailing as it coasts. It catches sinking carrion with a narrow forward mouth. Active after dark in the gulf and bay.",
   "group": "Night decomposers",
   "animal": true
  },
