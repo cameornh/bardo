@@ -1,4 +1,4 @@
-import {skull,rake} from './marine-anatomy.js';
+import {skull,noseString,rake} from './marine-anatomy.js';
 
 const {sin,cos,PI}=Math;
 const pearl=[.81,.849,.78],mulberry=[.41,.063,.219],plum=[.169,.032,.17],silver=[.436,.643,.74];
@@ -20,7 +20,8 @@ export function oceanBody(a,s,pose,frame,oval,link,detail,surface){
     prev=q;
    }
   }
-  skull(a,pose,oval,surface);
+  const mask=skull(a,pose,oval,surface);
+  if(mask.noseSpan)noseString(a,pose,mask,oval);
   return;
  }
  rake(a,pose,frame,oval,link,surface,detail);

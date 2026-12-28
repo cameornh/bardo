@@ -11,9 +11,9 @@ The [material records](../../src/asset-studio/organism-materials.js) go into the
 | Sample | Where to look |
 | --- | --- |
 | Feather | Sanderling, Wilson’s plover, royal tern, laughing gull and American oystercatcher. The bill, eye and bare leg retain their own colors. |
-| Midnight hide | The body and limbs of the Giltjaw. |
-| Turquoise | The mosaic, including the raised features of the mask. |
-| Burgundy lining | Both sockets and the thin gum line. The picker sees the whole mask, so it names both surfaces. The renderer resolves the boundary within the mask. |
+| Midnight hide | The body, limbs and nose cord of the Giltjaw. |
+| Turquoise | The mosaic, raised features, pale and blue-green beads and tapered nose pendant. |
+| Burgundy lining | Both sockets, the thin gum line and the two red beads. The picker sees the whole mask, so it names both surfaces. The renderer resolves the boundary within the mask. |
 | Gold | Pupils and teeth share the same finish. The plating has no resolved thickness yet. |
 | Sargassum tissue | Living floating fronds. Gas volume varies independently of tissue density. |
 

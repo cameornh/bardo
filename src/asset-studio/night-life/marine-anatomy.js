@@ -46,6 +46,28 @@ export function skull(a,pose,oval,surface){
    if(e)e.seaForm={tag:[H,width,H,-17]};
   }else inlay(x,y,z,.021,toothRadius,width);
  }
+ return m;
+}
+
+// A taut strand rooted in both cheeks. Sample the same two segments
+// for the beads and cord so the stones stay threaded as the head tilts.
+export function noseString(a,pose,mask,oval){
+ const {face,yaw,pitch}=pose,H=a.height;
+ const at=(t,side)=>face(.15-.046*t,-.077+.012*t,side*mask.noseSpan*t);
+ const centre=at(0,0);
+ const setMaterial=(e,id='turquoise')=>{
+  if(e){e.materialId=id;e.skinParent=null;}
+ };
+ for(const side of [-1,1]){
+  setMaterial(taperedLink(centre,at(1,side),.003*H,.003*H,a.color,oval),'midnight-hide');
+  const bead=(t,r,c,id)=>setMaterial(oval(at(t,side),r*H,r*H,r*H,c,yaw,pitch),id);
+  bead(.27,.0075,bone);
+  bead(.445,.0057,lagoon);
+  bead(.622,.0092,wine,'burgundy-lining');
+  bead(.81,.0087,[.032,.23,.212]);
+ }
+ // Leave a strip of stone above the dental arch, even on short jaws.
+ setMaterial(taperedLink(centre,face(.145,-.708*mask.chin),.0125*H,.003*H,[.246,.323,.28],oval));
 }
 
 // The compound eye and both combs travel with the articulated head.
@@ -100,6 +122,7 @@ function taperedLink(p,q,r0,r1,c,oval){
  const centre={x:p.x+x*.5,y:p.y+y*.5,z:p.z+z*.5};
  const e=oval(centre,.5*length+r,r,r,c,atan2(z,x),atan2(y,hypot(x,z)));
  if(e)e.seaForm={tag:[length,r0/length,length,-19],frame:[r1/length,0,0,0]};
+ return e;
 }
 
 const iris=[.205,.143,.083],pupil=[.005,.006,.014];

@@ -338,7 +338,7 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 ### Giltjaw mask
 
-- The supplied skull sketch and turquoise mosaic photographs guide the shape of the brows, openwork and inlaid stone. The miniature profile, fork-tailed fish, scrolls and color variations are imagined. The renderer constructs them from the mask geometry and tile layout.
+- The supplied skull sketch and turquoise mosaic photographs guide the shape of the brows, openwork and inlaid stone. The front view of the Tonalá skull supplied in chat and [another view of its nose ornament](https://www.flickr.com/photos/drlopezfranco/8021951105/) inform the beaded string and tapered drop on wide masks. The materials of the simulated string are imagined. The miniature profile, fork-tailed fish, scrolls and color variations are imagined. The renderer constructs them from the mask geometry and tile layout.
 - [Johnson and Christy (1972), Optical Constants of the Noble Metals](https://doi.org/10.1103/PhysRevB.6.4370) and the [tabulated Au measurements](https://refractiveindex.info/?shelf=main&book=Au&page=Johnson) supply three samples of the complex refractive index for the pupil and tooth coating. The skull families and feeding behavior are imagined.
 
 ### Dune survival across seasons
