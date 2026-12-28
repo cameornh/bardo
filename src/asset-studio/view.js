@@ -230,7 +230,7 @@ export function stepWASDCamera(cameraPos,targetPos,keys,dt,{mode='world',land=nu
 }
 
 export class StudioView{
- constructor(canvas,onChange,onDragStart,{preserveDrawingBuffer=false,liveStudio=false,powerPreference='low-power'}={}){
+ constructor(canvas,onChange,onDragStart,{preserveDrawingBuffer=false,liveStudio=false,volumeTransport=false,powerPreference='low-power'}={}){
  this.canvas=canvas;this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,preserveDrawingBuffer,powerPreference});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));this.renderer.setClearColor('#8eaaaf');this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
  this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(48,1,.03,10000);this.camera.position.set(7,5,9);this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,1,0);this.controls.enableDamping=true;this.controls.dampingFactor=.12;this.controls.maxDistance=4000;this.controls.minDistance=.25;this.controls.update();
  const sh=projectSH(n=>[.44+.24*n[1],.49+.26*n[1],.53+.3*n[1]]),environment=Array.from({length:9},(_,i)=>new THREE.Vector3(...sh.slice(i*3,i*3+3)));
@@ -245,6 +245,7 @@ export class StudioView{
  this.uniforms={environment:{value:environment},sunDirection:{value:new THREE.Vector3(-.6,1,.5).normalize()},sunColor:{value:new THREE.Color(1.1,1.02,.88)},hazeColor:{value:new THREE.Color(.38,.45,.48)},hazeDensity:{value:1},viewport:{value:new THREE.Vector2(1,1)},cameraWorld:{value:this.camera.matrixWorld},...this.shadowUniforms};
  this.material=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:VERTEX,fragmentShader:FRAGMENT,transparent:true,forceSinglePass:liveStudio,depthWrite:false,side:THREE.DoubleSide});this.material.name='studio covariance Gaussian';this.depthMaterial=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:VERTEX,fragmentShader:DEPTH_FRAGMENT,colorWrite:false,depthWrite:true,side:THREE.DoubleSide});
  this.liveStudio=liveStudio;
+ this.volumeTransport=volumeTransport;
  if(liveStudio){
   this.backdrop=sculptBackdrop(this.camera);this.scene.add(this.backdrop);
   this.workPlane=studioMaterial('studio-workplane','Work plane','#818a8d',{roughness:.96,grainDepth:0,fleckAmount:0});

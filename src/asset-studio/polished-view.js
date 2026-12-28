@@ -6,6 +6,7 @@ import {polishedShell} from './polished-shell.js';
 import * as T from 'three';
 import {solidOptics,opticalIce} from './material-reactions.js';
 import {polishedShape} from './polished-shapes.js';
+import {transportGLSL,volumeLightGLSL} from './volume-transport.js';
 import {waveHeight} from './wave-surface.js';
 
 export function supportedOptic(part,material){
@@ -73,7 +74,7 @@ const boundary=`
   return true;
  }
 `;
-const optics=studioSpectralGLSL+waterFadeGLSL+`
+const opticalShader=live=>studioSpectralGLSL+waterFadeGLSL+(live?'\n#define VOLUME_TRANSPORT\n'+transportGLSL+volumeLightGLSL:'')+`
  uniform bool flatGround;
  uniform vec3 backdropColor,floorHaze;
  uniform vec4 floorFinish;
@@ -191,8 +192,36 @@ const optics=studioSpectralGLSL+waterFadeGLSL+`
   return fallback;
  }
  vec3 transmitGlass(vec3 p,vec3 ray,vec3 n,bool inside,float ior,vec3 reflected,vec3 fresnel){
-  vec3 bent=refract(ray,n,inside?ior:1./ior),exitP=p,exitN;float travel=0.;
+  vec3 bent=refract(ray,n,inside?ior:1./ior),exitP=p,exitN=-n;float travel=0.;
   if(dot(bent,bent)<.5)return reflected;
+  #ifdef VOLUME_TRANSPORT
+  // A grazing hull sample can miss the analytic surface. The outputs
+  // of a missed intersection have no meaning, including its distance.
+  float exitF=0.,segment;
+  vec3 outward;
+  if(!inside&&hit(p,bent,.00001,segment,outward)){
+   travel=segment;exitN=outward;
+   exitP=p+bent*travel;
+   exitF=interfaceF(dot(bent,exitN),ior);
+   // A trapped ray can still scatter or be absorbed. exitF = 1 closes
+   // the rear boundary in the flux solve, including the return path.
+   bent=exitF==1.?reflect(bent,-exitN):refract(bent,-exitN,ior);
+  }
+  // Opacity describes the neutral one-metre loss. The two bulk
+  // coefficients separately control selective absorption and scattering.
+  vec3 a=finish.z*(1.-.85*clamp(tint,0.,1.))+coating.y;
+  // Preserve spectral thin film reflectance at the entry face.
+  vec3 f=structural.x==2.?fresnel:vec3(interfaceF(dot(ray,n),inside?ior:1./ior));
+  vec3 transmitted=mix(radiance(exitP,bent),env(bent,1.),coating.x*coating.x);
+  Transport w=transportSlab(travel,a,vec3(finish.w),0.,f,exitF);
+  vec3 result=reflected*w.reflection+transmitted*w.direct;
+  if(finish.w>0.&&travel>0.){
+   vec3 spec;
+   result+=volumeLight(p,n,-ray,coating.x,spec)*w.front;
+   result+=volumeLight(exitP,exitN,bent,coating.x,spec)*w.rear;
+  }
+  return result;
+  #else
   if(!inside&&hit(p,bent,.00001,travel,exitN)){
    exitP=p+bent*travel;bent=refract(bent,-exitN,ior);
   }
@@ -200,6 +229,7 @@ const optics=studioSpectralGLSL+waterFadeGLSL+`
   vec3 attenuation=exp(-travel*(finish.z*(1.-.85*tint)+vec3(finish.w+coating.y)));
   vec3 transmitted=mix(radiance(exitP,bent),env(bent,1.),coating.x*coating.x);
   return mix(transmitted*attenuation+(1.-attenuation)*tint*.16,reflected,fresnel);
+  #endif
  }
  vec4 opticalSample(vec3 hull,vec3 worldNormal){
   vec3 p=hull,ray=normalize(p-cameraPosition),n=normalize(worldNormal);
@@ -214,6 +244,9 @@ const optics=studioSpectralGLSL+waterFadeGLSL+`
   vec3 reflected=reflect(ray,n),result=radiance(p,reflected);
   float ior=finish.y/(fragBelowWater?1.333:1.);
   float F0=pow(abs(1.-ior)/(1.+ior),2.),F=F0+(1.-F0)*pow(1.+clamp(dot(ray,n),-1.,0.),5.);
+  #ifdef VOLUME_TRANSPORT
+  F=interfaceF(dot(ray,n),inside?ior:1./ior);
+  #endif
   vec3 fresnel=vec3(F);
   if(finish.x>.98){result=mix(result,env(n,1.),coating.x*coating.x)*tint;fresnel=vec3(1.);}
   else if(structural.x==1.||structural.x==2.){
@@ -257,7 +290,7 @@ function uniforms(){return {count:{value:0},centres:{value:Array.from({length:4}
 export class PolishedView{
  constructor(view,lighting,project){
   this.view=view;this.geometries=new Map();this.frustum=new T.Frustum();this.vp=new T.Matrix4();this.bound=new T.Sphere();
-  const u=view.oceanView.uniforms;
+  const u=view.oceanView.uniforms,optics=opticalShader(view.volumeTransport);
   this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+solidRayGLSL+optics,
    uniforms:{...view.uniforms,...uniforms(),...strokeUniforms(),flatGround:{value:false},floorHaze:view.uniforms.hazeColor??{value:new T.Color()},backdropColor:{value:new T.Color()},floorFinish:{value:new T.Vector4()},sceneColor:u.sceneColor,sceneDepth:u.sceneDepth,bulkColor:u.bulkColor,bulkDepth:u.bulkDepth,
     bounceColor:u.bounceColor??{value:null},bounceDepth:u.bounceDepth??{value:null},

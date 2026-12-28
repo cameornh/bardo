@@ -1,15 +1,17 @@
+import {traitSampler} from '../individual-traits.js';
+
 // Marine members of the night community. Heights include a full-grown
 // crown. Densities are effective wet mass per body-envelope volume.
 export const subtidal=[
  {id:'giltjaw',name:'Giltjaw',form:'mask',length:.52,width:.48,height:1.61,
   color:[.064,.035,.192],pace:.28,hip:.225,shoulder:.419,brow:.799,
   arm:.288,leg:.022,density:1160,
-  note:'A midnight-blue scavenger with a turquoise mosaic skull. Look for arched noses, bands of small stones around the eyes and a different pattern on each brow. Long faces bear five gold teeth, broad jaws eight and upswept grins six. The gold pupils track nearby movement. It stoops to feed and quickens after failing prey.'},
+  note:'A midnight-blue scavenger with a turquoise mosaic skull. Look for a carved profile, paired scrolls or a little swimming creature above the eyes. The gold pupils follow movement. Five to eight tooth sockets line the burgundy gums. Gaps differ from one animal to the next. It stoops to feed.'},
  {id:'pearl-rake',name:'Pearl rake',form:'rake',length:.157,width:.067,height:.053,
   color:[.143,.058,.127],pace:.082,pairs:4,leg:.039,density:1125,
   note:'A low scavenger under a flared, ribbed shield. Two ivory combs sweep down to the mouth. Eight pointed feet brace against the current and a tapered, flexible fan trails behind. Several rakes can feed from the same fall.'},
  {id:'dusk-cup',name:'Dusk cup',form:'cup',length:.184,width:.184,height:.205,color:[.229,.055,.221],
-  note:'A hollow, pleated fungus that widens from a plum stalk into a thin rose-lilac lip. You can see the seabed through the thin folds. The thicker stalk hides it. The cup dwindles when the tide exposes its bed.'},
+  note:'A hollow, pleated fungus with a plum stalk and a fluted rose-lilac lip. Look through the lip to see the outlines of the seabed bend. Light spreads through the thicker folds and the view fades into color. The cup dwindles when the tide exposes its bed.'},
  {id:'star-lace',name:'Star lace',form:'lace',length:.35,width:.32,height:.023,color:[.041,.082,.18],aggregate:true,
   note:'Colonies of bacteria spread along branching veins on the seabed. Silver-blue beads mark the growing ends of the film. A thin violet stain fades back into the sand by morning.'}
 ].map(s=>({...s,cohort:3,subtidal:true}));
@@ -56,15 +58,21 @@ export function maskProfile(rank=.5){
  const variant=Math.min(skulls.length-1,Math.floor(code)),form=Math.floor(variant/4);
  const [width,length,bend,spread,level,spacing,radius,slope]=skulls[variant];
  const span=width+.006*Math.sin(47*rank),chin=length+.008*Math.cos(28*rank);
- const count=[5,8,6][form],rise=bend+.005*Math.sin(26*rank);
+ const slots=[5,8,6][form],rise=bend+.005*Math.sin(26*rank);
  const eyeHeight=level+.005*Math.cos(21*rank);
  const sockets=[eyeHeight,span*spacing,span*radius,slope];
  // Leave a margin at the next integer when converting to Float32.
  const design=variant+Math.min(.99999,code-variant);
- return {span,chin,count,form,variant,design,sweep:.038,toothSpan:span*spread,eyeHeight,rise,sockets,orbit:orbitRadii[variant]};
+ // One independent developmental draw per socket, from the saved
+ // phenotype. A missing tooth leaves its neighbours in their own slots.
+ // A shared stream preserves the three original full-row reference
+ // portraits. Every individual, including those three, uses the same rule.
+ const draw=traitSampler(44,'giltjaw/teeth',rank),teeth=[];
+ for(let i=0;i<slots;i++)if(.5+.5*draw()<.85)teeth.push(i);
+ return {span,chin,slots,teeth,count:teeth.length,form,variant,design,sweep:.038,toothSpan:span*spread,eyeHeight,rise,sockets,orbit:orbitRadii[variant]};
 }
 export function incisor(m,i){
- const t=2*i/(m.count-1)-1;
+ const t=2*m.teeth[i]/(m.slots-1)-1;
  return [.112-m.sweep*t*t,-m.chin+m.rise*t*t,m.toothSpan*t];
 }
 export const toothRadius=.024;
@@ -72,4 +80,4 @@ export const toothRadius=.024;
 // A separate survey samples the volume above a patch of seabed.
 export const pelagicNight={id:'mourning-bell',name:'Mourning bell',form:'bell',cohort:4,
  subtidal:true,jet:true,pace:.23,density:1001,length:.166,width:.105,height:.105,color:[.061,.076,.201],
- note:'A drifting swimmer with a pleated blue mantle. Pale canals fork along the skirt, with the darker gills visible inside. Each contraction expels water, leaving two fine feelers trailing as it coasts. It catches sinking carrion with a narrow forward mouth.'};
+ note:'A drifting swimmer with two dark, bronze-rimmed eyes above a narrow mouth. Pale canals fork down a pleated blue skirt. The gills show through the thin folds and soften behind the thicker hood. Each contraction expels water, leaving two feelers trailing as it coasts toward sinking carrion.'};

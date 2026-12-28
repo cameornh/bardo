@@ -1,3 +1,4 @@
+import {transportGLSL} from '../volume-transport.js';
 import {maskGLSL} from './mask-surface.js';
 
 // Johnson & Christy (1972), Au at 659.5, 548.6 and 450.9 nm.
@@ -74,6 +75,13 @@ export const seaSurfaceGLSL=/* glsl */`
   float width=frame.x*(.826+.132*skirt+(.024+.055*skirt)*train*fold)
              *mix(1.,frame.z,train);
   float hull=seaOval(vec3(max(0.,p.x),p.yz),vec3(.5,width,width));
+  // The sensory hood thickens around the two ocelli, and tapers
+  // towards the mouth. Its outer lamina continues into both ridges.
+  if(p.x>.288){
+   vec3 orbit=vec3(p.x-.39,abs(p.y)-.368*frame.x,p.z-.068*frame.x);
+   float rim=seaOval(orbit,vec3(.055,.158*frame.x,.146*frame.x));
+   hull=seaMeld(hull,rim,.019);
+  }
   float wall=.017+.024*smoothstep(-.34,.48,p.x)+.003*fold*train+.01*exp(-abs(p.x-hem)*58.);
   pattern=vec3(train,theta,p.x-hem);
   return max(max(hull,-wall-hull),hem-p.x);
@@ -98,29 +106,87 @@ export const seaSurfaceGLSL=/* glsl */`
   #endif
  }
  #ifdef THIN_TISSUE
- // Integrate each occupied interval of the ray, including the far wall
- // and any overlap of folds. Linear interpolation at zero crossings keeps
- // the minimum step from turning a thin membrane into a binary cutout.
- float tissueOpacity(vec3 p,vec3 dir,float remaining,vec4 tag,vec4 frame){
-  vec3 unit=normalize(dir),ignored;
-  float metres=length(unit*tag.xxz);
-  float limit=remaining*length(dir),tau=0.;
-  float d=seaField(p,tag,frame,vec4(0.),ignored);
+ ${transportGLSL}
+ // In the local orthonormal basis, positive Z is up. Convert to the
+ // field's anisotropic units only for distance and gradient evaluation.
+ struct WallPath {vec3 offset,ray,outward;float travel,entry,exitF;};
+ vec3 wallNormal(vec3 p,vec4 tag,vec4 frame){
+  vec2 e=vec2(.001,-.001);
+  vec3 f;
+  vec3 g=e.xyy*seaField(p+e.xyy,tag,frame,vec4(0.),f)
+        +e.yyx*seaField(p+e.yyx,tag,frame,vec4(0.),f)
+        +e.yxy*seaField(p+e.yxy,tag,frame,vec4(0.),f)
+        +e.xxx*seaField(p+e.xxx,tag,frame,vec4(0.),f);
+  return normalize(g/tag.xxz);
+ }
+ WallPath traceWall(vec3 p,vec3 ray,float limit,vec4 tag,vec4 frame,float eta){
+  WallPath path=WallPath(vec3(0.),ray,ray,0.,0.,0.);
+  vec3 f,offset=vec3(0.);
+  float d=seaField(p,tag,frame,vec4(0.),f);
+  int crossings=0;
+  // Integrate occupied intervals only. Refine a sign change within
+  // the step, bend there, then resume in the new medium. The depth
+  // of an opaque inclusion can terminate the ray between folds.
   for(int i=0;i<80;i++){
-   float stepSize=min(limit,max(.004,.68*abs(d)));
-   p-=stepSize*unit;
-   float nextD=seaField(p,tag,frame,vec4(0.),ignored);
-   float fraction=d*nextD<0. ? -min(d,nextD)/abs(nextD-d) : step(d+nextD,0.);
-   tau+=frame.y*metres*stepSize*fraction;
-   limit-=stepSize;
-   if(tau>5.5 || limit<=0.)break;
-   d=nextD;
+   if(limit<=0. || frame.y*path.travel>7.)break;
+   vec3 dir=path.ray/tag.xxz;
+   float stepM=min(limit,max(.004,.68*abs(d))/length(dir));
+   vec3 next=p+stepM*dir;
+   float h=seaField(next,tag,frame,vec4(0.),f);
+   bool inside=d<0.;
+   bool crossFace=inside!=(h<0.);
+   float ds=crossFace?stepM*d/(d-h):stepM;
+   if(inside)path.travel+=ds;
+   offset+=ds*path.ray;
+   limit-=ds;
+   if(crossFace && eta!=1.){
+    p+=ds*dir;
+    vec3 n=wallNormal(p,tag,frame);
+    n=faceforward(n,path.ray,n);
+    float ratio=inside?1./eta:eta;
+    float F=interfaceF(dot(n,path.ray),ratio);
+    vec3 bent=refract(path.ray,n,ratio);
+    if(crossings==0)path.entry=F;
+    if(dot(bent,bent)<.5){
+     // A trapped ray continues inside, with the same bulk losses.
+     if(!inside){path.entry=1.;break;}
+     path.ray=reflect(path.ray,n);
+    }else{
+     if(crossings>0)path.exitF+=F*(1.-path.exitF);
+     if(inside)path.outward=-n;
+     path.ray=bent;
+     inside=!inside;
+    }
+    crossings++;
+    // Start just on the transmitted (or reflected) side of the
+    // boundary, avoiding a second hit from interpolation error.
+    float bias=min(limit,.00035*min(tag.x,tag.z));
+    offset+=bias*path.ray;
+    p+=bias*path.ray/tag.xxz;
+    limit-=bias;
+    if(inside)path.travel+=bias;
+    d=inside?-.0001:.0001;
+    path.offset=offset;
+   }else{
+    p=next;d=h;
+    if(crossFace){
+     float rest=stepM-ds;
+     if(!inside)path.travel+=rest;
+     offset+=rest*path.ray;limit-=rest;
+    }
+    if(inside || crossFace)path.offset=offset;
+   }
   }
-  return 1.-exp(-tau);
+  return path;
+ }
+ float tissueOpacity(vec3 p,vec3 dir,float remaining,vec4 tag,vec4 frame){
+  vec3 metres=dir*tag.xxz;
+  WallPath path=traceWall(p,-normalize(metres),remaining*length(metres),tag,frame,1.);
+  return 1.-exp(-frame.y*path.travel);
  }
  #endif
  void seaSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec4 tag,vec4 frame,vec4 aux,
-                 out float depth,inout vec3 color,out vec3 normal,out float transmission,out float opacity){
+                 out float depth,inout vec3 color,out vec3 normal){
   vec3 scale=size/vec3(tag.x,tag.x,-tag.z);
   vec3 dir=ray*scale;
   float pixel=max(length(dFdx(o*scale)),length(dFdy(o*scale)));
@@ -130,7 +196,7 @@ export const seaSurfaceGLSL=/* glsl */`
   float stop=mid-reach;
   depth=mid+reach;
   float tol=clamp(pixel*.22,.00029,.002);
-  float march=(tag.w== -14.?.67:tag.w== -15.||tag.w== -18.?.55:.81)/length(dir);
+  float march=(tag.w== -14.?.49:tag.w== -15.||tag.w== -18.?.55:.81)/length(dir);
   vec3 p,f;
   for(int i=0;i<72;i++){
    p=(o+ray*depth)*scale;
@@ -148,15 +214,13 @@ export const seaSurfaceGLSL=/* glsl */`
         +e.yxy*seaField(p+e.yxy,tag,frame,aux,ignore)
         +e.xxx*seaField(p+e.xxx,tag,frame,aux,ignore);
 
-  transmission=0.;
   #ifdef THIN_TISSUE
-  opacity=tissueOpacity(p,dir,depth-stop,tag,frame);
   if(tag.w== -15.){
    float bloom=smoothstep(.12,1.01,f.x+.039*f.y);
    color=mix(color,vec3(.483,.164,.331),bloom);
    color=mix(color,vec3(.78,.452,.621),smoothstep(.68,.955,f.x+.035*f.y));
    color=mix(color,vec3(.33,.093,.287),.46*(1.-smoothstep(-.019,.009,f.z))*bloom);
-   transmission=.72*smoothstep(.47,.948,f.x);
+
   }else{
    // The canals fork towards the hem. Filter the finer cross fibres
    // before they become smaller than a pixel.
@@ -175,18 +239,19 @@ export const seaSurfaceGLSL=/* glsl */`
    // The smaller vessels branch obliquely between the main canals.
    float twigs=abs(fract(p.x*28.+phase*3.3+.17*sin(3.*f.y))-.5);
    float web=(1.-smoothstep(.025,.095,twigs))*exp(-gap*51.);
-   float fan=(.36+.42*f.x)*stripe+.48*web+.12*cos(2.*f.y);
+   float fan=(.87+.24*f.x)*stripe+.75*web+.11*cos(2.*f.y);
    float fillet=1.-smoothstep(.006,.021,f.z);
-   color=mix(silk,vec3(.747,.777,.723),clamp(.87*fillet+fan*detail*smoothstep(.06,.19,radius),0.,1.));
-   transmission=.64-.34*muscle;
+   color=mix(silk,vec3(.747,.777,.723),clamp(.87*fillet+fan*detail*smoothstep(.06,.19,radius)*(1.-smoothstep(.22,.365,p.x)),0.,1.));
+
   }
   #else
-  opacity=1.;
   if(tag.w== -14.){
    vec3 relief=g;
    color=maskInlay(p,frame,aux,tag.y,pixel,relief,color);
    float lining=1.-smoothstep(.001,.005,f.y),lens=smoothstep(-.001,.001,f.x);
-   g=mix(relief,normalize(g),max(lining,lens));
+   float gum=smoothstep(-.001,.001,f.z);
+   g=mix(relief,normalize(g),max(gum,max(lining,lens)));
+   color=mix(color,vec3(.182,.017,.027),gum);
    color=mix(color,vec3(.012,.016,.022),lining);
    color=mix(color,vec3(.244,.034,.039),lens);
   }else if(tag.w== -16.){

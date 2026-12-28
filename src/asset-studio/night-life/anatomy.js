@@ -53,11 +53,14 @@ export function posture(a,s=nightCommunity.get(a.speciesId)){
  if(s.form==='mask'){
   const mask=maskProfile(a.rank);
   head=face(.121,mask.eyeHeight);
-  // Projecting the curved row onto vertical leaves a quadratic in t.
-  // The lowest tooth is either the nearest to centre or at the rim.
-  const rim=cos(pitch)*mask.rise<sin(pitch)*mask.sweep;
-  mouth=face(...incisor(mask,rim?0:Math.floor((mask.count-1)/2)));
-  mouth.y-=H*toothRadius;
+  // A gap changes which cutting edge makes contact at this pitch.
+  // Use the soft arch itself if none of the teeth developed.
+  if(!mask.count)mouth=face(.107,-mask.chin+.004);
+  for(let i=0;i<mask.count;i++){
+   const tip=face(...incisor(mask,i));
+   tip.y-=H*toothRadius;
+   if(!mouth||tip.y<mouth.y)mouth=tip;
+  }
  }else if(s.form==='rake'){
   head=face(.701,.122);
   mouth=face(.79,-.532);

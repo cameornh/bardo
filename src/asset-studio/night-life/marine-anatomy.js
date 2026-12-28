@@ -33,7 +33,7 @@ export function skull(a,pose,oval,surface){
  }
  for(let i=0;i<m.count;i++){
   const [x,y,z]=incisor(m,i);
-  const width=m.toothSpan/(m.count-1)*.939;
+  const width=m.toothSpan/(m.slots-1)*.939;
   if(surface){
    const e=shell(x,y+.006,z,.029,.038,width*1.27,gold);
    if(e)e.seaForm={tag:[H,width,H,-17]};
@@ -95,32 +95,35 @@ function taperedLink(p,q,r0,r1,c,oval){
  if(e)e.seaForm={tag:[length,r0/length,length,-19],frame:[r1/length,0,0,0]};
 }
 
-const iris=[.133,.109,.077],pupil=[.005,.006,.014];
+const iris=[.205,.143,.083],pupil=[.005,.006,.014];
 export function bellShape(a,pose,oval,link,surface){
- const {yaw,pitch,point,pulse,root,mouth,skirt}=pose,L=a.len,R=a.width*.5;
+ const {yaw,pitch,point,pulse,root,mouth,skirt,throat}=pose,L=a.len,R=a.width*.5;
  const shell=oval(a,L*.5,R,R,a.color,yaw,pitch,1,.5);
  if(surface&&shell){
-  shell.seaForm={tag:[L,pulse,L,-18],frame:[R/L,92,skirt/R,0]};
+  shell.seaForm={tag:[L,pulse,L,-18],frame:[R/L,92,skirt/R,0],optics:[1.36,.95,.35,0]};
   shell.rough=.26;
  }
  const glance=(a.gazeYaw??0)*(a.gazeWeight??0);
  const lift=((a.gazePitch??0)-pitch)*(a.gazeWeight??0);
  // The stomach runs back from the mouth between two dark gill ribbons.
  // These lie inside the pumped envelope and add no displaced volume.
- oval(point(.15*L,-.1*R),.266*L,.176*R,.194*R,[.107,.043,.062],yaw,pitch);
- link(point(.28*L,-.1*R),mouth,.05*R,sable);
- oval(mouth,R*.036,R*.025,R*.085,sable,yaw,pitch);
+ oval(point(.15*L,-.117*R),.219*L,.119*R,.136*R,[.062,.032,.065],yaw,pitch);
+ link(point(.28*L,-.1*R),throat,.06*R,mantle);
+ // A broad, flattened pharynx ends in a recessed transverse opening.
+ oval(point(.446*L,-.202*R),.039*L,.051*R,.12*R,[.041,.039,.106],yaw,pitch-.15);
+ oval(mouth,R*.019,R*.013,R*.105,sable,yaw,pitch);
  for(const side of [-1,1]){
   const gill=point(.02*L,-.10*R,side*.27*skirt);
-  const eye=point(.354*L,.018*R,side*.452*R);
   link(root(side),gill,.045*R,mantle);
-  link(gill,eye,.06*R,sable);
-  oval(gill,.20*L,.084*R,.122*R,[.102,.034,.061],yaw-side*.16,pitch+.18);
-  oval(eye,R*.087,R*.087,R*.087,iris,yaw,pitch);
-  const az=yaw+side*.94+glance,el=pitch+lift;
-  const forward=.067*R*cos(el);
-  const at={x:eye.x+cos(az)*forward,y:eye.y+.067*R*sin(el),z:eye.z+sin(az)*forward};
-  const lens=oval(at,R*.036,R*.063,R*.058,pupil,az,el);
+  link(gill,point(.303*L,-.119*R,side*.126*R),.037*R,mantle);
+  oval(gill,.172*L,.066*R,.094*R,[.067,.026,.05],yaw-side*.16,pitch+.18);
+  const eye=pose.eye(side);
+  // The two sight lines overlap in front of the mouth.
+  const az=yaw+side*.43+.49*sin(glance),el=pitch+.48*sin(lift);
+  const aim=d=>({x:eye.x+d*R*cos(az)*cos(el),y:eye.y+d*R*sin(el),z:eye.z+d*R*sin(az)*cos(el)});
+  oval(eye,R*.078,R*.078,R*.078,sable,yaw,pitch);
+  oval(aim(.044),R*.048,R*.063,R*.063,iris,az,el);
+  const lens=oval(aim(.072),R*.035,R*.045,R*.045,pupil,az,el);
   if(lens)lens.rough=.17;
   let prev=root(side);
   const nodes=a.bell.feelers[side>0?1:0].nodes;

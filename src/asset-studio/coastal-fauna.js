@@ -5,6 +5,7 @@ import {lightResponse,localActivity,failing,stepNight} from './night-life/forage
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
 import {drawVault} from './lantern-form.js';
 import {articulatedStride,driveWalker,initPair} from './ground-stride.js';
+import {wallLightGLSL} from './night-life/wall-light.js';
 import {seaSurfaceGLSL} from './night-life/sea-surface.js';
 import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
@@ -3687,11 +3688,13 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.cowl)core.set(e.cowl,i4);
  if(e.seaForm){
-  const {tag,frame,aux,design}=e.seaForm;
+  // The two passes share an instance attribute. Opaque geometry
+  // carries dimensions, thin volumes carry optical properties.
+  const {tag,frame,aux,design,optics}=e.seaForm;
   core.set(tag,i4);
   if(design!==undefined)core[i4+1]=design;
   if(frame)axis.set(frame,i4);
-  if(aux)buffers.mate.set(aux,i4);
+  if(aux||optics)buffers.mate.set(optics??aux,i4);
  }
  if(e.porcelain){
   core.set(e.porcelain.shape,i4);
@@ -3827,6 +3830,7 @@ export class CoastalFaunaView {
    hazeColor: view.uniforms.hazeColor ?? {value: new T.Color(0.38, 0.45, 0.48)},
    hazeDensity: view.uniforms.hazeDensity ?? {value: 1},
    fadeDistance: {value: this.maxDist * 2.5},
+   ...(view.islandShore?{wallColor:{value:null},wallDepth:{value:null},wallBackground:{value:false},surroundingIndex:{value:1.333}}:{}),
   };
 
   const vertexShader = (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + shellFrameGLSL + `
@@ -3988,6 +3992,7 @@ export class CoastalFaunaView {
    uniform vec3 hazeColor;
    uniform float hazeDensity;
    uniform mat4 projectionMatrix;
+   ${view.islandShore&&!isOpaque?wallLightGLSL:''}
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame,vMate;
    flat varying vec3 vJoinTint;
@@ -4102,7 +4107,9 @@ export class CoastalFaunaView {
        #endif
        if(alpha<.03)discard;`}
     #ifdef ISLAND_FORMS
-     float wallTransmission=0.;
+     #ifdef THIN_TISSUE
+      WallPath wall;
+     #endif
      vec3 formTint=vTint,formNormal,formOffset;
      if(shaped && vCore.w< -4.5){
       mat3 axes=mat3(vRimNormal,vDomeNormal,normalize(cross(vRimNormal,vDomeNormal)));
@@ -4110,10 +4117,18 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      float opacity;
-      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,wallTransmission,opacity);
+      if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
       #ifdef THIN_TISSUE
-       alpha*=opacity;
+       vec3 offset=axes*(vBrush.xyz*(vFlatN+ray*dome));
+       vec3 incident=normalize(vCenter+offset-cameraPosition);
+       mat3 basis=mat3(axes[0],axes[1],-axes[2]);
+       vec3 local=transpose(basis)*offset/vCore.xxz;
+       float eta=(vUnderwater>.005?surroundingIndex:1.)/vMate.x;
+       float limit=min(1.65*max(vCore.x,vCore.z),wallLimit(vCenter+offset,incident));
+       wall=traceWall(local,transpose(basis)*incident,limit,vCore,vFrame,eta);
+       wall.offset=basis*wall.offset;
+       wall.outward=basis*wall.outward;
+       wall.ray=basis*wall.ray;
       #else
       else if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
@@ -4246,9 +4261,6 @@ export class CoastalFaunaView {
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
     // attached as a wing turns through edge-on and reveals its underside.
     float scattering=feathered?vFlatBlend*1.45:0.;
-    #ifdef ISLAND_FORMS
-     scattering+=wallTransmission;
-    #endif
     #ifdef STUDIO_RETRO
     vec3 lit=shadeCoating(painted,feathered?nSurf:faceforward(nSurf,pSurf-cameraPosition,nSurf),pSurf,material,sunVis,
                           scattering,(vMat.z >= -1.?max(0.,-vMat.z):0.));
@@ -4303,18 +4315,22 @@ export class CoastalFaunaView {
     }else
     #endif
     if(shaped && vCore.w<=-14.){
-     // The thin wall also accepts illumination on the reverse side.
-     if(scattering>0.){
-      vec3 spec;
-      vec3 n=faceforward(nSurf,pSurf-cameraPosition,nSurf),v=normalize(cameraPosition-pSurf);
-      vec3 back=studioIrradiance(pSurf,-n,v,vMat.x,spec);
-      vec3 front=studioIrradiance(pSurf,n,v,vMat.x,spec);
-      lit+=painted*(back-front)*(.5*scattering);
-     }
+     #ifdef THIN_TISSUE
+      vec3 through;
+      float pass,occupied;
+      lit=wallLight(wall,pSurf,nSurf,painted,vMate.xyz,vFrame.y,vMat.x,through,pass,occupied);
+      float cover=max(.000001,1.-pass);
+      ${inWater?'lit=throughWater(lit/max(.000001,occupied),pSurf)*occupied;':''}
+      lit=(lit+through)/cover;
+      alpha*=cover;
+     #endif
     }else
     #endif
     lit = lit * ao + vTint * vec3(0.86, 0.80, 0.68) * max(0.0, -nSurf.y) * 0.14 * ao;
 
+    #ifdef THIN_TISSUE
+    if(!shaped){
+    #endif
     #ifdef COASTAL_FOCUS
     float footprint=length(fwidth(pSurf));
     if(!clipWaves && vUnderwater>.005 && vMat.y<.999){
@@ -4338,6 +4354,9 @@ export class CoastalFaunaView {
     float hazeV = ${view.beachDetail?'gaussianAerialVeil(length(cameraPosition-pSurf),hazeDensity)':'1.0-exp(-length(cameraPosition-pSurf)*.00028*max(1.0,hazeDensity))'};
     lit = mix(lit, hazeColor, hazeV);
     ${inWater?'lit=throughWater(lit,pSurf);':''}
+    #ifdef THIN_TISSUE
+    }
+    #endif
     gl_FragColor = vec4(lit, ${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -4663,6 +4682,7 @@ export class CoastalFaunaView {
    focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange,!!outside):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
+  this.hasWalls=false;
   const forward = camera?.getWorldDirection?.(this.softForward);
   if(this.aggregateRows)this.aggregateRows.length=0;
   for (let i = 0; i < drawRows.length; i++) {
@@ -4672,6 +4692,7 @@ export class CoastalFaunaView {
     this.aggregateRows.push(e);
    }else if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
+     if(e.seaForm?.optics)this.hasWalls=true;
      this.softIndices[sCount] = i;
      this.softOrder[sCount] = sCount;
      // Camera translation adds the same depth offset to every center.
@@ -4699,7 +4720,25 @@ export class CoastalFaunaView {
   }
  }
 
- drawAggregates(renderer,camera,water){
+ drawSkin(renderer,camera,water,background){
+  const u=this.uniforms;
+  const mesh=water.submerged.value?this.waterSkin:this.softMesh;
+  if(background){
+   u.wallColor.value=background.texture;
+   u.wallDepth.value=background.depthTexture;
+   u.surroundingIndex.value=water.ior.value;
+   u.wallBackground.value=true;
+  }
+  try{renderer.render(mesh,camera);}
+  finally{
+   if(background){
+    u.wallBackground.value=false;
+    u.wallColor.value=u.wallDepth.value=null;
+   }
+  }
+ }
+
+ drawAggregates(renderer,camera,water,background){
   const mesh=this.aggregateMesh;
   const skin=water.submerged.value&&this.waterSkin&&this.softMesh.visible;
   if(!mesh?.visible&&!skin)return;
@@ -4708,7 +4747,7 @@ export class CoastalFaunaView {
    for(const key of ['submerged','color','absorption','scattering','opacity','ior','columnState','columnOrigin',
     'columnBed','columnPigment','columnFlux','columnFluxOrigin','columnFocus'])u[key]=water[key];
   }
-  if(skin)renderer.render(this.waterSkin,camera);
+  if(skin)this.drawSkin(renderer,camera,water,background);
   if(mesh.visible)renderer.render(mesh,camera);
  }
 

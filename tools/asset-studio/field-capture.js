@@ -221,7 +221,7 @@ export async function openField(){
   update(...args);
   if(!allowProps){props.mesh.visible=false;props.softMesh.visible=false;}
  };
- function take(id,maskRank){
+ function take(id,maskRank,exposure={}){
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
   const wader=id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
@@ -573,7 +573,7 @@ export async function openField(){
   else if(young.has(id)&&id!=='mudbean'&&id!=='racerunner')dir.set(1,1.05,-.35);
   else if(id==='ghost-crab')dir.set(1,.82,.51);
   if(nocturnal){
-   if(nocturnal.jet)dir.set(.76,.23,1);
+   if(nocturnal.jet)dir.set(.68,.245,1);
    else if(nocturnal.form==='mask')dir.set(1,.125,.295);
    else if(nocturnal.form==='rake')dir.set(.62,.56,1);
    else if(nocturnal.form==='cup')dir.set(.87,.53,.43);
@@ -617,7 +617,7 @@ export async function openField(){
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
   if(mask){
    center.copy(posture(wildlife.agents[0]).face(.047,-.057));
-   dir.set(1,.034,.356);
+   dir.set(1,.218,.247);
   }
   const height=mask?.66*subject.height:nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
@@ -638,6 +638,7 @@ export async function openField(){
   const range=nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
+  if(exposure.direction)dir.fromArray(exposure.direction);
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
   camera.updateProjectionMatrix();
@@ -656,9 +657,10 @@ export async function openField(){
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
   if(nocturnal){
-   view.headlampIntensity=nocturnal.subtidal?mask?1.37:nocturnal.hip?2.9:nocturnal.jet?.82:.55:nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?1.06:1.68;
-   view.applyClimate({...light,solarHour:nocturnal.form==='mask'?18.52:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
+   view.headlampIntensity=nocturnal.subtidal?mask?1.37:nocturnal.hip?2.9:nocturnal.jet?1.42:.79:nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?1.06:1.68;
+   view.applyClimate({...light,solarHour:exposure.solarHour??(nocturnal.form==='mask'?18.52:19.04),dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
+  if(exposure.lamp!=null)view.headlampIntensity=exposure.lamp;
   if(grasses.has(id))view.headlampIntensity=.42;
   if(id==='benthic-algae')view.headlampIntensity=.34;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;

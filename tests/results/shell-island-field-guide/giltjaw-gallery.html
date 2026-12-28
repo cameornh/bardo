@@ -37,7 +37,7 @@ figcaption{padding:16px 18px;font-size:23px;flex-wrap:wrap}
 </style>
 <header>
  <div><small>Shell Island Beach &nbsp; / &nbsp; Night survey</small><h1>Giltjaw masks</h1></div>
- <p>Follow the turquoise rows around the eye sockets and down to the teeth. Each family shares a bite, while the brows, cheekbones and inlays vary.</p>
+ <p>Look for the carved profiles, swimming figures and stepped scrolls above the eyes. Follow the turquoise facets down to gaps in the gold teeth.</p>
 </header>
 <main></main>
 <footer><span>Seed 2187 · Staged in the beach renderer under one camera light</span><span>Select a portrait to enlarge it. Use ← and → to compare.</span></footer>
@@ -71,10 +71,9 @@ const add=(parent,type,value='')=>{
 };
 let grid;
 portraits.forEach((row,i)=>{
- if(row.habitat!==portraits[i-1]?.habitat){
-  const [family,count]=row.habitat.split(' · ');
+ if(row.family!==portraits[i-1]?.family){
   const section=add(document.querySelector('main'),'section');
-  add(add(section,'h2',family),'small',count);
+  add(add(section,'h2',row.family),'small',row.slots+' sockets');
   grid=add(section,'div');
   grid.className='row';
  }

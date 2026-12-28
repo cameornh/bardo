@@ -16,7 +16,7 @@ export const portraits=[
  ['grin',.88,'Rising grin'],
  ['wing',.924,'Winged cheeks']
 ].map(([slug,rank,name])=>{
- const {form,count}=maskProfile(rank);
+ const {form,count,slots}=maskProfile(rank);
  const family=['Long faces','Broad brows','Upswept jaws'][form];
- return {rank,name,habitat:family+' · '+count+' teeth',image:'../../../development/ecology/giltjaw-'+slug+'.webp'};
+ return {rank,name,family,slots,habitat:family+' · '+count+' teeth',image:'../../../development/ecology/giltjaw-'+slug+'.webp'};
 });

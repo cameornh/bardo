@@ -238,16 +238,33 @@ export class WaterCapture{
   view.uniforms.clipFloor.value=-1e10;u.clipWaves.value=false;
   if(mirrorOnly)return;
   const fauna=view.garden?.fauna;
-  const deferred=u.submerged.value&&fauna?.waterSkin&&fauna.softMesh.visible;
+  const deferred=fauna?.waterSkin&&fauna.softMesh.visible&&(u.submerged.value||fauna.hasWalls);
+  // Reuse the optics scratch target after its previous readers finish.
+  // Copy only when a folded volume is in the visible draw stream.
+  const wallBackground=target=>{
+   if(!deferred||!fauna.hasWalls)return null;
+   const bg=this._ensureTarget('opticsBg',w,h);
+   this._copyWithDepth(r,camera,target,bg);
+   r.setRenderTarget(target);
+   return bg;
+  };
   if(deferred)fauna.softMesh.visible=false;
   try{view.drawObjects(camera);}
   finally{if(deferred)fauna.softMesh.visible=true;}
-  if(!u.submerged.value)fauna?.drawAggregates?.(r,camera,u);
+  if(!u.submerged.value){
+   if(deferred){
+    const clear=r.autoClear;
+    r.autoClear=false;
+    try{fauna.drawSkin(r,camera,u,wallBackground(this.source));}
+    finally{r.autoClear=clear;}
+   }
+   fauna?.drawAggregates?.(r,camera,u);
+  }
   view.garden?.reeds.draw(r,camera,u.submerged.value?1:-1);
   const ocean=view.oceanView;
   const dryPolished=!sea&&!view.garden&&!view.nonPolishedLiquid;
   if(sea&&view.visibleLiquid){
-   const bg=this._ensureTarget('opticsBg',w,h,false);
+   const bg=this._ensureTarget('opticsBg',w,h,!!view.islandShore);
    this._copyWithDepth(r,camera,this.source,bg);
    u.sceneColor.value=bg.texture;u.sceneDepth.value=bg.depthTexture;
    u.opticsHasBulk.value=false;u.hasOpticsBounce.value=false;
@@ -349,7 +366,7 @@ export class WaterCapture{
    }
    // Depth-test against the resolved bed and water surface. Blending before
    // the sight-path pass would attenuate a nearby floc at the seabed's depth.
-   if(u.submerged.value)view.garden.fauna?.drawAggregates?.(r,camera,u);
+   if(u.submerged.value)fauna?.drawAggregates?.(r,camera,u,wallBackground(this.gardenBase));
    const clouds=view.garden.clouds,column=clouds.column;
    const flight=!u.submerged.value&&column&&(view.headlamp||
     (column.cover>0&&camera.position.y-column.seaLevel>=1000*column.base));

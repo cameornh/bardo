@@ -32,7 +32,7 @@ export function oceanColony(a,s,p,oval,link,H,W,detail){
   const e=oval(p(0,.5,0),W*.503,H*.532,W*.491,a.color,a.yaw,0,1,.5);
   if(e){
    // Extinction in inverse metres, including scattering out of the ray.
-   e.seaForm={tag:[W,phase,H,-15],frame:[0,85,0,0]};
+   e.seaForm={tag:[W,phase,H,-15],frame:[0,85,0,0],optics:[1.407,.91,.32,0]};
    e.rough=.392;
   }
   return;
