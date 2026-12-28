@@ -1,5 +1,5 @@
 import {area as faceArea,interfacePolygon,remnants} from './crack-topology.js';
-import {Vector3} from 'three';
+import {Box3,Vector3} from 'three';
 import {boxFaces,clip,hullShape} from '../fracture-cells.js';
 
 const V=(...args)=>new Vector3(...args);
@@ -41,19 +41,49 @@ export function grainAxis(s){
  return size.indexOf(Math.max(...size));
 }
 
+// A body can have hundreds of convex cells. Their vertices stay in
+// material coordinates while the body rolls. Clipping creates new face
+// lists, which also gives each surviving piece its own bounds.
+const boxes=new WeakMap(),wholeCells=new WeakMap();
+export function cellBounds(faces){
+ let box=boxes.get(faces);
+ if(!box){
+  box=new Box3();
+  for(const f of faces)for(const p of f.points)box.expandByPoint(p);
+  boxes.set(faces,box);
+ }
+ return box;
+}
+function asHull(s){
+ if(s.faces&&s.volume)return s;
+ const faces=solidFaces(s),axis=grainAxis(s);
+ let h=wholeCells.get(s);
+ if(!h||h.faces!==faces||h.materialId!==s.materialId||h.grainAxis!==axis){
+  h=hullShape(faces,s.materialId);
+  h.grainAxis=axis;
+  wholeCells.set(s,h);
+ }
+ return h;
+}
+
 // Avoid double-counting coincident caps. Keep the intact pieces of a
 // compound convex decomposition exactly as they were on a near miss.
 function split(s,n,d,tag){
  const faces=solidFaces(s);
+ if(!faces.length)return;
+ const {min,max}=cellBounds(faces);
+ // Reject only strict separation. A coincident cap, even one close to
+ // the splitting tolerance, still uses the original vertex test.
+ const x=n.x>=0,y=n.y>=0,z=n.z>=0;
+ if(n.x*(x?max.x:min.x)+n.y*(y?max.y:min.y)+n.z*(z?max.z:min.z)-d < -1e-6)return [asHull(s),null];
+ if(n.x*(x?min.x:max.x)+n.y*(y?min.y:max.y)+n.z*(z?min.z:max.z)-d > 1e-6)return [null,asHull(s)];
  let lo=Infinity,hi=-Infinity;
  for(const f of faces)for(const p of f.points){
   const t=n.dot(p)-d;
   lo=Math.min(lo,t);hi=Math.max(hi,t);
  }
- if(!faces.length)return;
- const whole=()=>asHull(s);
- if(hi<1e-6)return [whole(),null];
- if(lo> -1e-6)return [null,whole()];
+ if(hi<1e-6)return [asHull(s),null];
+ if(lo> -1e-6)return [null,asHull(s)];
  const parts=[1,-1].map(sign=>{
   const clipped=clip(faces,n.clone().multiplyScalar(sign),d*sign,tag);
   const h=hullShape(clipped,s.materialId);
@@ -61,10 +91,9 @@ function split(s,n,d,tag){
   return h;
  });
  if(parts.some(h=>!(h.volume>1e-11)||Math.min(...h.half)<1e-6))
-  return parts[0].volume>parts[1].volume?[whole(),null]:[null,whole()];
+  return parts[0].volume>parts[1].volume?[asHull(s),null]:[null,asHull(s)];
  return parts;
 }
-const asHull=s=>s.faces&&s.volume?s:{...hullShape(solidFaces(s),s.materialId),grainAxis:grainAxis(s)};
 
 export function clipSolid(shapes,n,d,scale){
  const halves=[[],[]],patches=[],caps=[[],[]],originals=new Map();
@@ -116,7 +145,7 @@ export function excavate(shapes,planes,scale,front){
    if(!inner)break;
   }
   if(!inner){
-   host.push(shape.faces?shape:{...hullShape(solidFaces(shape),shape.materialId),grainAxis:grainAxis(shape)});
+   host.push(shape.faces?shape:asHull(shape));
    continue;
   }
   cells.push({outside,inner,shape});

@@ -53,7 +53,7 @@ function mixNode(page,i){
 }
 
 export class AeolianBed{
- constructor(land,climate,threshold,crowns,survey){
+ constructor(land,climate,threshold,crowns,survey,source){
   this.habitat=Object.create(land.depositionHabitat??land);
   // Freeze initial survey and mean climate even when the storm model changes.
   // Worker habitats may cache bound methods of the evolving landscape.
@@ -71,7 +71,11 @@ export class AeolianBed{
   this.pages=new Map();this.sources=survey?.sources??new Map();
   this.history=new WindHistory();
   this.responses=survey?.responses??new Map();this.profiles=survey?.profiles??new Map();
-  this.ripples=this.initialRipples=survey?.initialRipples??rippleBed(land.seed);
+  // During synchronous replay the running beach has usually surveyed the
+  // area already. Read through to immutable solves only, including after
+  // travel. Never share eviction order, mixed pages or the active ripples.
+  this.source=source;
+  this.ripples=this.initialRipples=survey?.initialRipples??source?.initialRipples??rippleBed(land.seed);
   // Reuse only the immutable formation solves across wildlife handoffs.
   // Two timelines can have the same revision and different wind or damage.
   if(survey)for(const [key,{initial,dry}] of survey.pages)this.pages.set(key,{initial,dry});
@@ -145,7 +149,8 @@ export class AeolianBed{
  }
  roots(i,j){
   const key=gridKey(i,j);
-  if(this.sources.has(key))return this.sources.get(key);
+  const saved=this.sources.get(key)??this.source?.sources.get(key);
+  if(saved)return saved;
   const roots=this.plantSites(i,j).slice();
   // Integrate projected area in the mobile layer against the same
   // asymmetric Gaussian as plant wakes. Broaden narrow obstructions
@@ -163,8 +168,9 @@ export class AeolianBed{
   const key=gridKey(tx,tz),state=this.history.state;
   let saved=this.pages.get(key);
   if(!saved){
-   const initial=this.solve(tx,tz);
-   saved={initial,dry:this.profile(tx,tz).dry};
+   const prior=this.source?.pages.get(key);
+   const initial=prior?.initial??this.solve(tx,tz);
+   saved={initial,dry:prior?.dry??this.profile(tx,tz).dry};
    if(this.pages.size>=384)this.pages.delete(this.pages.keys().next().value);
    this.pages.set(key,saved);
   }
@@ -199,7 +205,7 @@ export class AeolianBed{
  response(tx,tz,k,identity='',settled=null){
   const tile=gridKey(tx,tz);
   const key=identity?tile+':'+k+':'+identity:tile*SECTORS+k;
-  let response=this.responses.get(key);
+  let response=this.responses.get(key)??this.source?.responses.get(key);
   if(!response){
    const [x,z]=direction(k);
    response=this.solve(tx,tz,x,z,1,settled?.size?settled:null);
@@ -249,7 +255,7 @@ export class AeolianBed{
   return terms;
  }
  profile(tx,tz){
-  const key=gridKey(tx,tz),saved=this.profiles.get(key);
+  const key=gridKey(tx,tz),saved=this.profiles.get(key)??this.source?.profiles.get(key);
   if(saved)return saved;
   const land=this.habitat;
   const x0=tx*REED_TILE,z0=tz*REED_TILE;
@@ -339,7 +345,33 @@ export class AeolianBed{
  }
 }
 
-export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock,survey}){
+// A preview worker can survey distant feeding grounds before the main
+// thread needs them. Exchange only missing, immutable fields once during
+// warmup. The copy travels by structured clone, leaving the worker intact.
+export function surveyedDunes(bed){
+ if(bed?.surveyKey)return {key:bed.surveyKey,pages:new Set(bed.pages.keys()),responses:new Set(bed.responses.keys())};
+}
+export function missingDunes(survey,known,budget=16*1024*1024){
+ if(!known||survey.key!==known.key)return;
+ const pages=new Map(),responses=new Map();
+ let bytes=0;
+ for(const [k,{initial,dry}] of survey.pages){
+  if(!dry||known.pages.has(k))continue;
+  const n=initial.relief.byteLength+initial.mobile.byteLength;
+  if(bytes+n>budget)break;
+  pages.set(k,{initial,dry});bytes+=n;
+ }
+ // String keys include local changes of shelter. Leave those private.
+ for(const [k,v] of survey.responses){
+  if(typeof k!=='number'||known.responses.has(k))continue;
+  const n=v.relief.byteLength+v.mobile.byteLength;
+  if(bytes+n>budget)break;
+  responses.set(k,v);bytes+=n;
+ }
+ if(bytes)return {key:known.key,pages,responses,bytes};
+}
+
+export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock,survey,source}){
  if(sand?.landscape!==land||!land?.sandMaterial||sand.aeolian?.land===land)return;
  // Cache eviction must never substitute today's plants for those that
  // shaped the original dunes. Only the inputs used by Wetland.crowns
@@ -351,9 +383,11 @@ export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock,su
   placed:placed.map(({x,z,size,vitality,variant})=>({x,z,size,vitality,variant}))
  };
  const crowns=(i,j,habitat)=>plantedCrowns(habitat,i,j,formation.assets,formation.placed);
- const key=survey&&JSON.stringify([land.seed,land.coastVersion,land.sandMaterial,formation]);
+ const key=JSON.stringify([land.seed,land.coastVersion,land.sandMaterial,formation]);
  const same=survey&&survey.key===key&&survey.stock===stock;
- const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns,same?survey:null);
+ const match=source?.surveyKey===key&&source.stock===stock;
+ const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns,same?survey:null,match?source:null);
+ bed.surveyKey=key;
  if(survey)Object.assign(survey,{key,stock,pages:bed.pages,sources:bed.sources,
   profiles:bed.profiles,responses:bed.responses,initialRipples:bed.initialRipples});
  bed.formation=formation;bed.stock=stock;

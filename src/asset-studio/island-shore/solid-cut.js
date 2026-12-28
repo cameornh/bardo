@@ -1,5 +1,5 @@
-import {Vector3,Quaternion} from 'three';
-import {solidFaces,clipSolid,excavate,grainAxis} from './hull-section.js';
+import {Box3,Vector3,Quaternion} from 'three';
+import {cellBounds,solidFaces,clipSolid,excavate,grainAxis} from './hull-section.js';
 export {solidFaces,clipSolid} from './hull-section.js';
 import {area,frontAt,openFront,partition,pieceAt} from './crack-topology.js';
 import {separatePlane} from '../fracture.js';
@@ -64,10 +64,13 @@ export function cutSolid(sim,r,sweeps){
   const normal=edge.clone().cross(stroke);
   if(normal.lengthSq()<1e-16)normal.crossVectors(edge,e.normal);
   if(normal.lengthSq()<1e-16)continue;
-  const [a,b,c,f]=[old.a,old.b,e.b,e.a].map(local);
+  const points=[old.a,old.b,e.b,e.a].map(local),[a,b,c,f]=points;
+  // Both swept triangles lie in this box, including the original edge.
+  // Keep traversal order and let clipping decide every possible hit.
+  const bounds=new Box3().setFromPoints(points).expandByScalar(1e-8);
   for(const shape of shapes){
    const faces=solidFaces(shape);
-   if(!faces.length)continue;
+   if(!faces.length||!bounds.intersectsBox(cellBounds(faces)))continue;
    const polygon=overlap(faces,[a,b,c])??overlap(faces,[a,c,f]);
    if(!polygon)continue;
    const point=polygon.reduce((p,x)=>p.add(x),V()).divideScalar(polygon.length);

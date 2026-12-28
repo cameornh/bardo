@@ -113,7 +113,8 @@ export class WildlifeHabitat {
    if(sand.shoreBed||sandTerrain.shoreBed)sandTerrain.shoreBed=sand.shoreBed;
    const base=sandTerrain.base??=Object.create(WindSand.prototype);
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
-   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock,survey:this.duneSurvey});
+   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock,
+    survey:this.duneSurvey,source:this.formationSource});
    else base.aeolian=null;
    base.aeolian?.restore(input.windBed,input.impacts);
    // The worker owns a frozen bed for exactly this input. Terrain,

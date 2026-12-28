@@ -13,7 +13,7 @@ const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode)||vessels.includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed'].includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
@@ -99,6 +99,7 @@ async function capture(mode){
     if(mode==='school')assert.ok(all.samples[0].start.stocked>250);
     if(mode==='fire')assert.ok(all.samples.at(-1).end.flame>0);
     if(mode.startsWith('optics'))assert.equal(all.samples[0].end.objects,mode==='optics'?200:32);
+    if(all.samples[0].contact)assert.ok(all.samples.some(s=>s.contact.faces>0),'No transported wake samples');
     return all;
    }
    if(n===249)throw Error('Scene timed out in '+before);
@@ -136,6 +137,14 @@ function rows(mode,run){
    grain_packets_end:end.parcels,flame_kw_end:end.flame,wind_m_s_end:end.windSpeed,rain_end:end.rain
   };
   if(samples[0].vessel)Object.assign(values,samples[0].vessel);
+  if(samples[0].contact)Object.assign(values,{
+   replay_ms:ms('replay'),decision_start_ms:ms('decisionStart'),dune_solve_ms:ms('survey'),
+   replays:sum(samples,s=>s.calls.replay??0),dune_solves:sum(samples,s=>s.calls.survey??0),
+   wake_ms_sim_s:cost('wake'),wake_us_face:ms('wake')*1000/sum(samples,s=>s.contact.faces),
+   wake_peak_faces:Math.max(...samples.map(s=>s.contact.peak)),
+   wake_input_faces:sum(samples,s=>s.contact.faces),timber_ms:ms('wood'),
+   preview_dune_bytes:run.meta.stats?.surveyBytes??0
+  });
   for(const [key,value] of Object.entries(values))if(typeof value!=='string')
    values[key]=Number.isFinite(value)?Number(value.toFixed(3)):'';
   return values;
@@ -162,6 +171,7 @@ async function bench(mode){
  const draw=StudioView.prototype.draw;let v;
  StudioView.prototype.draw=function(...args){v=this;return draw.apply(this,args)};
  let spot;
+ const trace=mode==='opticsTrace'||mode==='opticsMixed',drop=mode==='opticsDrop'||trace;
  const vessel=mode.startsWith('vessel')?await import('/tools/asset-studio/bench-vessels.js'):null;
  if(vessel)vessel.prepare(StudioView,mode,waterline,ix,iz);
  // Add the authored assets before the collision world is prepared.
@@ -175,10 +185,11 @@ async function bench(mode){
     const {x,y:z}=waterline(land,0);
     const u=x+7*ix,q=z+7*iz;spot=[u,land.height(u,q),q];
     for(let k=0;k<(mode==='optics'?200:32);k++){
-     const assetId='equipment-'+(k%2?'silver-mirror':'optical-glass')+'-ball';
-     const obj=lib.assets.find(a=>a.id===assetId);obj.parts[0].physics={fixed:mode!=='opticsDrop'};
+     const shape=mode==='opticsMixed'?['ball','cup','convex','ball'][k%4]:'ball';
+     const assetId='equipment-'+(k%2?'silver-mirror':'optical-glass')+'-'+shape;
+     const obj=lib.assets.find(a=>a.id===assetId);obj.parts[0].physics={fixed:!drop};
      const a=u+((k%16)-7.5)*.36,b=q+(Math.floor(k/16)-6)*.36;
-     const fall=mode==='opticsDrop'?1.7:0;
+     const fall=drop?1.7:0;
      w.instances.push({assetId,id:'optics-bench-'+k,transform:{position:[a,land.height(a,b)+.015+fall,b],rotation:[0,0,0],scale:[.32,.32,.32]}});
     }
    }
@@ -302,6 +313,31 @@ async function bench(mode){
   timed(pressure,'discover','discover');
   timed(liquids,'connect','liquid');
  }
+ // Count the main thread's terrain solves and the work nested inside
+ // impacts. Install only in the two diagnostic tabs, never in the worker.
+ function traceContact(){
+  const decisions=sim.islandClock.decisions;
+  timed(decisions,'replay','replay');
+  timed(decisions,'start','decisionStart');
+  timed(Object.getPrototypeOf(sim.sandTerrain.base.aeolian),'solve','survey');
+  // Bind the field that actually received impulses, including late creation.
+  const pools=p.advance;
+  let field;
+  p.advance=function(...args){
+   if(this.wake&&field!==this.wake){
+    field=this.wake;
+    const advance=field.advance;
+    field.advance=function(...a){
+     if(cur){
+      cur.contact.faces+=this.rows.size;
+      cur.contact.peak=Math.max(cur.contact.peak,this.rows.size);
+     }
+     return run('wake',advance,this,a);
+    };
+   }
+   return pools.apply(this,args);
+  };
+ }
  function bind(){
   bindPressure();
   const c=sim.islandClock,d=c.decisions,w=sim.stand.windRunner,sh=sim.shore;
@@ -347,6 +383,7 @@ async function bench(mode){
  async function sample(name,seconds,act,wall=false){
   window.stage=name;
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
+  if(trace)a.contact={faces:0,peak:0};
   const t=now();last=t;cur=a;
   if(act)run('grip',act,null,[]);
   do{
@@ -372,7 +409,8 @@ async function bench(mode){
  bind();
  if(vessel){
   await vessel.measure({mode,sim,v,idle,sample,samples,meta});
- }else if(mode==='opticsDrop'){
+ }else if(drop){
+  if(trace)traceContact();
   const [x,y,z]=spot;
   v.controls.target.set(x,y,z);v.camera.position.set(x,y+4.3,z+4.9);v.controls.update();
   await sample('Drop',14,null,true);await sample('Rolling',12,null,true);

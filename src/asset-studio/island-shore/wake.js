@@ -41,6 +41,29 @@ function face(i,j,l,axis,lo,hi){
   left:address(i-(1-axis),j-axis),right:address(i,j),weight:0},lo,hi);
 }
 
+// Per-substep lookup for the quadrature boxes and the receiving faces.
+// Each donor visits at most four of either, so eight slots per donor
+// keeps the table at most half full even if every visit is distinct.
+// Slots contain 1-based indices in first-visit order. Compare the full
+// address on collisions, including the height and the face orientation.
+class WakeStencil {
+ data=[];
+ reset(donors){
+  const n=2**Math.ceil(Math.log2(max(64,8*donors)));
+  if(!this.slots||this.slots.length<n||this.slots.length>4*n){
+   this.slots=new Uint32Array(n);
+   if(this.data.length>n)this.data.length=n;
+  }else this.slots.fill(0);
+  this.size=0;
+ }
+ slot(i,j,l,axis,id){
+  const {slots,data}=this,mask=slots.length-1;
+  let k=(Math.imul(i,73856093)^Math.imul(j,19349663)^Math.imul(l,83492791)^axis)&mask;
+  while(slots[k]&&data[slots[k]-1].id!==id)k=(k+1)&mask;
+  return k;
+ }
+}
+
 // Both interpolation and impulse spreading use these exact same weights.
 // This makes the work of a load equal to its work in modal coordinates.
 function tap(r,y,f,sign){
@@ -217,12 +240,13 @@ export class WakeField{
  // by exactly one box. Subcycle swift currents so a roll cannot jump a bank.
  advance(pool,dt){
   const {cells,sea}=pool;
-  const samples=this.samples??=new Map(),cache=this.cache??=[],flow=this.flow??=new Map();
+  const samples=this.samples??=new WakeStencil(),cache=samples.data,flow=this.flow??=new Map();
   // Sample the two halves on BOTH sides of a face. Evaluating directly
   // on the seam would choose just one of the two vertical returns.
   const box=(i,j,l,c)=>{
-   const id=index(i,j,l,0);
-   let u=samples.get(id);
+   const id=index(i,j,l,0),slot=samples.slot(i,j,l,0,id);
+   const found=samples.slots[slot];
+   let u=found?cache[found-1]:null;
    if(!u){
     let mean=flow.get(c.k);
     if(!mean){
@@ -230,10 +254,10 @@ export class WakeField{
      flow.set(c.k,mean);
     }
     const n=samples.size;
-    u=cache[n]??={x:0,y:0,z:0,X:0,Y:0,Z:0,mean:null,velocity:null};
-    u.mean=mean;u.x=u.y=u.z=0;
+    u=cache[n]??={id,x:0,y:0,z:0,X:0,Y:0,Z:0,mean:null,velocity:null};
+    u.id=id;u.mean=mean;u.x=u.y=u.z=0;
     u.X=(i+.5)*S;u.Z=(j+.5)*S;u.Y=(l+.5)*S;
-    samples.set(id,u);
+    samples.slots[slot]=++samples.size;
    }
    return u;
   };
@@ -241,6 +265,7 @@ export class WakeField{
   // transport time resolution. Mix those out without stalling calmer water.
   const limit=8*S/dt;
   while(dt>0&&this.rows.size){
+   samples.reset(this.rows.size);
    let speed=0;
    for(const r of this.rows.values()){
     const a=cells.get(r.left),b=cells.get(r.right);
@@ -274,30 +299,35 @@ export class WakeField{
     speed=max(speed,s);
    }
    const step=min(dt,S/speed);
-   samples.clear();
    this.transport(cells,step);
    dt-=step;
   }
   flow.clear();
  }
  transport(cells,dt){
-  const nextCache=this.spare??=new Map(),next=new Map();
+  // Alternate two buffers. No destination can overwrite a donor still
+  // needed by this pass. Only surviving faces enter the published map.
+  const dest=this.back??new WakeStencil();
+  dest.reset(this.rows.size);
+  const {data,slots}=dest;
   function send(r,i,j,l,w){
    if(!w)return;
-   const id=index(i,j,l,r.axis);
-   let p=next.get(id);
+   const id=index(i,j,l,r.axis),slot=dest.slot(i,j,l,r.axis,id);
+   const found=slots[slot];
+   let p=found?data[found-1]:null;
    if(!p){
-    const a=cells.get(address(i-(1-r.axis),j-r.axis)),b=cells.get(address(i,j));
+    const left=address(i-(1-r.axis),j-r.axis),right=address(i,j);
+    const a=cells.get(left),b=cells.get(right);
     if(!a||!b)return;
     const lo=max(l*S,a.bed,b.bed),hi=min((l+2)*S,a.bed+a.d,b.bed+b.d);
     if(hi-lo<film)return;
-    // Reuse faces from the same address two steps ago.
-    p=nextCache.get(id);
+    p=data[dest.size];
     if(p){
+     p.id=id;p.i=i;p.j=j;p.l=l;p.axis=r.axis;p.left=left;p.right=right;
      p.a=p.b=p.c=p.weight=0;
      if(p.lo!==lo||p.hi!==hi)geometry(p,lo,hi);
-    }else p=face(i,j,l,r.axis,lo,hi);
-    next.set(id,p);
+    }else p=data[dest.size]=face(i,j,l,r.axis,lo,hi);
+    slots[slot]=++dest.size;
    }
    // Intersect the translated support, not the original layer.
    const dy=(l-r.l)*S;
@@ -323,15 +353,21 @@ export class WakeField{
    if(y)send(r,r.i,r.j,r.l+Math.sign(y),abs(y));
    if(z)send(r,r.i,r.j+Math.sign(z),r.l,abs(z));
   }
-  for(const p of next.values()){
+  const next=this.spare??new Map();
+  next.clear();
+  for(let i=0;i<dest.size;i++){
+   const p=data[i];
    // Converging streams can sum to more than unit interpolation weight.
    // Bound their modal energy by the weighted incoming energy.
    if(p.weight>1){
     const f=1/sqrt(p.weight);
     p.a*=f;p.b*=f;p.c*=f;
    }
-   if(abs(p.a)*p.g1+abs(p.b)*p.g2+abs(p.c)*p.g3<.0001)next.delete(p.id);
+   if(abs(p.a)*p.g1+abs(p.b)*p.g2+abs(p.c)*p.g3<.0001)continue;
+   next.set(p.id,p);
   }
+  this.back=next.size?this.front:null;
+  this.front=next.size?dest:null;
   this.spare=next.size?this.rows:null;this.rows=next;
  }
 }

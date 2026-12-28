@@ -5,6 +5,8 @@ import {advanceDecisionTick,applyAnimalRipple,applyDisturbances} from './wildlif
 import {resolveEffectiveLand} from './coastal-fauna.js';
 import {refreshFoodCellOrder} from './coastal-food.js';
 import {habitatInput,habitatPlanting,createHabitat} from './wildlife-habitat.js';
+import {surveyedDunes} from './island-shore/aeolian.js';
+import {standingStock} from './coastal-props.js';
 
 export class DecisionRunner{
  constructor(worker){
@@ -24,7 +26,8 @@ export class DecisionRunner{
   try{
    const preview=graph.encode(root);
    const warm=view&&{input:habitatInput(view,physics,wind),props:habitatPlanting(garden),
-    material:garden.land.sandMaterial,coastVersion:garden.land.coastVersion};
+    material:garden.land.sandMaterial,coastVersion:garden.land.coastVersion,
+    dunes:surveyedDunes(physics.sandTerrain?.base?.aeolian)};
    this.worker.postMessage({preview,warm,epoch:this.epoch},[preview.fields.buffer,preview.values.buffer]);
    // Only the per-field baselines are needed to compute the first patch.
    graph.rows=null;graph.fields=null;graph.values=null;
@@ -68,6 +71,10 @@ export class DecisionRunner{
  }
  receive(data){
   if(data.prepared){
+   if(data.dunes&&data.epoch===this.epoch){
+    this.stats.surveyBytes=data.dunes.bytes;
+    this.duneSurvey={...data.dunes,stock:standingStock};
+   }
    this.finishPreview?.();
    if(data.retry&&data.epoch===this.epoch){this.reason=data.retry;this.discard();}
    return;
@@ -194,6 +201,7 @@ export class DecisionRunner{
   const {seed,climate,material,props,coastVersion,barrierRunup}=this.definition;
   const habitat=createHabitat(seed,climate,material,props,coastVersion,barrierRunup);
   habitat.duneSurvey=this.duneSurvey;
+  habitat.formationSource=this.physics.sandTerrain?.base?.aeolian;
   habitat.ripples=this.recentRipples;
   const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read,a.perch.readWood]);
   const existingSectors=new Set(sim.sectorRecords.values());

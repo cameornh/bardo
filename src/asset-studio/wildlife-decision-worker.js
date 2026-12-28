@@ -1,4 +1,5 @@
 import {beachDecisionSteps} from './playback-pacing.js';
+import {missingDunes} from './island-shore/aeolian.js';
 import {DecisionWorld} from './wildlife-decisions.js';
 import {WildlifeState} from './wildlife-state.js';
 
@@ -43,7 +44,7 @@ self.onmessage=({data})=>{
    graph.encode(graph.apply(data.preview));
    graph.rows=null;
    preview=graph;
-   self.postMessage({prepared:true,epoch:data.epoch});return;
+   self.postMessage({prepared:true,epoch:data.epoch,dunes:missingDunes(duneSurvey,data.warm?.dunes)});return;
   }
   if(data.init){
    clearTimeout(publishTimer);publishTimer=null;count=0;solveMs=0;ripples=[];

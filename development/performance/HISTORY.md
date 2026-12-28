@@ -2,6 +2,36 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Shoreline contacts and wake transport
+
+December 28, 2026 · [Measured windows](shore-contacts-2026-12-28.csv) · [Dune checks](../../tests/studio-formation-replay.test.js) · [Wake and cutting checks](../../tests/studio-shore-kernels.test.js)
+
+The [beach runner](../../tools/asset-studio/bench-beach.mjs) now has two optional contact traces. Use the [same local setup](#what-ran) and run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/contact opticsTrace opticsMixed`. Point this runner at a second server on `9ae8339` for the control. Both release 32 loose bodies from 1.7 m. Trace uses the original 16 glass and 16 mirror balls. Mixed replaces half with eight mirror cups and eight convex glass lenses.
+
+One launch per case and build, fresh seed 2187, stationary view, 200% LOD, 1632 × 918, muted headless Chrome on a Mac with a Radeon Pro 560X. The control ran mixed first, then balls. The update ran balls first, then mixed. The CPU ran the contact and wake solvers. WebGL 2 ran the water film with maximum validation error 1.2 × 10⁻⁶. The wildlife worker validated its WebGPU school, spine and hearing passes. macOS reported a 100% CPU speed limit with no recorded thermal warning immediately after the trials. Continuous speed readings were unavailable.
+
+| Load | Physics during drop | Physics while rolling | Combined physics | Time in contact replay | Wake µs per input face |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Balls, control | 0.178× | 0.320× | 0.243× | 3.80 s | 6.20 |
+| Balls, updated | 0.205× | 0.414× | 0.302× | 1.93 s | 3.63 |
+| Mixed, control | 0.117× | 0.096× | 0.107× | 4.92 s | 5.72 |
+| Mixed, updated | 0.160× | 0.202× | 0.179× | 3.07 s | 3.56 |
+
+Each window runs for at least 14 and 12 wall seconds respectively, starting on Play. Combined rates divide total simulation time by total elapsed time. A long frame can extend a window. Different amounts of simulated time and worker publication timing change when contacts occur. The five mixed replays moved from all five in Rolling to three in Drop and two in Rolling. Compare both windows together. The timers overlap. Wake counts come from the active pool at entry to each advance, before substeps. Discarded an earlier comparison with an unbound wake timer. The runner now rejects an empty trace.
+
+**Dunes.** Contacts can bring pending wildlife decisions back to the main thread. In the ball drop there were two replays in each build. Main-thread dune solves during that window fell from 496 to 119. Replays now borrow immutable formation fields from the beach when the survey inputs match. The preview worker also copied 13.92 MiB of missing fields per launch, capped at 16 MiB of array data. Missing fields still solve on demand. Wind, damaged shelter, ripples and animal inputs come from the queued time. Startup copying falls outside these windows.
+
+**Cuts and water.** A separate CPU profile attributed 26% of mixed main-thread samples to the cutting path. Bounds in material coordinates now reject distant sweeps before polygon clipping. Coincident planes still use the vertex test. Wake transport reuses storage for each receiving field and sampled velocity. It visits the same faces in the same order at the existing resolution.
+
+Run `node tools/asset-studio/bench-shore-kernels.mjs /path/to/control` with a checkout of `9ae8339` and its dependencies. The [paired CPU check](../../tools/asset-studio/bench-shore-kernels.mjs) alternated order on an i9-8950HK with Node 22.22.2. It compared all 160 steps in each case, timing the last 120.
+
+| CPU work | Median ms, control → updated | 95th percentile ms, control → updated | Equality check |
+| --- | ---: | ---: | --- |
+| Wakes at 24 Hz, 32 sources with six impulses each, reversing flow over a varying bed | 8.37 → 5.45 | 13.49 → 8.33 | All 415,238 serialized face records matched exactly |
+| 33 edge sweeps per trial across a rotating, nonuniformly scaled beam with a bore | 4.16 → 0.85 | 5.49 → 1.61 | Notches, kerf and remaining work matched for 94 bites and 66 misses |
+
+**Still open.** The revised mixed load spent 1,067 ms per simulated second in stone updates. Timber preparation took under 10 ms per window. The surface film still used 470–534 ms per simulated second across loads. Wildlife solve and packing averaged 271–352 ms per tick across the four revised windows against a 125 ms budget. Check restart overhead, joined assemblies, sustained edits, saved terrain and RTX before extrapolating these results.
+
 ## Vertex wobble and beach playback
 
 December 28, 2026. Shell Island Beach, seed 2187. Chrome headless on macOS, WebGL 2 via ANGLE Metal on a Radeon Pro 560X. Wildlife worker active. Stationary camera, 1920 × 1080 at 85% resolution (1632 × 918), 100% detail. The live grid came up at 498 × 280 and full strength. The grid snaps positions after projection. Triangle counts, Gaussian counts, buffer dimensions and shading resolution are unchanged by the grid.
