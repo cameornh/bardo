@@ -42,6 +42,23 @@ An annual [regional recovery run](../../tools/coastal-recovery.mjs) used live fe
 
 The [four-view beach check](../../tests/studio-rod-beach.html) ran the baseline with wildlife active, seed 2187, 200% LOD, 85% resolution, 807 × 498 pixels and the Radeon Pro 560X in Chrome. Physics ran at 0.999–1.004× over 7.5 seconds per view after three seconds of settling. Wildlife, foredune, swale and nearshore averaged 28.8, 21.2, 23.2 and 31.3 FPS respectively. This is one run on the Mac.
 
+### Horseshoe crab spawning groups
+
+The loose line of shells in the supplied beach photo fits a spawning tide. Two processes can produce that pattern. Several pairs can reach the same strip of sheltered sand at high water. A smaller male clasps the rear of a larger female, and additional males can gather around individual nesting pairs. Other pairs nest alone. The photo cannot establish which animals were paired or laying eggs.
+
+[Florida observations](https://myfwc.com/news/all-news/horseshoe-222/) peak in March–April and September–October, especially near full and new moons. At [Seahorse Key](SOURCES.md#horseshoe-crab-spawning-groups), wind and actual inundation matter even on a Gulf-facing beach sheltered by shallow banks. The Georgia pilot recorded 2,777 sightings during 66 high-tide surveys in spring 2022, with none on 35 visits. Those visits span different sites and can include repeat sightings. They show how patchy spawning can be. Estimating density for Shell Island would require local counts over known lengths of shore.
+
+**Opening survey.** On the CPU, initialize [regional history](../../src/asset-studio/island-shore/ecology-history.js) and the live barrier profile with the default climate at 09:48. Call `spawnSector` for sectors −5 through 5 on each side of seeds 2187, 733, 3191, 842 and 4253. Count living adult horseshoe crabs assigned to each 48 m stretch before movement. Repeat with day 96 in place of day 155. Both days gave the same counts and sex combinations.
+
+| Side | Stretches | Empty | One adult | Two adults | Both sexes present |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gulf | 55 | 0 | 53 | 2 | 1 |
+| Bay | 55 | 0 | 15 | 40 | 20 |
+
+These counts include submerged residents. Field observers count animals at the waterline during a tide. The [bottom survey](../../src/asset-studio/coastal-bed-animals.js) proposes one adult on suitable bottom and, on nursery flats, at most one extra adult nearby. The [spawning model](../../src/asset-studio/horseshoe-life.js) responds to season, temperature, tide and wave exposure. A male follows a nearby female. The initial two-adult limit does not constrain later travel. Physical clasping and competition among unattached males remain unresolved.
+
+**Next comparison.** Follow existing adults from the flats onto connected, low-energy sand and back. Test whether the same tide draws several pairs to a short reach before adding social cues. Compare the distribution of empty visits, pairs, unattached males per nest and distances between nests near high water. Change wind direction, exposure and tide height, and repeat without mates. Check first visits against continued runs at the same phase. Preserve adult identities and the existing egg and nutrient budget across travel and restore.
+
 ## Seabird nests
 
 The [recovery checks](../../tools/coastal-recovery.mjs) now compare cumulative egg and chick losses for each parent species with observed and background meals reported independently by ghost crabs and laughing gulls. Gulls may take eggs only. The [48-hour trial](../../tests/studio-nest-residency.test.js) starts on day 145, seed 2187. It revisits two Gulf stretches every eight hours, reloads twice with meal credits outstanding and compares the result with uninterrupted play. The maximum discrepancy was below 4 × 10⁻¹⁹ in normalized mass. Transferring 0.001 of loss between parents trips the check even though the regional total still balances.

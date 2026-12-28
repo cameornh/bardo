@@ -15,6 +15,7 @@ import {physicalGrip} from './physical-hand.js';
 import {grabBulkMaterials} from './bulk-grip.js';
 import {stormRecord} from './barrier-geology.js';
 import {installIslandFinishes,installSpectralPresets} from './spectral-presets.js';
+import {upgradeOrganismLabels} from './organism-materials.js';
 import {finishes} from './spectral-optics.js';
 import {bindPainterly,painterlyControls,livePainterlyDefaults} from './painterly-finish.js';
 import {bindThermalRadius} from './thermal-patch-radius.js';
@@ -1118,6 +1119,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const file=$('asset-file').files[0];if(!file)return;
    if(file.size>MAX_LIBRARY_BYTES)throw Error('Maximum asset size is 8 MiB.');
    const data=JSON.parse(await file.text());
+   if(live&&Array.isArray(data?.materials))upgradeOrganismLabels(data.materials);
    if(data.kind===familyKind){
     const result=importFamily(library,data);begin();library=result.library;
     families.select(result.family.id);changed(false);

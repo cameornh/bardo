@@ -11,9 +11,9 @@ The [material records](../../src/asset-studio/organism-materials.js) go into the
 | Sample | Where to look |
 | --- | --- |
 | Feather | Body, down, wings, tail and head markings on sanderlings, Wilson’s plovers, royal terns, laughing gulls and American oystercatchers. |
-| Keratin | Both jaws, from the plover’s black bill to the oystercatcher’s orange one. |
+| Bill | Both jaws, from the plover’s black bill to the oystercatcher’s orange one. |
 | Glossy animal eye | Each bird’s eyes use the existing eye sample. |
-| Scaled skin | Exposed legs, ankles, toes and webbing. |
+| Scales | Exposed legs, ankles, toes and webbing. |
 | Midnight hide | The body, limbs and nose cord of the Giltjaw. |
 | Turquoise | The mosaic, raised features, pale and blue-green beads and tapered nose pendant. |
 | Cinnabar | Both sockets, the thin gum line and the two red beads. The picker sees the whole mask, so it names both surfaces. The renderer resolves the boundary within the mask. |
@@ -28,13 +28,13 @@ The [checks](../../tests/studio-organism-materials.test.js) cover existing saves
 
 ## Shorebird surfaces
 
-All five [shorebirds](../../tests/results/shell-island-field-guide/index.html) share the same four materials in the wild and in the editor. The [sculpt upgrade](../../src/asset-studio/shorebird-sculpts.js) compares the saved volumes, brush marks and finishes to the original templates. It skips modified strokes and finishes, and leaves the old bindings in place if the new materials do not fit. The old swatches stay available for earlier files and other species. The keratin sample uses the earlier tern bill properties. Scaled skin approximates scales and flexible tissue together. Live birds retain their existing mass and movement.
+All five [shorebirds](../../tests/results/shell-island-field-guide/index.html) share the same four materials in the wild and in the editor. The [sculpt upgrade](../../src/asset-studio/shorebird-sculpts.js) compares the saved volumes, brush marks and finishes to the original templates. It skips modified strokes and finishes, and leaves the old bindings in place if the new materials do not fit. The old swatches stay available for earlier files and other species. Use plain names for visible materials. Bill retains the earlier tern bill properties. Scales represents the flexible outer layer of legs and feet. [Name checks](../../tests/studio-material-names.test.js) cover older files, edited finishes and custom names. Live birds retain their existing mass and movement.
 
 Each colored stroke stores three linear reflectance fractions relative to the shared material. Painting a lighter breast and a dark hood can now use one substance. [Pigment checks](../../tests/studio-stroke-pigment.test.js) cover direct, cached and planar surface extraction, color edits, wear and part unions. [Bird checks](../../tests/studio-shorebird-materials.test.js) compare every default stroke to its old color, exercise undo and import conflicts, and check both jaws during a call.
 
 The first hover trial reported Feather on exposed bills. Sorting by center depth let the head hide a nearer surface. The live picker now follows the pointer ray into the projected Gaussian and resolves the shaped head, bill and other bird parts on the CPU. Checks cover oblique views from both sides of adults and chicks, including a closer obstruction. Fine bristles, blended seams, subpixel parts and screen wobble can still shift the visible edge relative to the pick.
 
-In Chrome on an Intel Mac, seed 551 at 0.05 m studio spacing, WebGPU and the CPU reference agreed on the winning stroke at all 157,072 grid points. The largest distance difference was about 2.4 × 10⁻⁷ m. CPU surface extraction yielded the same material and linear color at all 7,823 samples. In the preview a temporary change to Keratin affected only the bills of both oystercatchers. Undoing a Feather edit on an imported plover restored its original palette. All five guide portraits were recaptured. All 255 targeted checks and the production build passed.
+In Chrome on an Intel Mac, seed 551 at 0.05 m studio spacing, WebGPU and the CPU reference agreed on the winning stroke at all 157,072 grid points. The largest distance difference was about 2.4 × 10⁻⁷ m. CPU surface extraction yielded the same material and linear color at all 7,823 samples. In the preview a temporary change to Bill affected only the bills of both oystercatchers. Undoing a Feather edit on an imported plover restored its original palette. All five guide portraits were recaptured. All 255 targeted checks and the production build passed.
 
 ## Stranded plant material
 

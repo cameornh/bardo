@@ -27,22 +27,34 @@ const definitions=[
   thermalConductivity:318,electricalConductivity:4.1e7,meltingPoint:1337,boilingPoint:3129}],
  [frondMaterial,'Sargassum tissue','#b88c3d',{...wet,density:frondDensity,roughness:.65,
   youngModulus:4e6,tensileStrength:1e6,yieldStress:6e5,waterContent:.84}],
- // Use the old eye record in place. Keratin follows the original bill
- // specimen, and the flexible skin is a bulk layer including its scales.
+ // Reuse the old eye record, tern bill sample and bulk leg properties.
  [birdMaterials.eye,'Glossy animal eye','#0d0e11',{...eyeProperties,waterContent:.35}],
- [birdMaterials.bill,'Keratin','#fae8ce',{...keratinProperties,waterContent:.35}],
- [birdMaterials.leg,'Scaled skin','#d4ac8d',{...wet,roughness:.42,density:1090,
+ [birdMaterials.bill,'Bill','#fae8ce',{...keratinProperties,waterContent:.35}],
+ [birdMaterials.leg,'Scales','#d4ac8d',{...wet,roughness:.42,density:1090,
   youngModulus:4.5e7,tensileStrength:2e6,yieldStress:3e6,cohesion:3e5,adhesion:2e5}]
 ].map(args=>material(...args));
 
+// Only the live studio upgrades stock labels. Keep saved IDs, custom names
+// and finishes, including when comparing an incoming asset with the library.
+const labelChanges=new Map([
+ [birdMaterials.feather,'Coastal plumage white'],
+ [birdMaterials.bill,'Keratin'],
+ [birdMaterials.leg,'Scaled skin'],
+ ['burgundy-lining','Burgundy lining'],
+ ['shark-skin','Bonnethead shark skin','Bonnethead gray']
+].map(([id,from,to])=>[id,{from,to:to??definitions.find(p=>p.id===id).name}]));
+export function upgradeOrganismLabels(materials){
+ for(const m of materials){
+  const change=labelChanges.get(m?.id);
+  if(change&&m.name===change.from)m.name=change.to;
+ }
+}
+
 export function installOrganismMaterials(library){
+ upgradeOrganismLabels(library.materials);
  for(const preset of definitions){
-  const saved=library.materials.find(m=>m.id===preset.id);
-  // Keep the old sculpt ID and every edited property when upgrading a library.
-  if(saved){
-   if(saved.id==='bird-plumage'&&saved.name==='Coastal plumage white')saved.name=preset.name;
-   if(saved.id==='burgundy-lining'&&saved.name==='Burgundy lining')saved.name=preset.name;
-  }else if(library.materials.length<LIMITS.materials)library.materials.push({...preset});
+  if(library.materials.length>=LIMITS.materials)break;
+  if(!library.materials.some(m=>m.id===preset.id))library.materials.push({...preset});
  }
  return library;
 }
