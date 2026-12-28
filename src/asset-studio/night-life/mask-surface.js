@@ -13,70 +13,140 @@ vec2 orbitCoord(vec2 yz,vec4 eye){
  return vec2(u,yz.y-eye.x-u*eye.w);
 }
 
-// The relief is cut into the field before ray intersection. Distances
-// are in head units, so outlines, raised stones and recesses turn with
-// the skull and change the profile and the geometric surface normals.
-float fretLine(vec2 p,vec2 a,vec2 b){
- vec2 u=b-a;
- return length(p-a-u*clamp(dot(p-a,u)/dot(u,u),0.,1.));
+// The solid and the mosaic share the same centre lines. Sweep
+// a stepped section over each socket in units of animal height.
+float browWidth(vec4 bone){return bone.x*.87;}
+vec2 browSpine(float t,vec4 eye,float height,float design){
+ float cut=mod(floor(design),4.);
+ float k=2.*t-1.;
+ float z=eye.x+height*.72+.076+eye.w*eye.y*k*.68;
+ if(cut<1.)z+=.015-.048*k*k;                      // twin high arches
+ else if(cut<2.)z+=.018*cos(6.2831853*t)-.019*t; // dipping saddle
+ else if(cut<3.)z+=.014-.029*abs(k)-.017*t*t;    // folded crest
+ else z+=.018*sin(6.2831853*t)-.033*k*k;          // swept wings
+ return vec2(.108-.062*t*t,z);
 }
-float fretBox(vec2 p,vec2 b){
- vec2 q=abs(p)-b;
- return length(max(q,0.))+min(0.,max(q.x,q.y));
+float ridge(vec2 section,float end){
+ float foot=length(vec3(section*vec2(.91,.77),end))-.018;
+ float bead=length(vec3(section-vec2(.017,0.),end))-.009;
+ return seaMeld(foot,bead,.005);
 }
-vec2 browSpace(vec2 yz,vec4 eye,float design){
- float v=floor(design);
- float z=v==7.?.119:v==10.?.14:v==11.?.122:v==9.?.145:v==5.?.115:v==4.?.127:v==2.?.15:.155;
- // Keep the plaque clear of the actual orbital opening.
- z=max(z,eye.x+orbitRadius(design)+.031);
- return yz-vec2(0.,z);
+const float orbitStep=.014;
+vec2 maskRibs(vec3 p,vec4 bone,vec4 eye,float height,float design){
+ vec2 radius=vec2(eye.z,height);
+ float arc=(length(orbitCoord(p.yz,eye)/radius)-1.)*sqrt(radius.x*radius.y);
+ float x=abs(p.y),width=browWidth(bone),u=min(x/width,1.);
+ float orbit=ridge(vec2(p.x-.114+.043*u*u,arc-orbitStep),0.);
+ float brow=ridge(p.xz-browSpine(u,eye,height,design),max(x-width,0.));
+ return vec2(orbit,brow);
 }
-float browArt(vec2 p,float design){
- float v=floor(design);
- vec2 a=vec2(abs(p.x),p.y);
- if(v==0.||v==2.||v==6.||v==9.){
-  // Profile in an oval setting. A brow ridge runs out to a stepped
-  // nose, lips, chin, curled ear and the three fins of the crown.
-  p*=vec2(.86,.93);
-  float brow=length(p-vec2(-.006,.003))-.026;
-  float face=min(brow,fretBox(p-vec2(.004,-.012),vec2(.018,.014))-.003);
-  face=min(face,fretLine(p,vec2(.016,.011),vec2(.03,-.006))-.005);
-  face=max(face,-fretLine(p,vec2(.013,-.016),vec2(.032,-.014))+.0028);
-  face=max(face,.0048-length(p-vec2(.012,.005)));
-  face=min(face,abs(length(p-vec2(-.026,-.008))-.01)-.0035);
-  for(int j=0;j<3;j++){
-   float t=float(j);
-   face=min(face,fretLine(p,vec2(.005-.013*t,.021-.004*t),vec2(.009-.022*t,.037-.008*t))-.004);
-  }
-  float setting=abs(length(p*vec2(.84,1.))-.046)-.003;
-  return min(face,setting);
- }
- if(v==1.||v==4.||v==8.||v==11.){
-  // An elongated swimming effigy, with a curled tail, split fins
-  // and a single socket. A second course follows the belly.
-  if(v==1.||v==11.)p.x=-p.x;
-  float body=length((p-vec2(.019,.001))*vec2(.35,1.))-.016;
-  body=min(body,length(p-vec2(.058,.005))-.018);
-  body=max(body,.005-length(p-vec2(.061,.009)));
-  body=min(body,fretLine(p,vec2(.032,.009),vec2(.006,.028))-.005);
-  body=min(body,fretLine(p,vec2(.011,.009),vec2(-.009,.024))-.004);
-  body=min(body,fretLine(p,vec2(-.019,0.),vec2(-.055,-.008))-.006);
-  float tail=abs(length(p-vec2(-.058,.008))-.016)-.0045;
-  body=min(body,max(tail,min(p.x+.058,.01-p.y)));
-  float line=abs(p.y+.032-.015*pow(a.x/.079,2.))-.003;
-  return min(body,max(line,a.x-.081));
- }
- // Mirrored stepped hooks supporting a central diamond.
- vec2 q=a-vec2(.063,.002);
- q.y+=.18*q.x;
- float curl=max(abs(fretBox(q,vec2(.039,.021)))-.004,min(q.y+.003,-.004-q.x));
- curl=min(curl,fretLine(q,vec2(.004,-.021),vec2(.004,.002))-.0045);
- curl=min(curl,fretLine(q,vec2(.004,.002),vec2(.021,.002))-.0045);
- float jewel=a.x+abs(a.y)*.72-.016;
- return min(curl,jewel);
+float bridgeKeel(vec3 p,vec4 eye,float height,float design){
+ float joint=browSpine(0.,eye,height,design).y;
+ float t=clamp(p.z/joint,0.,1.);
+ vec2 section=vec2(p.x-.119+.017*t*t+.019*(1.-smoothstep(-.026,.02,p.z)),p.y);
+ return max(max(-.032-p.z,p.z-joint),dot(abs(section),vec2(.69,.85))-.014);
+}
+
+// Quantize the saved rank for decisions shared between the
+// relief and the stone cutter, including near a change in handedness.
+float maskSeed(float design){
+ return min(4095.,floor(fract(design)*4096.+.5));
+}
+// The crest grows out of both arches. Keep the handedness of the
+// individual for the figure, even though the supporting skull mirrors.
+const float profileCut=0.,fishCut=1.,scrollCut=2.;
+float crestCut(float v){
+ if(v==0. || v==2. || v==6. || v==9.)return profileCut;
+ if(v==1. || v==4. || v==8. || v==11.)return fishCut;
+ return scrollCut;
+}
+vec2 crestOrigin(float y,vec4 eye,float height,float design){
+ float cut=crestCut(floor(design));
+ float joint=browSpine(0.,eye,height,design).y;
+ float z=min(joint+.045,.186);
+ if(cut==fishCut)z=min(max(joint+.055,eye.x+height+.098),.193);
+ if(cut==scrollCut)z=min(max(joint+.047,eye.x+height+.093),.205);
+ return vec2(.120-2.9*y*y,z-1.2*y*y);
+}
+float carvedProfile(vec3 q){
+ // Rounded cranium, projecting nose, chin and a hollow ear.
+ float d=seaOval(q-vec3(0.,-.012,.012),vec3(.035,.039,.040));
+ d=seaMeld(d,seaBox(q-vec3(.005,.009,-.011),vec3(.028,.028,.030),.014),.009);
+ vec3 nose=q-vec3(.009,.038,.005);
+ nose.y+=.55*nose.z;
+ d=seaMeld(d,seaBox(nose,vec3(.022,.011,.014),.008),.006);
+ vec3 ear=q-vec3(.025,-.024,-.003);
+ d=seaMeld(d,length(ear)-.017,.004);
+ d=max(d,.009-length(ear-vec3(.013,0.,0.)));
+ // Cut the socket and mouth into the volume, including the lip.
+ d=-seaMeld(-d,length(q-vec3(.032,.013,.015))-.013,.003);
+ return max(d,-seaBox(q-vec3(.031,.033,-.017),vec3(.018,.017,.004),.004));
+}
+float carvedFish(vec3 q){
+ // Join a full belly to a forked tail and a raked dorsal fin.
+ float d=seaOval(q-vec3(0.,.013,0.),vec3(.034,.065,.030));
+ vec3 tail=q-vec3(0.,-.065,0.);
+ tail.z=abs(tail.z)+.56*tail.y-.014;
+ d=seaMeld(d,seaOval(tail,vec3(.015,.028,.010)),.008);
+ vec3 fin=q-vec3(0.,-.009,.026);
+ fin.y+=.87*fin.z;
+ d=seaMeld(d,seaBox(fin,vec3(.014,.019,.017),.008),.007);
+ float gill=length(q.yz-vec2(.055,.005))-.030;
+ d=max(d,.0045-length(vec2(q.x-.030,gill)));
+ return -seaMeld(-d,length(q-vec3(.026,.048,.006))-.010,.003);
+}
+float carvedScroll(vec3 q){
+ // Round the edges of the bars and leave open slots between their
+ // returns. The two feet share the central cut stone.
+ q.y=abs(q.y);
+ float d=seaBox(q-vec3(0.,.048,-.022),vec3(.022,.043,.008),.006);
+ d=min(d,seaBox(q-vec3(0.,.082,0.),vec3(.022,.009,.030),.006));
+ d=min(d,seaBox(q-vec3(0.,.056,.022),vec3(.022,.035,.009),.006));
+ d=min(d,seaBox(q-vec3(0.,.03,.012),vec3(.022,.009,.018),.006));
+ d=min(d,seaBox(q-vec3(0.,.044,.001),vec3(.022,.023,.007),.006));
+ float edge=.84*q.y+.48*abs(q.z+.01);
+ return seaMeld(d,max(edge-.015,abs(q.x)-.032+.64*edge),.004);
+}
+// The vault rises behind the openwork, tying the figures back
+// into the same bone as both brows even on short, sloping skulls.
+float crownVault(vec3 p,vec4 eye,float height,float design){
+ float z=crestOrigin(0.,eye,height,design).y;
+ p-=vec3(.039,0.,z-.022);
+ return seaOval(p,vec3(.066,.117,.070));
+}
+float crestField(vec3 p,vec4 eye,float height,float design){
+ float cut=crestCut(floor(design));
+ p.xz-=crestOrigin(p.y,eye,height,design);
+ if(maskSeed(design)<2048.)p.y=-p.y;
+ if(cut==profileCut)return carvedProfile(p);
+ if(cut==fishCut)return carvedFish(p);
+ return carvedScroll(p);
+}
+
+// Continue the crest into an open curl around the temple.
+const float curlRadius=.023;
+vec3 curlCentre(vec4 bone,vec4 eye,float height,float design){
+ vec2 tip=browSpine(1.,eye,height,design);
+ return vec3(tip.x,browWidth(bone),tip.y-curlRadius);
+}
+float templeTurn(vec3 q){
+ float r=length(q.yz);
+ float cut=min(-q.y,q.z-.001);
+ float wrap=max(length(vec2(q.x+.46*q.y,r-curlRadius))-.013,cut);
+ float tip=length(q-vec3(.004,-.006,-.020))-.013;
+ return seaMeld(wrap,tip,.007);
+}
+
+// One continuous pear-shaped cut through the shell. The arch tapers
+// at the bridge and flares out at its base and towards the front.
+float nasalOpening(vec3 p){
+ float h=(p.z+.057)/.045;
+ float width=.029-.014*clamp(h,-1.,1.)+.046*(clamp(p.x,-.055,.15)-.12);
+ float z=h<0.?-h*h:h;
+ return (length(vec2(p.y/width,z))-1.)*.024;
 }
 float maskField(vec3 p,vec3 tag,vec4 bone,vec4 eye,out vec3 pattern){
- vec2 top=browSpace(p.yz,eye,tag.y);
+ float lateral=p.y;
  p.y=abs(p.y);
  float w=bone.x,h=bone.y,z=p.z;
  float v=floor(tag.y),t=min(1.12,p.y/bone.w);
@@ -128,11 +198,6 @@ float maskField(vec3 p,vec3 tag,vec4 bone,vec4 eye,out vec3 pattern){
   }
   bridge=w*(v==8.?.581:v==11.?.641:.356);
  }
- if(p.x>.015 && abs(top.y)<.069 && p.y<.139){
-  float art=browArt(top,tag.y);
-  float height=.0046*(1.-smoothstep(-.0025,.001,art))-.0017*(1.-smoothstep(.001,.004,abs(art-.002)));
-  d-=height*smoothstep(.015,.061,p.x);
- }
  // Taper from the cheek toward the mouth, then flare into the dental arch.
  float neck=clamp((-z-.065)/(h-.103),0.,1.);
  bridge+=.019*abs(2.*neck-1.)+.016*(1.-neck);
@@ -140,24 +205,28 @@ float maskField(vec3 p,vec3 tag,vec4 bone,vec4 eye,out vec3 pattern){
  d=seaMeld(d,seaBox(stem,vec3(.068,bridge,.47*h),.046),.033);
  vec3 arch=vec3(p.x-.075+.038*t*t,max(0.,p.y-bone.w),archZ);
  d=seaMeld(d,seaBox(arch,vec3(.06,.033,.032),.028),.024);
+ // The crest and rolled sockets are part of the solid
+ // before the eye sockets and nasal aperture are hollowed out.
+ float height=orbitRadius(tag.y);
+ vec2 ribs=maskRibs(p,bone,eye,height,tag.y);
+ d=seaMeld(d,ribs.x,.019);
+ d=seaMeld(d,ribs.y,.011);
+ d=seaMeld(d,bridgeKeel(p,eye,height,tag.y),.008);
+ if(mod(v,4.)<2.)d=seaMeld(d,templeTurn(p-curlCentre(bone,eye,height,tag.y)),.008);
+ d=seaMeld(d,crownVault(p,eye,height,tag.y),.026);
+ d=seaMeld(d,crestField(vec3(p.x,lateral,z),eye,height,tag.y),.005);
  // A narrow return of exposed tissue at the root of the teeth.
  vec3 gum=arch-vec3(.041,0.,-.011);
  float lining=seaBox(gum,vec3(.023,.02,.006),.0054);
  float margin=max(d-lining,min(-arch.z-.012,.006-arch.y));
  d=seaMeld(d,lining,.003);
- // Raise and hollow the orbits in one frame. A separate lining behind
- // the nasal aperture keeps the neck out of view at a glancing angle.
- float height=orbitRadius(tag.y);
  vec3 a=vec3(p.x-.131,orbitCoord(p.yz,eye));
  d=seaMeld(d,seaOval(a+vec3(.059,0.,0.),vec3(.059,eye.z+.024,height+.026)),.019);
  float socket=seaOval(a,vec3(.089,eye.z*1.065,height));
  d=-seaMeld(-d,socket,.01);
  float lens=seaOval(a+vec3(.075,0.,0.),vec3(.04,eye.z*.95,height*.932));
- vec3 nose=p-vec3(.132,.009,-.057);
- nose.y+=.217*nose.z;
- float nares=seaOval(nose,vec3(.093,.022-.11*clamp(nose.z,-.04,.04),.045));
- pattern=vec3(d-lens,nares,margin);
- return -seaMeld(-min(d,lens),nares,.005);
+ pattern=vec3(d-lens,0.,margin);
+ return -seaMeld(-min(d,lens),nasalOpening(p),.006);
 }
 
 
@@ -170,9 +239,13 @@ vec3 stoneHash(vec3 id,float seed){
  p+=dot(p,p.yzx+33.33);
  return fract((p.xxy+p.yzz)*p.zyx);
 }
-float courseShift(float x,float jaw,vec4 bone){
+const float socketRow=1.,browRow=2.,crownRow=3.,jawRow=4.,templeRow=5.;
+vec2 rowOrigin(float x,float course,vec4 bone,vec4 eye,float design){
+ float height=orbitRadius(design);
+ if(course==browRow)return browSpine(min(x/browWidth(bone),1.),eye,height,design);
+ if(course==crownRow)return crestOrigin(x,eye,height,design);
  float t=min(1.12,x/bone.w);
- return mix(.145*x-.008*cos(29.*x),-bone.z*t*t,jaw);
+ return vec2(0.,course==jawRow?bone.z*t*t:.008*cos(29.*x)-.145*x);
 }
 vec3 chipNormal(vec3 p,vec4 bone,vec4 eye,float design){
  vec2 e=vec2(.00089,-.00089);
@@ -183,24 +256,80 @@ vec3 chipNormal(vec3 p,vec4 bone,vec4 eye,float design){
        +e.xxx*maskField(p+e.xxx,tag,bone,eye,f);
  return g/max(length(g),.000001);
 }
+// Mineral bands follow whole tiles, leaving the joints intact.
+// Only the seed in the skull (c) and the seed in the cut (cell)
+// enter these markings. No fragment position or viewing direction.
+float band(float rows){
+ return 1.-smoothstep(.25,.95,abs(rows));
+}
+vec3 stoneColour(vec3 stone,vec3 c,vec3 cell,vec3 pick,float course,float n,
+                 float size,vec4 bone,vec4 eye,float design){
+ vec3 deep=vec3(.021,.106,.124),pale=vec3(.514,.696,.542);
+ float variation=floor(maskSeed(design)/1024.);
+ float x=abs(c.y);
+ if(course==crownRow){
+  stone=mix(stone,vec3(.449,.667,.475),.30+.32*pick.y);
+  if(crestCut(floor(design))==fishCut){
+   // One curving lateral stripe continues out into the forked tail.
+   float y=maskSeed(design)<2048.?-c.y:c.y;
+   float lane=cell.z-1.1*sin(52.*y+.4);
+   stone=mix(stone,deep,.41*band(lane));
+   stone=mix(stone,pale,.28*band(lane+1.));
+  }
+ }else if(course==socketRow || course==templeRow || course==browRow){
+  float wave=0.;
+  if(course==socketRow && variation!=1.)wave=.81*cos(6.2831853*cell.y/n*5.+eye.w);
+  float lane=cell.z-wave;
+  stone=mix(stone,pale,(course==socketRow?.24:.35)*band(lane));
+  stone=mix(stone,deep,(course==socketRow?.41:.54)*band(abs(lane)-2.));
+ }else{
+  if(course==jawRow){
+   float t=min(1.12,x/bone.w);
+   float rise=(variation==1. || variation==2.)?.0065*cos(9.424778*t):0.;
+   float bite=c.z+bone.y-.035-bone.z*t*t-rise;
+   if(abs(bite-.014)<.005)stone=mix(stone,deep,.46);
+   if(abs(bite-.025)<.004)stone=mix(stone,pale,.23);
+  }
+  if(variation!=0. && c.x>.028){
+   vec2 cheek=vec2(x-.78*bone.x,c.z+.053);
+   float r=length(cheek)/size;
+   stone=mix(stone,deep,.45*band(r-2.7));
+   stone=mix(stone,pale,.27*band(r-1.42));
+  }
+ }
+ return stone;
+}
 vec3 maskInlay(vec3 p,vec4 bone,vec4 eye,float design,float pixel,inout vec3 g,vec3 mineral){
  // Stable tile IDs even when the interpolator rounds adjacent pixels differently.
- float v=floor(design),seed=floor(fract(design)*4096.+.5)*(93.5/4096.)+v;
+ float v=floor(design),seed=maskSeed(design)*(93.5/4096.)+v;
  float size=.0082+.00091*sin(seed*6.);
- float detail=1.-smoothstep(.26,.99,pixel/size);
  float side=p.y<0.?-1.:1.;
- float x=abs(p.y),y=p.z;
- vec2 radius=vec2(eye.z,orbitRadius(design));
- vec2 local=orbitCoord(p.yz,eye)/radius;
- float scale=sqrt(radius.x*radius.y);
- float arc=(length(local)-1.)*scale;
- bool ring=arc<.027 && p.x>.027 && x>.012;
- bool lower=y<-.068;
- float jaw=lower?1.:0.;
+ // Use the nearest exposed section to choose a chart. Eye and
+ // temple rows wrap exactly once, the other rows span the skull.
+ float x=abs(p.y),height=orbitRadius(design);
+ vec2 ribs=maskRibs(p,bone,eye,height,design);
+ float nearest=min(ribs.x,ribs.y);
+ float course=p.z<-.068?jawRow:0.;
+ if(nearest<.007)course=nearest==ribs.x?socketRow:browRow;
+ vec3 curl=curlCentre(bone,eye,height,design);
+ if(mod(v,4.)<2. && templeTurn(vec3(p.x,x,p.z)-curl)<min(nearest,.005))course=templeRow;
+ if(crestField(p,eye,height,design)<min(.004,nearest))course=crownRow;
+ bool ring=course==socketRow || course==templeRow;
+ if(course==crownRow)size*=.72;
+ float detail=1.-smoothstep(.26,.99,pixel/size);
  vec3 pitch=vec3(1.22,1.03,.91)*size;
- vec3 u=vec3(p.xy,y+courseShift(x,jaw,bone))/pitch;
+ vec3 u=p/pitch;
+ vec2 radius=course==templeRow?vec2(curlRadius):vec2(eye.z,height);
+ float scale=sqrt(radius.x*radius.y);
  float n=floor(6.2831853*scale/size+.5);
- if(ring)u.yz=vec2((atan(local.y,local.x+.000001)/6.2831853+.5)*n,arc/size);
+ float offset=course==templeRow?0.:orbitStep;
+ if(ring){
+  vec2 local=(course==templeRow?vec2(x,p.z)-curl.yz:orbitCoord(p.yz,eye))/radius;
+  float arc=(length(local)-1.)*scale;
+  u.yz=vec2((atan(local.y,local.x+.000001)/6.2831853+.5)*n,(arc-offset)/size);
+ }else u.xz-=rowOrigin(x,course,bone,eye,design)/pitch.xz;
+ float stagger=(course==0. || course==jawRow)?0.:.5;
+ u.z+=stagger;
  float best=1.e4,runner=1.e4;
  vec3 centre=vec3(0.),second=vec3(0.),pick=vec3(0.);
  // Nearest and next nearest seed define the facet and its bisector.
@@ -209,8 +338,9 @@ vec3 maskInlay(vec3 p,vec4 bone,vec4 eye,float design,float pixel,inout vec3 g,v
   vec3 cell=floor(u)+vec3(i%3,(i/3)%3,i/9)-1.;
   vec3 id=cell;
   if(ring)id.y=mod(id.y,n)+side*139.;
+  if(stagger>0.)id.z+=course*23.;
   vec3 rand=stoneHash(id,seed);
-  vec3 q=cell+.5+(rand-.5)*vec3(.58,.58,ring?.27:.54);
+  vec3 q=cell+.5+(rand-.5)*vec3(.58,.58,stagger>0.?.27:.54);
   q.y+=.189*sin(cell.z*2.4+seed);
   vec3 d=q-u;
   float r=dot(d,d);
@@ -220,12 +350,13 @@ vec3 maskInlay(vec3 p,vec4 bone,vec4 eye,float design,float pixel,inout vec3 g,v
   }else if(r<runner){runner=r;second=q;}
  }
  float edge=.5*(runner-best)/max(.0001,length(centre-second));
+ centre.z-=stagger;
  vec3 c=centre*pitch;
  if(ring){
   float a=(centre.y/n-.5)*6.2831853;
-  vec2 yz=vec2(cos(a),sin(a))*radius*(1.+centre.z*size/scale);
-  c.yz=vec2(side*(yz.x+eye.y),yz.y+eye.x+yz.x*eye.w);
- }else c.z-=courseShift(abs(c.y),jaw,bone);
+  vec2 yz=vec2(cos(a),sin(a))*radius*(1.+(offset+centre.z*size)/scale);
+  c.yz=course==templeRow?vec2(side,1.)*(yz+curl.yz):vec2(side*(yz.x+eye.y),yz.y+eye.x+yz.x*eye.w);
+ }else c.xz+=rowOrigin(abs(c.y),course,bone,eye,design);
  // Use one geometric tangent plane at the seed for the entire cut.
  // Bevel only the narrow joints. The tilt of each cut is also fixed.
  vec3 smoothN=normalize(g);
@@ -241,28 +372,9 @@ vec3 maskInlay(vec3 p,vec4 bone,vec4 eye,float design,float pixel,inout vec3 g,v
  vec3 stone=mix(base,vec3(.187,.606,.59),pick.x*.46);
  stone*=.69+.56*pick.y;
  stone=mix(stone,vec3(.508,.673,.55),.68*smoothstep(.79,1.,pick.z));
+ stone=stoneColour(stone,c,centre,pick,course,n,size,bone,eye,design);
  float aa=clamp(pixel/size,.02,.48);
  stone=mix(stone,vec3(.028,.114,.11),.44*(1.-smoothstep(.0,.042+.28*aa,edge)));
- stone=mix(base*.965,stone,detail);
- vec3 dark=vec3(.017,.064,.072),ivory=vec3(.676,.698,.497);
- if(ring){
-  stone=mix(stone,dark,centre.z<0.?.78:centre.z>2.?.38:0.);
-  if(centre.z>1. && centre.z<2.)stone=mix(stone,ivory,.26);
- }else{
-  float t=min(1.12,abs(c.y)/bone.w);
-  float bite=c.z+bone.y-.035-bone.z*t*t;
-  if(abs(bite-.014)<.005)stone=mix(stone,dark,.53);
-  if(abs(bite-.025)<.004)stone=mix(stone,ivory,.27);
- }
- vec2 b=browSpace(p.yz,eye,design);
- if(p.x>.015 && abs(b.y)<.069 && x<.139){
-  float art=browArt(b,design);
-  float width=max(.00055,pixel*.64);
-  float groove=1.-smoothstep(.001,.004+width,abs(art-.002));
-  float cameo=1.-smoothstep(-width,width,art);
-  stone=mix(stone,dark,.85*groove);
-  stone=mix(stone,ivory*(.77+.26*pick.x),.84*cameo);
- }
- return stone;
+ return mix(base*.965,stone,detail);
 }
 `;

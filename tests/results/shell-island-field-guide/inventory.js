@@ -835,7 +835,7 @@ const inventory=[
   "id": "giltjaw",
   "name": "Giltjaw",
   "latin": "Imagined species",
-  "note": "A midnight-blue scavenger with a turquoise mosaic skull. Look for a carved profile, paired scrolls or a little swimming creature above the eyes. The gold pupils follow movement. Five to eight tooth sockets line the burgundy gums. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
+  "note": "A midnight-blue scavenger with a turquoise mosaic skull. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. A single pear-shaped opening pierces the mask. The gold pupils follow movement. Five to eight tooth sockets line the burgundy gums. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": true,
   "gallery": [

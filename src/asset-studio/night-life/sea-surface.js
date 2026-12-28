@@ -248,11 +248,10 @@ export const seaSurfaceGLSL=/* glsl */`
   if(tag.w== -14.){
    vec3 relief=g;
    color=maskInlay(p,frame,aux,tag.y,pixel,relief,color);
-   float lining=1.-smoothstep(.001,.005,f.y),lens=smoothstep(-.001,.001,f.x);
+   float lens=smoothstep(-.001,.001,f.x);
    float gum=smoothstep(-.001,.001,f.z);
-   g=mix(relief,normalize(g),max(gum,max(lining,lens)));
+   g=mix(relief,normalize(g),max(gum,lens));
    color=mix(color,vec3(.182,.017,.027),gum);
-   color=mix(color,vec3(.012,.016,.022),lining);
    color=mix(color,vec3(.244,.034,.039),lens);
   }else if(tag.w== -16.){
    color=mix(vec3(.144,.194,.265),vec3(.515,.63,.621),smoothstep(.09,.97,f.x+.17*f.y));
