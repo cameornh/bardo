@@ -40,6 +40,15 @@ function surfaceBranch(lo,hi,amp,target){
  const a=x(lo),b=x(hi),f=b===a?0:Math.max(0,Math.min(1,(target-a)/(b-a)));
  return breakerProfile[4*lo+1]*(1-f)+breakerProfile[4*hi+1]*f;
 }
+const reach=1.65;
+// Project a whole square onto the crest's local axes. For |s| <= 1,
+// curvature and skew bound the maximum displacement of the centreline.
+export function crestOverlaps(c,x,z,half){
+ const f=c.frame,dx=x-f.x,dz=z-f.z;
+ const r=half*(Math.abs(c.dx)+Math.abs(c.dz))+1e-9;
+ return f.gain&&Math.abs(-c.dz*dx+c.dx*dz)<=c.span+r&&
+  Math.abs(c.dx*dx+c.dz*dz)<=(reach+Math.abs(c.curvature)+Math.abs(c.skew))*c.width+r;
+}
 export function crestLevel(c,x,z){
  return crestSection(c,x,z,c.frame,false);
 }
@@ -50,7 +59,7 @@ function crestSection(c,x,z,f,column){
  const xr=x-f.x,zr=z-f.z,s=(-c.dz*xr+c.dx*zr)/c.span;
  if(Math.abs(s)>=1||!f.gain)return 0;
  const target=(c.dx*xr+c.dz*zr)/c.width-bend(s,c);
- if(Math.abs(target)>1.65)return 0;
+ if(Math.abs(target)>reach)return 0;
  const amp=f.gain*(1-s*s)**2*(1+f.peel*s);
  let height;
  if(1+amp*segment(steepest)>=0)height=surfaceBranch(0,end,amp,target);

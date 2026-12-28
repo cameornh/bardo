@@ -13,7 +13,7 @@ const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed'].includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits'].includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
@@ -100,6 +100,13 @@ async function capture(mode){
     if(mode==='fire')assert.ok(all.samples.at(-1).end.flame>0);
     if(mode.startsWith('optics'))assert.equal(all.samples[0].end.objects,mode==='optics'?200:32);
     if(all.samples[0].contact)assert.ok(all.samples.some(s=>s.contact.faces>0),'No transported wake samples');
+    if(all.samples[0].swash){
+     assert.ok(all.samples.every(s=>s.swash.length&&s.calls.filmStep===s.swash.length&&s.incl.filmSurvey>0),'Incomplete film trace');
+     if(mode==='swashEdits'){
+      assert.ok(all.samples.some(s=>s.bed.grains>0),'Missing active grains');
+      assert.ok(all.samples.some(s=>s.bed.replaced>0),'Missing terrain changes');
+     }
+    }
     return all;
    }
    if(n===249)throw Error('Scene timed out in '+before);
@@ -137,6 +144,21 @@ function rows(mode,run){
    grain_packets_end:end.parcels,flame_kw_end:end.flame,wind_m_s_end:end.windSpeed,rain_end:end.rain
   };
   if(samples[0].vessel)Object.assign(values,samples[0].vessel);
+  if(samples[0].swash){
+   const steps=counters('swash'),times=steps.map(s=>s.ms);
+   Object.assign(values,{
+    film_steps:steps.length,active_pages_per_step:sum(steps,s=>s.active)/steps.length,
+    fine_pages_per_step:sum(steps,s=>s.fine)/steps.length,
+    survey_us_page:ms('filmSurvey')*1000/sum(steps,s=>s.active),
+    film_ms_median:at(times,.5),film_ms_p95:at(times,.95),film_ms_max:Math.max(...times),
+    film_select_ms:ms('filmSelect'),film_prepare_ms:ms('filmPrepare'),
+    film_survey_ms:ms('filmSurvey'),film_step_ms:ms('filmStep'),
+    grain_contacts_ms_sim_s:cost('grainContacts'),heightfield_ms_sim_s:cost('heightfield'),
+    active_grains_per_solve:sum(samples,s=>s.bed.grains)/sum(samples,s=>s.calls.grainContacts??0),
+    height_creations:sum(samples,s=>s.bed.created),height_replacements:sum(samples,s=>s.bed.replaced),
+    net_pool_exchange_m3:sum(samples,s=>s.bed.exchange)
+   });
+  }
   if(samples[0].contact)Object.assign(values,{
    replay_ms:ms('replay'),decision_start_ms:ms('decisionStart'),dune_solve_ms:ms('survey'),
    replays:sum(samples,s=>s.calls.replay??0),dune_solves:sum(samples,s=>s.calls.survey??0),
@@ -145,13 +167,18 @@ function rows(mode,run){
    wake_input_faces:sum(samples,s=>s.contact.faces),timber_ms:ms('wood'),
    preview_dune_bytes:run.meta.stats?.surveyBytes??0
   });
-  for(const [key,value] of Object.entries(values))if(typeof value!=='string')
-   values[key]=Number.isFinite(value)?Number(value.toFixed(3)):'';
+  for(const [key,value] of Object.entries(values))if(typeof value!=='string'){
+   // Retain enough precision to reproduce combined playback rates.
+   const digits=samples[0].swash&&key.endsWith('_seconds')?6:3;
+   values[key]=Number.isFinite(value)?Number(value.toFixed(digits)):'';
+  }
   return values;
  });
 }
 
 async function bench(mode){
+ const swash=mode==='opticsSwash'||mode==='swashEdits';
+ if(swash)mode=mode==='opticsSwash'?'opticsMixed':'long';
  const paths=performance.getEntriesByType('resource').map(e=>e.name);
  function asset(p){
   let u=paths.find(u=>u.includes('/src/asset-studio/'+p+'.js'))||'/src/asset-studio/'+p+'.js';
@@ -338,7 +365,52 @@ async function bench(mode){
    return pools.apply(this,args);
   };
  }
+ // Measure the whole survey between preparing the atlas and advancing
+ // it. Per-node timers would dominate this loop. Include preview updates.
+ function traceSwash(){
+  const dunes=sim.dunes,capillary=sim.matter.capillary,update=dunes.update,solve=capillary.step;
+  capillary.step=function(...args){
+   const result=run('grainContacts',solve,this,args);
+   if(cur)for(const group of this.islands)if(!group.cached)cur.bed.grains+=group.packets.length;
+   return result;
+  };
+  dunes.update=function(...args){
+   if(!cur||sim.time<this.next)return update.apply(this,args);
+   const before=new Map();
+   for(const [k,c] of this.tiles)before.set(k,c.bedSamples);
+   const result=run('heightfield',update,this,args);
+   for(const [k,c] of this.tiles){
+    if(!before.has(k))cur.bed.created++;
+    else if(before.get(k)!==c.bedSamples)cur.bed.replaced++;
+   }
+   return result;
+  };
+  const h=v.islandShore.history,f=h.film;
+  const advance=h.advance,prepare=f.prepare,step=f.step;
+  let start;
+  timed(h,'select','filmSelect');
+  f.prepare=function(...args){
+   const data=run('filmPrepare',prepare,this,args);
+   start=now();
+   return data;
+  };
+  f.step=function(...args){
+   if(cur)cur.incl.filmSurvey=(cur.incl.filmSurvey??0)+now()-start;
+   return run('filmStep',step,this,args);
+  };
+  h.advance=function(...args){
+   const before=this.tick,t=now(),result=advance.apply(this,args);
+   if(cur&&before!==this.tick){
+    const ms=now()-t;
+    let active=0,fine=0;
+    for(const p of f.pages)if(p.active){active++;if(p.fine)fine++;}
+    cur.swash.push({ms,active,fine});
+   }
+   return result;
+  };
+ }
  function bind(){
+  if(swash)traceSwash();
   bindPressure();
   const c=sim.islandClock,d=c.decisions,w=sim.stand.windRunner,sh=sim.shore;
   for(const [obj,method,key] of [
@@ -384,6 +456,7 @@ async function bench(mode){
   window.stage=name;
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
   if(trace)a.contact={faces:0,peak:0};
+  if(swash){a.swash=[];a.bed={created:0,replaced:0,grains:0,exchange:p.exchange};}
   const t=now();last=t;cur=a;
   if(act)run('grip',act,null,[]);
   do{
@@ -391,6 +464,7 @@ async function bench(mode){
    if(now()-t>Math.max(30000,seconds*9000))throw Error('Stalled '+name);
   }while((wall?(now()-t)*.001:at()-a.start.sim)<seconds-1e-6||!a.frames.length);
   cur=null;
+  if(swash)a.bed.exchange=p.exchange-a.bed.exchange;
   a.ms=now()-t;a.end=snapshot();a.seconds=a.end.sim-a.start.sim;samples.push(a);
  }
  if(mode==='lod'){

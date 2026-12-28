@@ -229,14 +229,39 @@ export function facePlanes(e){
   return {n:n.divideScalar(l),d:d/l};
  });
 }
+const verticalTolerance=1e-7;
+// Eliminate height from pairs of bounding planes. A positive combination
+// of two inequalities still bounds the entire solid. Using only the most
+// upward and downward facing partners gives a cheap conservative outline.
+// The exact vertical interval is still required inside it.
+export function rockFootprint(faces){
+ let top,bottom;
+ for(const f of faces){
+  if(f.n.y>(top?.n.y??verticalTolerance))top=f;
+  if(f.n.y<(bottom?.n.y??-verticalTolerance))bottom=f;
+ }
+ const bounds=[];
+ for(const {n,d} of faces){
+  if(Math.abs(n.y)<=verticalTolerance){bounds.push({x:n.x,z:n.z,d});continue;}
+  const other=n.y>0?bottom:top;
+  if(!other)continue;
+  const a=Math.abs(other.n.y),b=Math.abs(n.y);
+  bounds.push({x:a*n.x+b*other.n.x,z:a*n.z+b*other.n.z,d:a*d+b*other.d});
+ }
+ return bounds;
+}
 export function rockTop(e,faces=facePlanes(e)){
  return {height(x,z,underside=false){
+  const dx=x-e.cx,dz=z-e.cz;
   let low=-Infinity,high=Infinity;
-  for(const {n,d} of faces){
-   const r=d-n.x*(x-e.cx)-n.z*(z-e.cz);
-   if(n.y>1e-7)high=Math.min(high,r/n.y);
-   else if(n.y< -1e-7)low=Math.max(low,r/n.y);
+  // Each plane can only shorten the vertical interval. The cap and
+  // base are usually last, so start there and stop on a disjoint pair.
+  for(let i=faces.length-1;i>=0;i--){
+   const {n,d}=faces[i],r=d-n.x*dx-n.z*dz;
+   if(n.y>verticalTolerance)high=Math.min(high,r/n.y);
+   else if(n.y< -verticalTolerance)low=Math.max(low,r/n.y);
    else if(r<0)return -Infinity;
+   if(low>high)return -Infinity;
   }
   return high>=low?e.cy+(underside?low:high):-Infinity;
  }};

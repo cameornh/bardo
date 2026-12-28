@@ -42,13 +42,16 @@ export class ShoreCoupling{
   this.grainStrength=strength;
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
-  let barrier;
+  let barrier,relief;
   this.pools=new Pools(this.sea,(x,z)=>{
    // A local dig or moving grain changes the support, independently
    // of the wind deposit and geological base. Keep those layers separate.
    if(!land||x%CELL||z%CELL)
     return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z),CELL*.44);
-   if(barrier!==land.barrierRevision){terrain.clear();barrier=land.barrierRevision;}
+   const wind=st.base,fine=wind.aeolian;
+   if(barrier!==land.barrierRevision||relief!==fine){
+    terrain.clear();barrier=land.barrierRevision;relief=fine;
+   }
    const id=key(x/CELL,z/CELL);
    let column=terrain.get(id);
    if(!column){
@@ -57,17 +60,14 @@ export class ShoreCoupling{
     column={base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0,site:st.base.driftSite?.(x,z)};
     terrain.set(id,column);
    }
-   if(column.wind!==st.base.version||column.wind===undefined){
-    // The mobile transport layer usually updates several times between
-    // changes in the ripple field. The column's coordinates never move.
-    const wind=st.base,fine=wind.aeolian;
+   // The mobile transport layer and fine relief have independent clocks.
+   // In particular, a restore can change only the finer field.
+   if(column.wind!==wind.version||column.wind===undefined||column.fine!==fine?.version){
     if(fine&&fine.version!==undefined&&wind.driftLayer){
-     if(column.fine!==fine.version){
-      column.relief=fine.sample(x,z);column.fine=fine.version;
-     }
+     if(column.fine!==fine.version)column.relief=fine.sample(x,z);
      column.height=column.base+(column.relief+(column.site?wind.driftAt(column.site):wind.driftLayer(x,z)));
     }else column.height=column.base+wind.driftHeight(x,z);
-    column.wind=st.base.version;
+    column.wind=wind.version;column.fine=fine?.version;
    }
    let bed=column.height+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
    for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
@@ -186,11 +186,13 @@ export class ShoreCoupling{
   const active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
-  const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
-  st.base.aeolian?.shelter(sim.stand);
+  const st=sim.sandTerrain,relief=st.base.aeolian;
+  relief?.shelter(sim.stand);
+  const version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
+  const changed=version!==this.version||relief!==this.relief||relief?.version!==this.fineVersion;
   this.pools.basins=restingWater(this.land);
   if(this.timber&&this.land?.coastVersion===1)updateSupports(this);
-  this.pools.advance(this.timer,version!==this.version);
+  this.pools.advance(this.timer,changed);
   moveBed(this,this.timer);
   this.advanceFilm?.();
   this.bedPores.advance(this.timer);
@@ -199,11 +201,11 @@ export class ShoreCoupling{
    this.props?.syncEmptyShells?.(this.land,st,this.stones);
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
-   this.stones.advance(this.timer,version!==this.version);
+   this.stones.advance(this.timer,changed);
    observeSettlement(this,this.timer);
    if(this.stones.motion.rocks)advanceEdges(this,this.timer);
   }
-  this.timer=0;this.version=version;
+  this.timer=0;this.version=version;this.relief=relief;this.fineVersion=relief?.version;
  }
  dispose(){
   this.releaseAnimals();

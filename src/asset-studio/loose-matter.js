@@ -415,6 +415,17 @@ export class DuneContacts{
   for(const c of sim.chunks?.values()||[])mark(c.body.translation(),1);
   for(const g of sim.matter.parts.values())if(g.capillary||!sim.sandTerrain||g.material.id!==sim.groundMaterial.id)for(const p of g.packets)if(p.body)mark(p.position,p.radius+.5,!p.resting||!p.body.isSleeping());
   const sand=sim.sand,R=sim.R,scale={x:L,y:1,z:L};
+  // Storm overwash changes the actual substrate without moving a grain
+  // in the wind grid or editing the player's terrain. Survey all retained
+  // tiles together, including sleeping supports. Unneeded tiles retire below.
+  const land=sand?.landscape,fine=sand?.aeolian;
+  const resurvey=this.sand!==sand||this.land!==land||this.barrierRevision!==land?.barrierRevision||
+   this.fine!==fine||this.terrain!==sim.sandTerrain;
+  if(resurvey){
+   this.substrates.clear();
+   this.sand=sand;this.land=land;this.barrierRevision=land?.barrierRevision;
+   this.fine=fine;this.terrain=sim.sandTerrain;
+  }
   const solids=[...sim.matter.beds.values()].filter(b=>!b.liquid);
   const version=(sim.cuts?.version||0)+(sand?.version||0)+solids.reduce((n,b)=>n+b.version,0);
   let base;
@@ -424,9 +435,11 @@ export class DuneContacts{
    const revision=sim.sandTerrain?.revision(tx,tz)||0;
    // Sleeping piles still check their supporting bed in CapillarySand.
    // Changing a Rapier heightfield wakes every contact, even across a tile.
-   if(old&&!awake.has(key))continue;
-   // Only the tiles actually sampled have seen this wind or edit revision.
-   if(old&&old.bedVersion===version&&old.bedRevision===revision)continue;
+   if(old&&!resurvey){
+    if(!awake.has(key))continue;
+    // Only the tiles actually sampled have seen this wind or edit revision.
+    if(old.bedVersion===version&&old.bedRevision===revision&&old.fineVersion===fine?.version)continue;
+   }
    let heights;
    if(!solids.length&&!sim.cuts?.nodes.size){
     if(!sand?.landscape&&!base){
@@ -464,7 +477,7 @@ export class DuneContacts{
     // Compare the exact Float32 samples Rapier receives. The wake threshold
     // below is separate from the precision of the surface.
     if(heights.every((h,i)=>h===old.bedSamples[i])){
-     old.bedVersion=version;old.bedRevision=revision;
+     old.bedVersion=version;old.bedRevision=revision;old.fineVersion=fine?.version;
      continue;
     }
     // A sleeping object on an excavated support must resume falling.
@@ -488,7 +501,7 @@ export class DuneContacts{
     this.tiles.set(key,sim.world.createCollider(R.ColliderDesc.heightfield(n,n,heights,scale).setTranslation((x+.5)*L,0,(z+.5)*L).setCollisionGroups(0x0004ffff)
      .setFriction(sim.groundMaterial.friction).setRestitution(sim.groundMaterial.restitution),sim.ground));}
    const tile=this.tiles.get(key);
-   tile.bedSamples=heights;tile.bedVersion=version;tile.bedRevision=revision;
+   tile.bedSamples=heights;tile.bedVersion=version;tile.bedRevision=revision;tile.fineVersion=fine?.version;
   }
   for(const [key,tile] of this.tiles)if(!needed.has(key)){sim.world.removeCollider(tile,false);this.tiles.delete(key);this.substrates.delete(key);}
  }

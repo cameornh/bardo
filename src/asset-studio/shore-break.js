@@ -3,7 +3,7 @@
 // starts to peel. No individual breaker meshes or overlapping wave patches.
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from './coastal-climate.js';
 import {shoreTop,shoreColumn,shoreProfilePoint} from './shore-profile.js';
-const tau=2*Math.PI;
+const tau=2*Math.PI,shoreReach=2.1;
 export const SURF_STEP=2,SURF_COLUMNS=161,SURF_PARTICLES=1800;
 const smooth=(lo,hi,v)=>{const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));return t*t*(3-2*t);};
 const along=(x,z)=>ax*x+az*z,cross=(x,z)=>nx*x+nz*z;
@@ -128,8 +128,10 @@ export class ShoreBreak{
    this.trains=band.swell.slice(1).map(v=>({...v,weight:v.weight*amp/norm})).concat(wind);
    this.sites.clear();this.weights=null;
   }
-  if(this.epoch!==epoch||this.tide!==tide||this.amp!==amp||this.bed!==sea.bedHeight){
+  if(this.epoch!==epoch||this.tide!==tide||this.amp!==amp||this.bed!==sea.bedHeight||
+    this.barrierRevision!==this.land.barrierRevision){
    this.soundings.clear();this.sites.clear();
+   this.barrierRevision=this.land.barrierRevision;
    if(this.amp!==amp)this.weights=null;
    this.epoch=epoch;this.tide=tide;this.amp=amp;this.bed=sea.bedHeight;
   }
@@ -227,11 +229,33 @@ export class ShoreBreak{
    return j===k?column(a,b):column(a,null)+column(null,b);
   };
  }
- height(x,z,base){
+ // Only a synchronous survey may share these references. Ordinary
+ // queries still check for a change of wind, bed or tide on every call.
+ height(x,z,base,sites){
   if(this.sea.speed<.1)return 0;
-  const f=along(x,z)/SURF_STEP,c=cross(x,z),i=Math.floor(f),u=f-i,site=this.site(i);
+  const f=along(x,z)/SURF_STEP,c=cross(x,z),i=Math.floor(f),u=f-i;
+  let strip=sites?.get(i),left,right;
+  if(!strip&&sites){
+   strip={site:this.site(i),left:null,right:null,lo:Infinity,hi:-Infinity};
+   sites.set(i,strip);
+  }
+  const site=strip?strip.site:this.site(i);
   if(Math.abs(c-site.start)>14)return 0;
-  const left=this.section(i,site).rows,right=this.section(i+1).rows;
+  if(strip?.left){
+   if(c<strip.lo||c>strip.hi)return 0;
+   left=strip.left;right=strip.right;
+  }else{
+   left=this.section(i,site).rows;right=this.section(i+1).rows;
+   if(strip){
+    strip.left=left;strip.right=right;
+    // Both centre and width interpolate linearly, so the union of
+    // endpoint extents bounds the entire strip, even across cycles.
+    for(const rows of [left,right])for(const row of rows)if(row){
+     strip.lo=Math.min(strip.lo,row[0]-shoreReach*row[1]-1e-9);
+     strip.hi=Math.max(strip.hi,row[0]+shoreReach*row[1]+1e-9);
+    }
+   }
+  }
   let y=0;
   for(let row=0;row<2;row++){
    const l=left[row],r=right[row];
@@ -240,7 +264,7 @@ export class ShoreBreak{
    if(gain<1e-6)continue;
    const start=l??r,end=r??l;
    const mid=start[0]+u*(end[0]-start[0]),width=start[1]+u*(end[1]-start[1]);
-   if(Math.abs(c-mid)>2.1*width)continue;
+   if(Math.abs(c-mid)>shoreReach*width)continue;
    const lift=(1-u)*(l?.[3]??0)+u*(r?.[3]??0);
    // Choose the upper intersection when the sheet has overturned.
    const q=(c-mid)/width,datum=base??this.sea.baseHeight(x,z);

@@ -2,6 +2,39 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Water surface surveys
+
+December 28, 2026 · [Recorded windows](swash-2026-12-28.csv) · [Water queries](../../tests/studio-swash-survey.test.js) · [Rock shelves](../../tests/studio-shelf-survey.test.js) · [Storm support](../../tests/studio-overwash-contacts.test.js)
+
+The 12 Hz film measures the moving water over each 4 m patch. It still uses 11 × 11 forcing nodes with the existing coarse interpolation, shared edges and 32 × 32 transport grid. Fixed points keep the grid address and two interpolation weights for each spectral band. Each pass shares the two neighbouring surf sections along a strip. The CPU rejects a crest, scoop or pool lookup only outside its possible footprint. A resting depression can still hold water between disconnected live pools. These measurements supply the optical film only. The finite water volume, velocity, material history and wave clocks remain in the simulation.
+
+**Isolated checks.** Run `node tools/asset-studio/bench-swash-survey.mjs /path/to/control` against a checkout of `444ca4b` with dependencies. Three runs on the i9-8950HK, Node 22.22.2, alternating evaluation order. Ranges below span the three medians or 95th percentiles. The film comparison times selection and input preparation without transport, GPU submission or drawing. It compares all 96 updates and times the last 80. It changes tide, wind, ground, camera, pool positions and occupancy, with curved breakers, ripples and a scoop. The shelf comparison uses the same generated geometry in both versions, with four warmups and 20 measured passes.
+
+| CPU work | Median ms before → after | 95th percentile ms before → after | Agreement |
+| --- | ---: | ---: | --- |
+| Water survey | 12.34–12.90 → 9.43–10.12 | 18.85–20.71 → 15.13–18.99 | All input arrays matched exactly across 1,984,279 active nodes including shared edges and interpolation |
+| Five shelves | 115.93–119.28 → 41.56–42.85 | 138.14–154.71 → 52.31–71.90 | All 49,643 column keys, positions, heights and their iteration order matched |
+
+**First visit.** In a separate CPU profile, assembling resting water took about 280 ms of a 415 ms film update, including 173 ms testing vertical lines against rock faces. Opposing face planes now bound the horizontal extent of each row before exact vertical clipping. The interval can only shrink, so a disjoint pair ends the query. Tests include inverted axes, grazing edges, eroded terraces, gaps and the water retained behind their outlets. Rock generation and finding outlets still run on first use.
+
+**Browser comparison.** Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/water swashEdits opticsSwash` with the [local setup](#what-ran). The control ran edits first. Both later runs reversed that order. The CSV labels the first pass `survey` and the repeat after the fine bed restore checks `final`. Each case used a fresh page on seed 2187 at 200% LOD and 85% of 1920 × 1080 (1632 × 918). The CPU ran the surveys, sand and fluid dynamics. WebGL 2 on the Radeon Pro 560X advanced the film with maximum validation error 1.2 × 10⁻⁶. The wildlife worker validated its WebGPU kernels. The Mac reported a 100% CPU speed limit at each recorded check around these runs. Neither saved player terrain nor the RTX machine was measured.
+
+| Measurement | Control | Survey | Final |
+| --- | ---: | ---: | ---: |
+| Fourteen edits and recovery, all recorded windows | 0.487× | 0.554× | 0.545× |
+| First four seconds of settling | 0.459× | 0.524× | 0.498× |
+| Later six and eight second windows together | 0.445× | 0.511× | 0.530× |
+| Mean water survey per update across edit run | 41.57 ms | 30.70 ms | 30.74 ms |
+| Mean survey cost per active 4 m patch | 119.85 µs | 88.52 µs | 88.56 µs |
+| Mixed object drop and roll | 0.212× | 0.232× | 0.229× |
+| Longest film update during drop, 293 active patches | 330.3 ms | 194.1 ms | 185.4 ms |
+
+The fourteen edits include five unedited simulation seconds, fourteen holds and releases, four seconds settling and two later windows of six and eight seconds separated by an unmeasured four seconds. The 32 objects include balls, cups and lenses, with 14 wall seconds dropping and 12 rolling. Rates divide total simulated time by total recorded wall time. Each run has different contact timing and can overshoot the measurement window. The unedited window alone went from 0.823× to 0.819× and 0.868×. These runs do not establish a general frame rate gain.
+
+`film_survey_ms` is CPU time between preparing the atlas and submitting the step. `film_step_ms` measures submission on the main thread. No isolated GPU duration is inferred. Timers overlap. The grain count excludes cached resting groups, and terrain replacement counts a changed array on an existing tile. Pool exchange is the signed change in the external water ledger. Different time windows and different impacts change that volume.
+
+**Next work.** In the final settling window, pool updates took 502 ms per simulated second, the film 421 ms, grain contacts 73 ms and collision terrain 12 ms. There were 91 moving or disturbed grains per solve on average and 280 collision tile replacements over 4.05 simulated seconds. Profile pool transport and exchange next. The mixed run still spent 2.88 seconds in five wildlife replays. First visits to large shelves still cause a visible pause. The 1× goal remains open.
+
 ## Shoreline contacts and wake transport
 
 December 28, 2026 · [Measured windows](shore-contacts-2026-12-28.csv) · [Dune checks](../../tests/studio-formation-replay.test.js) · [Wake and cutting checks](../../tests/studio-shore-kernels.test.js)

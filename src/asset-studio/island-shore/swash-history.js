@@ -1,6 +1,8 @@
 import {scoopProfile} from '../ocean.js';
+import {crestOverlaps} from '../breaking-wave.js';
 import {solidBed} from './structure.js';
 import {HZ,METRES,M,N,STRIDE,key,descriptor} from './film-grid.js';
+import {CELL} from './hydraulic-grid.js';
 
 // The optical film does not feed water back into the finite-volume solver.
 // Drive all real disturbances, visible or not. Ambient ocean detail can be
@@ -60,6 +62,7 @@ export class SwashHistory{
  reset(){
   this.pages=new Map();
   this.survey=new Map();
+  this.columns=new Set();
   this.tick=undefined;
   this.waves=new WaveHistory();
  }
@@ -94,8 +97,20 @@ export class SwashHistory{
     this.request(i,j,tick,disturbed);
  }
  select(sea,tick,camera,pixels){
+  // A single bounding box around disconnected pools includes the entire
+  // beach between them. Index their actual bilinear support while visiting
+  // the columns. Closed intervals include both owners of an edge sample.
+  const columns=this.columns;
+  columns.clear();
+  this.unlocated=false;
   // All components of the wet set contribute, never just the last cursor.
   if(sea.pools?.cells.size)for(const c of sea.pools.cells.values()){
+   if(!Number.isFinite(c.x)||!Number.isFinite(c.z))this.unlocated=true;
+   else{
+    const x1=Math.floor((c.x+CELL)/METRES),z1=Math.floor((c.z+CELL)/METRES);
+    for(let j=Math.ceil((c.z-CELL)/METRES)-1;j<=z1;j++)
+     for(let i=Math.ceil((c.x-CELL)/METRES)-1;i<=x1;i++)columns.add(key(i,j));
+   }
    // Natural shelves already carry water, motion and impact foam in
    // their own columns. Request ambient film normally and reserve the
    // persistent fine stencil for an actual edit or transported tracer.
@@ -136,8 +151,9 @@ export class SwashHistory{
    if(p.low<sea.seaLevel+margin&&p.high>sea.seaLevel-margin)this.request(i,j,tick);
   }
  }
- fill(f,k,page,sea,sand,st,tick){
+ fill(f,k,page,sea,sand,st,tick,batch){
   const d=descriptor(k);
+  batch.empty=!this.unlocated&&!this.columns.has(key(page.x,page.z));
   if(!page.heights||page.revision!==this.land.barrierRevision)
    page.heights=new Float32Array(M*M).fill(NaN);
   const base=page.heights;
@@ -153,10 +169,13 @@ export class SwashHistory{
    page.source=sand;page.sites=sand?.driftSite?[]:null;
   }
   const split=relief?.version!=null&&sand.driftLayer;
-  if(split&&(relief!==page.relief||relief.version!==page.fineVersion)){
-   page.relief=relief;page.fineVersion=relief.version;
-   page.ridges??=new Float64Array(M*M);
-   page.ridges.fill(NaN);drift.fill(NaN);
+  if(relief!==page.relief||relief?.version!==page.fineVersion){
+   page.relief=relief;page.fineVersion=relief?.version;
+   if(split){
+    page.ridges??=new Float64Array(M*M);
+    page.ridges.fill(NaN);
+   }
+   drift.fill(NaN);
   }
   const fine=page.fine;
   const finer=side=>this.film.pages[f[d+4+side]]?.fine;
@@ -171,17 +190,23 @@ export class SwashHistory{
   if(sea.surveyHeight&&(page.revision!==this.land.barrierRevision||
     page.decay!==sea.coastal?.waveDecayLen||page.coast!==sea.coastal?.land||!page.points)){
    page.points=[];page.decay=sea.coastal?.waveDecayLen;page.coast=sea.coastal?.land;
+   page.taps??=sea.surveyStorage?.(M*M);
   }
   page.revision=this.land.barrierRevision;
+  const cx=(page.x+.5)*METRES,cz=(page.z+.5)*METRES;
+  batch.crests.length=0;
+  for(const c of sea.crests??[])if(crestOverlaps(c,cx,cz,.5*METRES))batch.crests.push(c);
   const rings=page.rings??=[];
   rings.length=0;
   for(const r of sea.ripples??[]){
-   const dx=Math.max(0,Math.abs((page.x+.5)*METRES-r.x)-.5*METRES);
-   const dz=Math.max(0,Math.abs((page.z+.5)*METRES-r.z)-.5*METRES);
+   const dx=Math.max(0,Math.abs(cx-r.x)-.5*METRES);
+   const dz=Math.max(0,Math.abs(cz-r.z)-.5*METRES);
    const age=sea.time-r.t;
    // Use the widest rejection radius of WindSea.ringHeight, including
    // a zero crossing. A scoop carries its own, time-dependent support.
-   if(!r.scoop&&age>=0&&r.attenuation>=0&&dx*dx+dz*dz>(2*age+16)**2)continue;
+   if(r.scoop){
+    if(dx*dx+dz*dz>scoopProfile(r,sea.time).width2*(1+1e-14)+1e-9)continue;
+   }else if(age>=0&&r.attenuation>=0&&dx*dx+dz*dz>(2*age+16)**2)continue;
    rings.push(r);
   }
   for(let j=0;j<M;j++)for(let i=0;i<M;i++){
@@ -208,7 +233,7 @@ export class SwashHistory{
    }
    const ground=base[b]+drift[b]+(st?.version?st.offset(x,z):0);
    const bed=solidBed(st,x,z,ground);
-   f[a]=bed;f[a+1]=page.points?sea.surveyHeight(page.points[b]??=sea.survey(x,z),rings):sea.height(x,z);
+   f[a]=bed;f[a+1]=page.points?sea.surveyHeight(page.points[b]??=sea.survey(x,z,page.taps,b),rings,batch):sea.height(x,z);
    f[a+2]=f[a+3]=0;
    if(page.old<0)this.waves.seed(sea,tick,x,z,bed,f,a);
   }
@@ -245,8 +270,11 @@ export class SwashHistory{
    pages.push(p);
   }
   const f=this.film.prepare(pages);
+  // All soundings see one instant of the sea. Drop the section index
+  // before the next tide, wind, bed edit or change of the wave clock.
+  const batch={sites:new Map(),empty:false,crests:[]};
   pages.forEach((p,k)=>{
-   if(p.active)this.fill(f,k,p,sea,sand,st,tick);
+   if(p.active)this.fill(f,k,p,sea,sand,st,tick,batch);
   });
   this.texture=this.film.step();
   pages.forEach((p,k)=>{p.old=k;});

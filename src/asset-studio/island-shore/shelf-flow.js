@@ -1,4 +1,4 @@
-import {rockTop} from './rock-shape.js';
+import {facePlanes,rockFootprint,rockTop} from './rock-shape.js';
 import {CELL,key} from './pools.js';
 
 // Take the upper envelope of the actual surviving convex cells, not the
@@ -8,15 +8,26 @@ export function shelfSurface(tile,g){
  for(const n of g.indices){
   const e=tile.ellipsoids[n];
   if(!e.planes)continue;
-  const skin=rockTop(e);
+  const faces=facePlanes(e),skin=rockTop(e,faces),bounds=rockFootprint(faces);
   const rx=1.6*Math.hypot(e.ax,e.bx,e.nx),rz=1.6*Math.hypot(e.az,e.bz,e.nz);
-  for(let j=Math.ceil((e.cz-rz)/CELL);j*CELL<=e.cz+rz;j++)
-   for(let i=Math.ceil((e.cx-rx)/CELL);i*CELL<=e.cx+rx;i++){
-    const x=i*CELL,z=j*CELL,h=skin.height(x,z);
+  for(let j=Math.ceil((e.cz-rz)/CELL);j*CELL<=e.cz+rz;j++){
+   const z=j*CELL,dz=z-e.cz;
+   let lo=-rx,hi=rx;
+   // Clip one grid row at a time. Round outwards at grazing faces.
+   for(const b of bounds){
+    const d=b.d-b.z*dz+1e-9;
+    if(b.x>0)hi=Math.min(hi,d/b.x);
+    else if(b.x<0)lo=Math.max(lo,d/b.x);
+    else if(d<0){hi=-Infinity;break;}
+    if(hi<lo)break;
+   }
+   for(let i=Math.ceil((e.cx+lo)/CELL);i*CELL<=e.cx+hi;i++){
+    const x=i*CELL,h=skin.height(x,z);
     if(h===-Infinity)continue;
     const k=key(i,j);
     if(h>(tops.get(k)?.h??-Infinity))tops.set(k,{x,z,k,h});
    }
+  }
  }
  return tops;
 }

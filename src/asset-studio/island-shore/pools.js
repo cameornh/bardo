@@ -176,12 +176,12 @@ export class Pools{
  outside(x,z){return x<this.x0||x>this.x1||z<this.z0||z>this.z1;}
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
  saturation(x,z){return this.pores.get(key(Math.round(x/CELL),Math.round(z/CELL)))?.stain??0;}
- surface(x,z,open,sounding){
-  if(this.basins&&!this.get(x,z)){
+ surface(x,z,open,sounding,empty=false){
+  if(this.basins&&(empty||!this.get(x,z))){
    const pan=this.basins.surface(x,z,open,sounding);
    if(pan>open)return pan;
   }
-  return this.cells.size?samplePool(this.cells,x,z,open):open;
+  return !empty&&this.cells.size?samplePool(this.cells,x,z,open):open;
  }
  // A point in a trapped layer has its own waterline, even if another
  // layer or the outdoor surface occupies the very same horizontal cell.

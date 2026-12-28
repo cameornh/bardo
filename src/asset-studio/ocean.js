@@ -64,8 +64,18 @@ export const WAVE_BANDS=[
  {metres:96.7,angle:.483,amplitude:.96,hz:12,seed:3097},
  {metres:318.3,angle:-.732,amplitude:1.13,hz:6,seed:7331},
 ];
-function bilinear(h,{a,b,c,d,u,v}){
- return (h[a]*(1-u)+h[b]*u)*(1-v)+(h[c]*(1-u)+h[d]*u)*v;
+// Stationary probes keep one lattice address and two fractional weights
+// per band. All probes on a patch can share the same contiguous allocation.
+const tapSize=3;
+// Keep spatial interpolation before the blend in time, including where
+// a column or a moving probe straddles either end of the periodic grid.
+function spectralHeight(band,a,u,v,flow){
+ const p=band.frames[0],q=band.frames[1];
+ const b=a-wrap(a)+wrap(a+1),c=(a+N)&(N*N-1),d=(b+N)&(N*N-1);
+ const first=(p[a]*(1-u)+p[b]*u)*(1-v)+(p[c]*(1-u)+p[d]*u)*v;
+ const last=(q[a]*(1-u)+q[b]*u)*(1-v)+(q[c]*(1-u)+q[d]*u)*v;
+ if(flow)flow.y+=(last-first)*band.hz;
+ return first+(last-first)*band.mix;
 }
 export class SpectralBand {
  constructor(config){
@@ -140,12 +150,7 @@ export class SpectralBand {
  sample(x,z,flow){
   const cell=this.metres/N;
   const gx=(this.cos*x+this.sin*z)/cell,gz=(-this.sin*x+this.cos*z)/cell,i=Math.floor(gx),j=Math.floor(gz),u=gx-i,v=gz-j;
-  const a=wrap(i),b=wrap(i+1),c=N*wrap(j),d=N*wrap(j+1);
-  const interp=h=>(h[a+c]*(1-u)+h[b+c]*u)*(1-v)+(h[a+d]*(1-u)+h[b+d]*u)*v;
-  const first=interp(this.frames[0]),last=interp(this.frames[1]);
-  const height=first+(last-first)*this.mix;
-  if(flow)flow.y+=(last-first)*this.hz;
-  return height;
+  return spectralHeight(this,wrap(i)+N*wrap(j),u,v,flow);
  }
 }
 
@@ -247,23 +252,27 @@ export class WindSea {
  // For stationary surveys only the geometry of the spectral samples
  // and local attenuation are constant. Both time slices, breakers,
  // disturbances and sparse hydraulics remain live at every evaluation.
- survey(x,z){
-  return {x,z,basins:null,pan:null,...this.coastalAttenuation(x,z),taps:this.bands.map(b=>{
+ surveyStorage(count){
+  return new Float64Array(count*this.bands.length*tapSize);
+ }
+ survey(x,z,taps=this.surveyStorage(1),index=0){
+  const offset=index*this.bands.length*tapSize;
+  let k=offset;
+  for(const b of this.bands){
    const cell=b.metres/N,gx=(b.cos*x+b.sin*z)/cell,gz=(-b.sin*x+b.cos*z)/cell;
    const i=Math.floor(gx),j=Math.floor(gz);
-   const l=wrap(i),r=wrap(i+1),s=N*wrap(j),t=N*wrap(j+1);
-   return {a:l+s,b:r+s,c:l+t,d:r+t,u:gx-i,v:gz-j};
-  })};
+   taps[k++]=wrap(i)+N*wrap(j);taps[k++]=gx-i;taps[k++]=gz-j;
+  }
+  return {x,z,basins:null,pan:null,...this.coastalAttenuation(x,z),taps,offset};
  }
- surveyHeight(point,rings=this.ripples){
-  let h=0;
+ surveyHeight(point,rings=this.ripples,batch){
+  const {taps}=point;
+  let h=0,k=point.offset;
   for(let i=0;i<this.bands.length;i++){
-   const band=this.bands[i],p=point.taps[i];
-   const first=bilinear(band.frames[0],p),last=bilinear(band.frames[1],p);
-   h+=first+(last-first)*band.mix;
+   h+=spectralHeight(this.bands[i],taps[k++],taps[k++],taps[k++]);
   }
   const base=this.seaLevel*point.tideFactor+h*point.waveFactor;
-  return this.resolveHeight(point.x,point.z,base,this.ringHeight(point.x,point.z,base,rings),point);
+  return this.resolveHeight(point.x,point.z,base,this.ringHeight(point.x,point.z,base,rings),point,undefined,batch);
  }
  height(x,z){
   if(!this.pools?.cells.size){
@@ -282,20 +291,21 @@ export class WindSea {
   const base=this.bulk(x,z),wave=this.ringHeight(x,z,base);
   return this.resolveHeight(x,z,base,wave,null,breakerHeave(this,x,z,tau,body));
  }
- resolveHeight(x,z,base,wave,point,lift){
+ resolveHeight(x,z,base,wave,point,lift,batch){
   const p=this.pools;
   if(!p?.cells.size||p.outside?.(x,z)){
-   const open=lift==null?this.withCrests(x,z,wave):wave+lift;
+   const open=lift==null?this.withCrests(x,z,wave,wave,batch):wave+lift;
    return (p?.basins??this.restingWater)?.surface(x,z,open,point)??open;
   }
-  return p.surface(x,z,lift==null?this.withCrests(x,z,base,wave):base+lift,point)+(wave-base);
+  return p.surface(x,z,lift==null?this.withCrests(x,z,base,wave,batch):base+lift,point,batch?.empty)+(wave-base);
  }
  openHeight(x,z,rings=true){
   return this.withCrests(x,z,rings?this.baseHeight(x,z):this.bulk(x,z));
  }
- withCrests(x,z,y,reference=y){
-  if(this.shoreBreak)y+=this.shoreBreak.height(x,z,reference);
-  for(const c of this.crests)y+=crestLevel(c,x,z);
+ withCrests(x,z,y,reference=y,batch){
+  if(this.shoreBreak)y+=this.shoreBreak.height(x,z,reference,batch?.sites);
+  const crests=batch?.crests??this.crests;
+  for(let i=0;i<crests.length;i++)y+=crestLevel(crests[i],x,z);
   return y;
  }
  baseHeight(x,z){
