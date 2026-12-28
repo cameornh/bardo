@@ -6,7 +6,7 @@ export const subtidal=[
  {id:'giltjaw',name:'Giltjaw',form:'mask',bodyMaterial:'midnight-hide',length:.52,width:.48,height:1.61,
   color:[.064,.035,.192],pace:.28,hip:.225,shoulder:.419,brow:.799,
   arm:.288,leg:.022,density:1160,
-  note:'A scavenger with midnight-blue hide and a turquoise mosaic skull. The same burgundy lining shows in the eye sockets and along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed.'},
+  note:'A scavenger with midnight-blue hide and a turquoise mosaic skull. Cinnabar lines the eye sockets and forms a thin red band along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed.'},
  {id:'pearl-rake',name:'Pearl rake',form:'rake',length:.157,width:.067,height:.053,
   color:[.143,.058,.127],pace:.082,pairs:4,leg:.039,density:1125,
   note:'A low scavenger under a flared, ribbed shield. Two ivory combs sweep down to the mouth. Eight pointed feet brace against the current and a tapered, flexible fan trails behind. Several rakes can feed from the same fall.'},

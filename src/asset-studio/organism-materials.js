@@ -11,7 +11,7 @@ const definitions=[
  ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
  ['midnight-hide','Midnight hide','#483579',{...wet,density:1160,roughness:.54,
   youngModulus:2e6,tensileStrength:1.2e6,yieldStress:8e5}],
- ['burgundy-lining','Burgundy lining','#873438',{...wet,density:1040,roughness:.35,
+ ['burgundy-lining','Cinnabar','#873438',{...wet,density:1040,roughness:.35,
   youngModulus:1.8e5,tensileStrength:1.1e5,yieldStress:7e4}],
  ['turquoise','Turquoise','#53c9c1',{density:2700,roughness:.35,youngModulus:4e10,
   tensileStrength:7e6,yieldStress:9e7,porosity:.025}],
@@ -28,6 +28,7 @@ export function installOrganismMaterials(library){
   // Keep the old sculpt ID and every edited property when upgrading a library.
   if(saved){
    if(saved.id==='bird-plumage'&&saved.name==='Coastal plumage white')saved.name=preset.name;
+   if(saved.id==='burgundy-lining'&&saved.name==='Burgundy lining')saved.name=preset.name;
   }else if(library.materials.length<LIMITS.materials)library.materials.push({...preset});
  }
  return library;

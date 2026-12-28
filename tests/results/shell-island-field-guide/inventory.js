@@ -835,7 +835,7 @@ const inventory=[
   "id": "giltjaw",
   "name": "Giltjaw",
   "latin": "Imagined species",
-  "note": "A scavenger with midnight-blue hide and a turquoise mosaic skull. The same burgundy lining shows in the eye sockets and along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
+  "note": "A scavenger with midnight-blue hide and a turquoise mosaic skull. Cinnabar lines the eye sockets and forms a thin red band along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed. Active on submerged beds after dark.",
   "group": "Night decomposers",
   "animal": true,
   "gallery": [
