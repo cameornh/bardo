@@ -308,6 +308,7 @@ export function rememberStart(s){
 }
 
 const offset=new V(),velocity=new V(),axis=new V();
+export const fittedPair=(a,b)=>(a.caseReach||b.caseReach)&&!a.gel&&!b.gel&&!a.matKey&&!b.matKey;
 export function collideCases(a,b,dt=0,batch){
  // Use the actual path including any prior collision or bed correction.
  offset.set(a.px-b.px,a.floor+a.lift-b.floor-b.lift,a.pz-b.pz);
@@ -343,7 +344,7 @@ function follow(path,arm,anchor,sign){
 }
 // A load on one lip can rock a shell. Let the patches that actually
 // reach the bed oppose that moment, using the same bottom projection
-// as the moving geometry. The bed is the fixed vertical support here.
+// as the moving geometry. All patches on one seat share its bed response.
 const fixed={held:true,invMass:0,vx:0,vy:0,vz:0},up=new V(0,1,0),origin=new V();
 function support(s,contacts,dt){
  const src=cases.get(s);
@@ -368,7 +369,10 @@ function support(s,contacts,dt){
 // tick. The bed already handles the seated body's own weight and landing.
 function bedReaction(contacts,first,dt,loads){
  for(let i=first;i<contacts.length;i++){
-  const {a,armA,load}=contacts[i];
+  const {a,armA,foot}=contacts[i];
+  // A yielding patch may include the body's own vertical impulse.
+  // Only the increment belongs to the load from its neighbours.
+  const load=contacts[i].load*(foot?.own&&foot.j>0?Math.max(0,1-foot.own/foot.j):1);
   if(!load)continue;
   // Motion below the contact resolution cannot start a new flight
   // and generate another landing impulse on the next gravity step.
@@ -382,13 +386,28 @@ function bedReaction(contacts,first,dt,loads){
   p.j+=load;
  }
 }
-export function solveCases(contacts,dt,loads){
+export function solveCases(contacts,dt,loads,soil,pairs){
  if(!contacts.length)return;
  const bodies=new Set(),count=contacts.length;
  for(const {a,b} of contacts){bodies.add(a);bodies.add(b);}
- for(const s of bodies)support(s,contacts,dt);
+ let seats;
+ for(const s of bodies){
+  const first=contacts.length;
+  support(s,contacts,dt);
+  if(soil&&contacts.length>first){
+   const foot=soil.footing(s,dt);
+   if(!foot)continue;
+   for(let i=first;i<contacts.length;i++)contacts[i].foot=foot;
+   (seats??=new Map()).set(s,foot);
+  }
+ }
  balanceLoads(contacts);
  bedReaction(contacts,count,dt,loads);
+ let moved=false;
+ if(seats)for(const [s,foot] of seats){
+  soil.sink(s,foot);
+  if(pairs&&s.embed>0)moved=true;
+ }
  contacts.length=count;
  let turns;
  for(const c of contacts)for(const path of [c.turnA,c.turnB]){
@@ -412,15 +431,22 @@ export function solveCases(contacts,dt,loads){
   }
  }
  separate(contacts);
- if(!turns)return;
- // A new facet can come to bear after the first impact changes the
- // angular velocity. Refit the turned pairs for a geometric correction
- // without applying the original impact or bed reaction a second time.
+ // A new facet can come to bear after a turn. A shift of the bearing
+ // surface can close a gap to another candidate in the same substep.
+ // Refit for geometry only, with no second impact or bed reaction.
+ if(!turns&&!moved)return;
  const end=[];
  for(let pass=0;pass<3;pass++){
   end.length=0;
   let previous;
-  for(const c of contacts){
+  if(moved)for(let i=0;i<pairs.length;i+=2){
+   const a=pairs[i],b=pairs[i+1];
+   if(!(bodies.has(a)||bodies.has(b))||!fittedPair(a,b)||a.held&&b.held)continue;
+   const count=end.length;
+   collideCases(a,b,0,end);
+   if(end.length>count){bodies.add(a);bodies.add(b);}
+  }
+  else for(const c of contacts){
    const {a,b}=c;
    if(previous?.a===a&&previous.b===b)continue;
    previous=c;

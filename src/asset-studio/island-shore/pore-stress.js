@@ -15,13 +15,35 @@ export function sedimentLaw(material,fluidDensity=1000,gravity=9.81){
   permeability,diffusivity:permeability/(waterViscosity*compressibility)};
 }
 
-export function columnStress(law,depth,bed,head,surface,excess=0){
+// The deposit thickness is in loose-volume units, even after compaction.
+// A thin veneer starts more tightly confined against the substrate.
+const criticalPacking=.415;
+const deposited=(law,h)=>Math.min(.64,law.n+.072*h/(h+.075));
+export function packingLimit(law,h,active){
+ return Math.min(h,active)*Math.max(0,deposited(law,h)-criticalPacking)/(1-criticalPacking);
+}
+
+// Only the part of a drained pulse above the mean effective pre-load
+// works the grains. Tangent compliance falls with remaining void space.
+// Integrating in pressure coordinates makes drainage subdivision neutral.
+export function consolidate(column,active,before,after,drop){
+ const h=Math.min(active,column.depth);
+ const limit=packingLimit(column.law,column.depth,h);
+ const drained=before-Math.max(after,.5*column.effective);
+ if(!(drained>0&&limit>drop&&column.effective>0))return drop;
+ return drop+(limit-drop)*-Math.expm1(-compressibility*drained*h/limit);
+}
+
+export function columnStress(law,depth,bed,head,surface,excess=0,drop=0,active=depth){
  const {grain,gravity,fluidDensity:water}=law;
+ // Fixed grains per unit area. Settlement lowers the bearing datum,
+ // never the stable base. Lost void volume drains to the open aquifer.
+ const fresh=deposited(law,depth),skin=Math.min(depth,active);
+ const solid=depth*(1-fresh);
+ const surfacePorosity=drop?1-skin*(1-fresh)/(skin-drop):fresh;
+ depth-=drop;bed-=drop;
+ const n=drop?1-solid/depth:fresh;
  const path=flowPath(depth);
- // Newly deposited grains have extra void space. A thin veneer is
- // restrained by the substrate. A saturated submerged bed can be firm.
- const loose=depth/(depth+.075);
- const n=Math.min(.64,law.n+.072*loose);
  const saturated=clamp(1-(bed-Math.max(head,surface))/.055);
  const density=grain*(1-n)+water*n;
  const submergedWeight=Math.max(1,(density-water)*gravity);
@@ -32,8 +54,8 @@ export function columnStress(law,depth,bed,head,surface,excess=0){
  const critical=(density-water)/water;
  const tau=path*path/(Math.PI**2*law.diffusivity);
  // Compaction expels pore water. A dense packing dilates on shearing.
- const contract=Math.max(-1,Math.min(1,(n-.415)/.055))*saturated**3;
- return {depth,bed,surface,gradient,critical,confinement,saturated,density,tau,contract,
+ const contract=Math.max(-1,Math.min(1,(n-criticalPacking)/.055))*saturated**3;
+ return {depth,bed,drop,porosity:n,surfacePorosity,surface,gradient,critical,confinement,saturated,density,tau,contract,
   fraction,excess,effective:Math.max(0,confinement-saturated*(staticPressure+excess)),
   weight:submergedWeight,law};
 }
@@ -44,6 +66,7 @@ export const binding=(c,depth)=>c.law.cohesion+2100*(c.roots??0)*Math.exp(-depth
 // Footing approximation. Depth is penetration from the unheaved top.
 // Water already counted by an exterior buoyancy solve has to be deducted.
 export function resistance(column,radius,height,depth,waterCredit=0){
+ depth=Math.max(0,depth-column.drop);
  const {law,weight,density,saturated,fraction}=column;
  const {mu,Nq,gravity,fluidDensity}=law;
  const embedded=Math.min(height,depth);
@@ -73,7 +96,10 @@ export function settle(column,radius,height,depth,freeSpeed,invMass,area,dt,wate
  const driven=freeSpeed-k*f.buoyancy;
  const v=driven>0?Math.max(0,driven-k*(f.bearing+f.slide))/(1+k*f.drag)
   :Math.min(0,driven+k*f.slide)/(1+k*(f.drag+f.refill));
- const next=Math.max(0,Math.min(depth+v*dt,column.depth));
- const speed=next>=column.depth&&v>0?0:v;
- return {depth:next,speed,impulse:(freeSpeed-speed)/invMass,drag:k*f.drag*clamp(next/radius)};
+ const base=column.depth+column.drop;
+ const next=Math.max(column.drop,Math.min(depth+v*dt,base));
+ const speed=next>=base&&v>0?0:v;
+ const penetration=next-column.drop;
+ return {depth:next,penetration,speed,impulse:(freeSpeed-speed)/invMass,drag:k*f.drag*clamp(penetration/radius),
+  driven,strength:f.bearing+f.slide,damping:f.drag};
 }

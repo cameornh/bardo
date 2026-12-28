@@ -1,7 +1,7 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
 import {grainMass} from '../shore-bedload.js';
-import {bindHandled,collideCases,rememberStart,solveCases} from './case-contact.js';
+import {bindHandled,collideCases,fittedPair,rememberStart,solveCases} from './case-contact.js';
 import {advanceRotation} from './patch-load.js';
 import {animalContacts} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
@@ -48,7 +48,7 @@ function accelerate(s,dt,sea,props,pores,soil){
  const h=s.thickness,density=s.relativeDensity;
  const level=sea.height(s.px,s.pz);
  const yielding=soil&&!s.lift&&(!s.matKey||s.peeled)&&soil.support(s,level,dt);
- const burial=s.embed||0,depth=level-s.floor-s.lift-burial;
+ const burial=Math.max(0,(s.embed||0)-(s.bedDrop||0)),depth=level-s.floor-s.lift-burial;
  if(s.dropped&&s.vy<-.12&&s.wet===0&&depth>0&&level>s.floor+.01){
   entrain(sea,s.px,s.pz,Math.min(1.6,-s.vy*s.radius),.12*s.vx,.12*s.vz);
   props?.onWaterEntry?.(s.material,{x:s.px,y:level,z:s.pz},s.radius,1/s.invMass,-s.vy);
@@ -130,7 +130,7 @@ export function collide(a,b,rocks,links,dt,contacts){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
  }
- if((a.caseReach||b.caseReach)&&!a.gel&&!b.gel&&!a.matKey&&!b.matKey)return collideCases(a,b,dt,contacts);
+ if(fittedPair(a,b))return collideCases(a,b,dt,contacts);
  const dx=b.px-a.px,dz=b.pz-a.pz;
  // Adjacent sections overlap at rest. Preserve their spacing on release
  // while still letting a peeled section land on the rest of its mat.
@@ -209,11 +209,12 @@ function gelRebound(s){
  return (gels[s.gel]?.rebound??0)*(1-.95*(s.heatDamage??0));
 }
 
-function candidate(a,b,pairs,dt,steps){
+function candidate(a,b,pairs,dt,steps,connected){
  if(a===b||b.awake&&(b.sweep>a.sweep||b.sweep===a.sweep&&b.order<a.order))return steps;
  if((b.px-a.px)**2+(b.pz-a.pz)**2>(a.sweep+b.sweep)**2)return steps;
  a.paired=b.paired=true;pairs.push(a,b);
  if(a.caseReach||b.caseReach){
+  if(!b.awake&&!b.precise)connected.push(b);
   a.precise=b.precise=true;
   const spin=s=>Math.hypot(s.wx,s.wy,s.wz);
   // A supported layer is still above the ground. Resolve it between
@@ -259,6 +260,8 @@ export class SwashBodies{
  }
  advance(local,sea,bed,dt,changed){
   const {bodies,bins,pairs,props,rocks,bedPores}=this;
+  const previous=this.bearingLoads;
+  this.bearingLoads=undefined;
   rocks?.begin(dt);
   bodies.length=pairs.length=this.held.length=0;bins.clear();
   let steps=1,active=0,restRadius=0,maxSweep=0;
@@ -291,13 +294,13 @@ export class SwashBodies{
    }
    s.flight=0;
    if(!sweptHand){
-    if(s.lift>0&&!s.gel&&!s.matKey){
-     const travel=dt*(Math.abs(s.vy)+9.81*dt+.25*s.speed);
+    if((s.lift>0||s.sinkSpeed)&&!s.gel&&!s.matKey){
+     const travel=dt*(Math.abs(s.vy)+Math.abs(s.sinkSpeed||0)+9.81*dt+.25*s.speed);
      s.flight=Math.min(32,Math.max(1,Math.ceil(travel/Math.max(.004,.4*s.thickness))));
      s.awake=true;
     }else s.awake=accelerate(s,dt,sea,props,bedPores,this.soil);
    }
-   s.precise=false;s.paired=false;s.order=bodies.length;bodies.push(s);
+   s.precise=false;s.paired=false;s.scanned=false;s.order=bodies.length;bodies.push(s);
   }
   if(this.gels.patches.size||this.gels.coated.size)this.gels.advance(dt,local,this.timber,sea);
   for(const s of bodies){
@@ -314,18 +317,29 @@ export class SwashBodies{
   if(this.mats.live.length)steps=Math.max(steps,Math.min(12,Math.ceil(dt*120)));
   if(rocks)steps=rocks.candidates(bodies,steps,bins,bucket,maxSweep);
   // One swept broad phase per water tick. Only close pairs need substeps.
+  const connected=[];
   for(const s of bodies){
    if(!s.awake)continue;
    // The larger sweep owns the pair. A single fast throw cannot expand
    // every other search, and a very long sweep costs at most one list scan.
    const r=s.sweep+Math.max(s.sweep,restRadius);
    if(r>bucket*2){
-    for(const b of bodies)steps=candidate(s,b,pairs,dt,steps);
+    for(const b of bodies)steps=candidate(s,b,pairs,dt,steps,connected);
     continue;
    }
    for(let i=Math.floor((s.px-r)/bucket);i<=Math.floor((s.px+r)/bucket);i++)
     for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
-     for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps);
+     for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps,connected);
+  }
+  // A moving patch can load a chain of already seated neighbours.
+  // Close the local graph before solving, including sleeping pairs.
+  for(const s of connected){
+   s.scanned=true;
+   const r=s.sweep+restRadius;
+   for(let i=Math.floor((s.px-r)/bucket);i<=Math.floor((s.px+r)/bucket);i++)
+    for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
+     for(let b=bins.get(key(i,j));b;b=b.next)if(!b.awake&&!b.scanned&&(s.caseReach||b.caseReach))
+      steps=candidate(s,b,pairs,dt,steps,connected);
   }
   const animals=animalContacts(props,sea,dt,bedPores,bodies);
   const sub=dt/steps,contacts=[];
@@ -354,13 +368,23 @@ export class SwashBodies{
    contacts.length=0;
    for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub,contacts);
    if(contacts.length){
-    if(bedPores)loads??=new Map();
-    solveCases(contacts,sub,loads);
+    if(bedPores||this.soil)loads??=new Map();
+    solveCases(contacts,sub,loads,this.soil,pairs);
+    if(this.soil)for(const s of bodies)if(s.precise&&s.embed&&!s.held){
+     this.soil.reseat(s);
+     if(s.sinkSpeed&&!s.flight)s.flight=1;
+    }
    }
    rocks?.solve();
    this.timber?.solve((step+1)/steps,dt);
   }
-  if(loads&&dt>0)for(const [s,{x,z,j}] of loads)bedPores.press(x/j,z/j,s.radius,j/dt);
+  if(loads&&dt>0)for(const [s,p] of loads){
+   const x=p.x/p.j,z=p.z/p.j;
+   p.force=p.j/dt;
+   bedPores?.press(x,z,s.radius,p.force);
+   this.soil?.transmit(s,x,z,p.force,previous?.get(s)?.force??0);
+  }
+  if(this.soil)this.bearingLoads=loads;
   for(const s of bodies){
    if(!s.awake)continue;
    if(s.held){rocks.project(s);continue;}

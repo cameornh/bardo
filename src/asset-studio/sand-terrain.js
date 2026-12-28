@@ -27,6 +27,7 @@ export class SandTerrain{
  }
  change(i,j,delta){
   if(!delta)return;
+  this.packing?.edit(i,j,delta,this);
   const x=Math.floor(i/N),z=Math.floor(j/N),key=bedKey(x,z);
   if(!this.tiles.size)this.editBounds={x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity};
   const b=this.editBounds;

@@ -16,13 +16,17 @@ export class BedPores{
   if(!(force>0&&radius>0))return;
   const {sandTerrain:bed,pondSea:sea,groundMaterial:m}=this.sim;
   if(!bed||!sea||m?.phase!=='granular')return;
-  const depth=sea.height(x,z)-bed.height(x,z);
+  const surface=sea.height(x,z),ground=bed.height(x,z);
+  if(surface-ground>.003)return;
+  const column=this.sim.shore?.soil?.column(x,z,ground,surface);
+  const depth=surface-(column?.bed??ground);
   if(depth>.003)return;
   const water=Math.max(sat(1+depth/.65),sea.pools?.get(x,z)?.wet??0,sea.pools?.saturation?.(x,z)??0,
    bed.base.landscape?.environment?.(x,z)?.moisture??0);
-  // Positive relief from a fresh pour is looser than the intertidal bed.
+  // The film exchanges with the worked surface layer. Elsewhere use
+  // the material and fresh relief estimate on the undisturbed bed.
   const r=Math.min(.42,Math.max(.016,radius));
-  const porosity=(m.porosity??.4)+.065*sat((bed.offset?.(x,z)??0)/r);
+  const porosity=column?.surfacePorosity??((m.porosity??.4)+.065*sat((bed.offset?.(x,z)??0)/r));
   const dense=smooth((.46-porosity)/.085);
   const pressure=force/(Math.PI*r*r);
   const shear=pressure/(pressure+12000);
@@ -53,7 +57,8 @@ export class BedPores{
   for(let i=list.length-1;i>=0;i--){
    const p=list[i];
    p.age+=dt;
-   const depth=sea.height(p.x,p.z)-this.sim.sandTerrain.height(p.x,p.z);
+   const bed=this.sim.sandTerrain;
+   const depth=sea.height(p.x,p.z)-bed.height(p.x,p.z)+(bed.packing?.settlement(p.x,p.z)??0);
    if(depth>.003||p.age>6*p.decay){list.splice(i,1);continue;}
    p.area+=4*diffusion*dt;
    p.volume*=Math.exp(-dt/p.decay);

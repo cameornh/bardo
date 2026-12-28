@@ -301,14 +301,14 @@ function stockBearing(b,floor,soil,dt){
   // through the mixture. Transfer these reactions at the sample, including
   // their torque. The unilateral ground projection handles downward load.
   const normalCorrection=speed<0||result.speed<0||b.driven?a.depth-a.embed:0;
-  if(a.embed>.0002)b.inSediment=true;
+  if(result.penetration>.0002)b.inSediment=true;
   const gain=result.drag/(1+result.drag);
   impulse.set(-shift.x*gain,normalCorrection,-shift.z*gain).divideScalar(Math.max(inv,mobility(b,point,Y)));
   if(impulse.lengthSq()>0){
    if(b.recordsLoads)bearing(b,point,impulse,1,true);
    project(b,point,impulse);
   }
-  soil.displace(a,x,z,face,height,a.embed);
+  soil.displace(a,x,z,face,height,result.penetration);
  }
 }
 function ground(b,floor){

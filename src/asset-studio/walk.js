@@ -16,17 +16,21 @@ function footing(walk,soil,p,bed,water,distance,dt){
  // Skip the airborne part of an impact. A planted foot on a slope can
  // penetrate at most the depth of sediment at the new horizontal site.
  const h=walk.speedY<0?Math.min(dt,Math.max(0,(bed+EYE-p.y)/-walk.speedY+dt)):dt;
- const result=settle(column,R,HEIGHT,start,-walk.speedY,1/MASS,AREA,h);
+ // Follow changes in the bearing surface between strides. A firmer
+ // neighbouring column does not inherit the last footprint's depression.
+ const previous=walk.drop??0;
+ const result=settle(column,R,HEIGHT,Math.max(0,start-previous)+column.drop,-walk.speedY,1/MASS,AREA,h);
+ walk.drop=column.drop;
  const depth=result.depth;
  p.y=bed+EYE-depth;
  walk.speedY=-result.speed;
  // Walking lifts the foot out of each footprint. Add the work of
  // refilling that void and moving both legs sideways to the gait load.
  const f=resistance(column,R,HEIGHT,depth);
- const stride=.72,ratio=depth/stride;
+ const stride=.72,ratio=result.penetration/stride;
  const drive=MASS*gravity*column.law.mu/AREA;
- walk.pace=depth&&drive>0?drive/(drive+f.slide+2.6*(f.drag*Math.min(1,depth/R)+f.refill*ratio*ratio)):1;
- soil.displace(walk,p.x,p.z,AREA,HEIGHT,depth);
+ walk.pace=result.penetration&&drive>0?drive/(drive+f.slide+2.6*(f.drag*Math.min(1,result.penetration/R)+f.refill*ratio*ratio)):1;
+ soil.displace(walk,p.x,p.z,AREA,HEIGHT,result.penetration);
  return true;
 }
 export function travelMultiplier(keys){
@@ -49,7 +53,7 @@ export class StudioWalk {
   const {camera,controls}=this.view;
   camera.position.copy(this.saved.position);controls.target.copy(this.saved.target);
   this.view.activePhysics?.shore?.soil?.release(this);
-  this.pace=1;
+  this.pace=1;this.drop=0;
   this.view.firstPerson=false;controls.enabled=true;controls.update();this.saved=null;
  }
  surfaces(p){
@@ -91,6 +95,7 @@ export class StudioWalk {
   const soil=this.view.activePhysics?.shore?.soil;
   const supported=!waterborne&&footing(this,soil,p,bed,water,distance,dt);
   if(!supported){
+   this.drop=0;
    p.y+=this.speedY*dt;
    this.pace=1;
    soil?.release(this);

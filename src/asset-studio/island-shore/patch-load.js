@@ -61,7 +61,16 @@ function constrain(c,measure,inverse,correct,friction){
  if(!(w>0))return 0;
  // Only the accumulated impulse is unilateral. A later pass can undo
  // excess load from an earlier pass without pulling across an open gap.
- const j=Math.max(-c.load,-(slip.dot(n)+c.bias)/w);
+ let j=-(slip.dot(n)+c.bias)/w;
+ if(c.foot){
+  // Solve for a common downward speed of the bed. Above yield,
+  // sum(J) = limit + drag * speed. Reducing the fixed-bed trial
+  // impulse by speed/w enforces that law without a second kick.
+  const f=c.foot,excess=f.j+j-f.limit;
+  if(excess>0)j-=Math.min(f.rate/w,excess/(1+w*f.drag));
+  j=Math.max(-c.load,j);
+  f.j+=j;
+ }else j=Math.max(-c.load,j);
  c.load+=j;
  if(j)correct(c,n,j);
  const error=Math.abs(j)*w;

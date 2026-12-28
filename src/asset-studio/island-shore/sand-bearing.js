@@ -1,6 +1,7 @@
-import {binding,columnStress,resistance,sedimentLaw,settle} from './pore-stress.js';
+import {binding,columnStress,packingLimit,resistance,sedimentLaw,settle} from './pore-stress.js';
+import {SandPacking} from './sand-packing.js';
 import {looseDepth} from '../tidal-landforms.js';
-import {key,CELL} from './pools.js';
+import {CELL} from './hydraulic-grid.js';
 
 const pi=Math.PI;
 
@@ -11,27 +12,19 @@ export class SandBearing{
  constructor(sim){
   this.sim=sim;
   this.law=sedimentLaw(sim.groundMaterial,sim.pondDensity||1000,Math.abs(sim.world?.gravity?.y??9.81));
-  this.cells=new Map();
   this.contacts=new WeakMap();
-  this.loads=new WeakMap();
   this.rests=new WeakMap();
   this.displaced=new Map();
-  this.time=0;
  }
+ get packing(){return (this.sim.sandTerrain??this.sim).packing??=new SandPacking();}
+ get cells(){return this.packing.active;}
+ get time(){return this.packing.time;}
+ get loads(){return this.packing.loads;}
  advance(dt){
-  this.time+=dt;
-  for(const [id,c] of this.cells){
-   c.p*=Math.exp(-dt/c.tau);
-   if(Math.abs(c.p)<.25)this.cells.delete(id);
-  }
+  this.packing.advance(dt,this.sim,this.law);
   for(const [owner,row] of this.displaced)if(this.time-row.time>.25)this.displaced.delete(owner);
  }
- pressure(x,z){
-  if(!this.cells.size)return 0;
-  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-  const read=(i,j)=>this.cells.get(key(i,j))?.p??0;
-  return (1-b)*((1-a)*read(i,j)+a*read(i+1,j))+b*((1-a)*read(i,j+1)+a*read(i+1,j+1));
- }
+ pressure(x,z){return this.packing.pressure(x,z);}
  profile(x,z,owner){
   const bed=this.sim.sandTerrain,land=bed.base.landscape;
   const previous=owner&&this.contacts.get(owner);
@@ -50,13 +43,14 @@ export class SandBearing{
   const depth=row.loose+edit;
   if(depth<=.006)return null;
   const head=land.aquiferHead(row.d);
-  if(bed-Math.max(head,surface)>.055&&!this.displaced.has(owner))return null;
+  const drop=Math.min(this.packing.settlement(x,z),packingLimit(this.law,depth,CELL));
+  if(!drop&&bed-Math.max(head,surface)>.055&&!this.displaced.has(owner))return null;
   const plants=this.sim.sandTerrain.base.aeolian;
   if(plants?.rootCover&&row.losses!==plants.history.state.losses){
    row.losses=plants.history.state.losses;
    row.roots=plants.rootCover(x,z);
   }
-  const c=columnStress(this.law,depth,bed,head,surface,this.pressure(x,z));
+  const c=columnStress(this.law,depth,bed,head,surface,this.pressure(x,z),drop,CELL);
   c.roots=(row.roots??0)*Math.exp(-Math.abs(edit)/.12);
   return c;
  }
@@ -66,7 +60,7 @@ export class SandBearing{
   const c=this.column(x,z,bed,this.sim.pondSea.height(x,z));
   if(!c?.fraction)return null;
   const relief=c.fraction-binding(c,0)/(Math.max(.01,this.law.mu)*c.confinement);
-  return relief>0?{base:bed-c.depth,scale:1-relief}:null;
+  return relief>0?{base:c.bed-c.depth,scale:1-relief}:null;
  }
  disturb(x,z,radius,stress,column){
   const dp=stress*column.contract;
@@ -84,10 +78,7 @@ export class SandBearing{
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
    const value=peak*Math.exp(-k*((u-i)**2+(v-j)**2));
    if(Math.abs(value)<.25)continue;
-   const id=key(i,j),c=this.cells.get(id)??{p:0};
-   c.tau=column.tau;
-   c.p=Math.min(column.confinement,Math.max(-column.confinement,c.p+value));
-   this.cells.set(id,c);
+   this.packing.pulse(i,j,value,column);
   }
  }
  press(x,z,radius,force){
@@ -98,11 +89,11 @@ export class SandBearing{
  }
  // Stress increments and shear strain cause a pressure pulse. A sustained
  // dead load does not inject a new pulse on every solver iteration.
- load(owner,x,z,bed,surface,radius,stress,slip=0){
+ load(owner,x,z,bed,surface,radius,stress,slip=0,seated=false){
   const c=this.column(x,z,bed,surface,owner);
   if(!c){this.loads.delete(owner);return null;}
   const old=this.loads.get(owner);
-  const previous=old&&this.time-old.time<.24?old.stress:0;
+  const previous=old&&this.time-old.time<.24?old.stress:seated?stress:0;
   const compression=Math.max(0,stress-previous);
   const shear=Math.min(1,Math.abs(slip)/radius)*Math.min(stress,c.confinement);
   const pulse=.25*compression+.42*shear;
@@ -161,46 +152,103 @@ export class SandBearing{
   if(!old&&row.loose<=.006&&this.sim.sandTerrain.tiles?.size===0)return false;
   const {gravity}=this.law;
   const area=1/(invMass*1000*rho*h),r=Math.sqrt(area/pi);
-  const free=Math.max(0,Math.min(h-old,level-bed));
+  const drop=Math.min(old,s.bedDrop||0);
+  const free=Math.max(0,Math.min(h-old+drop,level-bed+drop));
   const load=gravity*(1/(invMass*area)-this.law.fluidDensity*free);
   const impact=Math.max(0,-s.vy);
-  const c=this.load(s,x,z,bed,level,r,Math.max(0,load+impact/(.04*area*invMass)),dt*s.speed);
+  // Materialising a seated find is not a new impact. Start from the
+  // weight already borne, then respond to buoyancy changes and slipping.
+  const seated=!landing&&!impact&&!s.dropped;
+  const c=this.load(s,x,z,bed,level,r,Math.max(0,load+impact/(.04*area*invMass)),dt*s.speed,seated);
   if(!c&&!old)return false;
   let depth=0,speed=0;
   if(c){
    const v=(s.sinkSpeed||0)+impact+(landing?0:dt*load*area*invMass);
-   const result=settle(c,r,h,old,v,invMass,area,dt);
-   depth=result.depth;speed=depth>0?result.speed:0;
-   if(depth>0){
+   const start=Math.max(0,old-drop)+c.drop;
+   const result=settle(c,r,h,start,v,invMass,area,dt);
+   depth=result.depth;speed=result.penetration>0?result.speed:0;
+   // Retain the free trajectory so a simultaneous patch solve can
+   // replace the isolated normal response without a second gravity kick.
+   const seat=this.loads.get(s);
+   seat.area=area;seat.strength=result.strength*area;seat.damping=result.damping*area;
+   seat.base=c.depth+c.drop;seat.start=start;seat.dt=dt;seat.driven=result.driven;
+   if(result.penetration>0){
     const keep=1/(1+result.drag);
     s.vx*=keep;s.vz*=keep;s.wx*=keep;s.wy*=keep;s.wz*=keep;
     s.vy=0;
    }
   }
+  s.bedDrop=c?.drop??0;
   s.embed=depth;s.sinkSpeed=speed;s.floor=bed-depth;
-  this.displace(s,x,z,area,h,depth);
+  this.displace(s,x,z,area,h,depth-s.bedDrop);
   return old!==depth;
+ }
+ // A moving footprint solves all normal impulses together. An already
+ // stationary footprint splits its unused capacity across the substeps.
+ footing(s,dt){
+  const seat=this.loads.get(s);
+  if(!seat||seat.time!==this.time||!seat.area||!(dt>0&&seat.base>s.embed&&seat.dt>0))return;
+  if(seat.dt<=dt&&s.sinkSpeed>0){
+   const own=(seat.driven-s.sinkSpeed)/s.invMass;
+   s.vy-=seat.driven;
+   return {seat,j:0,own,start:seat.start,dt:seat.dt,limit:seat.dt*seat.strength,
+    drag:seat.dt*seat.damping,rate:(seat.base-seat.start)/seat.dt};
+  }
+  const unused=seat.strength-seat.driven/(s.invMass*seat.dt);
+  return {seat,j:0,own:0,start:s.embed,dt,limit:dt*Math.max(0,unused),
+   drag:dt*seat.damping,rate:(seat.base-s.embed)/dt};
+ }
+ sink(s,foot){
+  const {seat,rate,dt,start}=foot;
+  if(!foot.own&&s.vy>=0)return;
+  s.sinkSpeed=Math.min(rate,Math.max(0,-s.vy));
+  s.vy=Math.max(0,s.vy);
+  s.embed=Math.min(seat.base,start+dt*s.sinkSpeed);
+  if(s.embed>=seat.base)s.sinkSpeed=0;
+  s.floor=s.top-s.embed;
+  this.displace(s,s.px,s.pz,seat.area,s.thickness,s.embed-s.bedDrop);
+ }
+ // A patch can push a buried neighbour up. Its corrected altitude
+ // removes penetration first. Flight begins only above the sediment.
+ reseat(s){
+  if(!(s.lift>0))return;
+  const drop=Math.min(s.embed,s.bedDrop||0),up=Math.min(s.embed-drop,s.lift);
+  s.embed-=up;s.lift-=up;s.floor+=up;
+  if(s.embed<=drop)s.sinkSpeed=0;
+  else if(s.vy){s.sinkSpeed=-s.vy;s.vy=0;}
+  const seat=this.loads.get(s);
+  if(seat?.area)this.displace(s,s.px,s.pz,seat.area,s.thickness,s.embed-drop);
+ }
+ // The normal solver has already exchanged momentum. Only the change
+ // in transmitted stress drives pore pressure on the following step.
+ transmit(s,x,z,force,previous){
+  const seat=this.loads.get(s);
+  if(!seat?.area||force<=previous)return;
+  const {sandTerrain,pondSea}=this.sim;
+  const c=this.column(x,z,sandTerrain.height(x,z),pondSea.height(x,z));
+  if(c)this.disturb(x,z,Math.sqrt(seat.area/pi),.25*(force-previous)/seat.area,c);
  }
  // The hand solver feeds position corrections back to the grip. Resolve
  // attempted motion through a buried patch before the usual swept contacts.
  pull(s,bed,level,dt){
   const depth=Math.max(0,bed-s.floor);
-  if(!depth&&s.floor+s.vy*dt>=bed){this.release(s);s.embed=0;return;}
+  if(!depth&&s.floor+s.vy*dt>=bed){this.release(s);s.embed=s.bedDrop=0;return;}
   const {px:x,pz:z,invMass,thickness:h,relativeDensity:rho}=s;
   const area=1/(invMass*1000*rho*h),r=Math.sqrt(area/pi);
   const c=this.load(s,x,z,bed,level,r,(this.law.gravity+Math.max(0,-s.vy)/dt)/(area*invMass),dt*s.speed);
-  if(!c){s.embed=0;return;}
+  if(!c){s.embed=s.bedDrop=0;return;}
   // Travel above the bed is unresisted. Resolve only the submerged part.
-  const air=Math.max(0,s.floor-bed)/dt;
+  const air=Math.max(0,s.floor-c.bed)/dt;
   const f=resistance(c,r,h,depth),k=area*invMass*dt;
   // Weight and the unloaded hand trajectory are integrated by the grip.
-  const keep=1/(1+k*f.drag*Math.min(1,depth/r));
+  const keep=1/(1+k*f.drag*Math.max(0,Math.min(1,(depth-c.drop)/r)));
   s.vx*=keep;s.vz*=keep;s.speed*=keep;
   if(s.vy>0)s.vy=Math.max(0,s.vy-k*f.slide)/(1+k*(f.drag+f.refill));
   else s.vy=-air-Math.max(0,-s.vy-air-k*(f.bearing+f.slide))/(1+k*f.drag);
-  s.vy=Math.max(s.vy,(bed-s.floor-c.depth)/dt);
+  s.vy=Math.max(s.vy,(c.bed-s.floor-c.depth)/dt);
   s.embed=Math.max(0,bed-s.floor-s.vy*dt);
-  this.displace(s,x,z,area,h,s.embed);
+  s.bedDrop=Math.min(s.embed,c.drop);
+  this.displace(s,x,z,area,h,s.embed-s.bedDrop);
  }
  // The mixture displaced by an immersed solid raises a rim. The annular
  // kernel u exp(-u) integrates to pi R². Removal lets the grains flow back
