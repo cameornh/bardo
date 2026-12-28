@@ -177,7 +177,8 @@ export function stepBedAnimal(a,dt,ctx){
  const speed=s.speed*pace*(s.walker?a.sizeScale**.8:1)*(alarm?power(a):1)*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
  if(a.worm)stepAxial(a,dt,ctx,{heading,speed});
- else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow);
+ else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow,horseshoe,true,
+  a.lifeStage==='adult'&&ctx.shieldSteps?{target:spawning?.reach,steps:ctx.shieldSteps}:null);
  else{
   const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
   a.yaw+=max(-dt*5,min(dt*5,delta));

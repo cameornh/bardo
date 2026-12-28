@@ -3,8 +3,10 @@ import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {adultTraits,spawningIntent,incubate} from './horseshoe-life.js';
 import {walkBottom} from './benthic-walker.js';
+import {finishShields} from './shield-contact.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
+import {beachDecisionSteps} from './playback-pacing.js';
 
 const crab=bedById.get('horseshoe-crab');
 const {cos,sin,min,max,abs,hypot,log1p,sqrt,PI}=Math;
@@ -83,15 +85,16 @@ export function surveyFlats(land,eco,key,level,shore,random){
  return sites;
 }
 
-// Replay the flood with the live ten-footed walker. The 100 ms historical
-// step omits the fine fringe until handoff. Existing clutches have already
+// Use the live wildlife interval. Changing the stride changes how far the
+// hook can travel before the next load solve. Omit the fine fringe until
+// the handoff. Existing clutches have already
 // incubated on the regional clock, so only advance new deposits here.
 export function visitTide(sim,group,at,hours){
  if(!group.length||!(hours>0))return;
  const {land,ecology}=sim,first=ecology.benthicBrood.clutches.length;
- const ctx={land,ecology,nearList:()=>group};
+ const ctx={land,ecology,nearList:()=>group,shieldSteps:[]};
  for(let remaining=hours/hoursPerSecond;remaining>1e-8;){
-  const dt=min(remaining,.1);
+  const dt=min(remaining,beachDecisionSteps/120);
   remaining-=dt;
   const ago=remaining*hoursPerSecond;
   ctx.time=sim.time-remaining;
@@ -105,9 +108,11 @@ export function visitTide(sim,group,at,hours){
    const intent=spawningIntent(a,dt,ctx,floor,ctx.seaLevel);
    a.ashore=floor+.5*a.height>ctx.seaLevel;
    const speed=crab.speed*(intent?.pace??0)*(a.ashore?.24:1);
-   if(intent||abs(a.vx)+abs(a.vz)>.0001||remaining<.5)
-    walkBottom(a,dt,land,ctx.seaLevel,floor,intent?.heading??a.yaw,speed,undefined,undefined,remaining<.1);
+   if(intent||abs(a.vx)+abs(a.vz)>.0001||a.walk.feet.some(f=>f.reaching)||remaining<.5)
+    walkBottom(a,dt,land,ctx.seaLevel,floor,intent?.heading??a.yaw,speed,undefined,undefined,remaining<beachDecisionSteps/120,
+     {target:intent?.reach,steps:ctx.shieldSteps});
    a.state=a.stateLabel=intent?.state??'foraging';
   }
+  finishShields(ctx,dt,group);
  }
 }

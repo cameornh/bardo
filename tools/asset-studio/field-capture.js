@@ -21,7 +21,7 @@ import {bindPair,shoreCare} from '../../src/asset-studio/shorebird-families.js';
 import {registerNursery} from '../../src/asset-studio/coastal-nurseries.js';
 import {defendNest} from '../../src/asset-studio/coastal-nest-care.js';
 import {microSurvey,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
-import {walkBottom} from '../../src/asset-studio/benthic-walker.js';
+import {stepFringe} from '../../src/asset-studio/shield-fringe.js';
 const microLife=microSurvey.filter(s=>!s.walker);
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {CoastalWeatherSim} from '../../src/asset-studio/coastal-weather.js';
@@ -45,8 +45,8 @@ import {REED_TILE,Wetland} from '../../src/asset-studio/wetland.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
 
-// Photograph the gathering from the June survey. Translate the whole group
-// onto the guide's common bed, retaining each heading and relative position.
+// Photograph the neighbours around a clasped pair in the June survey.
+// Preserve relative positions, headings, wrist angles and hinge poses.
 function spawningGroup(ground,x,z,water){
  const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:9.8},null,1,initialRunup);
  const c=land.climate,wind={speed:c.prevailingWindSpeed,heading:c.prevailingWindHeading,turbulence:.72};
@@ -59,16 +59,19 @@ function spawningGroup(ground,x,z,water){
  const sim=new CoastalFaunaSim(seed);
  Object.assign(sim,{smallBedWildlife:true,articulatedWorms:true,articulatedBirds:true,marineCarrion:true,
   subtidalLife:true,spectralWildlife:true,sketchWildlife:true,habitatTravel:true,ecology});
- sim.spawnSector(-5,land,'gulf');
- const group=sim.agents.filter(a=>a.walk&&a.lifeStage==='adult');
- const dx=x-group[0].x,dz=z-group[0].z;
+ sim.spawnSector(4,land,'bay');
+ const adults=sim.agents.filter(a=>a.walk&&a.lifeStage==='adult');
+ const subject=adults.find(a=>a.walk.feet.filter(f=>f.grasping).length===2);
+ if(!subject)throw Error('Recheck the June horseshoe crab pairing survey');
+ const group=adults.filter(a=>Math.hypot(a.x-subject.x,a.z-subject.z)<.75);
+ const dx=x-subject.x,dz=z-subject.z;
  for(const a of group){
   a.x+=dx;a.z+=dz;
   a.bedY=ground.height(a.x,a.z);
   a.y=a.bedY+.5*a.height;
   a.ashore=a.y>water;
   a.walk.fringe=undefined;
-  for(let i=0;i<20;i++)walkBottom(a,1/60,ground,water,a.bedY,a.yaw,0);
+  for(let i=0;i<20;i++)stepFringe(a,1/60,ground,water,{x:0,z:0});
  }
  return group;
 }

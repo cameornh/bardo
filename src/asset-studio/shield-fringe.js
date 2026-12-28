@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {trailingChain,advanceChain} from './passive-chain.js';
 import {floorBelow} from './wildlife-routes.js';
+import {horseshoe} from './shield-geometry.js';
 
 const {sin,cos,abs,hypot,exp,sqrt,min,max,PI}=Math;
 const ridge=(x,w)=>exp(-(x*x)/(w*w));
@@ -85,7 +86,7 @@ export function stepFringe(a,dt,land,surface,flow,turn){
  // The bed supports the vertical load. A prescribed grip takes the
  // reaction while the animal is held.
  if(!a.carried&&!a.falling&&w.contacts){
-  a.vx+=fx;a.vz+=fz;w.spin+=torque/(.042*l*l);
+  a.vx+=fx;a.vz+=fz;w.spin+=torque/(horseshoe.inertia*l*l);
  }
 }
 

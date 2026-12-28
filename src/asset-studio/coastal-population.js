@@ -146,6 +146,7 @@ export function rememberSector(sim, key, away=false) {
    row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
    if(!away&&a.walk){
+    row[24].checkpointId=a.id;
     row[24].walk=structuredClone(a.walk);
     if(a.dig)row[24].dig=a.dig;
     if(a.attention)row[24].attention={...a.attention};

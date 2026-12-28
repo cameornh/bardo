@@ -6,6 +6,8 @@ import {notice} from './animal-attention.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {samplePocket} from './coastal-bed-travel.js';
 import {horseshoe,walkerPoint} from './benthic-walker.js';
+import {helmet} from './shield-fringe.js';
+import {abdomen,rear} from './shield-geometry.js';
 
 const {min,max,abs,exp,hypot,cos,sin,atan2,PI}=Math;
 const sat=x=>max(0,min(1,x));
@@ -176,8 +178,9 @@ function sees(a,b,land,d){
 
 // Search the rear half of the shield. Space occupied by another carapace
 // makes a lateral approach cheaper. A position is never reserved or pinned.
+const nose=helmet(0,1)[0],stern=abdomen(0,1);
 function approach(a,mate,neighbors,land,water){
- const radius=.265*(mate.len+a.len),field=barriers(land);
+ const radius=nose*a.len-rear(mate.walk,stern)[0]*mate.len,field=barriers(land);
  let best=Infinity,aim;
  for(const j of [0,-1,1,-2,2,-3,3,-4,4]){
   const angle=mate.yaw+j*PI/8;
@@ -196,7 +199,7 @@ function approach(a,mate,neighbors,land,water){
   best=cost;
   const dx=(mate.vx??0)+.46*(x-a.x),dz=(mate.vz??0)+.46*(z-a.z);
   const speed=hypot(dx,dz);
-  aim={heading:speed<.009?angle:atan2(dz,dx),pace:min(3.6,speed/species.speed),
+  aim={heading:speed<.009?angle:atan2(dz,dx),pace:min(3.6,speed/species.speed),reach:mate,
    state:abs(j)>1?'attending pair':'following mate'};
  }
  return aim;

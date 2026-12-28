@@ -31,6 +31,7 @@ import {poseLag} from './wildlife-follow.js';
 import {OrbitGaze} from './orbit-gaze.js';
 import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
+import {finishShields} from './shield-contact.js';
 import {recentTide,surveyFlats,tidalShore,visitTide} from './spawning-shore.js';
 import {bedPrey} from './coastal-bed-stocks.js';
 import {backshoreExtension} from './coastal-morphology.js';
@@ -851,6 +852,16 @@ export class CoastalFaunaSim {
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
+  }
+  // Active residents get fresh runtime IDs. Recover the subject of a
+  // sighting across sector boundaries, without saving a physical link.
+  const seen=new Map();
+  for(const a of this.agents)if(a.walk&&a.checkpointId!=null){
+   seen.set(a.checkpointId,a.id);
+   delete a.checkpointId;
+  }
+  if(seen.size)for(const a of this.agents)if(a.walk&&a.attention?.kind==='mate'){
+   a.attention.id=seen.get(a.attention.id)??null;
   }
   this.syncCalendar(land);
  }
@@ -2635,6 +2646,7 @@ export class CoastalFaunaSim {
    };
 
    ctx.exchange=water.exchange;
+   if(this.smallBedWildlife&&this.habitatTravel)ctx.shieldSteps=[];
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology);
    const raftMeals=new Map();
@@ -2731,7 +2743,8 @@ export class CoastalFaunaSim {
      updateAgentAI(a,dt,ctx,false);
     }
     if(a.bipedRig?.intent)finishBird(a,dt,ctx);
-    if(a.confined||obstacles)checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
+    if((a.confined||obstacles)&&ctx.shieldSteps?.at(-1)?.a!==a)
+     checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
    }
 
    // Both paths now span the same step. Avoidance feeds the next swim update.
@@ -2767,6 +2780,9 @@ export class CoastalFaunaSim {
      pl.forageZ = pl.anchorZ;
     }
    }
+   if(ctx.shieldSteps?.length)finishShields(ctx,dt,this._flat.spawners,(a,x,y,z)=>{
+    if(a.confined||obstacles)checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+   });
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(dt>0&&ecology?.origins)rehomeSwimmers(this);
    ctx.exchange?.finish();

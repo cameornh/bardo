@@ -3,25 +3,12 @@ import {solveTwoLinkIK} from './coastal-kinematics.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {bedPassable} from './coastal-bed-travel.js';
+import {horseshoe,walkerPoint,claspPoint,hookRadius,hasHooks} from './shield-geometry.js';
+export {horseshoe,walkerPoint};
 
 const {sin,cos,atan2,hypot,abs,min,max,exp,PI}=Math;
 const limit=(v,r)=>min(r,max(-r,v));
 const wrap=v=>atan2(sin(v),cos(v));
-
-// Joint positions are in body lengths (forward, up, lateral). A stance
-// contact is transformed back through the body's displacement each tick.
-// No dependence on camera, draw order, interpolation or visual detail.
-export const horseshoe={
- hinge:-.053,back:.224,tail:.415,tailMass:.026,eye:[.115,.041,.143],mouth:[.074,-.068,0],
- // hip, neutral contact (forward and lateral), full reach, relative purchase
- pairs:[[.152,.041,.212,.116,.147,.76],[.115,.044,.155,.157,.169,.9],
-  [.077,.047,.079,.183,.186,1],[.038,.045,.004,.186,.192,1],[-.002,.043,-.082,.168,.204,1.45]]
-};
-
-export function walkerPoint(a,x,y,z){
- const c=cos(a.yaw),s=sin(a.yaw),l=a.len*(a.sizeScale??1);
- return {x:a.x+l*(c*x-s*z),y:a.y+l*y,z:a.z+l*(s*x+c*z)};
-}
 
 function joint(f){
  solveTwoLinkIK(f.hx,-.022,f.hz,f.x,f.y,f.z,.47*f.span,.53*f.span,
@@ -46,6 +33,12 @@ export function tailPose(w,plan=horseshoe){
  return {root,tip:[root[0]-h*cos(w.sweep),root[1]+length*sin(w.tilt),-h*sin(w.sweep)]};
 }
 
+// A bed or a supported shell can carry the weight of the trailing shaft.
+// At the angular stop only motion into the support is cancelled.
+export function supportTail(w,stop){
+ if(w.tilt<stop){w.tilt=min(w.hinge+.96,stop);w.tiltRate=max(w.tiltRate,0);}
+}
+
 function articulate(a,w,plan,dt,land,water,flow,grounded){
  const l=a.len*a.sizeScale,c=cos(a.yaw),s=sin(a.yaw);
  const bottom=(x,z)=>(floorBelow(land,a.x+l*(x*c-z*s),a.z+l*(z*c+x*s),a.y)-a.y)/l;
@@ -67,11 +60,11 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
   w.hinge=limit(w.hinge+h*w.hingeRate,.48);
   if(!tail)continue;
   const torque=inertia*(-31*w.sweep-3.8*(w.rate-w.spin));
-  if(grounded)w.spin-=h*torque/.042;
+  if(grounded)w.spin-=h*torque/plan.inertia;
   w.rate+=h*(torque/inertia-(wet?3.2*w.rate+6*cross:0));
   w.sweep=limit(w.sweep+h*w.rate,.79);
   if(abs(w.sweep)===.79&&w.rate*w.sweep>0){
-   if(grounded)w.spin+=w.rate*inertia/.042;
+   if(grounded)w.spin+=w.rate*inertia/plan.inertia;
    w.rate=0;
   }
   w.tiltRate+=h*(-42*(w.tilt-w.hinge)-(wet?8:4)*w.tiltRate-.78*down/(l*tail));
@@ -93,7 +86,7 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
    const rise=bottom(x,z)+.016-.011*t-root[1];
    stop=max(stop,Math.asin(limit(rise/(tail*t),1)));
   }
-  if(w.tilt<stop){w.tilt=min(w.hinge+.96,stop);w.tiltRate=max(w.tiltRate,0);}
+  supportTail(w,stop);
   const p=walkerPoint(a,...root),q=walkerPoint(a,...tailPose(w,plan).tip);
   const snag=stop>w.hinge+.96||blocked(field,p.x,p.y,p.z,q.x,q.y,q.z,.009*l);
   if(snag){
@@ -116,6 +109,7 @@ export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=hors
  w.contacts=0;w.spin*=exp(-dt*8);w.cycle+=dt*(a.carried?2.3:.7);
  for(const [i,f] of w.feet.entries()){
   f.plant=false;f.swing=0;
+  if(f.reaching){f.reaching=f.enclosing=f.grasping=false;f.curl=f.load=0;}
   const wave=sin(2*PI*(w.cycle+.21*i)),k=1-exp(-dt*14);
   f.x+=k*(f.hx+wave*.052-f.x);
   f.z+=k*(f.hz+f.side*.072-f.z);
@@ -126,13 +120,41 @@ export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=hors
  if(plan===horseshoe)stepFringe(a,dt,land,water,flow,turn);
 }
 
+// Reach with the front legs independently. Aiming at a projection only
+// moves the wrist. Closing and carrying a load require actual contact
+// with the moving hinged plate when both animals have applied thrust.
+function reachForRim(a,f,target,field,dt,l,c,s){
+ if(abs(a.x-target.x)+abs(a.z-target.z)>.5*(l+target.len))return false;
+ const q=claspPoint(target,f.side);
+ const u=(q.x-a.x)/l,v=(q.z-a.z)/l;
+ const x=u*c+v*s-hookRadius,z=v*c-u*s,y=(q.y-a.y)/l;
+ // The wrist can extend to its joint limit and still surround part of
+ // the spine. Only the final IK endpoint counts in the load solve.
+ if(x<f.hx||z*f.side<0||hypot(x-f.hx,y+.022,z-f.hz)>.994*f.span+hookRadius)return false;
+ const hip=walkerPoint(a,f.hx,-.022,f.hz);
+ if(blocked(field,hip.x,hip.y,hip.z,q.x,q.y,q.z,.009*l))return false;
+ const k=min(1,dt*.92/max(.0001,hypot(x-f.fx,y-f.fy,z-f.fz)));
+ f.x=f.fx+(x-f.fx)*k;f.y=f.fy+(y-f.fy)*k;f.z=f.fz+(z-f.fz)*k;
+ f.plant=false;f.swing=0;
+ return true;
+}
+
 // Foot servos request a tangential ground velocity at each planted foot.
 // The substrate reacts against slip with bounded traction. Integrate the
 // sum of impulses and moments, including drag and off-centre pushes.
-export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},plan=horseshoe,resolveFringe=true){
+export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},plan=horseshoe,resolveFringe=true,contact){
+ const target=contact?.target;
  const w=a.walk??=createWalker(a,plan),l=a.len*a.sizeScale,clearance=.5*a.height*a.sizeScale;
  const c=cos(a.yaw),s=sin(a.yaw),error=wrap(heading-a.yaw);
- const turn=limit(error*2.6,2.05),stride=speed/l;
+ // At arm's reach face the trailing edge, even while matching the
+ // other's sideways speed or backing out of a crowd.
+ let facing=error;
+ if(target&&hasHooks(a)){
+  const dx=target.x-a.x,dz=target.z-a.z;
+  const weight=min(1,max(0,(.65-hypot(dx,dz)/(l+target.len))/.26));
+  facing+=weight*wrap(atan2(dz,dx)-heading);
+ }
+ const turn=limit(wrap(facing)*2.6,2.05),stride=speed/l;
  const fwd=stride*cos(error),side=.38*stride*sin(error);
  const fore=(a.vx*c+a.vz*s)/l,lateral=(a.vz*c-a.vx*s)/l;
  const previous=w.cycle;
@@ -141,6 +163,15 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
  let ax=0,az=0,moment=0,contacts=0;
  for(const [j,f] of w.feet.entries()){
   const i=j%plan.pairs.length,[,,reach,out]=plan.pairs[i];
+  if(i===0&&(target&&hasHooks(a)||f.reaching)){
+   const wasReaching=f.reaching;
+   f.load=0;f.enclosing=f.grasping=false;
+   f.reaching=!!target&&reachForRim(a,f,target,field,dt,l,c,s);
+   if(f.reaching){joint(f);continue;}
+   f.curl=0;
+   // A released leg has to swing down before it can supply thrust.
+   if(wasReaching){f.swing=1;f.fromX=f.fx;f.fromZ=f.fz;f.fromY=f.fy;}
+  }
   const phase=(j%2)*.5+.095*i;
   const lift=Math.floor(w.cycle+phase)!==Math.floor(previous+phase);
   const dx=fwd-turn*f.z,dz=side+turn*f.x;
@@ -177,12 +208,37 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
  // stable across the different decision and real-time integration rates.
  const drag=floor<water?1.6:.19;
  const gain=dt/(1+dt*7);
- w.spin=limit(w.spin+gain*(moment/.042-drag*w.spin),3);
+ w.spin=limit(w.spin+gain*(moment/plan.inertia-drag*w.spin),3);
  a.vx+=gain*(l*(c*ax-s*az)+drag*((floor<water?flow.x:0)-a.vx));
  a.vz+=gain*(l*(s*ax+c*az)+drag*((floor<water?flow.z:0)-a.vz));
- const dx=a.vx*dt,dz=a.vz*dt,run=hypot(dx,dz),x=a.x+dx,z=a.z+dz;
+ // Neighbours must all have applied thrust before a hook takes up
+ // the difference. Never save the work list or a pointer to a mate.
+ if(contact?.steps){
+  contact.steps.push({a,water,floor,flow,plan,resolveFringe,target});
+  return;
+ }
+ advanceWalker(a,dt,land,water,floor,flow,plan,resolveFringe);
+}
+
+export function advanceWalker(a,dt,land,water,floor,flow,plan,resolveFringe){
+ const w=a.walk;
+ const pass=moveShield(a,land,water,floor,a.vx*dt,a.vz*dt,w.spin*dt);
+ if(!pass){
+  a.vx=a.vz=w.spin=0;a.bedY=floor;a.y=floor+.5*a.height*a.sizeScale;
+  a.bearing=a.yaw+PI;a.stateTimer=1.2;
+  for(const f of w.feet)joint(f);
+ }
+ articulate(a,w,plan,dt,land,water,flow,true);
+ if(resolveFringe&&plan===horseshoe)stepFringe(a,dt,land,water,flow);
+}
+
+// Both walking and overlap correction respect the same obstacles, slopes
+// and planted feet. A rejected correction leaves the pose untouched.
+export function moveShield(a,land,water,floor,dx,dz,step=0){
+ const w=a.walk,l=a.len*a.sizeScale,clearance=.5*a.height*a.sizeScale;
+ const c=cos(a.yaw),s=sin(a.yaw),field=barriers(land);
+ const run=hypot(dx,dz),x=a.x+dx,z=a.z+dz;
  const next=floorBelow(land,x,z,floor+clearance),y=next+clearance;
- const step=w.spin*dt;
  let pass=bedPassable(floor,next,run,water-clearance)&&stableSlope(land,a.x,a.z,a.y,x,z,floor,next,run,1);
  // The shell sweeps across obstructions while turning as well as walking.
  for(const [u,v] of [[.145,0],[0,-.127],[0,.127],[-.13,0]]){
@@ -192,16 +248,11 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
   pass=floorBelow(land,X,Z,y)<=y+.01*l&&!blocked(field,
    a.x+l*(u*c-v*s),a.y,a.z+l*(v*c+u*s),X,y,Z,.068*l,true);
  }
- if(pass){
-  a.x=x;a.z=z;a.bedY=next;a.yaw+=step;
- }else{
-  a.vx=a.vz=w.spin=0;a.bedY=floor;
-  a.bearing=a.yaw+PI;a.stateTimer=1.2;
- }
- a.y=a.bedY+clearance;
+ if(!pass)return false;
+ a.x=x;a.z=z;a.bedY=next;a.yaw+=step;a.y=y;
  const C=cos(step),S=sin(step);
  for(const f of w.feet){
-  if(pass&&f.plant){
+  if(f.plant){
    const u=f.x-(dx*c+dz*s)/l,v=f.z-(dz*c-dx*s)/l;
    f.x=u*C+v*S;f.z=v*C-u*S;f.y+=(floor-next)/l;
   }
@@ -210,6 +261,5 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
   // point. That is a slipping foot, so it can no longer bear weight.
   if(f.plant&&f.reachRatio>=.994){f.plant=false;w.contacts--;}
  }
- articulate(a,w,plan,dt,land,water,flow,true);
- if(resolveFringe&&plan===horseshoe)stepFringe(a,dt,land,water,flow);
+ return true;
 }

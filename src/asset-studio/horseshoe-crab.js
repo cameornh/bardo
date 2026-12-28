@@ -2,6 +2,7 @@ import {helmet,drawFringe} from './shield-fringe.js';
 import {crabCast} from './crab-cast.js';
 import {looseGrain} from './shore-bedload.js';
 import {createWalker,horseshoe,tailPose} from './benthic-walker.js';
+import {abdomen,rear as posterior,projection,hasHooks,hookPath,fingerRadius} from './shield-geometry.js';
 
 const {sin,cos,hypot,sqrt,abs,max,exp}=Math;
 const horn=[.239,.158,.066],umber=[.092,.052,.022],rim=[.344,.218,.084];
@@ -9,17 +10,6 @@ const joint=[.115,.078,.036],eye=[.018,.013,.009];
 const tint=(c,k)=>c.map(v=>v*k);
 const ridge=(x,w)=>exp(-(x*x)/(w*w));
 
-// Cross sections of the two shields. u runs across the animal, v along
-// each shield from the hinge. The helmet sweeps back into genal spines.
-// The median ridge, eye ridges and axial furrows are part of the surface.
-function abdomen(u,v){
- const a=abs(u),t=v*v;
- const x=horseshoe.hinge-horseshoe.back*v+.022*t*a;
- const z=u*(.172-.014*v-.093*t);
- const y=-.028+(.07-.038*v)*sqrt(1-u*u)+(.015-.009*v)*ridge(u,.13)
-  -.011*ridge(a-.41-.17*t,.089)+.003*cos(38*v)*a;
- return [x,y,z];
-}
 const diff=(p,q,k=1)=>p.map((v,i)=>(v-q[i])*k);
 const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2];
 const unit=p=>{const n=hypot(...p)||1;return p.map(v=>v/n);};
@@ -84,11 +74,13 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
  }
  const H=cos(w.hinge),S=sin(w.hinge);
  const pitch=([x,y,z])=>[x*H+y*S,y*H-x*S,z];
- const rear=([x,y,z])=>{
-  const [u,v]=pitch([x-horseshoe.hinge,y+.013,z]);
-  return [horseshoe.hinge+u,v-.013,z];
- };
+ const rear=point=>posterior(w,point);
  const fine=pixels>=148,mid=pixels>=48;
+ if(mid&&w.tailScale!==0)for(const side of [-1,1]){
+  const base=projection(w,side,0),grip=projection(w,side,.62);
+  bar(base,grip,.013,horn);
+  bar(grip,projection(w,side,1),.008,rim);
+ }
  const {root,tip}=tailPose(w);
  const tailAt=t=>root.map((v,k)=>v+(tip[k]-v)*t);
  const segments=w.tailScale===0?0:fine?20:mid?7:2;
@@ -161,6 +153,11 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
   const knee=[f.kx,f.ky,f.kz],foot=[f.fx,f.fy,f.fz];
   bar([f.hx,-.022,f.hz],knee,.018,joint);
   bar(knee,foot,.013,horn);
+  if(i%horseshoe.pairs.length===0&&hasHooks(p)){
+   const path=hookPath(f);
+   for(let j=1;j<path.length;j++)bar(path[j-1],path[j],fingerRadius,rim);
+   continue;
+  }
   const pusher=i%5===4;
   for(let j=0;j<(pusher?4:2);j++){
    const angle=pusher?(j-1.5)*.36:(j-.5)*.38;
