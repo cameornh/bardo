@@ -48,7 +48,7 @@ export function surfaceFragment(depth, lighting, relief, reflectionClip) {
   if(phase.x>1.5||(matterPlaying>.5&&phase.x>.5))discard;
   bool hard=boundsLo.w>.5;float q=dot(footprint,footprint);
   if(q>${depth?'5.':'5.62'})discard;
-  vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));
+  vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.-rasterDelta)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));
   vec3 nv=mat3(viewMatrix)*vNormal,centerView=(viewMatrix*vec4(vWorld,1.)).xyz;
   float facing=-dot(nv,ray);if(facing<.001)discard;
   float t=-dot(nv,centerView)/facing;

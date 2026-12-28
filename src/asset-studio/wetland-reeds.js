@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {leafCohort,leafLifeGLSL,packLeafTraits} from './coastal-leaf-life.js';
 import {coastalStudy,usesCoastalCurves} from './coastal-curves.js';
 import {columnGLSL} from './coastal-water-column.js';
@@ -693,8 +694,8 @@ ${leafLifeGLSL}
    vec2 fibreUV=position.xy*.71+position.z*.4+site.xz*.147+local.xy*vec2(length(along)*2.1,length(sideways)*6.5);
    vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
   #endif
-  vec4 clip=projectionMatrix*v;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
-  reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=swept?projectionMatrix*v:clip;
+  vec4 anchor=rasterClip(projectionMatrix*v),clip=anchor;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
+  reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=swept?anchor:clip;
   #ifdef CRISP_FOLIAGE
    #ifndef REED_RANGE_ONLY
     float hazeV=1.-exp(-distanceToRoot*.00028*max(1.,hazeDensity));
@@ -814,7 +815,7 @@ export class WetlandReeds{
    this.uniforms.burnedRoots={value:Array.from({length:12},()=>new T.Vector3())};
   }
   const fastDefine=(view.stormElectricity?'#define LIVE_FIRE 1\n':'')+(hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'');
-  this.transparency=new ReedTransparency(this.group,this.uniforms,(this.liveShore?'#define ISLAND_GRID 1\n':'')+(this.curves?'#define CURVE_STUDY 1\n':'')+reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
+  this.transparency=new ReedTransparency(this.group,this.uniforms,projectionGLSL(this.uniforms)+(this.liveShore?'#define ISLAND_GRID 1\n':'')+(this.curves?'#define CURVE_STUDY 1\n':'')+reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else

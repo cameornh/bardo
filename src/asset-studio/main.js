@@ -1,3 +1,4 @@
+import {bindVertexWobble,vertexWobbleControls} from './vertex-wobble.js';
 import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {standingStock} from './coastal-props.js';
 import {LiquidHeat} from './liquid-heat.js';
@@ -105,7 +106,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
- ${test.id==='wetland'?beachRenderingControls(sceneUnion||patchUnion):''}
+ ${test.id==='wetland'?beachRenderingControls(sceneUnion||patchUnion,live?vertexWobbleControls:''):
+   live?'<fieldset><legend>Rendering</legend>'+vertexWobbleControls+'</fieldset>':''}
  <fieldset id="studio-optics-panel"><legend>Light and reflections</legend>
  <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
  <label><input type="checkbox" id="studio-headlamp">Camera light</label>
@@ -167,7 +169,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   library.world.climate=observationAir;
   library.world.wind={...library.world.wind,speed:observationAir.prevailingWindSpeed};
  }
- const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true,volumeTransport:live,powerPreference:live&&test.id==='wetland'?'high-performance':'low-power'}),baker=new Baker(backend,{incremental:true});
+ const vertexGrid=live?bindVertexWobble($,params):null;
+ const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true,volumeTransport:live,vertexGrid,powerPreference:live&&test.id==='wetland'?'high-performance':'low-power'}),baker=new Baker(backend,{incremental:true});
  if(patchUnion){
   const base=live?1:0;
   const radius=Number(params.get('patchRadius')??base);

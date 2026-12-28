@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Screen-space vertex wobble](HISTORY.md#screen-space-vertex-wobble) passed the projection, stationary view, reset and picking checks. Leave it off for reference captures. At 60–120 rows, compare fine foliage and overlapping edges in a fast pan on the Windows GPU against the same view at 240 rows. Watch for gaps wider than one grid cell.
+
 [Carved turquoise pillars](HISTORY.md#carved-turquoise-pillars) share one stone surface across relief, shadow, picking and mass. The first offshore group now streams in the background. Check forced immediate contact while work is pending and compare fine feather edges across distance changes. Keep the physical sections independent of display detail.
 
 [Diffuse bounce](HISTORY.md#diffuse-bounce) spread light from the cowl slug onto the sand without repeating the face in the feeding test. Check grazing light at high gain as a source crosses the edge of the view, and compare partial occlusion to the full blocker control.

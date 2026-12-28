@@ -1,9 +1,10 @@
 const legacyFoliageControl='<label>Foliage blend <output id="studio-patch-value">100%</output><input type="range" id="studio-patch-blend" min="0" max="175" value="100" step="5"></label>';
-export const beachRenderingControls=(sceneUnion=false)=>`<fieldset><legend>Rendering</legend>
+export const beachRenderingControls=(sceneUnion=false,extra='')=>`<fieldset><legend>Rendering</legend>
  <label>Resolution <output id="studio-pixels"></output><input type="range" id="studio-resolution" min="10" max="125" step="1" title="Percentage of the displayed width and height"></label>
  <label>LOD distance <output id="studio-lod-value"></output><input type="range" id="studio-lod" min="25" max="500" step="1" title="Higher values retain more detail at distance. Above 100% can be expensive."></label>
  ${sceneUnion?'':legacyFoliageControl}
  <button id="studio-lod-auto" type="button">Auto LOD</button>
+ ${extra}
 </fieldset>`;
 
 export const beachControls=beachRenderingControls();

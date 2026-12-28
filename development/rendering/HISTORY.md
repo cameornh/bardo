@@ -4,6 +4,16 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Screen-space vertex wobble
+
+December 27, 2026. In **Rendering**, Vertex wobble blends from zero (default) to full snapping. Grid height ranges from 60 to 540 rows and defaults to 240. To repeat the close-up comparison, set 100% and 120 rows and orbit the subject. The live URL retains the settings as `wobble=100&wobbleRows=120`. A historical studio session ignores both.
+
+The [shared projection](../../src/asset-studio/vertex-wobble.js) rounds screen coordinates after perspective division and keeps clip depth and W. Grid width follows the camera aspect. Mesh vertices move individually. Each Gaussian moves by its projected center, preserving its covariance and compensating the local ray for depth reconstruction. There is no time input. The maximum shift on each axis is half a grid cell. Picking, light maps and the simulation use the original coordinates, so very coarse grids can separate a visible edge from its hit location or shadow.
+
+- Chrome, macOS 15.7.3, AMD Radeon Pro 560X via ANGLE Metal. The [WebGL 2 check](../../tests/studio-vertex-wobble.js) compared 264 projections to the [CPU reference tests](../../tests/studio-vertex-wobble.test.js). Maximum absolute error in normalized screen coordinates was 7.47 × 10⁻⁸ for position and 3.70 × 10⁻⁸ for the inverse ray shift. Disabled, behind-camera and depth checks were exact.
+- Shell Island seed 2187, paused swash view. Switching FXAA to 4× SSAA doubled the buffer width from 731 to 1462 and kept the 171 × 120 grid. The projection matrix, off-center picking ray and clock stayed identical. Reload restored 85% and 155 rows. Captured 38 matched camera positions per subject for the eyed crab and Giltjaw at 768 × 576 with a 160 × 120 grid, plus sea oats, shorebirds, the fracture study and optical scenes.
+- Live analytic and volume curves changed visibly under snapping. Repeated still frames and returning to zero each matched byte for byte. The separate [legacy curve check](../../tests/studio-curve-rays.html) failed on both fa6b9df and this change. Its isolated fragment shader lacks studio lighting inputs. The snapshot is unchanged.
+
 ### Surf, spray and edge smoothing
 
 December 26, 2026. Compared the live beach with 82a8b72 from along the crest, close to the foam and above the break. Used seed 2187, noon, cloud cover 0.14, 6 m/s wind at 48°, fixed views, matching ocean clocks and anti-aliasing off. Each sequence advanced the ocean for 4.5 seconds at 24 frames per second with the rest of the world paused.

@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {aerialVeilGLSL,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import {shoreFrameGLSL} from './shore-break-view.js';
 import {BreakingGrid,breakerVertex} from './breaking-grid.js';
@@ -50,7 +51,7 @@ export class OceanView{
   }
   geometry.setAttribute('spacing',new THREE.BufferAttribute(spacing,1));
   const material=new THREE.ShaderMaterial({uniforms:this.uniforms,side:THREE.DoubleSide,
-   vertexShader:wave+`
+   vertexShader:projectionGLSL(this.uniforms)+wave+`
    varying vec3 surface;uniform bool finiteBed,islandHorizon;
    #ifdef BREAKING_GRID
    ${breakerVertex}
@@ -66,7 +67,7 @@ export class OceanView{
     surface=(modelMatrix*vec4(position,1.)).xyz;
     surface.y=surfaceHeight(surface.xz,spacing);referenceXZ=surface.xz;dxOffset=vec3(0.);dzOffset=vec3(0.);sheetDetail=0.;
     #endif
-    vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
+    vec4 clip=rasterClip(projectionMatrix*viewMatrix*vec4(surface,1.));
     gl_Position=finiteBed&&!islandHorizon?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+aerialVeilGLSL+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
    uniform bool islandHorizon;uniform vec4 ecoWater,weatherWater,strikeFoot;

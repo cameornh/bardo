@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {solidOptics} from './material-reactions.js';
@@ -30,7 +31,7 @@ export class ImplicitSurfaces {
   if(!mat){
    mat=new THREE.ShaderMaterial({side:sphere?THREE.BackSide:THREE.FrontSide,defines:sphere?{ELLIPSOID:1}:{},
     uniforms:{coat:{value:new THREE.Vector2()},retro:{value:0},fleckAmount:{value:0},grainMap:this.grainMap,grain:{value:new THREE.Vector3()},...this.clipUniforms,...this.sunUniforms,environment:this.environment,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},
-    vertexShader:`flat varying vec3 coatAxis;varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
+    vertexShader:projectionGLSL(this.clipUniforms)+`flat varying vec3 coatAxis;varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;
     #else
@@ -43,7 +44,7 @@ export class ImplicitSurfaces {
     #else
      faceNormal=normalize(normalTransform*normal);
     #endif
-     gl_Position=projectionMatrix*viewMatrix*world;}`,
+     gl_Position=rasterClip(projectionMatrix*viewMatrix*world);}`,
     fragmentShader:reflectedSurfaceClip+this.lighting+studioSpectralGLSL+surfaceRelief+`varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;uniform mat4 projectionMatrix;uniform vec3 grain;flat varying vec3 coatAxis;uniform vec2 coat;uniform float retro,fleckAmount;uniform vec3 color;uniform vec4 properties;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;

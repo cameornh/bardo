@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {waterFadeGLSL} from './coastal-water-column.js';
@@ -14,7 +15,7 @@ export function supportedOptic(part,material){
 }
 const vertex=`
  varying vec3 hull,worldNormal;
- void main(){worldNormal=transpose(mat3(viewMatrix))*normalMatrix*normal;hull=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+ void main(){worldNormal=transpose(mat3(viewMatrix))*normalMatrix*normal;hull=(modelMatrix*vec4(position,1.)).xyz;gl_Position=rasterClip(projectionMatrix*modelViewMatrix*vec4(position,1.));}
 `;
 const boundary=`
  #ifndef OPTIC_STROKES
@@ -291,7 +292,7 @@ export class PolishedView{
  constructor(view,lighting,project){
   this.view=view;this.geometries=new Map();this.frustum=new T.Frustum();this.vp=new T.Matrix4();this.bound=new T.Sphere();
   const u=view.oceanView.uniforms,optics=opticalShader(view.volumeTransport);
-  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+solidRayGLSL+optics,
+  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:projectionGLSL(view.uniforms)+vertex,fragmentShader:lighting+waveHeight+boundary+solidRayGLSL+optics,
    uniforms:{...view.uniforms,...uniforms(),...strokeUniforms(),flatGround:{value:false},floorHaze:view.uniforms.hazeColor??{value:new T.Color()},backdropColor:{value:new T.Color()},floorFinish:{value:new T.Vector4()},sceneColor:u.sceneColor,sceneDepth:u.sceneDepth,bulkColor:u.bulkColor,bulkDepth:u.bulkDepth,
     bounceColor:u.bounceColor??{value:null},bounceDepth:u.bounceDepth??{value:null},
     opticsWaterSide:u.opticsWaterSide??{value:0},opticsHasBulk:u.opticsHasBulk??{value:false},

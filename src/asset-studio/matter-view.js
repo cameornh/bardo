@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {finishIndex} from './spectral-optics.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {mantleIslands,addMantle} from './island-shore/sand-mantle.js';
@@ -116,7 +117,7 @@ void main(){
  depthMetres=layerDepth;clouded=trappedFraction;
  #endif
  p=(modelMatrix*vec4(position,1.)).xyz;n=transpose(inverse(mat3(modelMatrix)))*normal;
- gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+ gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(p,1.));}`;
 export class MatterView{
  constructor(view,lighting){this.view=view;this.lighting=lighting;this.meshes=new Map();this.beds=new Map();this.saltation=new Map();this.puffs=new Map();this.sprayGrains=[];this.seenGroundGroups=new Set();this.lastSprayTime=null;this.spraySerial=0;this.last=-1;}
  reset(){
@@ -132,7 +133,7 @@ export class MatterView{
   uniforms.clipFloor=this.view.uniforms.clipFloor;uniforms.grainMap=this.view.uniforms.grainMap;uniforms.grain={value:new THREE.Vector3(...grainParams(m))};uniforms.thickness={value:2*radius};uniforms.parcelClouded={value:0};
   const coated=this.view.spectralOptics && uniforms.coat.value.x>0;
   const shader=new THREE.ShaderMaterial({uniforms,transparent:deposit,side:deposit?THREE.FrontSide:THREE.DoubleSide,defines:{...(water?{PARCEL_OPTICS:1}:{}),...(deposit?{DEPOSIT:1}:{})},
-   vertexShader:vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+(coated?studioSpectralGLSL:'')+`
+   vertexShader:projectionGLSL(uniforms)+vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+(coated?studioSpectralGLSL:'')+`
     uniform vec2 coat;
     varying vec3 p,n;uniform float thickness,parcelClouded;uniform vec3 grain;
     ${water?'uniform int opticsWaterSide;uniform vec2 clipHeights;':'uniform mat4 projectionMatrix;uniform float retro;uniform vec3 color;uniform vec4 properties;'}

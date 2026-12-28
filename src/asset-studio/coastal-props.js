@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {weatheredTree,seatTree,strandTree} from './island-shore/weathered-tree.js';
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
@@ -1888,8 +1889,10 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    vec2 halfXY=1.78*sqrt(basis[0].xy*basis[0].xy+basis[1].xy*basis[1].xy+basis[2].xy*basis[2].xy);
    float frontZ=max(nearDepth,z-depthExtent),backZ=z+depthExtent;
    vec2 low=v.xy-halfXY,high=v.xy+halfXY,shift=projectionMatrix[2].xy;
-   vec2 lo=max(vec2(-1.),min(low/frontZ,low/backZ)*focal-shift);
-   vec2 hi=min(vec2(1.),max(high/frontZ,high/backZ)*focal-shift);
+   // Clip in the original ray frame, then translate the whole footprint.
+   vec2 move=rasterShift(projectionMatrix*v);
+   vec2 lo=max(vec2(-1.)-move,min(low/frontZ,low/backZ)*focal-shift);
+   vec2 hi=min(vec2(1.)-move,max(high/frontZ,high/backZ)*focal-shift);
    if(any(greaterThanEqual(lo,hi))){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec2 ndc=mix(lo,hi,position.xy*.5+.5);
    vec3 rayView=vec3((ndc+shift)/focal,-1.);
@@ -1921,7 +1924,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
      vBrushUV=vec4(lC/lA,lC/lB,length(propAxisA)*371.,0.);
     }
    #endif
-   gl_Position=vec4(ndc,0.,1.);return;
+   gl_Position=vec4(ndc,0.,1.);gl_Position.xy+=move;return;
   }
   vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
   vec3 px=vec3(1.,0.,v.x/z)*basis*(.5*projectionMatrix[0][0]*viewport.x/z);
@@ -1960,7 +1963,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    vSurfNorm=gradients*sCoord;vDomeNormal=gradients*front;
   }
   vec3 vViewPos=(viewMatrix*vec4(worldPos,1.)).xyz;
-  vec4 clip=projectionMatrix*v;
+  vec4 clip=rasterClip(projectionMatrix*v);
   clip.xy+=off*2./viewport*clip.w;
   vec4 pointClip=projectionMatrix*vec4(vViewPos,1.);
   clip.z=pointClip.z/max(.03,pointClip.w)*clip.w;
@@ -2450,7 +2453,7 @@ export class CoastalPropsView {
    depthWrite: true,
    side: T.DoubleSide,
    defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{}),...(view.islandShore?{SHELL_SURFACES:1}:{})},
-   vertexShader: propsVertex,
+   vertexShader: projectionGLSL(this.uniforms)+propsVertex,
    fragmentShader: makeFrag(true)
   });
   this.softMaterial = new T.ShaderMaterial({
@@ -2459,7 +2462,7 @@ export class CoastalPropsView {
    depthWrite: false,
    side: T.DoubleSide,
    defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{})},
-   vertexShader: propsVertex,
+   vertexShader: projectionGLSL(this.uniforms)+propsVertex,
    fragmentShader: makeFrag(false)
   });
   if(view.islandShore)this.uniforms.propEye={value:new T.Vector3()};

@@ -466,7 +466,8 @@ export class CoastalShadowSystem {
   if(emitter&&!view.garden&&view.ground.visible){
    // Ground relief and excavations use the same vertices and cut mask in both passes.
    this.floorShadowMat??=new T.ShaderMaterial({side:T.DoubleSide,colorWrite:false,
-    uniforms:view.groundMaterial.uniforms,vertexShader:view.groundMaterial.vertexShader,
+    // The lamp shares ground displacement, but has its own full-precision projection.
+    uniforms:{...view.groundMaterial.uniforms,vertexGrid:{value:[1,1,0]}},vertexShader:view.groundMaterial.vertexShader,
     fragmentShader:`varying vec3 worldPosition;${cutMask} void main(){discardCut(worldPosition.xz);gl_FragColor=vec4(0.);}`});
    const floor=view.ground,material=floor.material;
    floor.material=this.floorShadowMat;

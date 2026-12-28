@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {projectionGLSL} from '../vertex-wobble.js';
 import {SLOTS,STROKES} from './rock-contact.js';
 
 // A single additive batch. Project the covariance of a moving point
@@ -12,7 +13,7 @@ const vertexShader=`
   vec3 p=origin+age*velocity-vec3(0.,4.905*age*age,0.);
   vec3 v=(modelViewMatrix*vec4(p,1.)).xyz;
   vec3 streak=mat3(modelViewMatrix)*(velocity-vec3(0.,9.81*age,0.))*.005;
-  vec4 clip=projectionMatrix*vec4(v,1.);
+  vec4 clip=rasterClip(projectionMatrix*vec4(v,1.));
   vec3 x=vec3(1.,0.,v.x/max(.001,-v.z)),y=vec3(0.,1.,v.y/max(.001,-v.z));
   vec2 d=vec2(dot(x,streak),dot(y,streak));
   float s=pow(.0016*(1.-.54*age/.16),2.);
@@ -43,7 +44,7 @@ export class RockView{
   geometry.setIndex([0,1,2,0,2,3]);
   for(const [name,d] of [['origin',3],['velocity',3],['age',1]])
    geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(d*48),d));
-  this.mesh=new T.Mesh(geometry,new T.ShaderMaterial({vertexShader,fragmentShader,
+  this.mesh=new T.Mesh(geometry,new T.ShaderMaterial({uniforms:view.uniforms,vertexShader:projectionGLSL(view.uniforms)+vertexShader,fragmentShader,
    transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));
   this.mesh.visible=this.mesh.frustumCulled=false;
   view.scene.add(this.mesh);

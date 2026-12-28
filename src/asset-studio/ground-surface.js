@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {causticShader,focusUniforms} from './ground-caustics.js';
 import {GroundFinish,groundFinishShader} from './ground-finish.js';
@@ -72,7 +73,7 @@ export function groundSurface(view,lighting){
   localBed:u.localBed??{value:null},localOrigin:u.localOrigin??{value:new THREE.Vector2()},localExtent:u.localExtent??{value:new THREE.Vector4(1,1,-1,-1)},
   grainMap:view.uniforms.grainMap,mirrorColor:shared.mirrorColor,mirrorVP:shared.mirrorVP,
   sunDirection:view.uniforms.sunDirection,sunColor:view.uniforms.sunColor,hazeColor:view.uniforms.hazeColor});
- view.groundMaterial.vertexShader=bed+`varying vec3 worldPosition;
+ view.groundMaterial.vertexShader=projectionGLSL(view.uniforms)+bed+`varying vec3 worldPosition;
   void main(){worldPosition=(modelMatrix*vec4(position,1.)).xyz;
    editSlope=vec2(0.);
    if(granular){
@@ -81,7 +82,7 @@ export function groundSurface(view,lighting){
     worldPosition.y+=(sandHeight(p)+local.x)*fade;
     editSlope=local.yz*fade;
    }
-   gl_Position=projectionMatrix*viewMatrix*vec4(worldPosition,1.);}`;
+   gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPosition,1.));}`;
  view.groundMaterial.fragmentShader=lighting.replace('n=faceforward(n,-v,n);','')+studioSpectralGLSL+surfaceRelief+groundFinishShader+'\n#ifndef COASTAL_GROUND\n'+causticShader+'\n#endif\n'+bed+`
  #ifndef GROUND_PATCH
  ${cutMask}

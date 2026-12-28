@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {countLimit} from './boiling-bubbles.js';
 import * as THREE from 'three';
 
@@ -36,7 +37,7 @@ const vertexShader=`
  varying vec3 atSurface;
  void main(){
   atSurface=position;
-  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+  gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(position,1.));
  }`;
 
 // Follow the refracted ray to the nearest gas/liquid interface. The
@@ -87,7 +88,7 @@ export class VesselWaterView{
   const uniforms={...this.shared,upNormal:{value:new THREE.Vector3()},column:{value:0},
    bubbleCount:{value:0},bubbleState:{value:tex}};
   const material=new THREE.ShaderMaterial({uniforms,defines:{PARCEL_OPTICS:1},side:THREE.DoubleSide,
-   vertexShader,fragmentShader:this.optics+surface});
+   vertexShader:projectionGLSL(uniforms)+vertexShader,fragmentShader:this.optics+surface});
   const mesh=new THREE.Mesh(geometry,material);
   mesh.frustumCulled=false;mesh.renderOrder=1;this.parent.add(mesh);
   this.surfaces.set(p,mesh);

@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import * as THREE from 'three';
 import {VesselWaterView} from './vessel-water-view.js';
 import {MAX_PARCELS} from './ocean.js';
@@ -15,9 +16,9 @@ export class LiquidParcels{
   this.ids=new THREE.InstancedBufferAttribute(new Float32Array(MAX_PARCELS),1);
   geometry.setAttribute('parcelId',this.ids);
   this.mesh=new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({defines:{PARCEL_OPTICS:1},uniforms,side:THREE.BackSide,
-   vertexShader:`attribute float parcelId;flat varying int id;flat varying vec3 center,extent;varying vec3 world;
+   vertexShader:projectionGLSL(uniforms)+`attribute float parcelId;flat varying int id;flat varying vec3 center,extent;varying vec3 world;
    void main(){id=int(parcelId);center=instanceMatrix[3].xyz;extent=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
-    world=center+extent*position;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
+    world=center+extent*position;gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(world,1.));}`,
    fragmentShader:wave+lighting+medium+interfaceOptics+`
    uniform highp sampler2D parcels;flat varying int id;flat varying vec3 center,extent;varying vec3 world;
    vec4 row(int i,int y){return texelFetch(parcels,ivec2(i,y),0);}

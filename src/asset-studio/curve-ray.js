@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import * as T from 'three';
@@ -63,7 +64,7 @@ void main(){
  mat4 frame=modelMatrix*mount;
  eyeLocal=(inverse(frame)*vec4(cameraPosition,1.)).xyz;
  surface=position;
- gl_Position=projectionMatrix*viewMatrix*frame*vec4(position,1.);
+ gl_Position=rasterClip(projectionMatrix*viewMatrix*frame*vec4(position,1.));
 }`;
 const fragment=`
 uniform vec4 nodes[65],finishStroke;
@@ -126,7 +127,7 @@ export function curveProxy(mark,material,uniforms,lighting){
  const geometry=new T.BoxGeometry(),unit=geometry.attributes.position.clone();
  const nodes=Array.from({length:65},()=>new T.Vector4());
  const frame=strokeFrame(mark);
- const shader=new T.ShaderMaterial({vertexShader,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+fragment,
+ const shader=new T.ShaderMaterial({vertexShader:projectionGLSL(uniforms)+vertexShader,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+fragment,
   side:T.BackSide,transparent:true,uniforms:{...uniforms,mount:{value:frame},nodes:{value:nodes},segments:{value:0},
    pigment:{value:new T.Color(material.color)},selectedStroke:{value:0},volumeMode:{value:Number(mark.section==='volume')},
    coat:{value:new T.Vector2(finishIndex(material.structuralFinish),material.opticalScale??1)},retro:{value:material.retroreflection??0},finishStroke:{value:new T.Vector4(material.roughness,material.metallic,material.opacity,material.emission)}}});

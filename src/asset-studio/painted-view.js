@@ -1,3 +1,4 @@
+import {projectionGLSL,rayShiftGLSL} from './vertex-wobble.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {bindCurves} from './curve-tree.js';
@@ -18,7 +19,7 @@ const projectLobe=` vec4 c=modelViewMatrix*vec4(center,1.);float z=max(.03,-c.z)
  float mid=(a+d)*.5,delta=length(vec2((a-d)*.5,b)),theta=.5*atan(2.*b,a-d);
  vec2 u=vec2(cos(theta),sin(theta)),v=vec2(-u.y,u.x);
  uvG=position.xy*2.7;vec2 offset=u*sqrt(max(.1,mid+delta))*uvG.x+v*sqrt(max(.1,mid-delta))*uvG.y;
- vec4 clip=projectionMatrix*c;clip.xy+=offset*2./viewport*clip.w;
+ vec4 clip=rasterClip(projectionMatrix*c);clip.xy+=offset*2./viewport*clip.w;
  gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);
 `;
 const vertex=`
@@ -33,7 +34,7 @@ void main(){
  if(kind>1.5){
   mat3 basis=mat3(dir,up,side);
   vec4 point=vec4(root+basis*position,1.);
-  gl_Position=projectionMatrix*modelViewMatrix*point;
+  gl_Position=rasterClip(projectionMatrix*modelViewMatrix*point);
   world=(modelMatrix*point).xyz;
   norm=normalize(transpose(inverse(mat3(modelMatrix)))*basis*normal);
   base=mix(tint,vec3(.15,.72,.84),.45*highlight);
@@ -164,13 +165,13 @@ function* strokeBatches(owned){
       }`,
      fragmentShader:'varying vec2 vG;void main(){if(dot(vG,vG)>1.5)discard;gl_FragColor=vec4(0.);}'
     });
-    this.material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+`
+    this.material=new T.ShaderMaterial({uniforms,vertexShader:projectionGLSL(uniforms,true)+vertex,fragmentShader:rayShiftGLSL(uniforms)+lighting+studioSpectralGLSL+reflectedSurfaceClip+`
    varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;flat varying vec2 vCoat;varying vec3 coatPoint;flat varying vec3 coatAxis;
    uniform vec2 viewport;uniform mat4 projectionMatrix;
    void main(){float w=exp(-.5*dot(uvG,uvG));float aa=clamp(fwidth(w),.002,.022);
     if(w<.09-aa||belowReflector(world))discard;
     vec3 vc=(viewMatrix*vec4(world,1.)).xyz,nv=mat3(viewMatrix)*norm;
-    vec3 ray=vec3((2.*gl_FragCoord.xy/viewport-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
+    vec3 ray=vec3((2.*gl_FragCoord.xy/viewport-1.-rasterDelta)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
     float den=dot(ray,nv),depth=-vc.z;
     if(abs(den)>.0001)depth=clamp(dot(vc,nv)/den,depth-extent,depth+extent);
     vec4 clip=projectionMatrix*vec4(ray*max(.03,depth),1.);gl_FragDepth=.5+.5*clip.z/clip.w;
@@ -191,7 +192,7 @@ function* strokeBatches(owned){
  budgetMaterial(){
   // Share the same projection, per-pixel depth, lighting and fog as paint.
   return new T.ShaderMaterial({uniforms:this.material.uniforms,fragmentShader:this.material.fragmentShader,
-   transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,vertexShader:`
+   transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,vertexShader:projectionGLSL(this.material.uniforms,true)+`
     attribute vec3 root,axis,sideAxis,markUp,tint;
     attribute vec4 props;attribute vec2 coat;attribute float retro;uniform vec2 viewport;
     varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;flat varying vec2 vCoat;varying vec3 coatPoint;flat varying vec3 coatAxis;

@@ -1,3 +1,4 @@
+import {projectionGLSL,rayShiftGLSL} from './vertex-wobble.js';
 import {cloudSkyGLSL} from './coastal-clouds.js';
 import {foamLightingGLSL} from './coastal-sea-optics.js';
 import {planktonPigment,waterFadeGLSL} from './coastal-water-column.js';
@@ -22,7 +23,7 @@ export class WhitewaterView{
   }
   geometry.instanceCount=0;
   const material=new THREE.ShaderMaterial({uniforms,depthWrite:false,transparent:true,
-   vertexShader:wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;
+   vertexShader:projectionGLSL(uniforms,true)+wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;
    #ifdef COASTAL_PIGMENT
     varying vec2 brushUV;flat varying vec3 sprayWorld;
    #endif
@@ -56,11 +57,11 @@ export class WhitewaterView{
      brushUV=local.xy*vec2(.47,.73)+vec2(style.y*.71,style.w*.32);
     #endif
     vec2 offset=vec2(sx*gaussian.x,sy*gaussian.x+sqrt(max(.001,yy+minPixel-sy*sy))*gaussian.y);
-    vec4 clip=projectionMatrix*vec4(c,1.);clip.xy+=2.*offset*clip.w/viewport;
+    vec4 clip=rasterClip(projectionMatrix*vec4(c,1.));clip.xy+=2.*offset*clip.w/viewport;
     gl_Position=clip;appearance=style;appearance.x*=immersion*smoothstep(.35*bound,2.*bound,z);
     appearance.x*=sqrt(max(0.,xx*yy-xy*xy)/max(.00001,(xx+minPixel)*(yy+minPixel)-xy*xy));
    }`,
-   fragmentShader:lighting+waterFadeGLSL+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
+   fragmentShader:rayShiftGLSL(uniforms)+lighting+waterFadeGLSL+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
    #ifdef COASTAL_PIGMENT
     uniform vec3 marineZenith;
     uniform bool regionalSurf;
@@ -76,7 +77,7 @@ export class WhitewaterView{
     float contact=1.;
     if(appearance.z<.5){
      vec2 uv=gl_FragCoord.xy/viewport;
-     vec3 ray=vec3((2.*uv-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
+     vec3 ray=vec3((2.*uv-1.-rasterDelta)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
      float denom=dot(surfaceNormal,ray);
      #ifdef COASTAL_PIGMENT
       if(abs(denom)<.004)discard;

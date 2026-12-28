@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {dropletLightGLSL} from './droplet-illumination.js';
 import * as T from 'three';
 import {SeaSprayField,packetsPerSource,maxSpraySources,sprayRange} from './sea-spray.js';
@@ -52,7 +53,7 @@ const vertex=`
   float sx=sqrt(xx+.22),shear=xy/sx,sy=sqrt(max(.001,yy+.22-shear*shear));
   gaussian=2.5*position.xy;
   vec2 off=vec2(sx*gaussian.x,shear*gaussian.x+sy*gaussian.y);
-  gl_Position=projectionMatrix*vec4(center,1.);
+  gl_Position=rasterClip(projectionMatrix*vec4(center,1.));
   gl_Position.xy+=off*2./viewport*gl_Position.w;
   float coverage=sqrt(max(0.,xx*yy-xy*xy))/(sx*sy);
   opacity=coverage*air.z*distanceFade*smoothstep(0.,.09,age)*(1.-smoothstep(.36,1.,age))*
@@ -71,7 +72,7 @@ export class SeaSprayView{
   }
   this.clock={value:0};
   const material=new T.ShaderMaterial({uniforms:{...uniforms,...(optics?{incidentBow:optics.incidentBow,solarDirection:optics.solarDirection}:{}),sprayTime:this.clock},transparent:true,
-   depthTest:true,depthWrite:false,vertexShader:vertex,
+   depthTest:true,depthWrite:false,vertexShader:projectionGLSL(uniforms)+vertex,
    fragmentShader:lighting+(optics?dropletLightGLSL+'uniform vec3 solarDirection;':'')+`
     varying vec2 gaussian;
     flat varying vec3 world;

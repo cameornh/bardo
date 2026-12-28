@@ -49,7 +49,7 @@ export const bladeVertexGLSL=`
   vDustHeight=vec2(worldPos.y-rootY,0.);
   vBrushUV=vec4(propCenter.xz*.37,lA/max(lB,.00001),film);
   vHaze=gaussianAerialVeil(dist,hazeDensity);
-  gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
+  gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPos,1.));
   return;
  }`;
 

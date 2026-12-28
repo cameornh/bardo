@@ -1,3 +1,4 @@
+import {projectionGLSL,rayShiftGLSL} from './vertex-wobble.js';
 import {handReach} from './grab-gesture.js';
 import {fireLamps} from './fire-light.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -58,7 +59,7 @@ void main(){
  mat3 covariance=r2*(mat3(1.)-.965*mat3(n*n.x,n*n.y,n*n.z));mat3 rotation=mat3(modelViewMatrix);covariance=rotation*covariance*transpose(rotation);
  float z=max(.03,-c.z);vec3 jx=vec3(projectionMatrix[0][0]*viewport.x*.5/z,0.,projectionMatrix[0][0]*viewport.x*.5*c.x/(z*z));vec3 jy=vec3(0.,projectionMatrix[1][1]*viewport.y*.5/z,projectionMatrix[1][1]*viewport.y*.5*c.y/(z*z));
  float a=dot(jx,covariance*jx)+.18,b=dot(jx,covariance*jy),d=dot(jy,covariance*jy)+.18;float halfTrace=(a+d)*.5,delta=sqrt(max(0.,(a-d)*(a-d)*.25+b*b));float angle=.5*atan(2.*b,a-d);vec2 u=vec2(cos(angle),sin(angle)),v=vec2(-u.y,u.x);
- vec2 offset=2.6*(u*sqrt(max(.1,halfTrace+delta))*position.x+v*sqrt(max(.1,halfTrace-delta))*position.y);vec4 clip=projectionMatrix*c;clip.xy+=offset*2./viewport*clip.w;if(c.z>-.03)clip=vec4(2.,2.,2.,1.);gl_Position=clip;
+ vec2 offset=2.6*(u*sqrt(max(.1,halfTrace+delta))*position.x+v*sqrt(max(.1,halfTrace-delta))*position.y);vec4 clip=rasterClip(projectionMatrix*c);clip.xy+=offset*2./viewport*clip.w;if(c.z>-.03)clip=vec4(2.,2.,2.,1.);gl_Position=clip;
  footprint=position.xy*2.6;vNormal=normalize(mat3(cameraWorld)*normalMatrix*n);vColor=tint;vProps=properties;vRadius=radius;vWorld=(modelMatrix*vec4(center,1.)).xyz;
 }`;
 export const studioSurfaceLighting=`
@@ -146,13 +147,13 @@ vec3 shade(vec3 base,vec3 n,vec3 p,vec4 prop){return shadeLit(base,n,p,prop,samp
 const LIGHTING=studioSurfaceLighting;
 const FRAGMENT=`varying vec2 footprint;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying vec4 vProps;varying float vRadius;${LIGHTING}
 uniform vec2 viewport;uniform mat4 projectionMatrix;
-void main(){vec3 v=normalize(cameraPosition-vWorld);if(vWorld.y<0.||dot(vNormal,v)<.015)discard;float weight=exp(-.5*dot(footprint,footprint));if(weight<.06)discard;float coverage=smoothstep(.06,.3,weight);vec3 centerView=(viewMatrix*vec4(vWorld,1.)).xyz;vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));vec3 nv=mat3(viewMatrix)*vNormal;float t=dot(nv,centerView)/dot(nv,ray);t=clamp(t,length(centerView)-vRadius,length(centerView)+vRadius);t-=vRadius*4.;vec4 clip=projectionMatrix*vec4(ray*t,1.);gl_FragDepth=clip.z/clip.w*.5+.5;
+void main(){vec3 v=normalize(cameraPosition-vWorld);if(vWorld.y<0.||dot(vNormal,v)<.015)discard;float weight=exp(-.5*dot(footprint,footprint));if(weight<.06)discard;float coverage=smoothstep(.06,.3,weight);vec3 centerView=(viewMatrix*vec4(vWorld,1.)).xyz;vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.-rasterDelta)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));vec3 nv=mat3(viewMatrix)*vNormal;float t=dot(nv,centerView)/dot(nv,ray);t=clamp(t,length(centerView)-vRadius,length(centerView)+vRadius);t-=vRadius*4.;vec4 clip=projectionMatrix*vec4(ray*t,1.);gl_FragDepth=clip.z/clip.w*.5+.5;
  gl_FragColor=vec4(shade(vColor,normalize(vNormal),vWorld,vProps),coverage*vProps.z);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
 const DEPTH_FRAGMENT=`varying vec2 footprint;varying vec3 vNormal;varying vec3 vWorld;varying float vRadius;uniform vec2 viewport;uniform mat4 projectionMatrix;
-void main(){if(vWorld.y<0.||dot(vNormal,normalize(cameraPosition-vWorld))<.015||dot(footprint,footprint)>5.)discard;vec3 centerView=(viewMatrix*vec4(vWorld,1.)).xyz;vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));vec3 nv=mat3(viewMatrix)*vNormal;float t=dot(nv,centerView)/dot(nv,ray);t=clamp(t,length(centerView)-vRadius,length(centerView)+vRadius);vec4 clip=projectionMatrix*vec4(ray*t,1.);gl_FragDepth=clip.z/clip.w*.5+.5;gl_FragColor=vec4(0.);}`;
+void main(){if(vWorld.y<0.||dot(vNormal,normalize(cameraPosition-vWorld))<.015||dot(footprint,footprint)>5.)discard;vec3 centerView=(viewMatrix*vec4(vWorld,1.)).xyz;vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.-rasterDelta)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));vec3 nv=mat3(viewMatrix)*vNormal;float t=dot(nv,centerView)/dot(nv,ray);t=clamp(t,length(centerView)-vRadius,length(centerView)+vRadius);vec4 clip=projectionMatrix*vec4(ray*t,1.);gl_FragDepth=clip.z/clip.w*.5+.5;gl_FragColor=vec4(0.);}`;
 const GROUND_VERTEX=`varying vec3 worldPosition;void main(){worldPosition=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const GROUND_FRAGMENT=`varying vec3 worldPosition;uniform vec3 color;uniform vec4 properties;${LIGHTING}
 void main(){vec3 p=worldPosition;float grid=min(abs(fract(p.x+.5)-.5),abs(fract(p.z+.5)-.5));float line=1.-smoothstep(.015,.035,grid);float fade=exp(-length(cameraPosition-p)*.035);vec3 base=color*(1.-line*.12*fade);vec3 lit=shade(base,vec3(0,1,0),p,properties);float fog=1.-exp(-length(cameraPosition-p)*.003);gl_FragColor=vec4(mix(lit,vec3(.38,.45,.48),fog),1.);
@@ -230,7 +231,7 @@ export function stepWASDCamera(cameraPos,targetPos,keys,dt,{mode='world',land=nu
 }
 
 export class StudioView{
- constructor(canvas,onChange,onDragStart,{preserveDrawingBuffer=false,liveStudio=false,volumeTransport=false,powerPreference='low-power'}={}){
+ constructor(canvas,onChange,onDragStart,{preserveDrawingBuffer=false,liveStudio=false,volumeTransport=false,vertexGrid=null,powerPreference='low-power'}={}){
  this.canvas=canvas;this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,preserveDrawingBuffer,powerPreference});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));this.renderer.setClearColor('#8eaaaf');this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
  this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(48,1,.03,10000);this.camera.position.set(7,5,9);this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,1,0);this.controls.enableDamping=true;this.controls.dampingFactor=.12;this.controls.maxDistance=4000;this.controls.minDistance=.25;this.controls.update();
  const sh=projectSH(n=>[.44+.24*n[1],.49+.26*n[1],.53+.3*n[1]]),environment=Array.from({length:9},(_,i)=>new THREE.Vector3(...sh.slice(i*3,i*3+3)));
@@ -242,8 +243,10 @@ export class StudioView{
  this.emptyLampShadow.compareFunction=THREE.LessEqualCompare;
  this.emptyLampShadow.needsUpdate=true;
  Object.assign(this.shadowUniforms,{studioLampAtlas:{value:this.emptyLampShadow},studioLampRange:{value:new Float32Array(MAX_LAMPS)},studioLampShadowOrigin:{value:Array.from({length:MAX_LAMPS},()=>new THREE.Vector3())},studioLampCount:{value:0},studioLampAim:{value:Array.from({length:MAX_LAMPS},()=>new THREE.Vector4(0,0,-1,-1))},studioLampPosition:{value:Array.from({length:MAX_LAMPS},()=>new THREE.Vector4())},studioLampColor:{value:Array.from({length:MAX_LAMPS},()=>new THREE.Color())}});
- this.uniforms={environment:{value:environment},sunDirection:{value:new THREE.Vector3(-.6,1,.5).normalize()},sunColor:{value:new THREE.Color(1.1,1.02,.88)},hazeColor:{value:new THREE.Color(.38,.45,.48)},hazeDensity:{value:1},viewport:{value:new THREE.Vector2(1,1)},cameraWorld:{value:this.camera.matrixWorld},...this.shadowUniforms};
- this.material=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:VERTEX,fragmentShader:FRAGMENT,transparent:true,forceSinglePass:liveStudio,depthWrite:false,side:THREE.DoubleSide});this.material.name='studio covariance Gaussian';this.depthMaterial=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:VERTEX,fragmentShader:DEPTH_FRAGMENT,colorWrite:false,depthWrite:true,side:THREE.DoubleSide});
+ const projection=vertexGrid?{vertexGrid}:{};
+ const vertex=projectionGLSL(projection,true)+VERTEX;
+ this.uniforms={...projection,environment:{value:environment},sunDirection:{value:new THREE.Vector3(-.6,1,.5).normalize()},sunColor:{value:new THREE.Color(1.1,1.02,.88)},hazeColor:{value:new THREE.Color(.38,.45,.48)},hazeDensity:{value:1},viewport:{value:new THREE.Vector2(1,1)},cameraWorld:{value:this.camera.matrixWorld},...this.shadowUniforms};
+ this.material=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:rayShiftGLSL(projection)+FRAGMENT,transparent:true,forceSinglePass:liveStudio,depthWrite:false,side:THREE.DoubleSide});this.material.name='studio covariance Gaussian';this.depthMaterial=new THREE.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:rayShiftGLSL(projection)+DEPTH_FRAGMENT,colorWrite:false,depthWrite:true,side:THREE.DoubleSide});
  this.liveStudio=liveStudio;
  this.volumeTransport=volumeTransport;
  if(liveStudio){
@@ -254,10 +257,10 @@ export class StudioView{
   this.uniforms.grainMap={value:grainTexture()};this.uniforms.matterPlaying={value:0};
 
   this.waterScene=new THREE.Scene();
-  this.oceanView=new OceanView(this.waterScene,this.uniforms.environment,LIGHTING,this.uniforms.sunDirection,this.uniforms.sunColor,this.shadowUniforms);
+  this.oceanView=new OceanView(this.waterScene,this.uniforms.environment,LIGHTING,this.uniforms.sunDirection,this.uniforms.sunColor,{...this.shadowUniforms,...projection});
   this.oceanView.uniforms.hazeDensity=this.uniforms.hazeDensity;
   const ocean=this.oceanView.uniforms;this.uniforms.clipFloor={value:0};
-  const clipUniforms={clipFloor:this.uniforms.clipFloor};
+  const clipUniforms={...projection,clipFloor:this.uniforms.clipFloor};
   for(const key of ['height0','height1','height2','bandMix','rings','ringCount','ringAttenuation','clipWaves','clipHeights','seaLevel','coastalWater'])clipUniforms[key]=ocean[key];
   Object.assign(this.uniforms,clipUniforms);
   this.partUnions=new PartUnions(this.scene,this.uniforms,LIGHTING,reflectedSurfaceClip);
@@ -277,7 +280,7 @@ export class StudioView{
     vCoat=coat;vRetro=retro;seam=seamPlane;grain=grainSettings;phase=phaseId;localCoord=center;localN=surfaceNormal;
     worldToLocal=inverse(mat3(modelMatrix));boundsLo=vec4(supportMin,float(phaseId.x<.5&&fiberLength<=0.&&properties.z>=.999));boundsHi=supportMax;
     vec4 c=modelViewMatrix`);
-   mat.fragmentShader=surfaceFragment(mat===this.depthMaterial,LIGHTING,surfaceRelief,reflectedSurfaceClip);
+   mat.fragmentShader=rayShiftGLSL(projection)+surfaceFragment(mat===this.depthMaterial,LIGHTING,surfaceRelief,reflectedSurfaceClip);
   }
   // The finish is evaluated on the existing surface, including its silhouettes.
   // The shared geometry stays immutable across instances and resets.
@@ -289,9 +292,9 @@ export class StudioView{
     vec3 delta=mat3(modelMatrix)*(center-finishSites[i].xyz);
     finish=max(finish,exp(-dot(delta,delta)*finishSites[i].w)*finishState[i].y);}
    vColor=tint*(1.-finish);`);
-  this.fieldView=new MaterialFieldView(this.uniforms,LIGHTING);this.paintView=new PaintedView(this.uniforms,LIGHTING);this.sectionView=new SectionView(this);this.matterView=new MatterView(this,LIGHTING);this.liquidMats=new Map();this.polished=new PolishedView(this,LIGHTING,VERTEX);this.caustics=new GroundCaustics();
+  this.fieldView=new MaterialFieldView(this.uniforms,LIGHTING);this.paintView=new PaintedView(this.uniforms,LIGHTING);this.sectionView=new SectionView(this);this.matterView=new MatterView(this,LIGHTING);this.liquidMats=new Map();this.polished=new PolishedView(this,LIGHTING,vertex);this.caustics=new GroundCaustics();
  }
- this.groundMaterial=new THREE.ShaderMaterial({uniforms:{environment:this.uniforms.environment,sunDirection:this.uniforms.sunDirection,sunColor:this.uniforms.sunColor,...this.shadowUniforms,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},vertexShader:GROUND_VERTEX,fragmentShader:GROUND_FRAGMENT});
+ this.groundMaterial=new THREE.ShaderMaterial({uniforms:{...projection,environment:this.uniforms.environment,sunDirection:this.uniforms.sunDirection,sunColor:this.uniforms.sunColor,...this.shadowUniforms,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},vertexShader:GROUND_VERTEX,fragmentShader:GROUND_FRAGMENT});
  if(liveStudio){
   this.grainScene=new THREE.Scene();this.eyeScene=new THREE.Scene();this.sandView=new SandDriftView(this.grainScene,this.uniforms,LIGHTING,false,this.eyeScene);
   this.shadows=new CoastalShadowSystem(this);this.lampShadows=new LampShadows();this.activeLamps=[];
@@ -337,6 +340,7 @@ export class StudioView{
   if(this.beachDetail&&ratio*scale!==this.renderer.getPixelRatio())this.wetland?.reeds.transparency.clearTargets();
   this.renderer.setDrawingBufferSize(width,height,ratio*scale);
   this.camera.aspect=width/height;
+  this.uniforms.vertexGrid?.resize(this.camera.aspect);
   this.camera.updateProjectionMatrix();
   this.renderer.getDrawingBufferSize(this.uniforms.viewport.value);
  }
@@ -408,7 +412,7 @@ export class StudioView{
     .replace('coverage*vProps.z','coverage');
    const coated=fragment.replace('#include <tonemapping_fragment>', 'if(vCoat.x>.5)gl_FragColor.rgb=coatSurface(gl_FragColor.rgb,vCoat,localCoord,vWorld,normalize(vNormal),vec3(1.,0.,0.),sampleSunShadow(vWorld,vNormal));\n#include <tonemapping_fragment>');
    const mat=new THREE.ShaderMaterial({uniforms,defines:{PARCEL_OPTICS:1},vertexShader:this.material.vertexShader,
-    fragmentShader:LIGHTING+waveHeight+medium+interfaceOptics+studioSpectralGLSL+'flat varying vec2 vCoat;varying vec3 localCoord;varying vec2 footprint,phase;varying vec3 vNormal,vWorld,vColor;varying vec4 vProps;varying float vRadius;uniform float selected,matterPlaying,iceDepth,iceHaze;uniform int opticsWaterSide;uniform vec2 clipHeights;'+coated,
+    fragmentShader:rayShiftGLSL(uniforms)+LIGHTING+waveHeight+medium+interfaceOptics+studioSpectralGLSL+'flat varying vec2 vCoat;varying vec3 localCoord;varying vec2 footprint,phase;varying vec3 vNormal,vWorld,vColor;varying vec4 vProps;varying float vRadius;uniform float selected,matterPlaying,iceDepth,iceHaze;uniform int opticsWaterSide;uniform vec2 clipHeights;'+coated,
     side:THREE.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:true});
    this.liquidMats.set(key,mat);
   }

@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {sootRGB} from './fire-spectrum.js';
 import {sootOpacity} from './gas-combustion.js';
 import {fireFrontGLSL} from './fire-front.js';
@@ -57,7 +58,7 @@ void main(){
  vec2 lens=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
  plumePoint=center+vec3(px*2.*z/(viewport*lens),0.)*mat3(viewMatrix);
  front=vec2(phase,dot(offset,u1*u1+u2*u2>1e-7?normalize(vec2(dot(u,vec2(u1,u2)),dot(v,vec2(u1,u2)))):vec2(0.)));
- vec4 clip=projectionMatrix*c;clip.xy+=px*2./viewport*clip.w;
+ vec4 clip=rasterClip(projectionMatrix*c);clip.xy+=px*2./viewport*clip.w;
  // Grounded ash is a thin layer. Put the footprint on its local plane
  // so a constant billboard depth cannot cut a straight chord through it.
  if(phase== -2.){
@@ -124,7 +125,7 @@ export class MaterialFieldView {
   const g=new THREE.InstancedBufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
   for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4],['phase',1],['tip',3],['bodyColor',3]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
-  const mat=new THREE.ShaderMaterial({uniforms:{...uniforms,drift:{value:new THREE.Vector3()},debug:{value:0}},vertexShader:vertex,
+  const mat=new THREE.ShaderMaterial({uniforms:{...uniforms,drift:{value:new THREE.Vector3()},debug:{value:0}},vertexShader:projectionGLSL(uniforms)+vertex,
    fragmentShader:lighting+`
    varying vec4 color;varying vec2 offset;varying float glow;uniform float debug;
    ${fireFrontGLSL}

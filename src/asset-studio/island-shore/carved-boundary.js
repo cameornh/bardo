@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {projectionGLSL} from '../vertex-wobble.js';
 import {coastalCovarianceFrame} from '../coastal-brush.js';
 import {aerialVeilGLSL} from '../coastal-clouds.js';
 import {reflectedSurfaceClip} from '../wave-surface.js';
@@ -22,7 +23,7 @@ const vertexShader=coastalCovarianceFrame+aerialVeilGLSL+`
   stoneNormal=normalize(gaussianGradientFrame(axes)*normal);
   ambientAccess=access;
   veil=gaussianAerialVeil(distance(point,cameraPosition),hazeDensity);
-  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+  gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(point,1.));
  }`;
 const body=`
  varying vec3 point,localP,localEye,stoneNormal;
@@ -128,7 +129,7 @@ export class CarvedBoundaries {
     // survey. Inherit those references, including later replacements.
     const uniforms=Object.create(this.uniforms);
     uniforms.stoneTint={value:new T.Vector3(e.r,e.g,e.b)};
-    const mat=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:this.source});
+    const mat=new T.ShaderMaterial({uniforms,vertexShader:projectionGLSL(uniforms)+vertexShader,fragmentShader:this.source});
     mesh=new T.Mesh(undefined,mat);
     mesh.userData.color=mat;
     mesh.matrixAutoUpdate=false;

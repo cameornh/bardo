@@ -132,7 +132,7 @@ export const islandGroundVertex=islandTerrainGLSL+`
   vec2 p=worldPosition.xz;
   float d=length(p-landEye);
   worldPosition.y*=1.-smoothstep(55.,240.,cameraPosition.y)*smoothstep(300.,850.,d);
-  gl_Position=projectionMatrix*viewMatrix*vec4(worldPosition,1.);
+  gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPosition,1.));
   editSlope=duneSlope=vec2(0.);
   standCover=0.;
   vCoastalA=vec4(1.,1.,1.,0.);

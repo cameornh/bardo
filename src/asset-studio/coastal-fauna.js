@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {sampleSpine} from './serpentine.js';
 import {startBell,primeBell,carryBell} from './night-life/bell.js';
 import {seedNight,seedSubtidal,seedWaterColumn,darkness} from './night-life/residents.js';
@@ -3833,7 +3834,7 @@ export class CoastalFaunaView {
    ...(view.islandShore?{wallColor:{value:null},wallDepth:{value:null},wallBackground:{value:false},surroundingIndex:{value:1.333}}:{}),
   };
 
-  const vertexShader = (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + shellFrameGLSL + `
+  const vertexShader = projectionGLSL(this.uniforms)+(view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + shellFrameGLSL + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat, instMate;
@@ -3899,7 +3900,7 @@ export class CoastalFaunaView {
     #endif
     vGaussian = position.xy * cutoff;
     vec2 off = vec2(a * vGaussian.x, b * vGaussian.x + minor * vGaussian.y);
-    vec4 clip = projectionMatrix * v;
+    vec4 clip = rasterClip(projectionMatrix * v);
     clip.xy += off * 2.0 / viewport * clip.w;
     gl_Position = clip;
 

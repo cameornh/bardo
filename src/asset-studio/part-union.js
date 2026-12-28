@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 // Only the overlap of two padded part bounds can acquire new surface from a
 // compact smooth union. Keep the regular material renderer outside that volume.
 import * as T from 'three';
@@ -105,7 +106,7 @@ export class PartUnions{
  constructor(scene,shared,lighting,clipping){
   this.scene=scene;this.fields=new Map();this.pairs=[];this.groups=[];this.used=new Set();
   this.base=new T.ShaderMaterial({side:T.BackSide,uniforms:{...shared},
-   vertexShader:'varying vec3 exitPoint;void main(){vec4 p=modelMatrix*vec4(position,1.);exitPoint=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+   vertexShader:projectionGLSL(shared)+'varying vec3 exitPoint;void main(){vec4 p=modelMatrix*vec4(position,1.);exitPoint=p.xyz;gl_Position=rasterClip(projectionMatrix*viewMatrix*p);}',
    fragmentShader:lighting+clipping+distanceShader+
     '\n#ifdef COATED_JOINT\n'+studioSpectralGLSL+`
      uniform vec2 coatA,coatB;uniform highp sampler3D finishesA,finishesB;

@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 // Synoptic & mesoscale coastal weather, hurricane radial vortex (Holland 1980),
 // precipitation hydrology, procedural 3D forked lightning + thunder stimuli,
 // and GPU WebGL 2 rain/mist/lightning rendering for Shell Island Beach (30.13°N).
@@ -780,6 +781,7 @@ export class CoastalWeatherView {
   const rng = makeRng(9127);
 
   const safeUniforms = {
+   ...(sharedUniforms.vertexGrid?{vertexGrid:sharedUniforms.vertexGrid}:{}),
    environment: sharedUniforms.environment ?? {value: Array.from({length: 9}, () => new T.Vector3())},
    sunDirection: sharedUniforms.sunDirection ?? {value: new T.Vector3(0, 1, 0)},
    sunColor: sharedUniforms.sunColor ?? {value: new T.Color(1, 1, 1)},
@@ -822,7 +824,7 @@ export class CoastalWeatherView {
    depthWrite: false,
    depthTest: true,
    side: T.DoubleSide,
-   vertexShader: wetlandGLSL + `
+   vertexShader: projectionGLSL(safeUniforms) + wetlandGLSL + `
     attribute vec4 aSeed;
     uniform vec2 viewport;
     uniform vec3 sunDirection;
@@ -853,8 +855,8 @@ export class CoastalWeatherView {
       gl_Position=vec4(2.,2.,2.,1.);vAlpha=0.;return;
      }
      vec3 tipW=wPos-vel*(isFar?.052:.032);
-     vec4 clip0=projectionMatrix*c;
-     vec4 clip1=projectionMatrix*(viewMatrix*vec4(tipW,1.));
+     vec4 clip0=rasterClip(projectionMatrix*c);
+     vec4 clip1=rasterClip(projectionMatrix*(viewMatrix*vec4(tipW,1.)));
      vec2 ndc0=clip0.xy/max(.001,clip0.w);
      vec2 ndc1=clip1.w>.01?clip1.xy/clip1.w:ndc0+vec2(0.,.05);
      vec2 pxDelta=(ndc1-ndc0)*viewport*.5;
@@ -926,7 +928,7 @@ export class CoastalWeatherView {
    depthWrite: false,
    depthTest: true,
    side: T.DoubleSide,
-   vertexShader: wetlandGLSL + `
+   vertexShader: projectionGLSL(safeUniforms) + wetlandGLSL + `
     attribute vec4 aSeed;
     uniform vec2 viewport;
     uniform vec3 sunDirection;
@@ -963,7 +965,7 @@ export class CoastalWeatherView {
      float a=sqrt(xx),b=xy/a,minor=sqrt(max(.01,yy-b*b));
      vG=position.xy*2.4;
      vec2 off=vec2(a*vG.x,b*vG.x+minor*vG.y);
-     vec4 clip=projectionMatrix*c;
+     vec4 clip=rasterClip(projectionMatrix*c);
      clip.xy+=off*2./viewport*clip.w;
      gl_Position=clip;
      float edgeFade=smoothstep(1.,.55,max(abs(rel.x),abs(rel.z))/(.5*box.x));
@@ -1018,7 +1020,7 @@ export class CoastalWeatherView {
    depthTest: true,
    blending: T.AdditiveBlending,
    side: T.DoubleSide,
-   vertexShader: `
+   vertexShader: projectionGLSL(safeUniforms) + `
     attribute vec3 aStart,aEnd;
     attribute vec2 aStyle;
     uniform vec2 viewport;
@@ -1036,8 +1038,8 @@ export class CoastalWeatherView {
      }
      if(v0.z>-.2){float t=(-.2-v0.z)/(v1.z-v0.z);v0=mix(v0,v1,t);}
      if(v1.z>-.2){float t=(-.2-v1.z)/(v0.z-v1.z);v1=mix(v1,v0,t);}
-     vec4 c0=projectionMatrix*vec4(v0,1.);
-     vec4 c1=projectionMatrix*vec4(v1,1.);
+     vec4 c0=rasterClip(projectionMatrix*vec4(v0,1.));
+     vec4 c1=rasterClip(projectionMatrix*vec4(v1,1.));
      vec2 n0=c0.xy/c0.w,n1=c1.xy/c1.w;
      vec2 dPx=(n1-n0)*viewport*.5;
      float lenPx=length(dPx);

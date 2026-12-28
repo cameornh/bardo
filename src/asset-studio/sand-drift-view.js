@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {wetlandGLSL,waterSurfaceHeight} from './wetland.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import * as THREE from 'three';
@@ -31,7 +32,7 @@ export class SandDriftView{
   const hasLightingSun=lighting.includes('sunDirection');
   const material=new THREE.ShaderMaterial({uniforms:matUniforms,
    transparent:true,depthWrite:false,
-   vertexShader:reflectedSurfaceClip+`attribute vec4 grain;attribute vec3 flight;attribute vec2 tileOffset,grainSeed;uniform vec2 viewport;varying vec2 g;varying vec3 vWorldPos;varying float fade,tint,vDust,vSeed,vAlpha;
+   vertexShader:projectionGLSL(uniforms)+reflectedSurfaceClip+`attribute vec4 grain;attribute vec3 flight;attribute vec2 tileOffset,grainSeed;uniform vec2 viewport;varying vec2 g;varying vec3 vWorldPos;varying float fade,tint,vDust,vSeed,vAlpha;
    const float tile=${SAND_METRES.toFixed(1)};
    void main(){
     float isDust=grain.w<0.?1.:0.;
@@ -44,7 +45,7 @@ export class SandDriftView{
     #endif
     `}
     vec3 v=(viewMatrix*vec4(p,1.)).xyz;float z=max(.03,-v.z);
-    vec4 clip=projectionMatrix*vec4(v,1.);g=position.xy*2.5;
+    vec4 clip=rasterClip(projectionMatrix*vec4(v,1.));g=position.xy*2.5;
     // Project an isotropic 3D covariance through the perspective Jacobian.
     vec2 f=vec2(projectionMatrix[0][0],projectionMatrix[1][1])*viewport*.5*rad/z;
     vec2 d=f*v.xy/z;

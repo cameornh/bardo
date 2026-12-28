@@ -1,3 +1,4 @@
+import {projectionGLSL} from './vertex-wobble.js';
 import {leafHabitat} from './coastal-leaf-life.js';
 import {submergedCoverGLSL} from './submerged-cover.js';
 import {islandGrid} from './island-shore/terrain-grid.js';
@@ -141,7 +142,7 @@ export function beachSandSurface(terrain,deposit=false){
   uniforms:{...terrain.uniforms,pileWet:{value:-1}},
   defines:{...terrain.defines,SHORE_VOLUME:1,GROUND_PATCH:1},
   transparent:deposit,side:deposit?T.FrontSide:T.DoubleSide,
-  vertexShader:wetlandGLSL+coastalFieldsGLSL+habitat+`
+  vertexShader:projectionGLSL(terrain.uniforms)+wetlandGLSL+coastalFieldsGLSL+habitat+`
    attribute float layerDepth;
    varying vec3 worldPosition;
    varying vec4 pileSurface;
@@ -155,7 +156,7 @@ export function beachSandSurface(terrain,deposit=false){
     CoastalField cf=sampleCoastalField(worldPosition.xz,worldPosition.y,length(n.xz));
     vCoastalA=vec4(cf.moisture,cf.salinity,cf.windExposure,cf.saltSpray);
     vCoastalB=vec4(cf.sandMobility,cf.organicMatter,cf.rosemaryInhibition,cf.d);
-    gl_Position=projectionMatrix*viewMatrix*vec4(worldPosition,1.);
+    gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPosition,1.));
    }`,
   fragmentShader:'uniform float pileWet; varying vec4 pileSurface;\n'+terrain.fragmentShader
    .replace('gl_FragColor=vec4(groundColor,1.);','gl_FragColor=vec4(groundColor,smoothstep(.0006,.012,pileSurface.w));')
@@ -612,7 +613,7 @@ export class WetlandView{
     caster.needsUpdate=patch.needsUpdate=true;
    }
    mat.uniforms.shorePatch={value:false};
-   mat.vertexShader=wetlandGLSL+coastalFieldsGLSL+habitat+packedBed+islandGroundVertex;
+   mat.vertexShader=projectionGLSL(this.uniforms)+wetlandGLSL+coastalFieldsGLSL+habitat+packedBed+islandGroundVertex;
    mat.fragmentShader='uniform bool shorePatch;uniform vec2 bedHeading;\n'+mat.fragmentShader
     .replace(sandReliefShader,packedBed)
     .replaceAll('coastalClimateB.yz','bedHeading')
