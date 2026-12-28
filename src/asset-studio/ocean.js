@@ -206,8 +206,10 @@ export class WindSea {
   if(!this.coastal?.land)return {waveFactor:1,tideFactor:1};
   return shoreExposure(this.coastal.land.shoreDistance(x,z),this.coastal.waveDecayLen);
  }
- bulk(x,z){
-  let h=0;for(const band of this.bands)h+=band.sample(x,z);
+ bulk(x,z,point){
+  let h=0;
+  if(point)h=this.surveyWaves(point);
+  else for(const band of this.bands)h+=band.sample(x,z);
   const {waveFactor,tideFactor}=this.coastalAttenuation(x,z);
   return this.seaLevel*tideFactor+h*waveFactor;
  }
@@ -265,13 +267,16 @@ export class WindSea {
   }
   return {x,z,basins:null,pan:null,...this.coastalAttenuation(x,z),taps,offset};
  }
- surveyHeight(point,rings=this.ripples,batch){
+ surveyWaves(point){
   const {taps}=point;
   let h=0,k=point.offset;
   for(let i=0;i<this.bands.length;i++){
    h+=spectralHeight(this.bands[i],taps[k++],taps[k++],taps[k++]);
   }
-  const base=this.seaLevel*point.tideFactor+h*point.waveFactor;
+  return h;
+ }
+ surveyHeight(point,rings=this.ripples,batch){
+  const base=this.seaLevel*point.tideFactor+this.surveyWaves(point)*point.waveFactor;
   return this.resolveHeight(point.x,point.z,base,this.ringHeight(point.x,point.z,base,rings),point,undefined,batch);
  }
  height(x,z){
@@ -299,8 +304,9 @@ export class WindSea {
   }
   return p.surface(x,z,lift==null?this.withCrests(x,z,base,wave,batch):base+lift,point,batch?.empty)+(wave-base);
  }
- openHeight(x,z,rings=true){
-  return this.withCrests(x,z,rings?this.baseHeight(x,z):this.bulk(x,z));
+ openHeight(x,z,rings=true,point,batch){
+  const base=rings?this.baseHeight(x,z):this.bulk(x,z,point);
+  return this.withCrests(x,z,base,base,batch);
  }
  withCrests(x,z,y,reference=y,batch){
   if(this.shoreBreak)y+=this.shoreBreak.height(x,z,reference,batch?.sites);

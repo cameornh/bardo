@@ -13,7 +13,7 @@ const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits'].includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits','poolEdits'].includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
@@ -102,10 +102,14 @@ async function capture(mode){
     if(all.samples[0].contact)assert.ok(all.samples.some(s=>s.contact.faces>0),'No transported wake samples');
     if(all.samples[0].swash){
      assert.ok(all.samples.every(s=>s.swash.length&&s.calls.filmStep===s.swash.length&&s.incl.filmSurvey>0),'Incomplete film trace');
-     if(mode==='swashEdits'){
+     if(mode==='swashEdits'||mode==='poolEdits'){
       assert.ok(all.samples.some(s=>s.bed.grains>0),'Missing active grains');
       assert.ok(all.samples.some(s=>s.bed.replaced>0),'Missing terrain changes');
      }
+    }
+    if(mode==='poolEdits'){
+     assert.ok(all.samples.some(s=>s.pool.donors>0),'Missing wake transport');
+     assert.ok(all.samples.every(s=>s.pool.steps===s.calls.pools&&s.pool.cells>0),'Incomplete pool trace');
     }
     return all;
    }
@@ -167,6 +171,20 @@ function rows(mode,run){
    wake_input_faces:sum(samples,s=>s.contact.faces),timber_ms:ms('wood'),
    preview_dune_bytes:run.meta.stats?.surveyBytes??0
   });
+  if(samples[0].pool){
+   const total=k=>sum(samples,s=>s.pool[k]);
+   const steps=total('steps'),cells=total('cells');
+   Object.assign(values,{
+    pool_steps:steps,pool_cells:cells,bed_refreshes:total('changed'),
+    pool_us_cell:(ms('pools')-ms('wake'))*1000/cells,
+    momentum_ms_sim_s:cost('faces'),banks_ms_sim_s:cost('banks'),
+    wake_substeps:sum(samples,s=>s.calls.transport??0),wake_donors:total('donors'),
+    wake_us_donor:ms('wake')*1000/total('donors'),transport_ms_sim_s:cost('transport')
+   });
+   // Earlier builds ran these stages inline. Leave unavailable timings blank.
+   for(const k of ['forceColumns','exchangeFaces','settleColumns'])
+    if(samples.some(s=>s.calls[k]))values[k+'_ms_sim_s']=cost(k);
+  }
   for(const [key,value] of Object.entries(values))if(typeof value!=='string'){
    // Retain enough precision to reproduce combined playback rates.
    const digits=samples[0].swash&&key.endsWith('_seconds')?6:3;
@@ -177,7 +195,7 @@ function rows(mode,run){
 }
 
 async function bench(mode){
- const swash=mode==='opticsSwash'||mode==='swashEdits';
+ const poolEdits=mode==='poolEdits',swash=mode==='opticsSwash'||mode==='swashEdits'||poolEdits;
  if(swash)mode=mode==='opticsSwash'?'opticsMixed':'long';
  const paths=performance.getEntriesByType('resource').map(e=>e.name);
  function asset(p){
@@ -341,18 +359,33 @@ async function bench(mode){
   timed(liquids,'connect','liquid');
  }
  // Count the main thread's terrain solves and the work nested inside
- // impacts. Install only in the two diagnostic tabs, never in the worker.
+ // impacts. Install only in diagnostic tabs, never in the worker.
  function traceContact(){
   const decisions=sim.islandClock.decisions;
   timed(decisions,'replay','replay');
   timed(decisions,'start','decisionStart');
   timed(Object.getPrototypeOf(sim.sandTerrain.base.aeolian),'solve','survey');
+  if(poolEdits){
+   timed(p,'reconstruct','banks');
+   for(const k of ['forceColumns','exchangeFaces','settleColumns'])if(p[k])timed(p,k,k);
+  }
   // Bind the field that actually received impulses, including late creation.
   const pools=p.advance;
   let field;
   p.advance=function(...args){
+   if(poolEdits&&cur){
+    cur.pool.steps++;cur.pool.cells+=this.cells.size;
+    if(args[1])cur.pool.changed++;
+   }
    if(this.wake&&field!==this.wake){
     field=this.wake;
+    if(poolEdits){
+     const transport=field.transport;
+     field.transport=function(...a){
+      if(cur)cur.pool.donors+=this.rows.size;
+      return run('transport',transport,this,a);
+     };
+    }
     const advance=field.advance;
     field.advance=function(...a){
      if(cur){
@@ -455,7 +488,8 @@ async function bench(mode){
  async function sample(name,seconds,act,wall=false){
   window.stage=name;
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
-  if(trace)a.contact={faces:0,peak:0};
+  if(trace||poolEdits)a.contact={faces:0,peak:0};
+  if(poolEdits)a.pool={steps:0,cells:0,changed:0,donors:0};
   if(swash){a.swash=[];a.bed={created:0,replaced:0,grains:0,exchange:p.exchange};}
   const t=now();last=t;cur=a;
   if(act)run('grip',act,null,[]);
@@ -481,6 +515,7 @@ async function bench(mode){
  sim=v.activePhysics;sea=sim.pondSea;p=sea.pools;
  if(shelf){sim.shore.trackShore(target.x,target.z,3);if(!p.shelves?.size)throw Error('Shelf missing');}
  bind();
+ if(poolEdits)traceContact();
  if(vessel){
   await vessel.measure({mode,sim,v,idle,sample,samples,meta});
  }else if(drop){

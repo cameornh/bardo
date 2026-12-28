@@ -42,37 +42,45 @@ export class ShoreCoupling{
   this.grainStrength=strength;
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
-  let barrier,relief;
-  this.pools=new Pools(this.sea,(x,z)=>{
+  let barrier,relief,epoch=0;
+  const surveyBed=(x,z,station)=>{
    // A local dig or moving grain changes the support, independently
    // of the wind deposit and geological base. Keep those layers separate.
    if(!land||x%CELL||z%CELL)
     return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z),CELL*.44);
    const wind=st.base,fine=wind.aeolian;
    if(barrier!==land.barrierRevision||relief!==fine){
-    terrain.clear();barrier=land.barrierRevision;relief=fine;
+    terrain.clear();barrier=land.barrierRevision;relief=fine;epoch++;
    }
-   const id=key(x/CELL,z/CELL);
-   let column=terrain.get(id);
-   if(!column){
-    // Bound retained surveys when moving a long way along the beach.
-    if(terrain.size>=32768)terrain.clear();
-    column={base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0,site:st.base.driftSite?.(x,z)};
-    terrain.set(id,column);
+   // Stationary water columns can retain the survey directly. Moving
+   // contacts still look up by position. Both follow the same revisions.
+   let column=station?.terrain;
+   if(!column||column.epoch!==epoch){
+    const id=key(x/CELL,z/CELL);
+    column=terrain.get(id);
+    if(!column){
+     if(terrain.size>=32768)terrain.clear();
+     column={epoch,base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0,site:wind.driftSite?.(x,z)};
+     terrain.set(id,column);
+    }
+    if(station)station.terrain=column;
    }
    // The mobile transport layer and fine relief have independent clocks.
    // In particular, a restore can change only the finer field.
-   if(column.wind!==wind.version||column.wind===undefined||column.fine!==fine?.version){
-    if(fine&&fine.version!==undefined&&wind.driftLayer){
-     if(column.fine!==fine.version)column.relief=fine.sample(x,z);
+   const version=wind.version,fineVersion=fine?.version;
+   if(column.wind!==version||version===undefined||column.fine!==fineVersion){
+    if(fineVersion!==undefined&&wind.driftLayer){
+     if(column.fine!==fineVersion)column.relief=fine.sample(x,z);
      column.height=column.base+(column.relief+(column.site?wind.driftAt(column.site):wind.driftLayer(x,z)));
     }else column.height=column.base+wind.driftHeight(x,z);
-    column.wind=wind.version;column.fine=fine?.version;
+    column.wind=version;column.fine=fineVersion;
    }
    let bed=column.height+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
-   for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
+   if(sim.matter.beds?.size)for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
    return solidBed(st,x,z,bed,CELL*.44);
-  },sim.groundMaterial);
+  };
+  this.pools=new Pools(this.sea,(x,z)=>surveyBed(x,z),sim.groundMaterial);
+  this.pools.surveyBed=surveyBed;
   this.sea.pools=this.pools;
   this.bedPores=new BedPores(sim);
   if(land?.barrierRunup&&land.sedimentAt&&sim.groundMaterial?.phase==='granular')this.soil=new SandBearing(sim);
@@ -189,7 +197,19 @@ export class ShoreCoupling{
   const st=sim.sandTerrain,relief=st.base.aeolian;
   relief?.shelter(sim.stand);
   const version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
-  const changed=version!==this.version||relief!==this.relief||relief?.version!==this.fineVersion;
+  let changed=version!==this.version||relief!==this.relief||relief?.version!==this.fineVersion;
+  // Compression, excavation and other loose solids can move without a
+  // wind step. A restored layer can also have the same version number.
+  if(this.cuts!==sim.cuts||this.cutVersion!==sim.cuts?.version||this.mounds!==st.shoreBed)changed=true;
+  this.cuts=sim.cuts;this.cutVersion=sim.cuts?.version;this.mounds=st.shoreBed;
+  const layers=this.solidBeds??=[];
+  let n=0;
+  if(sim.matter.beds?.size)for(const bed of sim.matter.beds.values())if(!bed.liquid){
+   const prior=layers[n]??={};
+   if(prior.bed!==bed||prior.version!==bed.version||bed.version===undefined)changed=true;
+   prior.bed=bed;prior.version=bed.version;n++;
+  }
+  if(n!==layers.length){layers.length=n;changed=true;}
   this.pools.basins=restingWater(this.land);
   if(this.timber&&this.land?.coastVersion===1)updateSupports(this);
   this.pools.advance(this.timer,changed);

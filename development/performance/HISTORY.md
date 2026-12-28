@@ -2,6 +2,38 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Pool exchange
+
+December 28, 2026 · [Recorded windows](pool-exchange-2026-12-28.csv) · [Numerical checks](../../tests/studio-pool-exchange.test.js) · [Rock and pool currents](../physics/SHORE-WAKE.md#flow-after-shoreline-changes)
+
+The 12.5 cm hydraulic grid receives waves from a half-metre lattice. Interior columns and their open edges now retain the spectral coordinates of their shared lattice points. Each step evaluates the moving spectrum, tide, attenuation and breaker sections again. The last user of a block releases its sample references. Each stationary column keeps its ground survey through edits. A changed storm record or replacement of the fine sand field invalidates that survey. Mobile sand, cuts, solid deposits and the supported mound surface can change independently.
+
+**Matched CPU comparison.** Run `node tools/asset-studio/bench-pool-exchange.mjs /path/to/control` using a checkout of `3afaa8e` with dependencies. On the i9-8950HK with Node 22.22.2, each of three runs alternated evaluation order for 160 steps at 24 Hz and timed the last 120. Each step changed the bed. The wind, sea level, crests, pressures and impulses varied over the run. The mound footprint stayed fixed to separate timing from the corrected discharge reset. All 800,800 column records in each run matched across 17 fields, with identical water in flight, external exchange, infiltration and impulse ledgers. The peak absolute volume residual was 1.78 × 10⁻¹³ m³.
+
+| Per step | Control, ms | Updated, ms |
+| --- | ---: | ---: |
+| Median | 6.62–7.29 | 5.74–6.26 |
+| 95th percentile | 12.19–12.64 | 7.08–8.53 |
+
+A separate experiment reused the full-window trigonometric terms and wet bounds in wake transport. [The paired wake workload](../../tools/asset-studio/bench-shore-kernels.mjs) matched all 415,238 serialized face records. Median time fell by 2–5%, but the 95th percentile rose in all three runs. Discarded that change. The wake solver is unchanged.
+
+**Live beach.** Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/pools poolEdits` with the [local setup](#what-ran) against each build. This optional trace runs the same fourteen grips and releases as [the surface survey](#water-surface-surveys), including five initial seconds, four seconds settling and the two later windows. It counts water cells entering each step and wake donors entering each transport substep. The three new stage timers are blank for the control, where these stages ran inline. Timing never enters the solver.
+
+Seed 2187, fresh page, 200% LOD, 85% resolution (1632 × 918), muted headless Chrome on the Mac. Water dynamics and the survey ran on CPU. The Radeon Pro 560X ran the WebGL 2 film with maximum validation error 1.2 × 10⁻⁶. The WebGPU wildlife worker reported successful validation. No graphics errors were reported.
+
+| Run order | Physics, all windows | First four seconds settling | Later windows | Pool ms/sim s, all windows | µs per column excluding wakes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3afaa8e | 0.534× | 0.507× | 0.495× | 482 | 2.824 |
+| Updated | 0.493× | 0.477× | 0.430× | 479 | 2.554 |
+| Updated repeat | 0.345× | 0.243× | 0.315× | 664 | 3.722 |
+| 3afaa8e repeat | 0.328× | 0.378× | 0.329× | 692 | 4.041 |
+
+The first pair had 100% CPU speed limits at the recorded spot checks. The reverse pair reached 39% during each run, with 52% between them and 50% at the end. These are readings from `pmset -g therm`. The full timing history between readings is unknown. Contact timing and active cell counts also vary. Across the two runs per version, total simulated time divided by total recorded wall time was 0.407× for the control and 0.405× for the change. The two settling windows were slower in the updated build. The repeated measurements support a lower cost per column across the whole run. They do not establish a gain in overall playback.
+
+**Settling breakdown.** The first updated settling window measured 568 ms per simulated second in pool updates. Wakes used 225 ms, including 113 ms moving circulation between faces. The other stages measured 128 ms for bed refresh, tides, loads and arrivals, 45 ms for momentum transport, 112 ms for interior and exterior water exchange, 32 ms for mixing, seepage and retirement, and 22 ms for bank reconstruction. The bed changed on 95 of 98 steps. Timings include nested work, so do not add the wake transport time twice.
+
+**Next work.** Measure wake velocity sampling and publication cost per substep, and compare forcing on a replay of identical mobile sand and body contacts. Repeat under stable clock limits with saved terrain and on RTX. Keep the fixed simulation step and use the [shelf pulse](../physics/SHORE-WAKE.md#flooding-a-natural-shelf) to guard against temporal changes to flow.
+
 ## Water surface surveys
 
 December 28, 2026 · [Recorded windows](swash-2026-12-28.csv) · [Water queries](../../tests/studio-swash-survey.test.js) · [Rock shelves](../../tests/studio-shelf-survey.test.js) · [Storm support](../../tests/studio-overwash-contacts.test.js)
@@ -33,7 +65,7 @@ The fourteen edits include five unedited simulation seconds, fourteen holds and 
 
 `film_survey_ms` is CPU time between preparing the atlas and submitting the step. `film_step_ms` measures submission on the main thread. No isolated GPU duration is inferred. Timers overlap. The grain count excludes cached resting groups, and terrain replacement counts a changed array on an existing tile. Pool exchange is the signed change in the external water ledger. Different time windows and different impacts change that volume.
 
-**Next work.** In the final settling window, pool updates took 502 ms per simulated second, the film 421 ms, grain contacts 73 ms and collision terrain 12 ms. There were 91 moving or disturbed grains per solve on average and 280 collision tile replacements over 4.05 simulated seconds. Profile pool transport and exchange next. The mixed run still spent 2.88 seconds in five wildlife replays. First visits to large shelves still cause a visible pause. The 1× goal remains open.
+**Next work.** In the final settling window, pool updates took 502 ms per simulated second, the film 421 ms, grain contacts 73 ms and collision terrain 12 ms. There were 91 moving or disturbed grains per solve on average and 280 collision tile replacements over 4.05 simulated seconds. The [pool comparison](#pool-exchange) separates the stages of that cost. The mixed run still spent 2.88 seconds in five wildlife replays. First visits to large shelves still cause a visible pause. The 1× goal remains open.
 
 ## Shoreline contacts and wake transport
 

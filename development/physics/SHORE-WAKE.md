@@ -38,6 +38,40 @@ Local Intel i9-8950HK Mac, 1000 × 501 CSS pixel viewport in a 1060 × 715 test 
 
 **Limits of the live test.** Overtopping, changing bed heights and incident waves all produce rotation. This short surf run checks cost, finite depths and volume accounting. To identify local shedding under waves, measure longer signed histories relative to the incoming wave phase and a matched unobstructed location. The solved horizontal circulation is depth averaged. The three-dimensional [local wake field](WAKES.md) remains separate.
 
+## Flow after shoreline changes
+
+December 28, 2026 · [Changing supports](../../tests/studio-pool-exchange.test.js) · [Channel and shelf tests](../../tests/studio-shelf-currents.test.js) · [CPU cost in the live scene](../performance/HISTORY.md#pool-exchange)
+
+Changing one supported sand mound used to zero both components of discharge in every finite column. The footprint controls how much of the wave the grid resolves and which edge faces away from the sea. Rebuilding it supplies no impulse. The solver now carries the previous discharge into the wet cross section check. A dry or disconnected face loses its inertial flow. Raising the bed can still displace water and a higher pool can spill over a lip. This depth model does not resolve the impact of individual grains on the water.
+
+A shelf with a partially submerged screen and a localized three-axis impulse gave identical depth, velocity and signed discharge through twelve steps with and without adding, moving and removing a distant mound. A separate check reverses the incident direction at an unchanged footprint and dries a receiving face. Compression, rebound and adding, replacing or removing a solid deposit now refresh both active and exterior bed samples without waiting for wind. A liquid deposit leaves the solid floor unchanged.
+
+### Oblique current
+
+The CPU solver ran a 5 m × 2.5 m channel on the 12.5 cm grid for 30 s at 30 Hz with a 3.4 cm head difference and mean depth of 28 cm. Three overlapping circular footprints formed one asymmetric rock. The channel follows the unit vector (0.6, 0.8). The reported means cover the final 15 s, within 14 cm of the centreline, 1.4–1.8 m upstream and 0.50–0.87 m downstream of the rock centre. Positive is downstream in each run. Reservoir transfers enter the water balance.
+
+| Arrangement | Upstream m/s | Behind rock m/s |
+| --- | ---: | ---: |
+| Original | 0.298 | −0.101 |
+| Reversed forcing | 0.302 | −0.083 |
+| Rotated 90° | 0.298 | −0.101 |
+| Rock removed | 0.409 | 0.436 |
+| Equal reservoir levels | 0 | 0 |
+
+### Flooding a natural shelf
+
+Seed 2187, tile (2, −6), using the generated convex rock faces and the beach solver. Select the largest connected depression by area before running the test. The initial high water history filled its 115 columns to their escape level. Drive the exterior level through a single ten-second rise and fall proportional to the square of a half sine wave. Then leave it at zero for 14 s. This deliberate surge isolates overtopping from ongoing wind and surf.
+
+Measure every 25 cm square with its perimeter inside the depression. For a local circuit all eight consecutive faces must carry discharge in the same direction around it, each at least 0.0001 m²/s with over 1 cm of common water. Time the longest uninterrupted circuit from the end of the pulse. This measures circulating flux. An individual parcel may leave before completing a lap.
+
+| Peak outside level | Updates/s | Initial m³ | Peak m³ | At 24 s, m³ | Longest circuit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.18 m | 24 | 0.444 | 0.444 | 0.444 | 0 s |
+| 0.78 m | 24 | 0.444 | 0.894 | 0.527 | 6.92 s |
+| 0.78 m | 30 | 0.444 | 1.024 | 0.526 | 5.03 s |
+
+The peak absolute volume error for the whole patch including water in flight, infiltration and reservoir exchange was below 1.2 × 10⁻¹³ m³. The surge drove circulation at both step sizes. The peak volume rose 14.6% at 30 Hz and the longest circuit shortened. Treat both as resolution dependent. Next separate the effects of the pressure limit, wet face width and transit over steps before drawing conclusions about exact timing.
+
 ## Previous comparison at 30 Hz
 
 [Run the previous comparison](../../tests/studio-shore-wake.html) · [Flume](../../tools/asset-studio/shore-wake.js) · [Mineral transport](../../tools/asset-studio/wake-sediment.js) · [Checks](../../tests/studio-shore-wake.test.js)

@@ -16,22 +16,55 @@ const sphere=4*Math.PI/3;
 const steps=[1,-1,stride,-stride];
 const adjacent=Symbol('hydraulic neighbours');
 
+// The exterior and the interior share one half-metre lattice. Keep the
+// four spectral addresses of each block while any column needs them.
+// Water level, breaker sections and coastal attenuation are live.
+function gauge(pool,i,j){
+ const k=key(i,j),x=i*.5,z=j*.5;
+ let g=pool.gauges.get(k);
+ if(!g){
+  g={k,x,z,count:0,revision:-1,level:0,point:pool.sea.survey?.(x,z)};
+  pool.gauges.set(k,g);
+ }
+ g.count++;
+ return g;
+}
+function sample(pool,g){
+ if(g.revision!==pool.revision){
+  g.level=pool.sea.openHeight(g.x,g.z,false,g.point,pool.batch);
+  g.revision=pool.revision;
+ }
+ return g.level;
+}
+function attach(pool,links,x,z,blocks=pool.blocks){
+ const i=Math.floor(x*2),j=Math.floor(z*2),k=key(i,j);
+ let block=blocks.get(k);
+ if(!block){
+  const nodes=[gauge(pool,i,j),gauge(pool,i+1,j),gauge(pool,i,j+1),gauge(pool,i+1,j+1)];
+  block={k,nodes,count:0,revision:-1,a:0,b:0,c:0,d:0};
+  blocks.set(k,block);
+ }
+ block.count++;
+ links.wave=block;links.u=x*2-i;links.v=z*2-j;
+}
+function detach(pool,block,blocks=pool.blocks){
+ if(--block.count)return;
+ blocks.delete(block.k);
+ for(const g of block.nodes)if(!--g.count)pool.gauges.delete(g.k);
+}
+function forgetBoundary(pool,k){
+ const b=pool.boundary.get(k);
+ if(b){detach(pool,b.wave,pool.fringe);pool.boundary.delete(k);}
+}
+
 // Resolve each interior face on insertion. A retired pool must break its
 // backlinks as well, otherwise the next wave would discharge into a ghost
 // column. Keep iteration and summation in the original map/face order.
 function connect(pool,c){
- const {cells,blocks}=pool;
+ const {cells}=pool;
  const links=c[adjacent]=[null,null,null,null];
- // The four samples that drive a 4×4 block are the same for the
- // lifetime of its columns. Share the stencil, never the water state.
- const i=Math.floor(c.x*2),j=Math.floor(c.z*2),k=key(i,j);
- let block=blocks.get(k);
- if(!block){
-  block={i,j,k,count:0,revision:-1,a:0,b:0,c:0,d:0};
-  blocks.set(k,block);
- }
- block.count++;
- links.wave=block;links.u=c.x*2-i;links.v=c.z*2-j;
+ forgetBoundary(pool,c.k);
+ attach(pool,links,c.x,c.z);
  pool.include(c.x,c.z);
  cells.set(c.k,c);
  for(let j=0;j<4;j++){
@@ -43,13 +76,14 @@ function connect(pool,c){
  pool.momentum?.add(links,adjacent);
 }
 function retire(pool,c){
- const {cells,blocks}=pool;
+ const {cells}=pool;
  const links=c[adjacent];
  if(links)pool.momentum?.remove(links);
- if(links&&!--links.wave.count)blocks.delete(links.wave.k);
- if(links)for(let j=0;j<4;j++){
-  const back=links[j]?.[adjacent];
+ if(links)detach(pool,links.wave);
+ for(let j=0;j<4;j++){
+  const back=links?.[j]?.[adjacent];
   if(back)back[j^1]=null;
+  else forgetBoundary(pool,c.k+steps[j]);
  }
  c[adjacent]=null;
  cells.delete(c.k);
@@ -80,7 +114,8 @@ export function project(c){
 function cell(x,z,k,bed,datum,weight,d){
  return {x,z,k,bed,original:bed,d,datum,weight,head:bed+d,surface:datum,offset:0,bias:0,blend:0,stain:0,
   isolated:false,extension:false,pressure:0,pressureTime:0,verticalLoad:0,wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0,
-  du:0,dw:0,qx:0,qz:0,tx:0,tz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,[adjacent]:null};
+  du:0,dw:0,qx:0,qz:0,tx:0,tz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,
+  fluid:false,skirt:0,spans:undefined,[adjacent]:null};
 }
 // Depth-integrated discharge q (m²/s) lives on each positive face.
 // Carry BOTH components across the grid before the pressure update. A
@@ -141,6 +176,7 @@ export function samplePool(map,x,z,open){
 export class Pools{
  constructor(sea,ground,substrate){
   this.sea=sea;this.ground=ground;this.nodes=new Map();this.blocks=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
+  this.gauges=new Map();this.fringe=new Map();this.batch={sites:new Map()};this.bedRevision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
   this.evaporated=0;this.absorbed=0;
   this.grainUptake=0;this.surfaceUptake=0;this.recoveredFilm=0;this.grainEvaporation=0;this.buriedWater=0;
@@ -223,14 +259,21 @@ export class Pools{
    const i=Math.round(p.x/(3*CELL)),j=Math.round(p.z/(3*CELL));
    sites.set(key(i,j),[3*i,3*j]);
   }
-  if(this.sites&&sites.size===this.sites.size&&[...sites.keys()].every(k=>this.sites.has(k)))return;
-  this.sites=sites;
-  for(const c of this.cells.values())if(c.finite){c.wall=0;c.finite=Math.max(c.shelf??0,c.skirt??0);c.lee=false;c.age=0;c.qx=c.qz=0;}
+  if(this.sites&&this.ix===ix&&this.iz===iz&&sites.size===this.sites.size&&
+    [...sites.keys()].every(k=>this.sites.has(k)))return;
+  this.sites=sites;this.ix=ix;this.iz=iz;
+  // A support footprint changes the share of resolved water. It supplies
+  // no impulse. The momentum solve tests the new wet cross section and
+  // stops discharge only where the raised bed actually closes a face.
+  for(const c of this.cells.values())if(c.wall||c.lee){
+   c.wall=0;c.finite=Math.max(c.shelf??0,c.skirt??0);c.lee=false;
+   if(!c.finite)c.age=0;
+  }
   for(const [u,v] of sites.values()){
    const x=u*CELL+.70*ix,z=v*CELL+.70*iz;
    this.activate(x,z,1.04,{ix,iz,u,v});
   }
-  this.boundary.clear();
+  this.bedRevision++;
  }
  // Permeable, zero-storage baffles. Change the available flow section,
  // never the water inventory. Retire quiet columns normally on removal.
@@ -250,7 +293,7 @@ export class Pools{
    }
    c.spans=spans;c.skirt=weight;c.weight=Math.max(c.weight,weight);
    c.finite=Math.max(c.wall,c.shelf,weight);
-   this.screenCells.push(c);this.boundary.delete(k);project(c);
+   this.screenCells.push(c);project(c);
   }
   this.revision++;
  }
@@ -270,7 +313,7 @@ export class Pools{
    }
    c.rock=h;c.bed=bed;c.original=bed;c.shelf=weight;c.weight=Math.max(c.weight,weight);
    c.finite=Math.max(c.wall??0,c.skirt??0,weight);c.head=bed+c.d;
-   this.boundary.delete(k);project(c);
+   project(c);
   }
   if(this.momentum)this.reconstruct();
   this.revision++;
@@ -304,7 +347,6 @@ export class Pools{
    const d=Math.max(0,ocean-bed);
    wet||=d>0;
    this.initial+=d*AREA;
-   this.boundary.delete(k);
    const c=cell(x,z,k,bed,ocean,weight,d);
    if(barrier){c.wall=c.finite=weight;c.lee=lee;}
    connect(this,c);
@@ -409,7 +451,6 @@ export class Pools{
     const d=Math.max(0,level-bed);
     if(!d)continue;
     this.initial+=d*AREA;
-    this.boundary.delete(k);
     const p=cell(a,b,k,bed,level,1,d);
     connect(this,p);project(p);
    }
@@ -493,18 +534,31 @@ export class Pools{
   const c=this.node(k+stride,i,j+1),d=this.node(k+stride+1,i+1,j+1);
   return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
  }
- drive(column){
-  const links=column[adjacent];
-  if(!links)return this.level(column.x,column.z);
-  const {u,v,wave}=links;
+ drive({u,v,wave}){
   if(wave.revision!==this.revision){
-   const {k,i,j}=wave;
-   wave.a=this.node(k,i,j);wave.b=this.node(k+1,i+1,j);
-   wave.c=this.node(k+stride,i,j+1);wave.d=this.node(k+stride+1,i+1,j+1);
+   const {nodes}=wave;
+   wave.a=sample(this,nodes[0]);wave.b=sample(this,nodes[1]);
+   wave.c=sample(this,nodes[2]);wave.d=sample(this,nodes[3]);
    wave.revision=this.revision;
   }
   const {a,b,c,d}=wave;
   return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+ }
+ // Only the live terrain sampler retains a survey at a fixed grid point.
+ surveyBed(x,z){return this.ground(x,z);}
+ exterior(k,x,z){
+  let b=this.boundary.get(k);
+  if(!b){
+   b={bedRevision:-1,bed:0,revision:-1,level:0};
+   attach(this,b,x,z,this.fringe);this.boundary.set(k,b);
+  }
+  if(b.bedRevision!==this.bedRevision){
+   b.bed=this.surveyBed(x,z,b);b.bedRevision=this.bedRevision;
+  }
+  if(b.revision!==this.revision){
+   b.level=this.drive(b);b.revision=this.revision;
+  }
+  return b;
  }
  node(k,i,j){
   let h=this.nodes.get(k);
@@ -523,18 +577,34 @@ export class Pools{
    this.revision++;
   }
   const {cells}=this;if(!cells.size)return;
+  this.batch.sites.clear();
+  if(changed)this.bedRevision++;
+  const momentum=this.momentum,runoff=new Map();
+  const tide=this.forceColumns(dt,changed);
+  const transport=this.faceTransport??transportDischarge,nu=this.viscosity??.000001;
+  if(momentum)momentum.advance(dt,nu);
+  else for(const c of cells.values()){
+   // The uncached reference path must fetch neighbours for momentum
+   // as well as pressure. Missing links do not imply solid walls.
+   const neighbours=c[adjacent]??steps.map(d=>cells.get(c.k+d));
+   transport(c,dt,nu,neighbours,adjacent);
+  }
+  const exchanged=this.exchangeFaces(dt,runoff,tide);
+  this.settleColumns(dt,exchanged);
+  for(const c of runoff.values())connect(this,c);
+  if(momentum)this.reconstruct();
+  if(this.wake?.rows.size)this.wake.advance(this,dt);
+  this.revision++;
+ }
+ forceColumns(dt,changed){
   this.nodes.clear();
-  if(changed)this.boundary.clear();
-  // A vertical step separates the two free surfaces. Keep falling
-  // discharge in transit for its ballistic flight, including any tracer.
-  const falls=this.falls??=[];
-  const momentum=this.momentum,gravity=9.81*(dt/CELL)**2;
-  const runoff=new Map(),decay=Math.exp(-1.7*dt);
-  let exchanged=0,lost=0;
+  const {cells,momentum}=this,falls=this.falls??=[];
+  let exchanged=0;
   for(const c of cells.values()){
    c.age+=dt;c.delta=0;c.flow=0;c.mx=c.mz=c.tracerDelta=0;
-   if(changed)c.bed=Math.max(c.rock??-Infinity,this.ground(c.x,c.z));
-   const level=this.drive(c);
+   const links=c[adjacent];
+   if(changed)c.bed=Math.max(c.rock??-Infinity,this.surveyBed(c.x,c.z,links));
+   const level=links?this.drive(links):this.level(c.x,c.z);
    // Supply the passing wave once. A falling tide can remove only its
    // own drawdown above the old lip, leaving water in excavated hollows.
    const lip=Math.max(c.bed,c.original);
@@ -569,14 +639,10 @@ export class Pools{
    this.transit-=f.depth*AREA;
   }
   falls.length=live;
-  const transport=this.faceTransport??transportDischarge,nu=this.viscosity??.000001;
-  if(momentum)momentum.advance(dt,nu);
-  else for(const c of cells.values()){
-   // The uncached reference path must fetch neighbours for momentum
-   // as well as pressure. Missing links do not imply solid walls.
-   const neighbours=c[adjacent]??steps.map(d=>cells.get(c.k+d));
-   transport(c,dt,nu,neighbours,adjacent);
-  }
+  return exchanged;
+ }
+ exchangeFaces(dt,runoff,exchanged){
+  const {cells,momentum,falls}=this,gravity=9.81*(dt/CELL)**2;
   for(const c of cells.values()){
    const links=c[adjacent];
    if(momentum)momentum.read(c,links.slot);
@@ -591,13 +657,12 @@ export class Pools{
     const finite=!!(c.finite||b?.finite||c.isolated||b?.isolated);
     const kick=c.du||c.dw||b?.du||b?.dw;
     if(!finite&&!c.diff&&!b?.diff&&!kick&&!c.pressure&&!b?.pressure&&!c.tx&&!c.tz&&!c.qx&&!c.qz)continue;
-    const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
+    const dx=faces[f][0],dz=faces[f][1];
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
     else{
-     bed=this.boundary.get(k);
-     if(bed===undefined){bed=this.ground(x,z);this.boundary.set(k,bed);}
-     level=this.level(x,z);depth=Math.max(0,level-bed);head=bed+depth;
+     const outside=this.exterior(k,c.x+dx*CELL,c.z+dz*CELL);
+     bed=outside.bed;level=outside.level;depth=Math.max(0,level-bed);head=bed+depth;
     }
     if(!depth&&!c.d){
      if(dx>0)c.qx=0;else if(dz>0)c.qz=0;
@@ -641,11 +706,12 @@ export class Pools{
     const tracer=donor?.carried&&donor.d?flux*donor.carried/donor.d:0;
     if(!b&&!depth&&flux>0){
      if(tracer<.000015)continue;
-     const next=runoff.get(k)??cell(x,z,k,bed,level,1,0);next.wet=1;
+     const next=runoff.get(k)??cell(c.x+dx*CELL,c.z+dz*CELL,k,bed,level,1,0);next.wet=1;
      next.d+=flux;next.carried+=tracer;project(next);
      runoff.set(k,next);
     }
     const into=flux>0?b:c;
+    // Keep discharge crossing a vertical step in flight with its tracer.
     if(b&&finite&&donor.bed-into.head>CELL*.55&&Math.abs(flux)>.000025){
      const drop=donor.bed-into.head,depth=Math.abs(flux);
      const flight=Math.sqrt(2*drop/9.81);
@@ -663,6 +729,11 @@ export class Pools{
     }else if(depth)exchanged-=flux;
    }
   }
+  return exchanged;
+ }
+ settleColumns(dt,exchanged){
+  const {cells}=this,decay=Math.exp(-1.7*dt);
+  let lost=0;
   for(const c of cells.values()){
    const k=c.k;
    c.d=Math.max(0,c.d+c.delta);
@@ -702,10 +773,5 @@ export class Pools{
    }
   }
   this.exchange+=exchanged*AREA;this.infiltration+=lost*AREA;
-  for(const c of runoff.values()){connect(this,c);this.boundary.delete(c.k);}
-  if(momentum)this.reconstruct();
-  if(this.wake?.rows.size)this.wake.advance(this,dt);
-  if(!cells.size)this.boundary.clear();
-  this.revision++;
  }
 }
