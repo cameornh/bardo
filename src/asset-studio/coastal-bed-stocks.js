@@ -61,7 +61,9 @@ export function splitBenthos(r,previous,budget){
   ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046],
   ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074],
   ['variegatedUrchins','epiphytes',.075],['seaCucumbers','sedimentFood',.034],
-  ['horseshoeCrabs','bedWorms',.027]
+  ['horseshoeCrabs','bedWorms',.027],
+  // Attached microscopic filter feeders were pooled with suspended prey.
+  ['raftFilm','plankton',.02]
  ]){
   if(previous?.[to]!==undefined)continue;
   const split=share*Math.max(0,r[from]-.02);

@@ -1042,7 +1042,7 @@ const inventory=[
   "id": "planehead-filefish",
   "name": "Juvenile planehead filefish",
   "latin": "Stephanolepis hispida",
-  "note": "These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Rippling fins let the fish reverse under a drifting branch. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Watch the fins ripple as the fish lines up its beak to nip tiny animals growing on a submerged twig. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "sargassum-crab",
   "name": "Sargassum swimming crab",
   "latin": "Portunus sayi",
-  "note": "This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch its walking legs hook onto a twig. When the twig slips away, the flattened rear legs paddle it back into cover. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
+  "note": "This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",
@@ -1224,7 +1224,7 @@ const inventory=[
   "id": "zooplankton",
   "name": "Zooplankton",
   "latin": "",
-  "note": "A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton."
+  "note": "A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton. Among floating weeds, swimming crabs and tiny filter feeders also catch it."
  },
  {
   "status": "Beach",
@@ -1296,7 +1296,7 @@ const inventory=[
   "id": "floating-sargassum",
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
-  "note": "Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds."
+  "note": "Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Tiny filter feeders settle on submerged twigs, where young filefish feed. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds."
  },
  {
   "status": "Beach",
@@ -1499,7 +1499,7 @@ const inventory=[
   "id": "horseshoe-crab",
   "name": "Atlantic horseshoe crab",
   "latin": "Limulus polyphemus",
-  "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. On the way to shore, a lone adult can pick up prey that passes beneath its shield. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Planned",

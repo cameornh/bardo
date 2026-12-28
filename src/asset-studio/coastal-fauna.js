@@ -91,7 +91,8 @@ import {drawRafts} from './shore-sources.js';
 import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {startWorm,wormPlans} from './vermiform.js';
 import {advanceRecoil,separateRecoil} from './wildlife-recoil.js';
-import {openRaftHabitat,rehomeSwimmers,swimPatch} from './raft-fauna.js';
+import {openRaftHabitat,rehomeSwimmers,swimPatch,driftCensus} from './raft-fauna.js';
+import {settleMeals} from './raft-feeding.js';
 import {drawSwimmers} from './raft-forms.js';
 import {carrionAxes} from './immersed-body.js';
 import {WaterExchange} from './animal-water.js';
@@ -1012,6 +1013,12 @@ export class CoastalFaunaSim {
  }
 
  resetPopulation(land) {
+  // A resurvey may keep the same water and food. Export the old
+  // population's labile reserves before discarding its active and away lists.
+  for(const b of Object.values(this.ecology?.origins?.rafts.visitors??{})){
+   b.departures+=b.stored;
+   b.stored=0;
+  }
   this._shelters=undefined;
   this.land = land;
   this.time = 0;
@@ -2616,14 +2623,17 @@ export class CoastalFaunaSim {
 
    ctx.exchange=water.exchange;
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
+   if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology);
+   const raftMeals=new Map();
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
     if(!sector.raftAnimals&&this.smallBedWildlife&&ecology?.origins&&sector.visitors)openRaftHabitat(sector,ctx);
-    if(sector.raftAnimals)swimPatch(sector,ctx,dt);
+    if(sector.raftAnimals)swimPatch(sector,ctx,dt,raftMeals);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
+   settleMeals(raftMeals,ecology);
    for(let i=0;i<confinedSites.length;i+=4)
     checkReturnStep(confinedSites[i],confinedSites[i+1],confinedSites[i+2],confinedSites[i+3],activeLand,seaLevel,t);
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);

@@ -33,6 +33,10 @@ function losses(b){
  return total;
 }
 
+export function visitorBudget(opening=0){
+ return {opening,imports:0,meals:0,stored:opening,departures:0,respiration:0,air:0,waste:0,overflow:0};
+}
+
 // Keep the living stocks, weathered finds and drifting rafts across
 // checkpoints. Migrating predators can eat after this step's shell drift.
 // Their empty shells enter the next step even if we reopen the books first.
@@ -62,6 +66,10 @@ export function startOrigins(e,prior,priorMollusks){
   landed:0,growth:0,incoming:0,exported:0,along,inland,stranded,
   transport:prior?.rafts.transport??transport(e.forcing()),
   field:prior?.rafts.field??driftField(e.seed)}};
+ if(prior?.rafts.visitors){
+  s.rafts.visitors={};
+  for(const [id,b] of Object.entries(prior.rafts.visitors))s.rafts.visitors[id]=visitorBudget(b.stored);
+ }
  openWrackBudget(s.rafts,Math.max(0,e.resources.wrack-.02));
  refreshCover(s);
  return s;
@@ -170,6 +178,9 @@ export function originError(s){
  const r=s.rafts;
  let err=Math.abs(r.opening+r.growth+r.incoming-r.exported-r.landed-r.approach-r.offshore);
  if(r.wrackBudget)err=Math.max(err,Math.abs(wrackError(r)));
+ for(const b of Object.values(r.visitors??{})){
+  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored));
+ }
  for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
  for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));
  return err;

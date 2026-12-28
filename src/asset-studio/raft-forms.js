@@ -1,4 +1,5 @@
 import {localFrame,tailShape,wavePose} from './raft-motion.js';
+import {clawTip,upperLip,lowerLip} from './raft-feeding.js';
 
 const {cos,sin,sqrt}=Math;
 const eye=[.008,.005,.009],cream=[1,.855,.55],gold=[.95,.50,.055];
@@ -43,13 +44,12 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true){
    shell(.46,.024,side*.447,.153,.086,.095,orange,.29);
    for(const h of [-1,1]){
     link(leg(.53,.021+.033*h,.43),leg(.695,.03+.052*h,.302),.031,apricot);
-    if(detail)link(leg(.687,.03+.052*h,.308),leg(.717,.035+.027*h,.278),.019,cream);
+    if(detail)link(leg(.687,.03+.052*h,.308),clawTip(side,h),.019,cream);
    }
    if(detail)shell(.449,.102,side*.47,.045,.015,.029,cream);
    const bx=.279+.025*cos(gaze-side*.55),by=.06+look*.043,bz=side*.165+.026*sin(gaze);
    link(leg(.18,0,.15),[bx,by,bz],.045,apricot);
    spot(bx,by,bz,.048,eye);
-   if(detail)spot(bx+.025,by+.032,bz+side*.019,.011,cream);
    // The hind pair has flattened distal paddles.
    const sweep=m.paddle??0;
    const joint=leg(-.33,.018+.14*m.stroke,.5);
@@ -68,8 +68,8 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true){
  shell(.071,0,0,.326,.222,.0775,olive);
  shell(.246,-.019,0,.244,.139,.064,ochre,.47,-.37);
  shell(.432,-.10,0,.078,.045,.037,olive,.46,-.32);
- shell(.504,-.124,0,.022,.014,.031,umber,.44,-.13);
- shell(.50,-.137,0,.021,.010,.033,ochre);
+ shell(...upperLip,.022,.014,.031,umber,.44,-.13);
+ shell(...lowerLip,.021,.010,.033,ochre);
  // Narrow spine just behind the eye, distinct from the soft dorsal.
  link([.167,.166,0],[.104,.347,0],.012,umber);
  link([.158,.215,0],[.108,.337,0],.006,cream);
@@ -93,7 +93,6 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true){
   spot(x+.002,y,z+.015*side,.042,gold);
   const u=x+.018*cos(gaze-side*.91),v=y+.02*look;
   spot(u,v,z+.035*side,.029,eye);
-  if(detail)spot(u+.009,v+.017,z+.057*side,.008,cream);
   for(let j=0;j<(detail?10:4);j++){
    const t=j/(detail?9:3),x=.031-t*.208;
    const h=.20*sqrt(1-((x-.071)/.326)**2);

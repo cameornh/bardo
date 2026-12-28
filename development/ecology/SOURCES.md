@@ -345,3 +345,10 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [UC IPM on leafcutting bees](https://ipm.ucanr.edu/home-and-landscape/leafcutting-bees/) describes pollen and nectar provisioned in hollow stems and other cavities, larvae overwintering inside cells and later pupation. The [Florida extension account](https://ask.ifas.ufl.edu/publication/in619) describes Florida leafcutters. The simulation uses these as life history cues. It estimates the mass ratio and seasonal response for an unspecified Megachile species.
 - The [Florida Museum account linked above](https://www.floridamuseum.ufl.edu/florida-snake-id/snake/eastern-coachwhip/) supports daytime hunting of lizards as well as small mammals. A racerunner represents available lizard prey in this web. Local catch rates, prey masses and burrow protection are model assumptions. See the [seasonal comparisons](DUNE-SEASONS.md).
+
+## 2026-12-28
+
+### Feeding under floating weed
+
+- [Bennice and Brooks (2016), habitat selection in pelagic Sargassum, p. 4](https://sargcoop.org/wp-content/uploads/2019/10/Bennice-_-Brooks-2016-Habitat-Selection-Among-Fishes-and-Shrimp-in-the-Pelagic-SargassumCommunity_-The-Role-of-Habitat-Architecture.pdf#page=4) describe planehead filefish feeding on hydroids and encrusting bryozoans. The [feeding model](TRANSFERS.md#feeding-under-floating-weed) combines the attached prey in one microscopic stock. Chat, Shell Island ecology backlog.
+- [Smithsonian Ocean, Adult Swimming Crab](https://ocean.si.edu/ocean-life/invertebrates/adult-swimming-crab) describes small animal prey, including crustaceans, for *Portunus sayi*. Using suspended zooplankton for small crabs is a [simulation assumption](TRANSFERS.md#feeding-under-floating-weed). Chat, Shell Island ecology backlog.

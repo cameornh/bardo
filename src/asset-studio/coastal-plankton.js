@@ -11,8 +11,8 @@ import {bladeTransmission} from './coastal-bed-life.js';
 // Gulf shelf oxygen coupling: doi:10.5194/bg-12-2063-2015.
 export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes','dissolvedOrganics','protozoa','meiofauna'];
 const columns=[...marineStocks,'marineOxygen','seagrassHealth'];
-const liveColumns=[...columns,...bedPools];
-const liveStocks=[...marineStocks,...bedPools];
+const liveColumns=[...columns,...bedPools,'raftFilm'];
+const liveStocks=[...marineStocks,...bedPools,'raftFilm'];
 export const stocksFor=eco=>eco.resources.bedDiatoms===undefined?marineStocks:liveStocks;
 const oxygenIndex=columns.indexOf('marineOxygen'),grassIndex=columns.indexOf('seagrassHealth');
 // Incubating eggs and exported cuticle have already left edible tissue.
@@ -33,6 +33,35 @@ export function bedSuspension(f,grass){
  return .095*f.waveEnergy*(1.18-.52*Math.min(1.5,Math.max(.15,grass)))+.30*f.waterDisturbance;
 }
 
+// A microscopic layer of feeding zooids travels on floating weed. The
+// offshore and inshore parcels supply space, never food. Settlement draws
+// larvae from the same suspended stock as the adults' suspension feeding.
+// Resolve local losses on the same 48 m stretches as the other consumers.
+function filterRafts(eco,gulf,row,h,share,prey,activity,waves){
+ const raft=eco.origins.rafts;
+ const area=(raft.approach+raft.offshore)*gulf;
+ const capacity=.018*area;
+ const index=liveColumns.length-1,stock=Math.max(0,row[index]-.02);
+ const occupied=Math.min(capacity,stock);
+ const free=capacity-occupied;
+ const exposure=h*activity*prey/(.24+prey);
+ const settle=Math.min(prey,free*-Math.expm1(-.13*exposure));
+ const catchMass=Math.min(prey-settle,.59*exposure*occupied);
+ const growth=Math.min(free-settle,.42*catchMass);
+ // Loss of support sheds the excess directly. The rest turns over faster
+ // in rough water. Fragments and rejected food fall to the seabed.
+ const shed=stock-occupied*Math.exp(-h*(.09+.042*waves));
+ row[index]+=settle+growth-shed;
+ row[2]-=settle+catchMass;
+ row[0]+=.22*catchMass;
+ row[4]+=shed+.78*catchMass-growth;
+ const b=eco.marineBudget;
+ b.raftSettlement=(b.raftSettlement??0)+share*settle;
+ b.raftFiltering=(b.raftFiltering??0)+share*catchMass;
+ b.raftSlough=(b.raftSlough??0)+share*shed;
+ return catchMass;
+}
+
 // Split off the local water-column reactions after the guild midpoint.
 // Draw every outgoing flow from the opening stock. No immediate regrazing
 // of today's production or reuse of nutrients just released by decay.
@@ -45,7 +74,9 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
  // can uproot shoots. The existing clipping flux accounts for lost mass.
  // Keep wind stress distinct above the wave-energy cap.
  const rooted=scourMeadow(eco,h,f);
- let spread=0;
+ // Half the regional area faces the Gulf. An explicitly resolved patch
+ // takes its share of raft habitat out of the pooled remainder.
+ let spread=0,unresolvedGulf=.5;
  const air=-Math.expm1(-h*(.15+.095*f.waveEnergy));
  // The mixed layer trades animals with deeper water. More grazers
  // enter at night, then retreat as irradiance increases.
@@ -119,7 +150,10 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
    Math.max(0,s-tissue-decay-removed-browse),Math.max(0,film-slough),Math.max(0,grass-shed)):null;
   const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
   const meal=eco.sketchWildlife?filterCoral(eco,key,row,h,share,z-loss,temp*aerobic):0;
-  const demand=.094*meal+.42*recycled+.07*grazing+.12*ingestion+.026*h*grass+(bed?.use??0);
+  const gulf=key?Number(key.startsWith('gulf:')):unresolvedGulf/share;
+  unresolvedGulf-=gulf*share;
+  const suspended=extended?filterRafts(eco,gulf,row,h,share,Math.max(0,z-loss-meal),temp*aerobic,f.waveEnergy):0;
+  const demand=.094*(meal+suspended)+.42*recycled+.07*grazing+.12*ingestion+.026*h*grass+(bed?.use??0);
   const respiration=Math.min(o,demand);
   const produced=.38*(growth+leaf+coat)+(bed?.gain??0);
   const oxygen=produced+air*(f.doSaturation-row[oxygenIndex]);

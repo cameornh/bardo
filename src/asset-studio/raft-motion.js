@@ -5,6 +5,7 @@ import {fluidImpulse,pressure} from './animal-water.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 import {floatingCover,gripPoint,nearestStem,parcelVelocity} from './raft-habitat.js';
+import {feedingSite} from './raft-feeding.js';
 
 const {cos,sin,hypot,atan2}=Math;
 const limit=(x,r=1)=>Math.max(-r,Math.min(r,x));
@@ -149,15 +150,21 @@ function tips(a,x,y,z){
  return points.map(([u,,v])=>[x+c*u-s*v,y,z+s*u+c*v]);
 }
 
-function steer(a,dt,ctx,near){
+function steer(a,dt,ctx,near,flow){
  const W=a.width,L=a.len,crab=a.paddles,m=a.motor;
  const alarm=a.releaseAlarm;
  const support=near?.site;
  const threat=surfaceThreat(a,a,ctx);
  const fright=alarm?.risk??threat?.threat??0;
+ const escaping=fright>.24;
+ const bite=!escaping&&feedingSite(a,support,ctx,flow,dt);
  let x=0,y=0,z=0;
  if(support){
-  if(crab){
+  if(bite?.seek){
+   x=bite.x;y=bite.y;z=bite.z;
+   const target=bite.target;
+   notice(a,support.seed,'food',target.x,target.y,target.z,1.1,ctx.time,.35);
+  }else if(crab){
    // Seek the closest load-bearing branch, then walk toward its denser
    // forks. Re-evaluate it when another frond offers the better refuge.
    const twig=nearestStem(support,a,ctx.sea);
@@ -168,7 +175,7 @@ function steer(a,dt,ctx,near){
    x=support.x+r*cos(b);z=support.z+r*sin(b);
    y=support.y-support.h-L*(1.33+.53*sin(b)+.41*(1-near.score));
   }
-  notice(a,support.seed,'cover',x,y,z,.4+.56*near.score,ctx.time,.82);
+  if(!bite?.seek)notice(a,support.seed,'cover',x,y,z,.4+.56*near.score,ctx.time,.82);
   x-=a.x;y-=a.y;z-=a.z;
  }else{
   const f=a.attention;
@@ -180,23 +187,25 @@ function steer(a,dt,ctx,near){
    x=L*cos(b);z=L*sin(b);y=levelAt(ctx,a.x,a.z)-a.y-(crab?.045:.19);
   }
  }
- const escaping=fright>.24;
  if(escaping){
   x=alarm?.x??(a.x-threat.threatX);z=alarm?.z??(a.z-threat.threatZ);
   y=-.53*Math.max(.05,hypot(x,z));
  }
  const drive=power(a),fast=escaping?drive:1;
- const pace=a.pace*fast*(escaping?2.5:support?1:.52);
+ // Fast muscle fatigue and longer-term food reserves have separate clocks.
+ const condition=a.nutrition?Math.sqrt(a.nutrition.fill):1;
+ const pace=a.pace*fast*condition*(escaping?2.5:support?1:.52);
  const distance=hypot(x,y,z);
- const thrust=pace/Math.max(escaping?.001:crab?2*W:2.7*L,distance);
+ const approach=crab?2*W:(bite?.seek ? .55 : 2.7)*L;
+ const thrust=pace/Math.max(escaping ? .001 : approach,distance);
  advanceGaze(a,dt,ctx.time);
  // Legs and paddles work sideways. The carapace can keep facing a
  // threat or a branch while the animal backs away.
  const bearing=atan2(z,x);
- const aim=crab?bearing+(escaping?Math.PI:0):bearing;
+ const aim=bite?.seek?bite.angle:crab?bearing+(escaping?Math.PI:0):bearing;
  m.turn=limit(angle(aim-a.yaw),1.45);
- a.state=escaping?'escaping':support?'sheltering':'searching';
- a.stateLabel=escaping?'diving away':!support?'searching in open water':
+ a.state=escaping?'escaping':bite?.seek?'foraging':support?'sheltering':'searching';
+ a.stateLabel=escaping?'diving away':bite?.seek?'approaching a submerged twig':!support?'searching in open water':
   crab?(m.load?'holding a stem':'paddling among fronds'):'hovering under floating cover';
  return {x:x*thrust,y:y*thrust,z:z*thrust};
 }
@@ -234,7 +243,7 @@ export function stepSwimmer(a,dt,ctx){
  const wet=a.y<initial+.47*H&&initial>bed;
  const flow=wet?parcelVelocity(a,ctx,initial):{x:0,y:0,z:0};
  const near=floatingCover(a,ctx,a.paddles?1.5:2.3,H);
- const goal=steer(a,dt,ctx,near);
+ const goal=steer(a,dt,ctx,near,flow);
  const column=wet?ctx.exchange?.point(a.x,a.y,a.z,initial,bed,flow):null;
  const mass=animalMass(a);
  const steps=Math.ceil(dt*90),h=dt/steps;
@@ -304,4 +313,5 @@ export function stepSwimmer(a,dt,ctx){
  a.speed=hypot(a.vx,a.vz);
  if(a.releaseAlarm)advanceAlarm(a,dt,m.drive);
  else exert(a,.37*m.drive,dt);
+ return near?.site;
 }

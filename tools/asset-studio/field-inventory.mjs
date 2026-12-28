@@ -96,8 +96,8 @@ group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
 for(const s of raftSpecies)add('Beach','Animals','Gulf surface',s.id,s.name,s.scientific,s.paddles?
- 'This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch its walking legs hook onto a twig. When the twig slips away, the flattened rear legs paddle it back into cover.':
- 'These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Rippling fins let the fish reverse under a drifting branch.');
+ 'This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away.':
+ 'These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Watch the fins ripple as the fish lines up its beak to nip tiny animals growing on a submerged twig.');
 group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
@@ -123,7 +123,7 @@ group('Beach','Plants & algae','Seagrass & seabed',[
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[
- ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton.']
+ ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton. Among floating weeds, swimming crabs and tiny filter feeders also catch it.']
 ]);
 group('Beach','Animals','Marsh & swale',[
  ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate. Segments at different depths can push water in opposite directions.']
@@ -143,7 +143,7 @@ group('Beach','Plants & algae','Woodland',[
  ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first.']
 ]);
 group('Beach','Plants & algae','Gulf surface',[
- ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
+ ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Tiny filter feeders settle on submerged twigs, where young filefish feed. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
@@ -172,7 +172,7 @@ const bedNotes={
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
  variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
  seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',
- horseshoeCrabs:'Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans.'
+ horseshoeCrabs:'Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. On the way to shore, a lone adult can pick up prey that passes beneath its shield.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');

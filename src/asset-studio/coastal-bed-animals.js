@@ -62,6 +62,7 @@ export function recycleBedAnimal(e,a){
  if(e?.marineBudget)transfer(e,a.foodSector??a.sectorKey,a.guild,bedById.get(a.speciesId)?.swale?'swaleNutrients':'sedimentFood',mealMass(a),1);
 }
 const mealMass=a=>(1e-7+min(3e-6,a.len*a.width*a.height*.065))*(a.sizeScale??1)**3;
+const underShield=(a,p,prey)=>hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=.092*a.len*a.sizeScale;
 function feed(a,s,ctx,prey){
  const e=ctx.ecology,key=a.foodSector??a.sectorKey;
  if(!e?.marineBudget||s.swale)return;
@@ -74,11 +75,11 @@ function feed(a,s,ctx,prey){
  if(!sifting&&(ctx.shelters||s.walker||a.worm)&&bedPrey.has(s.food)&&!prey)return;
  if(prey){
   const p=s.walker?walkerPoint(a,...horseshoe.mouth):a.worm?a.spine.body.nodes[0]:a;
-  const strike=s.walker?hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=.092*a.len*a.sizeScale:
+  const strike=s.walker?underShield(a,p,prey):
    a.worm?hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=p.r+.5*prey.width+.065*a.len:
    hypot(p.x-prey.x,p.z-prey.z)<=.52*a.len;
-  if(a.worm&&(!strike||obscured(ctx.land,p,prey.x,prey.y,prey.z)))return;
-  if((s.walker&&!strike)||!withinStrike(a,prey,ctx,strike))return;
+  if((a.worm||s.walker)&&(!strike||obscured(ctx.land,p,prey.x,prey.y,prey.z)))return;
+  if(!withinStrike(a,prey,ctx,strike))return;
  }
  const bite=sifting?mealMass(a)*.12/a.sizeScale:mealMass(prey||a);
  const source=sifting?'meiofauna':prey?.guild??s.food;
@@ -130,20 +131,24 @@ export function stepBedAnimal(a,dt,ctx){
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
   a.fear=1;
  }else if(spawning)heading=spawning.heading;
- else if(a.lifeStage!=='larva'&&bedPrey.has(s.food)&&a.satiation<.72){
+ // An unpaired traveler can gather prey already under the shield without
+ // leaving its course. Once attending a mate the legs are occupied.
+ if(!startled&&(!spawning||spawning.transit)&&a.lifeStage!=='larva'&&bedPrey.has(s.food)&&a.satiation<.72){
   // Eyes fixed into the front shield. Closing the distance requires
   // stepping and steering the helmet until the mouth is above the prey.
-  const eye=s.walker?walkerPoint(a,horseshoe.eye[0],horseshoe.eye[1],0):sensory;
+  const eye=spawning?walkerPoint(a,...horseshoe.mouth):
+   s.walker?walkerPoint(a,horseshoe.eye[0],horseshoe.eye[1],0):sensory;
   let range=s.walker?1.6*a.len*a.sizeScale:.19;
   for(const p of ctx.nearList?.('bedPrey',a)??[]){
    const preference=s.prey?s.prey[p.guild]:Number(p.guild===s.food);
    if(!preference||p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p))continue;
    // Only an animal small enough for the leg bases to manipulate will fit.
    if(s.walker&&max(p.width,p.height)*(p.sizeScale??1)>.132*a.len*a.sizeScale)continue;
+   if(spawning&&!underShield(a,eye,p))continue;
    const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/preference;
    if(d<range&&(!a.worm||!obscured(land,eye,p.x,p.y,p.z))){prey=p;range=d;}
   }
-  if(prey){
+  if(prey&&!spawning){
    heading=atan2(prey.z-a.z,prey.x-a.x);
    if(s.walker||a.worm)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.7,time,.85);
   }
@@ -187,7 +192,7 @@ export function stepBedAnimal(a,dt,ctx){
   a.y=a.bedY+clearance;
  }
  a.state=a.stateLabel=spawning?spawning.state:startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
- if(!spawning&&!startled&&!a.ashore&&(!a.worm||sensory.normal>0||prey)&&a.feedTimer<=0&&a.satiation<=.72){
+ if((!spawning||prey)&&!startled&&!a.ashore&&(!a.worm||sensory.normal>0||prey)&&a.feedTimer<=0&&a.satiation<=.72){
   const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;
   if(canopy&&(ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.075)feed(a,s,ctx,prey);
  }

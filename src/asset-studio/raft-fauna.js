@@ -5,6 +5,7 @@ import {FAUNA_SECTOR_M as span} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {floatingCover,gripPoint,parcelVelocity} from './raft-habitat.js';
 import {startMotor,stepSwimmer,plantFeet,wavePose} from './raft-motion.js';
+import {incomingNutrition,requestMeal,settleMeals,departure} from './raft-feeding.js';
 
 export const raftSpecies=[
  {id:'planehead-filefish',name:'Juvenile planehead filefish',scientific:'Stephanolepis hispida',
@@ -66,6 +67,7 @@ function immigrant(species,random,id,p,ctx){
  if(a.level-a.bedY<height*2)return;
  a.y=Math.max(a.bedY+height*.5,Math.min(a.level-height*.44,a.y));
  enterWater(a,ctx);
+ incomingNutrition(a,ctx.ecology);
  if(paddles)plantFeet(a,0,[p],ctx.sea,a.bedY);
  return a;
 }
@@ -111,6 +113,7 @@ export function rememberSwimmers(rec,land,ecology,away){
  for(const a of raftAnimals){
   const {id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory}=a;
   const row={id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory};
+  if(a.nutrition)row.nutrition={...a.nutrition};
   if(a.confined||a.level==null||a.y>a.level+a.height||a.level<=a.bedY+a.height){
    row.pocket=[a.x,a.y,a.z];
    row.confined=a.confined;
@@ -125,18 +128,37 @@ export function rememberSwimmers(rec,land,ecology,away){
  return saved;
 }
 
+// The bulk current moves even when no local joint poses are being solved.
+// Close each passage on the drift clock. Copy on departure so a restored
+// sector never edits the checkpoint it was read from.
+const crossed=(row,r)=>!row.pocket&&row.v+r.inland>=-2;
+export function driftCensus(archive,eco){
+ const r=eco?.origins?.rafts;
+ if(!r)return;
+ for(const [key,saved] of archive){
+  const list=saved.raftCensus;
+  if(!list?.some(row=>crossed(row,r)))continue;
+  const keep=[];
+  for(const row of list){
+   if(crossed(row,r))departure(row,eco);
+   else keep.push(row);
+  }
+  archive.set(key,{...saved,raftCensus:keep});
+ }
+}
+
 export function openRaftHabitat(rec,ctx,saved){
  const r=ctx.ecology?.origins?.rafts;
  if(!r?.field)return;
  rec.raftAnimals=structuredClone(saved?.raftAnimals??[]);
  rec.crossing=saved?.crossing;
  for(const row of saved?.raftCensus??[]){
+  if(crossed(row,r)){departure(row,ctx.ecology);continue;}
   const {pocket,u,v,depth,...traits}=row;
   const species=raftSpecies.find(sp=>sp.id===row.speciesId);
-  const a=body(species,traits,ctx.time+row.phase);
+  const a=body(species,structuredClone(traits),ctx.time+row.phase);
   if(pocket)[a.x,a.y,a.z]=pocket;
   else{
-   if(v+r.inland>=-2)continue;
    [a.x,a.z]=ctx.worldAtShoreFn(ctx.land,v+r.inland,u+r.along);
   }
   a.level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
@@ -146,6 +168,9 @@ export function openRaftHabitat(rec,ctx,saved){
   enterWater(a,ctx);
   rec.raftAnimals.push(a);
  }
+ // Migrate an earlier census without replaying a meal or resetting a
+ // depleted store. A compact record has no feeding pose while away.
+ for(const a of rec.raftAnimals)incomingNutrition(a,ctx.ecology);
  replenish(rec,ctx);
 }
 
@@ -165,23 +190,29 @@ export function rehomeSwimmers(sim){
  }
 }
 
-export function swimPatch(rec,ctx,dt){
+export function swimPatch(rec,ctx,dt,batch){
  const list=rec.raftAnimals;
  if(!list||!ctx.ecology?.origins?.rafts?.field)return;
  replenish(rec,ctx);
+ const meals=batch??new Map();
  for(let i=list.length-1;i>=0;i--){
   const a=list[i];
   a.foodSector='gulf:'+index(a);
-  stepSwimmer(a,dt,ctx);
+  const site=stepSwimmer(a,dt,ctx);
   // The coastal survey ends at both open Gulf boundaries. A carried
   // or stranded animal remains a physical body outside the water.
-  if(a.carried||a.confined||a.releaseAlarm)continue;
   const d=ctx.land.shoreDistance(a.x,a.z);
-  if((d>=-2||d< -edge-strip)&&a.level>a.bedY+a.height&&a.y<=a.level){
+  if(!a.carried&&!a.confined&&!a.releaseAlarm&&
+     (d>=-2||d< -edge-strip)&&a.level>a.bedY+a.height&&a.y<=a.level){
+   departure(a,ctx.ecology);
    a.alive=false;
    list.splice(i,1);
+   continue;
   }
+  a.foodSector='gulf:'+index(a);
+  if(dt>0)requestMeal(meals,a,site,ctx);
  }
+ if(!batch)settleMeals(meals,ctx.ecology);
 }
 
 // Start below the surface. Prefer a clear view of a wide shell or a
@@ -189,7 +220,7 @@ export function swimPatch(rec,ctx,dt){
 function raftPortrait(subject,ctx){
  const a=wavePose(subject,ctx?.sea);
  const d=a.paddles?Math.max(.054,3.26*a.width):2.12*a.len;
- const rise=a.paddles?Math.min(.82*d,a.level-a.y-.012):-.38*d;
+ const rise=a.paddles?Math.min(1.22*d,a.level-a.y-.012):-.38*d;
  const target=[a.x,a.y,a.z];
  const sites=ctx&&floatingCover(a,ctx,1,a.height)?.sites;
  const stems=sites?.flatMap(p=>frondScreen(p,ctx.sea))??[];
@@ -197,19 +228,25 @@ function raftPortrait(subject,ctx){
  const size=Math.max(a.width,a.len);
  const angles=a.paddles?[.46,-.46,1,-1,1.6,-1.6,2.4,-2.4]:[1.32,-1.32,1.82,-1.82];
  let best,penalty=Infinity;
- for(const theta of angles){
-  const b=a.yaw+theta,position=[a.x+d*cos(b),a.y+rise,a.z+d*sin(b)];
+ for(const dy of a.paddles?[rise,Math.min(.4*d,rise),-.33*d]:[rise,Math.min(.08*d,a.level-a.y-.012)])for(const theta of angles){
+  const b=a.yaw+theta,position=[a.x+d*cos(b),a.y+dy,a.z+d*sin(b)];
   ray.origin.fromArray(position);
-  ray.direction.fromArray(target).sub(ray.origin).normalize();
-  let cost=0;
+  ray.direction.fromArray(target).sub(ray.origin);
+  const distance=ray.direction.length();
+  ray.direction.normalize();
+  let cost=.08*Math.abs(dy-rise)/d;
   for(const stem of stems){
    const gap=Math.sqrt(ray.distanceSqToSegment(p.fromArray(stem.a),q.fromArray(stem.b),hit))-stem.r;
-   // Count stems in front of the subject, not the support under its feet.
-   if(hit.distanceTo(ray.origin)<Math.hypot(d,rise)-size*.12)
-    cost+=Math.max(0,.32-gap/size);
+   // A wide blade whose centre is behind the animal can still cover it.
+   // Allow the view cone to widen toward the legs and fins at the target.
+   const depth=hit.distanceTo(ray.origin);
+   if(depth-stem.r<distance){
+    cost+=Math.max(0,.56*Math.min(1,depth/distance)-gap/size);
+    if(cost>=penalty)break;
+   }
   }
   if(cost<penalty){best=position;penalty=cost;}
-  if(!cost)break;
+  if(!cost)return {subject,sample:true,target,position:best,penalty};
  }
  return {subject,sample:true,target,position:best,penalty};
 }

@@ -156,7 +156,7 @@ export function spawningIntent(a,dt,ctx,floor,water){
  let heading=followDepth(a,ctx.land,ctx.seaLevel,target);
  if(!mate){
   a.dig=0;
-  if(drive>.24&&depth>target+.07)return {heading,pace:1.28,state:'approaching shore'};
+  if(drive>.24&&depth>target+.07)return {heading,pace:1.28,transit:true,state:'approaching shore'};
   return;
  }
  notice(a,mate.id,'mate',mate.x,mate.y,mate.z,.66,ctx.time,1.2);

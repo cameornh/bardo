@@ -1,4 +1,5 @@
 import {rememberSwimmers} from './raft-fauna.js';
+import {departure} from './raft-feeding.js';
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {houseTraits,vacate} from './lantern-hermit.js';
 import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
@@ -215,6 +216,8 @@ export function archiveSector(sim,key) {
   if(sim.smallBedWildlife||sim.habitatTravel)for(const [name,entry] of sim.archive){
    if(!entry.confined&&!entry.rows.some(row=>row[24]?.pocket)){oldest=name;break;}
   }
+  const old=sim.archive.get(oldest);
+  for(const a of old.raftCensus??old.raftAnimals??[])departure(a,sim.ecology);
   sim.archive.delete(oldest);
  }
 }

@@ -106,6 +106,35 @@ The [cover search](../../src/asset-studio/raft-habitat.js) weighs projected area
 
 The [checks](../../tests/studio-raft-fauna.test.js) include bare water, a submerged patch, changing attention, contact, momentum, a 36 cm change in wave height during observation and pickup, return travel and exact continuation after restore. In a six-seed flat-water comparison at 0.22 m/s, the initial 48 m sectors held 22–27 visitors each. After 480 seconds they held 18–22, all new arrivals. The [live hand](../../tests/studio-animal-grab.test.js) exercises both forms and the [travel survey](../../tests/studio-wildlife-travel.test.js) includes both in the mobile census.
 
+### Feeding under floating weed
+
+[The two visitors](../../src/asset-studio/raft-feeding.js) draw on different parts of the local food supply. [Diet observations and assumptions](SOURCES.md#feeding-under-floating-weed) motivate these choices. The rates, scales and conversion to stock units are provisional.
+
+- A juvenile filefish steers its beak toward a submerged twig when the expected return warrants the swim. It accounts for the current while aiming. After movement, the lips must come within 3.2% of body length of an accessible stem surface, roughly 1.5–2.4 mm. The animal eats microscopic filter feeders attached to the weed. It leaves the stem intact.
+- A Sargassum swimming crab intercepts suspended zooplankton at its open pincers. Each tip samples the relative flow along its own axis, including body rotation. A random prey speed of 6 mm/s permits encounters in still water. Capture saturates as handling time takes over. A blocked, buried or exposed tip contributes nothing. The simulation represents the prey as a density, with no individual catch animation.
+- A hand or a flight response interrupts feeding. Swimming effort and temperature affect maintenance. Low reserves reduce available swimming speed. A stranded animal spends reserves without drawing oxygen from the sea or returning nutrients to it.
+
+**Food supply.** [Attached colonies](../../src/asset-studio/coastal-plankton.js) settle from and filter the same suspended pool that feeds the crabs. Living Sargassum sets the carrying area. Half the regional area faces the Gulf. Each explicit 48 m stretch takes its share out of the pooled area. Loss of supporting weed sheds the excess into sediment. Wave exposure increases turnover. There is no extra supply from viewing a new twig. The model resolves food per stretch, not per twig. Older saves partition 2% of the edible suspended pool into attached animals once.
+
+**Accounting.** The CPU wildlife worker and its local fallback collect requests by feeding location and prey before distributing a shortfall in proportion to demand. One kilogram of wet mass represents one local stock unit. The regional contribution is one 128th of that amount. A visitor can store up to 8% of its equivalent wet mass. It retains 58% of a meal and returns the remainder as particles. Maintenance returns dissolved nutrients and consumes available oxygen. Excess beyond a receiving pool's limit leaves the region. The [balance check](../../src/asset-studio/coastal-origins.js) compares opening stores, incoming reserves and meals with stores remaining, respiration, waste, overflow and departures. The marine account records the same transfers on the water side.
+
+Active saves retain the solved pose and reserves. While a sector is away, the compact census preserves reserves and follows the bulk current. It makes no net feeding or maintenance transfer without a solved pose. A crossing of the landward survey boundary or eviction of the census exports the remaining stores once. This is an open nursery. Structural mass and inertia stay fixed during a passage. Growth, predation, reproduction and depletion of the offshore source remain open.
+
+**Opening distribution.** Incoming reserves approximate a balance of intake into unused capacity and maintenance proportional to the store. The upstream food and oxygen concentrations, body dimensions and a seeded sample of prior effort and access set the balance. The assumed upstream range is 2–41% feeding time for filefish and 0–24 mm/s of flow through crab claws. The four regional 15-year histories include the attached population. Replaying all 96 adjacent checkpoints gave a maximum absolute difference below 4 × 10⁻¹¹.
+
+The [passage experiment](../../tests/studio-raft-feeding.test.js) holds food and oxygen steady by replacing withdrawals every 0.75 seconds. It samples an 88 m swath in flat water with 0.22 m/s onshore flow on seeds 1, 6, 2187 and 734. After 450 seconds every initial visitor had left. The last column compares the mean reserve fraction in the landward half with the seaward half.
+
+| Visitor | Survey | Count | Mean reserve | Standard deviation | Landward minus seaward |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Filefish | Opening | 43 | 0.571 | 0.169 | +0.039 |
+| Filefish | Replacement | 41 | 0.599 | 0.162 | +0.056 |
+| Swimming crab | Opening | 35 | 0.707 | 0.052 | +0.004 |
+| Swimming crab | Replacement | 40 | 0.742 | 0.032 | +0.011 |
+
+Opening crabs still have a wider spread and a slightly lower mean. This small controlled comparison leaves seasonal variation and rough-water feeding untested. Separate checks cover missing support, oxygen and food, competing mouths, a change in scale, blocked claws and jaws, compact travel, worker agreement and restore.
+
+With the food web running on seed 2187, Gulf sector 0 held six visitors through 250 steps of 0.05 seconds, one ecological hour. Both species ate. The marine and natural origin balances ended within 1.3 × 10⁻¹³ regional units of zero. This run used the local CPU solver and a flat surface at the island’s configured sea level.
+
 ## Other transfer checks
 
 **2026-12-16 · Beach mouse and coachwhip families.** The CPU ecology model follows seeds and adult crickets into mouse tissue, nursing young and weaned pups. Only independent mice are available to coachwhips. Both families account for development, adult growth, respiration, waste, stage deaths and the share that fits in local litter. A missing family history starts at the saved census. Carried and buried seeds have [separate balances](RECOVERY.md).
