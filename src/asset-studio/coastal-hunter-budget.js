@@ -50,7 +50,14 @@ export function hunterBalance(eco,guild){
  const offshore=life[guild].offshore?b.spawn:0;
  const fish=b.opening+meals-b.waste-b.respiration-b.mortality-b.predation
   +b.arrivals-b.departures+b.recruits-(b.spawn-offshore);
- return {catches:b.predation-losses-(b.priorPredation??0),
+ // Check each visitor species independently. A fish misbooked as a crab
+ // would leave both the total food and the total digestion in balance.
+ let visitors=0;
+ for(const [id,v] of Object.entries(eco.origins?.rafts.visitors??{})){
+  const receipt=(b.observed[id]??0)-(v.priorCatches?.[guild]??0);
+  visitors=Math.max(visitors,Math.abs(receipt-(v.predators?.[guild]??0)));
+ }
+ return {visitors,catches:b.predation-losses-(b.priorPredation??0),
   digestion:meals-b.assimilated-b.waste,
   returns:b.waste+b.mortality+b.failed-b.sediment-b.overflow-b.carcasses-(b.priorReturns??0),
   fish:eco.guilds[guild]-reserve(guild)-fish,

@@ -166,19 +166,28 @@ export function admit(a,eco){
  return b;
 }
 
-export function departure(a,eco){
- if(!a.nutrition?.counted)return;
- const b=eco?.origins?.rafts.visitors?.[a.speciesId];
- if(!b)return;
- const amount=capacity(a)*a.nutrition.fill;
- b.departures+=amount;
- b.stored-=amount;
+// All exits draw from the same individual. Eggs already laid and cuticle
+// already shed have separate owners. Older saves can hold just a reserve.
+export function withdrawVisitor(a,b){
+ let amount=0;
+ if(a.nutrition?.counted){
+  amount=capacity(a)*a.nutrition.fill;
+  b.stored-=amount;
+  a.nutrition.counted=false;
+ }
  const life=a.file??a.shellCycle;
  if(life?.counted){
   const tissue=biomass(a)+(life.roe??0);
-  b.departures+=tissue;
+  amount+=tissue;
   b.tissue-=tissue;
+  life.counted=false;
  }
+ return amount;
+}
+
+export function departure(a,eco){
+ const b=eco?.origins?.rafts.visitors?.[a.speciesId];
+ if(b)b.departures+=withdrawVisitor(a,b);
 }
 
 export function deposit(eco,b,key,amount){
@@ -207,12 +216,11 @@ export function survival(a,ctx,life,b){
  if((life.stress>=1||(life.lifespan!=null&&a.age>=life.lifespan))&&!a.carried){
   a.alive=false;
   a.deathCause=life.stress>=1?(air<.5?'asphyxia':'starvation'):'senescence';
-  const food=capacity(a)*fill,tissue=biomass(a)+(life.roe??0);
-  b.stored-=food;b.tissue-=tissue;
+  const amount=withdrawVisitor(a,b);
   if(ctx.leaveVisitor){
-   b.carrion+=food+tissue;
-   ctx.leaveVisitor(a,food+tissue);
-  }else deposit(eco,b,a.foodSector,food+tissue);
+   b.carrion+=amount;
+   ctx.leaveVisitor(a,amount);
+  }else deposit(eco,b,a.foodSector,amount);
  }
  return air;
 }

@@ -24,6 +24,26 @@ export const hunterSpecies = Object.values(predators).map(profile=>({
  ...profile, group:'Inshore Predator', perSector:1, baseCount:5, medium:'submerged'
 }));
 
+export function fitsGape(a,p,profile=predators[a.speciesId]){
+ const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
+ return span<=profile.gape*a.len*(a.sizeScale??1);
+}
+
+export function finishCapture(predator,prey,energyGain,time,foodClass=prey.guild){
+ predator.digestUntil=time+2+energyGain*12;
+ if(predators[predator.speciesId]){
+  predator.lastCatchGuild=foodClass;
+  predator.lastCatchTime=time;
+ }
+ prey.alive=false;
+ prey.visibility=0;
+ prey.deathCause='predation';
+ predator.satiation=Math.min(1,(predator.satiation??.4)+energyGain);
+ predator.energy=Math.min(1,predator.energy+energyGain*.35);
+ predator.feedTimer=1.05;
+ predator.captures=(predator.captures||0)+1;
+}
+
 export function patrolDistance(profile, day, tide, nurseryD, juvenile) {
  const winter=.5+.5*Math.cos((day-10)*2*Math.PI/365.25);
  const offshore=profile.patrol+profile.winter*winter-profile.tidal*Math.max(-.6,Math.min(.6,tide));

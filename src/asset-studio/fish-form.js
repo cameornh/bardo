@@ -163,7 +163,7 @@ function finPlan(p){
 }
 for(const profile of Object.values(fishProfiles))profile.fins=finPlan(profile);
 
-export function drawCoastalFish(out,a,L,density,dist,oval){
+function fishFrame(a,L){
  const p=fishProfiles[a.speciesId],yaw=a.bodyYaw??a.yaw,phase=a.fishSpine?.swimPhase??a.phase??0;
  const x=Math.cos(yaw),z=Math.sin(yaw),bank=(a.roll||0)-(p.flat?Math.PI*.5:0);
  const up=[-z*Math.sin(bank),Math.cos(bank),x*Math.sin(bank)];
@@ -180,6 +180,26 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
   const b=bezier(bend,u);
   return plus(plus(origin,scale(aft,L*(u-.423))),plus(scale(up,L*(h+(p.flat?b:0))),scale(side,L*(w+(p.flat?0:b)))));
  };
+ return {at,p,phase,origin,up,side,aft,bend,wet};
+}
+
+// Centre of the visual baseline and the leading edge of the jaws. Apply
+// the same final nose-down rotation as pitchFishLobes, including flatfish.
+export function fishHead(a){
+ const L=a.len*(a.sizeScale??1),{at,p}=fishFrame(a,L);
+ const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
+ const c=Math.cos(a.pitch||0),s=-Math.sin(a.pitch||0);
+ const world=([x,y,z])=>{
+  const along=(x-a.x)*fx+(z-a.z)*fz,up=y-a.y;
+  const shift=along*(c-1)-up*s;
+  return {x:x+fx*shift,y:a.y+along*s+up*c,z:z+fz*shift};
+ };
+ const eye=world(at(p.eye[0],p.eye[1],p.flat?fishSection(p,p.eye[0])[1]*p.ratio:0));
+ return {eye,lip:world(at(0,p.upper[0])),radius:.5*p.jaw[0]*L};
+}
+
+export function drawCoastalFish(out,a,L,density,dist,oval){
+ const {at,p,phase,origin,up,side,aft,bend,wet}=fishFrame(a,L);
  const make=(pos,axis,cross,thick,tint,tag,frame,mate,name)=>{
   const metal=tag[3]===-7?0:tag[3]===-6?.026:p.flat?.007:.087;
   const e=oval(out,...pos,...axis,...cross,thick/Math.hypot(...cross),...tint,density,.05,wet,.31,metal,0,.018);

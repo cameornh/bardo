@@ -30,7 +30,8 @@ import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduct
 import {tending,relieving} from './shorebird-families.js';
 import {defendNest} from './coastal-nest-care.js';
 import {digestRaidFood,spendRaidFood} from './coastal-raid-food.js';
-import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
+import {predators as hunterProfiles,patrolDistance,finishCapture} from './coastal-predators.js';
+import {intercept} from './raft-predation.js';
 import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet,ambushAccess} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
@@ -1050,22 +1051,11 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   prey.guild==='swimmingCrabs'?prey.speciesId:predator.speciesId)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
- predator.digestUntil=time+2+energyGain*12;
- if(hunterProfiles[predator.speciesId]){
-  predator.lastCatchGuild=prey.guild;
-  predator.lastCatchTime=time;
- }
  if(insect){
   prey.present=false;
   prey.vacantUntil=bioHours+6+12*prey.rank;
  }
- prey.alive = false;
- prey.visibility = 0;
- prey.deathCause = 'predation';
- predator.satiation = Math.min(1, (predator.satiation ?? 0.4) + energyGain);
- predator.energy = Math.min(1, predator.energy + energyGain * 0.35);
- predator.feedTimer = 1.05;
- predator.captures = (predator.captures || 0) + 1;
+ finishCapture(predator,prey,energyGain,time);
  return true;
 }
 
@@ -2277,7 +2267,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
 }
 
 const huntingGrounds=['forageFish','shrimp','swimmingCrabs','moleCrabs'];
-function aiInshoreHunter(a,dt,ctx,isPlaced,s){
+export function aiInshoreHunter(a,dt,ctx,isPlaced,s){
  const {land,sea,seaLevel,time,ecology,waterHeightAtFn,alongWorldFn,worldAtShoreFn}=ctx;
  const profile=hunterProfiles[a.speciesId];
  const flat=a.speciesId==='southern-flounder';
@@ -2299,6 +2289,7 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
  const offset=(a.rank??.5)*2*Math.PI;
  const waiting=flat && !relocating && Math.sin(time*.39+offset)<.72;
  let speed=waiting?0:profile.cruise;
+ const hunt=ctx.hunts?.get(a);
  let prey=null;
  if(a.fear>.38){
   dx=a.x-a.threatX; dz=a.z-a.threatZ;
@@ -2310,26 +2301,44 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
   let best=Infinity;
   if(!isPlaced && a.hunger>.14 && time>=(a.digestUntil??0)){
    const diet=patrolDiet(a.guild,ecology,a.foodSector??a.sectorKey)??profile.diet;
+   const heightLimit=flat?a.bedY+.12+1.6*a.len*(a.sizeScale??1):Infinity;
+   const rank=(d2,food,exposure)=>{
+    const preference=juvenile&&food==='seagrassShrimp'?2.5:1;
+    const learned=a.lastCatchGuild===food ? .35*Math.exp(-Math.max(0,time-a.lastCatchTime)/45) : 0;
+    return d2/(diet[food]*preference*exposure*(1+learned));
+   };
    for(const kind of huntingGrounds){
     for(const p of nearby(kind)){
      const weight=diet[p.guild];
      const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
-     if(dist2>reach*reach || (flat && p.y-a.bedY>.12+1.6*a.len*(a.sizeScale??1)))continue;
+     if(dist2>reach*reach || p.y>heightLimit)continue;
      if(!weight || p.visibility<=.05 || (p.guild==='moleCrabs'?!canReachFlat(a,p,ctx):p.y>seaLevel) || !canHunt(a,p,ecology))continue;
-     const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
-     const learned=a.lastCatchGuild===p.guild ? .35*Math.exp(-Math.max(0,time-a.lastCatchTime)/45) : 0;
-     const cost=dist2/(weight*preference*preyExposure(p,ecology)*(1+learned));
+     const cost=rank(dist2,p.guild,preyExposure(p,ecology));
      if(cost<best){best=cost;prey=p;}
     }
    }
+   if(hunt)for(const choice of hunt.choices){
+    const {p,from,exposure,foodClass,d2}=choice;
+    if(!p.alive||from.y>heightLimit||d2>reach*reach*exposure)continue;
+    const cost=rank(d2,foodClass,exposure);
+    if(cost<best){best=cost;prey=p;hunt.target=choice;}
+   }
   }
   if(prey){
-   dx=prey.x-a.x; dz=prey.z-a.z;
-   const gap=Math.hypot(dx,dz,prey.y-a.y);
-   notice(a,prey.id,'food',prey.x,prey.y,prey.z,.68,time,.6);
+   const goal=hunt?.target?.from??prey;
+   dx=goal.x-a.x; dz=goal.z-a.z;
+   const gap=Math.hypot(dx,dz,goal.y-a.y);
+   notice(a,prey.id,'food',goal.x,goal.y,goal.z,.68,time,.6);
    a.state='hunting'; a.stateLabel='striking at '+prey.commonName;
-   speed=Math.min(flat?1.9:trout?1.55:1.02,gap*3);
-   if(gap<.04+a.len*a.sizeScale*.38 && consumePrey(a,prey,.28,ctx))speed=.1;
+   const limit=flat?1.9:trout?1.55:1.02;
+   if(hunt?.target){
+    const aim=intercept(a,hunt,limit);
+    dx=aim.dx;dz=aim.dz;speed=aim.speed;
+    hunt.tilt=aim.tilt;
+   }else{
+    speed=Math.min(limit,gap*3);
+    if(gap<.04+a.len*a.sizeScale*.38&&consumePrey(a,prey,.28,ctx))speed=.1;
+   }
   }else{
    a.state=waiting?'ambushing':'cruising';
    a.stateLabel=waiting?'lying in wait on sand':juvenile?'patrolling nursery cover':trout?'searching the water column':'searching the bed';
@@ -2339,8 +2348,9 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
  const av=avoidShallowGradient(a,land,seaLevel,water,.29,1.12,dt,isPlaced);
  const distance=Math.max(.01,Math.hypot(dx,dz));
  const yaw=Math.atan2(lerp(dz/distance,av.avoidZ,av.weight),lerp(dx/distance,av.avoidX,av.weight));
- smoothSteer(a,speed===0 && !av.weight?a.yaw:yaw,dt,{maxYawRate:flat?4:2.8,yawAccel:9,
-  targetSpeed:burst+Math.max(speed,av.weight*.4),speedRate:flat?7:4,rollGain:flat?0:.13,maxRoll:.28});
+ const aim=hunt?.target?.from;
+ smoothSteer(a,!aim&&speed===0&&!av.weight?a.yaw:yaw,dt,{maxYawRate:flat?4:2.8,yawAccel:9,kp:aim?6:2.4,
+  targetSpeed:burst+Math.max(speed,av.weight*.4),speedRate:flat||aim?7:4,rollGain:flat?0:.13,maxRoll:.28});
  a.vx=Math.cos(a.yaw)*a.speed; a.vz=Math.sin(a.yaw)*a.speed;
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
  let top=Math.min(seaLevel,waterHeightAtFn(sea,land,x,z))-.065;
@@ -2353,7 +2363,10 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
   top=Math.min(seaLevel,water)-.065;
  }
  const cruise=trout ? (top-a.bedY)*(.44+.14*Math.sin(time*.6+offset)) : flat ? .01 : .14;
- swimDepth(a,dt,a.bedY,top,prey?.y??a.bedY+cruise);
+ // In pursuit the body can enter the cruising margin beneath the surface.
+ // Let it swim back down after a miss without a sudden depth correction.
+ const ceiling=ctx.hunts?top+.065:top;
+ swimDepth(a,dt,a.bedY,aim?ceiling:top,aim?.y??prey?.y??a.bedY+cruise,hunt?.tilt,ceiling);
  solveFishSpine(a,dt,a.speed,a.smoothYawRate,a.cStartTimer,a.cStartDir,time,ctx.wildlife);
 }
 

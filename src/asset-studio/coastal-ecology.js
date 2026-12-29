@@ -1350,6 +1350,15 @@ export class CoastalEcologySim {
   return reserved/.008;
  }
 
+ // An independently funded animal supplies the whole meal. Its diet class
+ // offsets the next search, while the hunter records the actual species.
+ recordVisitorMeal(consumer,species,foodClass,amount,sector){
+  creditMeal(this,foodClass,sector,amount,24,mealChannel(consumer));
+  this.energyFlow.withdrawn+=amount;
+  this.energyFlow.captures++;
+  this._distribute(amount,consumer,hunterYield,sector,0,true,species);
+ }
+
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort, crabId) {
   if(swimmingSpecies(preyGuild)){
    crabId=preyGuild;

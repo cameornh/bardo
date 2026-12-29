@@ -56,9 +56,9 @@ const fieldNotes={
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
- 'spotted-seatrout':'Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins.',
- 'southern-flounder':'Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand.',
- 'red-drum':'Look for a black spot just above the base of the tail. The copper back fades to a pale belly.',
+ 'spotted-seatrout':'Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. Watch it turn and rise after small filefish beneath passing weed.',
+ 'southern-flounder':'Both eyes look up from the mottled side. Long fin fringes trace the flat body as it settles into the sand. A small filefish passing low over the bed can draw it out of ambush.',
+ 'red-drum':'Look for a black spot just above the base of the tail. The copper back fades to a pale belly. A hunting drum can follow a small filefish or a bright swimming crab out of the Sargassum.',
  pompano:'The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body.',
  killifish:'A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly.',
  pinfish:'A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. Young pinfish away from the meadow can shelter beneath passing Sargassum.'
@@ -97,8 +97,8 @@ group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
 for(const s of raftSpecies)add('Beach','Animals',s.paddles?'Gulf surface':'Gulf surface & seabed',s.id,s.name,s.scientific,s.paddles?
- 'Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover.':
- 'Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore.');
+ 'Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover. A screen of blades can hide it from a red drum approaching from below.':
+ 'Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. Watch them veer away when they spot a hunting fish through a gap in the weed. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore.');
 group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],

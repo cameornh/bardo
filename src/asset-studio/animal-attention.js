@@ -200,20 +200,28 @@ export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne
 // even when its feet never disturb the water. Use relative motion in all
 // three dimensions, including the vertical part of a plunge. The short
 // prediction window covers a crossing between two wildlife updates.
-export function surfaceThreat(a,eye,ctx){
+export function surfaceThreat(a,eye,ctx,sightings){
  const profile=senses(a),range=profile.range;
  const player=ctx.stimuli?.player;
- const bodies=ctx.nearList?.('silhouettes',a)??ctx.birds??[];
+ let bodies=ctx.nearList?.('silhouettes',a)??ctx.birds??[];
+ // A small pursuing fish can fall below the general silhouette size cutoff.
+ if(sightings){
+  const extra=[...sightings.keys()].filter(p=>!bodies.includes(p));
+  if(extra.length)bodies=bodies.concat(extra);
+ }
  let risk=0,source=null;
  const length=a.len*(a.sizeScale??1);
  for(let i=player?-1:0;i<bodies.length;i++){
   const p=i<0?player:bodies[i];
-  if(!p||p===a||p.alive===false||p.emerged===false||p.carried||p.visibility<=.05)continue;
+  if(!p||p===a||p.alive===false||p.emerged===false||p.carried||p.visibility<=.05&&!sightings?.has(p))continue;
   const dx=p.x-eye.x,dz=p.z-eye.z;
   if(Math.abs(dx)>range||Math.abs(dz)>range)continue;
   const scale=p.sizeScale??1;
   const span=(p.wingSpan??0)*scale;
-  const hunting=p.preyTarget===a||p.attention?.kind==='prey'&&p.attention.id===a.id&&p.attention.until>ctx.time;
+  const visible=sightings?.get(p)??1;
+  if(!visible)continue;
+  const pursuit=p.attention?.kind==='prey'||sightings?.has(p)&&p.attention?.kind==='food';
+  const hunting=p.preyTarget===a||pursuit&&p.attention.id===a.id&&p.attention.until>ctx.time;
   const size=i<0?1.62:Math.max(p.len??2*(p.size??0),p.width||0,p.height||0)*scale;
   const flying=!!(span||p.bipedRig||p.airborne);
   if(!hunting&&!flying&&size<2.4*length)continue;
@@ -226,7 +234,7 @@ export function surfaceThreat(a,eye,ctx){
   const time=clamp(-(dx*u+dy*v+dz*w)/(u*u+v*v+w*w||1),0,.28);
   const approach=Math.hypot(dx+time*u,dy+time*v,dz+time*w);
   const radius=profile.alarmRange*(flying?1.18:1)+Math.min(.94,.68*Math.max(size,span));
-  const strength=1-approach/(hunting?range:radius);
+  const strength=1-approach/((hunting?range:radius)*Math.sqrt(visible));
   if(strength<0||.34+.66*strength<=risk||obscured(ctx.land,eye,p.x,p.y,p.z))continue;
   let hidden=false;
   for(const t of [.25,.5,.75]){
@@ -237,5 +245,7 @@ export function surfaceThreat(a,eye,ctx){
  if(!source)return;
  const id=source===player?'player':source.id,kind=source===player?'player':'predator';
  notice(a,id,kind,source.x,source.y,source.z,risk+.65,ctx.time,profile.retention);
- return {threat:risk,threatX:source.x,threatZ:source.z};
+ const alarm={threat:risk,threatX:source.x,threatZ:source.z};
+ if(sightings?.has(source))alarm.threatY=source.y;
+ return alarm;
 }

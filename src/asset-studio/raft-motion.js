@@ -7,6 +7,7 @@ import {floorBelow} from './wildlife-routes.js';
 import {partner} from './filefish-life.js';
 import {floatingCover,gripPoint,nearestStem,parcelVelocity,stirredFraction} from './raft-habitat.js';
 import {feedingSite} from './raft-feeding.js';
+import {sightVisitors} from './raft-predation.js';
 
 const {cos,sin,hypot,atan2}=Math;
 const limit=(x,r=1)=>Math.max(-r,Math.min(r,x));
@@ -187,7 +188,7 @@ function steer(a,dt,ctx,near,flow,neighbours,meadow){
  const W=a.width,L=a.len,crab=a.paddles,m=a.motor;
  const alarm=a.releaseAlarm;
  const support=near?.site;
- const threat=surfaceThreat(a,a,ctx);
+ const threat=surfaceThreat(a,a,ctx,sightVisitors(a,ctx));
  const fright=alarm?.risk??threat?.threat??0;
  const escaping=fright>.24;
  const bottom=a.file?.settled;
@@ -230,7 +231,7 @@ function steer(a,dt,ctx,near,flow,neighbours,meadow){
  }
  if(escaping){
   x=alarm?.x??(a.x-threat.threatX);z=alarm?.z??(a.z-threat.threatZ);
-  y=-.53*Math.max(.05,hypot(x,z));
+  y=!alarm&&threat.threatY!=null?a.y-threat.threatY:-.53*Math.max(.05,hypot(x,z));
  }
  const drive=power(a),fast=escaping?drive:1;
  // Fast muscle fatigue and longer-term food reserves have separate clocks.
@@ -246,7 +247,7 @@ function steer(a,dt,ctx,near,flow,neighbours,meadow){
  const aim=bite?.seek?bite.angle:crab?bearing+(escaping?Math.PI:0):bearing;
  m.turn=limit(angle(aim-a.yaw),1.45);
  a.state=escaping?'escaping':mate?'courting':bottom||bite?.seek?'foraging':support?'sheltering':'searching';
- a.stateLabel=escaping?'diving away':mate?'approaching a mate':bottom?'browsing the seabed':bite?.seek?'approaching a submerged twig':!support?'searching in open water':
+ a.stateLabel=escaping?(y>=0?'fleeing through the water':'diving away'):mate?'approaching a mate':bottom?'browsing the seabed':bite?.seek?'approaching a submerged twig':!support?'searching in open water':
   crab?(m.load?'holding a stem':'paddling among fronds'):'hovering under floating cover';
  return {x:x*thrust,y:y*thrust,z:z*thrust};
 }

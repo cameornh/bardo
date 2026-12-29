@@ -416,7 +416,7 @@ const inventory=[
   "id": "red-drum",
   "name": "Red Drum",
   "latin": "Sciaenops ocellatus",
-  "note": "Look for a black spot just above the base of the tail. The copper back fades to a pale belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "Look for a black spot just above the base of the tail. The copper back fades to a pale belly. A hunting drum can follow a small filefish or a bright swimming crab out of the Sargassum. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -426,7 +426,7 @@ const inventory=[
   "id": "spotted-seatrout",
   "name": "Spotted Seatrout",
   "latin": "Cynoscion nebulosus",
-  "note": "Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. Watch it turn and rise after small filefish beneath passing weed. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -436,7 +436,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater.",
+  "note": "Both eyes look up from the mottled side. Long fin fringes trace the flat body as it settles into the sand. A small filefish passing low over the bed can draw it out of ambush. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater.",
   "group": "Bony fish"
  },
  {
@@ -1042,7 +1042,7 @@ const inventory=[
   "id": "planehead-filefish",
   "name": "Planehead filefish",
   "latin": "Stephanolepis hispida",
-  "note": "Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore. The tail flexes in your grip. On release the fish dives away before resuming its search for food. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. Watch them veer away when they spot a hunting fish through a gap in the weed. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore. The tail flexes in your grip. On release the fish dives away before resuming its search for food. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "sargassum-crab",
   "name": "Sargassum swimming crab",
   "latin": "Portunus sayi",
-  "note": "Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
+  "note": "Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover. A screen of blades can hide it from a red drum approaching from below. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",

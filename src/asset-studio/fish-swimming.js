@@ -217,15 +217,16 @@ export class FishNeighborhood {
  }
 }
 
-export function swimDepth(a, dt, bed, surface, target, feedTilt = 0) {
+export function swimDepth(a, dt, bed, surface, target, feedTilt = 0, ceiling = surface) {
  const h = (a.height || .03) * (a.sizeScale ?? 1);
  const clearance = Math.min(a.speciesId==='southern-flounder' ? Math.max(.01,h*.46) : Math.max(.025,h*.75), Math.max(0,(surface-bed)*.33));
  const low = bed + clearance, high = Math.max(low, surface-clearance);
  const limit = Math.min(.85, .06 + .72*(a.speed || 0));
  const desired = clamp(1.7*(clamp(target,low,high)-a.y), -limit, limit);
  a.vy = (a.vy || 0) + (desired-(a.vy || 0))*(-Math.expm1(-4.2*dt));
- a.y = clamp(a.y + a.vy*dt, low, high);
- if ((a.y <= low && a.vy < 0) || (a.y >= high && a.vy > 0)) a.vy = 0;
+ const bound = Math.max(high, Math.min(a.y, ceiling-clearance));
+ a.y = clamp(a.y + a.vy*dt, low, bound);
+ if ((a.y <= low && a.vy < 0) || (a.y >= bound && a.vy > 0)) a.vy = 0;
  // Studio forward pitch is positive nose-down.
  const pitch = feedTilt - Math.atan2(a.vy, Math.max(.1,a.speed || 0));
  a.pitch = (a.pitch || 0) + (clamp(pitch,-.67,.67)-(a.pitch || 0))*(-Math.expm1(-5*dt));

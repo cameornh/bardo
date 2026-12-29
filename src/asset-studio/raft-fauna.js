@@ -310,6 +310,7 @@ export function rehomeSwimmers(sim){
   if(!group)continue;
   for(let i=group.length-1;i>=0;i--){
    const a=group[i];
+   if(a.alive===false){group.splice(i,1);continue;}
    if(a.carried)continue;
    const dest=sim.sectorRecords.get('gulf:'+index(a));
    if(dest?.raftAnimals&&dest!==rec){

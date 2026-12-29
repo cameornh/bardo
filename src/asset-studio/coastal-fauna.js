@@ -94,6 +94,7 @@ import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggreg
 import {startWorm,wormPlans} from './vermiform.js';
 import {advanceRecoil,separateRecoil} from './wildlife-recoil.js';
 import {openRaftHabitat,rehomeSwimmers,swimPatch,driftCensus} from './raft-fauna.js';
+import {settleHunts} from './raft-predation.js';
 import {settleMeals} from './raft-feeding.js';
 import {drawSwimmers} from './raft-forms.js';
 import {orange as swimmerColor} from './raft-limbs.js';
@@ -2656,6 +2657,7 @@ export class CoastalFaunaSim {
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(ecology?.origins){
     ctx.filefish=[];
+    if(dt>0&&this.smallBedWildlife)ctx.hunts=new Map();
     for(const sector of this.sectorRecords.values())for(const a of sector.raftAnimals??[]){
      if(a.file&&a.stage==='adult')ctx.filefish.push(a);
     }
@@ -2807,6 +2809,7 @@ export class CoastalFaunaSim {
     if(a.confined||obstacles)checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
    });
    if(recoils)advanceRecoil(recoils,ctx,dt);
+   if(settleHunts(ctx))this.hasRecoil=true;
    if(dt>0&&ecology?.origins)rehomeSwimmers(this);
    ctx.exchange?.finish();
 

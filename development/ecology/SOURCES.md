@@ -376,6 +376,13 @@ Chat, Sargassum visitors and the full planehead filefish life cycle. See the [co
 
 ## 2026-12-29
 
+### Hunters beneath floating weed
+
+Chat, Shell Island ecology backlog. The [pursuit trials](TRANSFERS.md#hunts-beneath-floating-weed) test possible interactions. The exact pairings, detection ranges and catch rates remain model assumptions.
+
+- [Brooks, Hutchinson and Tolbert (2007)](https://aquila.usm.edu/goms/vol25/iss2/5/) found that Sargassum extended shrimp survival in predation trials. The experiment motivates testing cover. The filefish in that study hunted shrimp, so those results cannot establish how often a filefish escapes a larger fish.
+- The Florida Museum describes [red drum](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/red-drum/) taking crabs and fish and [spotted seatrout](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/spotted-seatrout/) taking small fish. [Texas Parks and Wildlife](https://tpwd.texas.gov/huntwild/wild/species/flounder/) describes southern flounder ambushing prey from the bottom and shifting toward fish as they grow.
+
 ### Growth under floating weed
 
 Chat, Shell Island ecology backlog. See the [swimming crab trials](TRANSFERS.md#sargassum-swimming-crab-growth).

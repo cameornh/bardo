@@ -13,7 +13,7 @@ import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {intertidalAccess,filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
-import {predators,hunterSpecies} from './coastal-predators.js';
+import {predators,hunterSpecies,fitsGape} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
 import {crabMealMix,swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
@@ -523,10 +523,7 @@ export function canHunt(a,p,eco){
   if(a.guild!=='racerunners' && isFlier(p.guild) && p.y-a.y>(a.guild==='tigerBeetles'?.035:.12))return false;
  }
  const profile=predators[a.speciesId];
- if(profile){
-  const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
-  if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
- }
+ if(profile&&(!p.guild||!fitsGape(a,p,profile)))return false;
  if(p.guild==='hermitCrabs' && shellProtection(p)>=1)return false;
  if(p.guild==='marshPeriwinkles' && a.speciesId==='speckled-crab')return false;
  if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
