@@ -6,12 +6,16 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from '../../src/asset-studio/coastal-climate.js';
 import {bedReplay} from './bench-shore-bed.mjs';
+import {mixedSwash} from './bench-mixed-swash.mjs';
 import {CELL as spacing} from '../../src/asset-studio/island-shore/hydraulic-grid.js';
 
 // Add --bed-replay for 14 scoops, supported piles, compression and wakes.
 // --rolling adds identical loose stones to that replay. Time their
 // motion separately, including the new ground survey after each edit.
-const rolling=process.argv.includes('--rolling');
+// --mixed uses that same bed with a shelf, wood, gel mats, moving
+// wildlife targets and a release every ten ticks in place of the grid.
+const mixed=process.argv.includes('--mixed');
+const rolling=mixed||process.argv.includes('--rolling');
 const edited=rolling||process.argv.includes('--bed-replay');
 // --tank=3 or --tank=8 compares a closed patch with loads at depth.
 // Add --still to suppress the loads without removing the active columns.
@@ -71,18 +75,19 @@ async function scenario(root){
   patch.set(k,{k,x,z,weight:Math.min(1,reach*5),spans});
  }
  p.screens(patch);
- let stones;
+ let stones,mix;
  if(rolling){
   const {RollingStones}=await import(new URL('island-shore/stones.js',base));
   stones=new RollingStones(sea,p.ground,0,0);
-  for(let i=-20;i<=20;i++)for(let j=-9;j<=9;j++){
+  if(mixed)mix=await mixedSwash(base,stones,land,dt,!controls.length);
+  else for(let i=-20;i<=20;i++)for(let j=-9;j<=9;j++){
    const x=i*CELL,z=j*CELL,baseH=p.ground(x,z);
    const thickness=.025+.01*((i+20+3*(j+9))%5);
    stones.track({x,z,baseH,grain:{stone:true,ux:nx,uz:nz,thickness,length:thickness*1.5,relativeDensity:2.6}});
   }
  }
  const times=[],motion=[];
- return {root,p,times,motion,stones,step(tick){
+ return {root,p,times,motion,stones,mix,step(tick){
   if(tick===54)sea.setWind(9,155,.31);
   if(tick===93)land.barrierRevision++;
   if(tick%20===0)sea.breakCrest(-1,1,.8,.7,-.3,true);
@@ -96,9 +101,11 @@ async function scenario(root){
   if(edited)p.snapshot();
   if(tick>=40)times.push(performance.now()-start);
   if(stones){
+   mix?.prepare(tick);
    const begin=performance.now();
    stones.advance(dt,true);
    if(tick>=40)motion.push(performance.now()-begin);
+   mix?.record();
   }
  }};
 }
@@ -129,8 +136,9 @@ function state(p){
  return [water,falls,p.initial,p.exchange,p.transit,p.infiltration,p.bedImpulse,p.reservoirImpulse,p.wake?.snapshot()];
 }
 
-const flags=['--bed-replay','--rolling','--still',tank];
-const runs=await Promise.all([process.cwd(),...process.argv.slice(2).filter(x=>!flags.includes(x))].map(scenario));
+const flags=['--bed-replay','--rolling','--mixed','--still',tank];
+const controls=process.argv.slice(2).filter(x=>!flags.includes(x));
+const runs=await Promise.all([process.cwd(),...controls].map(scenario));
 let count=0,faces=0,residual=0;
 for(let i=0;i<160;i++){
  for(const run of runs)run.step(i);
@@ -144,6 +152,10 @@ for(let i=0;i<160;i++){
    const reference=positions(runs[0].stones);
    assert.ok(reference.every(Number.isFinite));
    for(const other of runs.slice(1))assert.deepEqual(positions(other.stones),reference,'stone mismatch on tick '+i);
+   if(mixed){
+    const contacts=runs[0].mix.state();
+    for(const other of runs.slice(1))assert.deepEqual(other.mix.state(),contacts,'mixed contact mismatch on tick '+i);
+   }
   }
  }
  runs.reverse();
@@ -155,7 +167,7 @@ if(edited||tank&&!still){
 }
 assert.ok(residual<1e-9);
 console.log(count,'column steps, peak volume error',residual,'m³');
-for(const {root,times,motion,stones} of runs){
+for(const {root,times,motion,stones,mix} of runs){
  times.sort((a,b)=>a-b);
  console.log(root,'ms median / p95',...[.5,.95].map(f=>times[Math.floor(f*times.length)].toFixed(3)));
  if(rolling){
@@ -163,5 +175,6 @@ for(const {root,times,motion,stones} of runs){
   assert.ok(moved>0);
   motion.sort((a,b)=>a-b);
   console.log(root,moved,'stones travelled over one cell, motion median / p95 ms',motion[60].toFixed(3),motion[114].toFixed(3));
+  mix?.verify();
  }
 }

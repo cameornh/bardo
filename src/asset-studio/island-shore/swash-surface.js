@@ -86,9 +86,10 @@ function patch(surface,st,s,t){
 
 // Equal and opposite impulses, evaluated about both COMs. Only the
 // velocity solve can fund another process. Separation is a split impulse.
-export function solveSurface(system,surface,st,s,t,dt){
+export function solveSurface(system,surface,st,s,t,dt,trace){
  const hit=patch(surface,st,s,t);
  if(!hit)return;
+ if(trace)trace.surfaceHits++;
  const {shore}=system,{body}=surface,owner=surface.native??st;
  const {link}=hit;
  const w=s.held?0:s.invMass;

@@ -75,9 +75,11 @@ function localDirection(e,dir){
 export class RockContacts{
  constructor(shore){
   this.shore=shore;this.shelves=[];this.near=[];this.books=[];this.breaks=new Map();this.chips=new Map();
+  this.projections=new WeakMap();
   this.sparks=new MineralSparks();this.marks=new Scratches();this.flashes=[];this.time=0;this.seed=1729;
  }
  refit(lobe,e){
+  // Replacing the planes also invalidates every projected support.
   lobe.faces=facePlanes(e);
   lobe.carving=e.carving;lobe.planes=e.planes;
   lobe.bound=e.boundR;
@@ -258,7 +260,20 @@ export class RockContacts{
    if(this.flashes.length<48)this.flashes.push({time:this.time,p,v});
   }
  }
- solve(){
+ // The collision envelope is axisymmetric and upright. Travel, spin and
+ // slip change the distance to a plane, but leave its support radius
+ // unchanged. Keep no strong reference to departed grains or old faces.
+ faceSupport(faces,s){
+  let grains=this.projections.get(faces);
+  if(!grains)this.projections.set(faces,grains=new WeakMap());
+  let entry=grains.get(s);
+  if(!entry||entry.radius!==s.radius||entry.thickness!==s.thickness){
+   entry={radius:s.radius,thickness:s.thickness,values:[]};
+   grains.set(s,entry);
+  }
+  return entry.values;
+ }
+ solve(trace){
   for(let k=0;k<this.near.length;k+=2){
    const s=this.near[k],shelf=this.near[k+1],p=center(s);
    let best=0,hit;
@@ -268,8 +283,11 @@ export class RockContacts{
     const d=p.clone().sub(origin),n=new Vector3(),local=new Vector3();
     if(lobe.faces){
      let depth=Infinity,support;
-     for(const face of lobe.faces){
-      const a=face.n,r=Math.hypot(a.x*s.radius,a.y*.5*s.thickness,a.z*s.radius);
+     const supports=this.faceSupport(lobe.faces,s);
+     for(let j=0;j<lobe.faces.length;j++){
+      const face=lobe.faces[j],a=face.n;
+      if(trace){trace.faceTests++;if(supports[j]==null)trace.projections++;}
+      const r=supports[j]??=Math.hypot(a.x*s.radius,a.y*.5*s.thickness,a.z*s.radius);
       const room=face.d+r-d.dot(a);
       if(room<depth){depth=room;n.copy(a);support=r;}
       if(depth<=best)break;
@@ -310,6 +328,7 @@ export class RockContacts{
     hit={lobe,n:n.normalize(),point,face:{key:shelf.key,id:shelf.id,i,local}};
    }
    if(!hit)continue;
+   if(trace)trace.rockHits++;
    const {n,point,face}=hit,v=velocity(s),approach=-v.dot(n),tangent=v.clone().addScaledVector(n,approach);
    const j=Math.max(0,approach)*(s.held||approach<.55?1:1+(gels[s.gel]?.rebound??.16));
    if(s.gel)impactGel(s,approach);

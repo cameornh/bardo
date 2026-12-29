@@ -123,19 +123,22 @@ function accelerate(s,dt,sea,props,pores,soil){
  return !!(s.speed||s.wx||s.wy||s.wz||!contact||yielding);
 }
 
+function pairRadius(a,b){
+ // Adjacent sections overlap at rest. Preserve their spacing on release
+ // while still letting a peeled section land on the rest of its mat.
+ const r=a.radius+b.radius;
+ return a.matKey&&a.matKey===b.matKey?Math.min(r,.9*Math.hypot(a.birthX-b.birthX,a.birthZ-b.birthZ)):r;
+}
+
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-export function collide(a,b,rocks,links,dt,contacts){
+export function collide(a,b,rocks,links,dt,contacts,trace,r=pairRadius(a,b)){
  if(a.held&&b.held){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
  }
  if(fittedPair(a,b))return collideCases(a,b,dt,contacts);
  const dx=b.px-a.px,dz=b.pz-a.pz;
- // Adjacent sections overlap at rest. Preserve their spacing on release
- // while still letting a peeled section land on the rest of its mat.
- let r=a.radius+b.radius;
- if(a.matKey&&a.matKey===b.matKey)r=Math.min(r,.9*Math.hypot(a.birthX-b.birthX,a.birthZ-b.birthZ));
  if(dx*dx+dz*dz>=r*r)return;
  const dy=b.floor+b.lift+.5*b.thickness-a.floor-a.lift-.5*a.thickness;
  const height=.5*(a.thickness+b.thickness);
@@ -145,6 +148,7 @@ export function collide(a,b,rocks,links,dt,contacts){
  const air=a.lift>0||b.lift>0||a.held||b.held;
  const d2=dx*dx+dz*dz+(dy*r/height)**2;
  if(d2>=r*r)return;
+ if(trace)trace.overlaps++;
  // An unlifted slick coating wets touching pieces. Do not treat its
  // whole footprint as a rigid puck wedged underneath an existing rock.
  const film=boundaryFilm(a)?a:boundaryFilm(b)?b:null;
@@ -209,11 +213,15 @@ function gelRebound(s){
  return (gels[s.gel]?.rebound??0)*(1-.95*(s.heatDamage??0));
 }
 
-function candidate(a,b,pairs,dt,steps,connected){
+function candidate(a,b,world,dt,steps,connected){
  if(a===b||b.awake&&(b.sweep>a.sweep||b.sweep===a.sweep&&b.order<a.order))return steps;
  if((b.px-a.px)**2+(b.pz-a.pz)**2>(a.sweep+b.sweep)**2)return steps;
- a.paired=b.paired=true;pairs.push(a,b);
+ a.paired=b.paired=true;world.pairs.push(a,b);
+ // Material rest distances and envelope dimensions stay fixed during
+ // this solve. Sample again next tick, after any fracture or erosion.
+ world.ranges.push(pairRadius(a,b));
  if(a.caseReach||b.caseReach){
+  world.hasFitted=true;
   if(!b.awake&&!b.precise)connected.push(b);
   a.precise=b.precise=true;
   const spin=s=>Math.hypot(s.wx,s.wy,s.wz);
@@ -257,13 +265,15 @@ function move(s,dt,props,pores,soil,animals,elapsed){
 export class SwashBodies{
  constructor(){
   this.mats=new GelMats();this.gels=new GelLinks();this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
+  this.repeated=[];this.fitted=[];this.ranges=[];
  }
  advance(local,sea,bed,dt,changed){
-  const {bodies,bins,pairs,props,rocks,bedPores}=this;
+  const {bodies,bins,pairs,props,rocks,bedPores,repeated,fitted,ranges}=this;
   const previous=this.bearingLoads;
   this.bearingLoads=undefined;
   rocks?.begin(dt);
   bodies.length=pairs.length=this.held.length=0;bins.clear();
+  repeated.length=fitted.length=ranges.length=0;this.hasFitted=false;
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
    if(s.dormant||s.skipper&&!s.held)continue;
@@ -311,11 +321,22 @@ export class SwashBodies{
    else restRadius=Math.max(restRadius,s.caseReach??s.radius);
   }
   this.active=active;
+  // Only the contact survey requests these counts. Distinguish broad
+  // phase candidates from constraints actually reached at each substep.
+  const trace=this.observeContacts?{bodies:bodies.length,active,steps:0,paired:0,precise:0,
+   pairs:0,shelves:0,surfaces:0,links:0,overlaps:0,patches:0,rockHits:0,surfaceHits:0,targets:0,recoils:0,
+   faceTests:0,projections:0,afterSurfaces:0,afterLinks:0,afterShelves:0}:null;
   if(this.timber)steps=this.timber.candidates(this.held.length?bodies.concat(this.held):bodies,dt,bins,bucket,this.held.length?Infinity:maxSweep);
   this.mats.prepare();
-  if(!active&&!this.timber?.pairs.length&&!this.mats.live.length)return;
+  if(!active&&!this.timber?.pairs.length&&!this.mats.live.length){
+   if(trace)this.observeContacts(trace);
+   return;
+  }
+  if(trace)trace.afterSurfaces=steps;
   if(this.mats.live.length)steps=Math.max(steps,Math.min(12,Math.ceil(dt*120)));
+  if(trace)trace.afterLinks=steps;
   if(rocks)steps=rocks.candidates(bodies,steps,bins,bucket,maxSweep);
+  if(trace)trace.afterShelves=steps;
   // One swept broad phase per water tick. Only close pairs need substeps.
   const connected=[];
   for(const s of bodies){
@@ -324,12 +345,12 @@ export class SwashBodies{
    // every other search, and a very long sweep costs at most one list scan.
    const r=s.sweep+Math.max(s.sweep,restRadius);
    if(r>bucket*2){
-    for(const b of bodies)steps=candidate(s,b,pairs,dt,steps,connected);
+    for(const b of bodies)steps=candidate(s,b,this,dt,steps,connected);
     continue;
    }
    for(let i=Math.floor((s.px-r)/bucket);i<=Math.floor((s.px+r)/bucket);i++)
     for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
-     for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps,connected);
+     for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,this,dt,steps,connected);
   }
   // A moving patch can load a chain of already seated neighbours.
   // Close the local graph before solving, including sleeping pairs.
@@ -339,16 +360,27 @@ export class SwashBodies{
    for(let i=Math.floor((s.px-r)/bucket);i<=Math.floor((s.px+r)/bucket);i++)
     for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
      for(let b=bins.get(key(i,j));b;b=b.next)if(!b.awake&&!b.scanned&&(s.caseReach||b.caseReach))
-      steps=candidate(s,b,pairs,dt,steps,connected);
+      steps=candidate(s,b,this,dt,steps,connected);
   }
+  // Capture all swept case starts before the first body moves.
+  if(this.hasFitted)for(const s of bodies)if(s.precise)fitted.push(s);
   const animals=animalContacts(props,sea,dt,bedPores,bodies);
+  if(trace){
+   trace.steps=steps;trace.pairs=pairs.length/2;trace.shelves=(rocks?.near.length??0)/2;
+   trace.surfaces=(this.timber?.pairs.length??0)/3;trace.links=this.mats.live.length;
+   trace.precise=fitted.length;
+  }
   const sub=dt/steps,contacts=[];
   let loads;
   for(let step=0;step<steps;step++){
    if(this.mats.live.length)this.mats.solve(sub,step);
-   for(const s of bodies)if(s.precise)rememberStart(s);
-   for(const s of bodies){
-    if(!s.awake||step&&!s.paired)continue;
+   for(const s of fitted)rememberStart(s);
+   for(const s of step?repeated:bodies){
+    // The swept graph is fixed for this tick. Build the remaining
+    // schedule in body order on the first pass, including sleepers
+    // that a neighbour, gel link, shelf or timber might wake later.
+    if(!step&&s.paired)repeated.push(s);
+    if(!s.awake)continue;
     const interval=s.paired?sub:dt;
     if(!s.flight){
      move(s,interval,props,bedPores,this.soil,animals,step*sub);
@@ -366,17 +398,23 @@ export class SwashBodies{
     }
    }
    contacts.length=0;
-   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub,contacts);
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub,contacts,trace,ranges[k/2]);
    if(contacts.length){
+    if(trace)trace.patches+=contacts.length;
     if(bedPores||this.soil)loads??=new Map();
     solveCases(contacts,sub,loads,this.soil,pairs);
-    if(this.soil)for(const s of bodies)if(s.precise&&s.embed&&!s.held){
+    if(this.soil)for(const s of fitted)if(s.embed&&!s.held){
      this.soil.reseat(s);
      if(s.sinkSpeed&&!s.flight)s.flight=1;
     }
    }
-   rocks?.solve();
-   this.timber?.solve((step+1)/steps,dt);
+   rocks?.solve(trace);
+   this.timber?.solve((step+1)/steps,dt,trace);
+  }
+  if(trace){
+   trace.paired=repeated.length;
+   trace.targets=animals?.all?.length??0;trace.recoils=animals?.moved?.size??0;
+   this.observeContacts(trace);
   }
   if(loads&&dt>0)for(const [s,p] of loads){
    const x=p.x/p.j,z=p.z/p.j;

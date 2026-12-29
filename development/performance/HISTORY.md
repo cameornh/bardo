@@ -2,6 +2,65 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Loose objects during shoreline edits
+
+December 29, 2026 · [Playback windows](shore-contacts-2026-12-29.csv) · [Diagnostic windows](swash-trace-2026-12-29.csv) · [Numerical checks](../../tests/studio-swash-contacts.test.js)
+
+**Where the work went.** In the first four seconds after release 14, the initial diagnostic saw 97 water ticks, 236 loose bodies per tick, 50 initially awake and only 21 in the swept contact graph. The solver averaged 41.4 substeps and reached the limit of 48 on 26 ticks. It visited 147,373 candidate pairs. There were 3,143 ordinary overlaps and three fitted contact patches. A resting contact can contribute on many consecutive substeps.
+
+**What changed.** The first integration pass now records all participants in body order, including sleepers. Only these bodies need further integration during the tick. Fitted shells keep a separate list for recording their starting pose and updating sand support. A candidate retains its contact radius through the tick, including the rest spacing of adjacent gel sections.
+
+For a shelf plane, projecting the upright collision envelope depends on the plane normal, radius and thickness. These projections survive translation and spin. Resizing the grain or replacing the planes after cutting the shelf invalidates them. Every substep still checks separation and solves the current contact, including cuts and sliding friction. This cache assumes the existing axisymmetric envelope. An oriented moving support would also need its current relative orientation. The solver remains on the CPU with the same step sizes, ordering and impulse laws.
+
+**Matched replay.** Run `node tools/asset-studio/bench-pool-exchange.mjs --mixed` for contact counts. Append a checkout of `d7c02bb` with dependencies for alternating execution and exact comparisons each tick. Run `--rolling` instead for the original 779-stone control. Node 22.22.2 on the i9-8950HK, 160 ticks of 1/24 s per pair, last 120 timed.
+
+The [mixed fixture](../../tools/asset-studio/bench-mixed-swash.mjs) uses the fourteen edited piles, 209 stones across the strand, two eight-section gel deposits, a tilted shelf, fixed driftwood and 801 passive wildlife targets. Each release adds a stone and a spinning valve. It exercises 4,506 substeps, 200 fitted patches, 74 shelf contacts and 2,569 surface contacts. It deliberately loads the wood more often than the beach run. The targets coast and receive recoil. Decisions, handoff, sand bearing and free timber dynamics are outside this fixture.
+
+All three pairs of each workload agreed on all 800,800 water column updates and 38,351 wake records per run. Peak volume error was 2.92 × 10⁻¹³ m³ or less. The 38,660 mixed and 124,640 stone-only body states matched exactly, including lift, velocity, spin and orientation. The mixed comparison also checks target positions and velocities, gel link history, contact heat and candidate counts.
+
+| Workload | Motion median in ms, control → final | Motion p95 in ms, control → final |
+| --- | --- | --- |
+| Mixed | 11.949 → 12.067 · 13.008 → 12.558 · 12.226 → 12.026 | 21.017 → 19.332 · 21.417 → 20.807 · 21.479 → 20.179 |
+| Stones | 4.127 → 4.020 · 3.864 → 4.035 · 4.216 → 4.235 | 8.893 → 8.474 · 8.245 → 8.557 · 10.395 → 9.856 |
+
+The first pass made separate scans to collect participants and pair radii. The stone-only medians rose in three pairs by 0.06–0.16 ms. Folding that work into the existing passes left no consistent median direction. Mixed p95 fell in all three final pairs.
+
+**Full playback.** Run `pressureEdits` in the [local setup](#what-ran) with seed 2187, 200% LOD, 1632 × 918, Radeon Pro 560X. Each row combines the six measured windows on a fresh page. Settling covers the first four simulated seconds after the last drop. Combined time includes timber preparation and wildlife catch-up during possible contacts. The last column excludes timber preparation and all nested timers, including replay. Both costs are milliseconds per simulated second.
+
+| Build in run order | Overall | Settling | FPS | Frame p95, ms | Combined | Stones only |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| d7c02bb | 0.545× | 0.470× | 2.18 | 641.3 | 212.9 | 157.6 |
+| First pass | 0.569× | 0.526× | 2.23 | 647.0 | 189.4 | 138.6 |
+| First pass | 0.573× | 0.533× | 2.24 | 630.6 | 181.3 | 133.8 |
+| d7c02bb | 0.541× | 0.425× | 2.13 | 731.5 | 240.7 | 162.6 |
+| Final | 0.537× | 0.520× | 2.18 | 658.7 | 234.9 | 146.6 |
+| d7c02bb | 0.553× | 0.512× | 2.22 | 640.2 | 199.5 | 126.5 |
+| d7c02bb | 0.550× | 0.522× | 2.12 | 656.4 | 219.5 | 159.0 |
+| Final | 0.565× | 0.510× | 2.14 | 651.1 | 180.7 | 145.3 |
+
+Pooling simulated time over wall time, the first pass rose from 0.543× to 0.571× overall and 0.446× to 0.529× during settling. **The gain did not repeat.** The final pairs changed from 0.552× to 0.551× overall and 0.517× to 0.515× during settling. The two comparisons went in opposite directions. Stone time excluding nested work went from 142.9 to 145.9 ms per simulated second. Synchronous replay alone varied from 32.1 to 83.6 ms per simulated second between the two final runs. Live runs have different contact histories. Use matched replay to compare the same work. The macOS CPU speed limit read 100% at every four-second check during the final pairs. The earlier pairs lack this measurement.
+
+**Contact counts.** Run `contactEdits` for a separate trace with a CPU profile. The diagnostic CSV uses `diagnosis` for the original survey, `checked` for the first pass and `verified` for the final implementation. Empty columns indicate unavailable measurements. Counts of overlaps, fitted patches and hits include repeated contact across substeps. Profiling adds overhead, so the playback table uses separate runs.
+
+In the final settling window, 97 ticks covered 22,816 loose body entries, 4,727 initially awake and 2,381 included in the contact graph. Gel and shelf work needed at most five substeps. Swept pairs raised the mean to 32.4 and reached 48 on 19 ticks. The solver checked 108,645 candidate pairs, with 1,785 overlaps, 11 fitted patches and 3,203 shelf hits.
+
+Across all 967 ticks of this trace, the two old loops would visit 10,493,100 entries at the recorded body counts and step sizes. The new loops visited 1,115,908 including setup, down 89.4%. The old cost is twice the number of bodies times the substeps. The new cost includes the first integration pass, paired bodies on later passes, a survey when fitted contacts exist and each fitted start pose on every substep. Only 11,926 of 3,720,458 plane tests required a fresh support projection. These counts describe work inside the solver. The CPU profile still put 1,523 of 9,641 samples under stone advancement in the wildlife target index.
+
+**Shelf visits.** The `shelfTravel` diagnostic moves from the swash view to the high coquina ledge at (40.08, −106.69) m, back to the beach and then to the same ledge. Each view lasts four simulated seconds. All three runs registered one new shelf on arrival and zero on return. The three-metre shore survey excludes the camera cut and the search for the viewpoint. Publication delay runs from queueing each wildlife tick through applying the worker result. A tick belongs to the window in which it was published. Replayed ticks are counted separately.
+
+| Visit | Survey, ms | Published ticks | Median / p95 delay, ms | Replayed ticks | Synchronous replay, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First pass, arrival | 76.7 | 30 | 537 / 1,573 | 3 | 1,478 |
+| First pass, return | <0.1 | 34 | 469 / 710 | 0 | 0 |
+| Final, arrival | 78.0 | 31 | 515 / 1,325 | 4 | 1,741 |
+| Final, return | <0.1 | 26 | 637 / 1,300 | 5 | 1,389 |
+| Final repeat, arrival | 75.0 | 32 | 542 / 1,365 | 1 | 836 |
+| Final repeat, return | <0.1 | 34 | 466 / 625 | 0 | 0 |
+
+The CSV labels these runs `travel1`, `travel2` and `travel3`. Only the last recorded acknowledgements and queue age at the handoff. The single replay there began 57 ms after queueing, before the main thread had received a positive reply. A worker could still have finished with its message waiting for delivery.
+
+A potential hit must resolve pending movement and check the target again before applying an impulse. This can cost several full decision ticks even if the animal has moved clear. The return visit can incur the same cost with the shelf already loaded. Next separate time waiting for publication from actual unsolved work at each handoff. Verify the same hit, miss and recoil outcomes against local replay before changing synchronization.
+
 ## Sparse shoreline surveys
 
 December 29, 2026 · [Playback windows](shore-surveys-2026-12-29.csv) · [Checks](../../tests/studio-shore-sampling.test.js) · [Pile replay](../../tools/asset-studio/bench-pile-survey.mjs)

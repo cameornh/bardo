@@ -139,8 +139,8 @@ export class TimberSwash{
   }
   return steps;
  }
- solve(t,dt){
+ solve(t,dt,trace){
   const {pairs}=this;
-  for(let j=0;j<pairs.length;j+=3)solveSurface(this,pairs[j],pairs[j+1],pairs[j+2],t,dt);
+  for(let j=0;j<pairs.length;j+=3)solveSurface(this,pairs[j],pairs[j+1],pairs[j+2],t,dt,trace);
  }
 }
