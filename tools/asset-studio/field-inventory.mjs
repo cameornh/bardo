@@ -1,4 +1,4 @@
-import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
+import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {beachBean} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
@@ -35,7 +35,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='saw-palmetto'?'Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales.':
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
-for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
+for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Open beach',beachBean.id,beachBean.name,beachBean.scientificName,beachBean.note);
 add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
 const habitats={
@@ -189,6 +189,7 @@ for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants 
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
+add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Look for a slim black bill and black legs ending in yellow feet. Fine plumes lengthen on the crown, chest and back in spring. Watch the S-shaped neck straighten as the bird strikes at a grass shrimp in shallow water. Deeper water can force it to leave the flat.');
 
 // Keep proposals in the human-readable ecology backlog. One row is a
@@ -206,7 +207,8 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
- [['snowy-egret'],'A startled egret can take flight. Look for it on the bank after dark.'],
+ [['willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
+ [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
@@ -263,6 +265,7 @@ const ecologyNotes={
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
+ if(swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
  if(fishProfiles[r.id]||r.id==='planehead-filefish')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

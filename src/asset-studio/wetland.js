@@ -2,7 +2,7 @@ import {fillSurface,moundGLSL,surveyHash as hash} from './island-shore/mound-sur
 import {leafHabitat} from './coastal-leaf-life.js';
 import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
-import {inundation,marshById,recruitMarsh} from './salt-marsh.js';
+import {inundation,marshById,swaleById,swalePlants,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {beachBean,recruitDrift} from './drift-seed.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
@@ -678,11 +678,15 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,scrub,drift;
+  let marsh,swale,scrub,drift;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     if(a?.speciesId===beachBean.id){drift=variant;continue;}
     if(a?.speciesId===myrtleOak.id){scrub=variant;continue;}
+    if(swaleById.has(a?.speciesId)){
+     (swale??=new Map()).set(a.speciesId,variant);
+     continue;
+    }
     if(marshById.has(a?.speciesId)){
      (marsh??=new Map()).set(a.speciesId,variant);
      continue;
@@ -700,7 +704,7 @@ export class Wetland {
    if (count === 1) speciesPool.push({variant: 0, spec: COASTAL_SPECIES[0]});
    else for (let v = 0; v < Math.min(count, COASTAL_SPECIES.length); v++) speciesPool.push({variant: v, spec: COASTAL_SPECIES[v]});
   }
-  if (!speciesPool.length&&!marsh) return [];
+  if (!speciesPool.length&&!marsh&&!swale) return [];
 
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
@@ -938,6 +942,7 @@ export class Wetland {
   // they leave are available to the next generation of dispersed seed.
   if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
   if(drift!==undefined)recruitDrift(this,tx,tz,REED_TILE,out,drift,randomSequence(salt^0x612582d3));
+  if(swale)recruitMarsh(this,tx,tz,REED_TILE,out,swale,randomSequence(salt^0x48ff1901),swalePlants);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

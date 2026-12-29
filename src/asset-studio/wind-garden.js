@@ -1,4 +1,4 @@
-import {marshPlants} from './salt-marsh.js';
+import {marshPlants,swalePlants} from './salt-marsh.js';
 import {beachBean} from './drift-seed.js';
 import {myrtleOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
@@ -30,7 +30,7 @@ const FOCAL_IDS = [
 export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null, live=false) {
  const rng = randomSequence(seed);
  const family = library.families.find(f => f.id === 'example-rushes');
- const seasonal=library.families.filter(f=>['example-panhandle-palms','example-salt-marsh','example-dune-scrub'].includes(f.id));
+ const seasonal=library.families.filter(f=>['example-panhandle-palms','example-salt-marsh','example-dune-scrub','example-strand','example-swale'].includes(f.id));
  const oldIds=[...family.members,...seasonal.flatMap(f=>f.members)].map(m=>m.assetId);
  library.families=library.families.filter(f=>!seasonal.includes(f));
  library.assets = library.assets.filter(a => !oldIds.includes(a.id));
@@ -94,6 +94,12 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   const shrub=growMyrtleOak(myrtleOak,seed^0x253ba42);
   const bean=growBeachBean(beachBean,seed^0x54ba9cd);
   library.assets.push(shrub,bean);
+  const swale=swalePlants.map((spec,i)=>{
+   const a=growMarshPlant(spec,seed^Math.imul(0x2454aab,i+1));
+   library.assets.push(a);
+   return {assetId:a.id,weight:1};
+  });
+  library.families.push({id:'example-swale',name:'Freshwater swale',members:swale});
   library.families.push({id:'example-strand',name:'Open strand',members:[{assetId:bean.id,weight:1}]});
   library.families.push({id:'example-dune-scrub',name:'Dune scrub',members:[{assetId:shrub.id,weight:1}]});
  }

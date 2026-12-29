@@ -141,8 +141,10 @@ export async function openField(){
  }
  coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'bay');
- const egret=coastal.agents.find(a=>a.speciesId==='snowy-egret');
- if(egret)animals.set(egret.speciesId,{a:egret});
+ for(const id of ['snowy-egret','willet']){
+  const a=coastal.agents.find(a=>a.speciesId===id);
+  if(a)animals.set(id,{a});
+ }
  let drill,reef,reefKey,porcelain;
  for(const [sector,r] of coastal.sectorRecords){
   for(const a of r.encrusters??[])if(a.speciesId==='green-porcelain-crab'&&!a.refuge&&a.openness>.8&&
@@ -239,6 +241,8 @@ export async function openField(){
  // of the ordinary seed 2187 shoreline and stays fixed when the bed moves.
  sites.set('algal-crust',{x:-831.93,y:.44,z:299.91,r:.30});
  const hammock=new Map();
+ const pond=land.crownView(reeds.assets,land.transectViewpoints().swale.target,'pickerelweed',reeds.placed);
+ if(pond)hammock.set('pickerelweed',[pond.target[0],pond.target[2]]);
  for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','beach-bean','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush','saltmarsh-bulrush']){
   const zone=['smooth-cordgrass','needlerush','saltmarsh-bulrush'].includes(id)?'lagoon':['sea-oats','bitter-panic','beach-bean'].includes(id)?'foredune':'scrub';
   const [x,z]=worldAtShore(land,zone==='lagoon'?224:id==='beach-bean'?18:36,3);
@@ -310,7 +314,7 @@ export async function openField(){
  function take(id,maskRank,exposure={}){
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
-  const wader=id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
+  const wader=id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
@@ -464,7 +468,7 @@ export async function openField(){
    }
    if(wader){
     a.yaw=1.38;
-    a.y=bed+(id==='snowy-egret'?a.len*.34+.38*a.height:id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
+    a.y=bed+(id==='snowy-egret'||id==='willet'?a.bipedRig.legH+.38*a.height:id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
     if(id!=='american-oystercatcher'&&id!=='snowy-egret'){
      notice(a,'shore','prey',x+.15,bed,z+.32,.8,0,1.5);
@@ -692,6 +696,8 @@ export async function openField(){
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='raccoon')dir.set(1,.26,.69);
   if(id==='snowy-egret')dir.set(-1,.105,.57);
+  if(id==='willet')dir.set(-.91,.37,.64);
+  if(id==='pickerelweed')dir.set(.48,.39,1);
   if(id==='sweat-bee')dir.set(.42,.55,-1);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);

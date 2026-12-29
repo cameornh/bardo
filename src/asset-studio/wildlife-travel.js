@@ -249,8 +249,8 @@ export function checkpointPose(a){
  }
  if(a.bipedRig?.motion){
   if(a.bankX!=null){
-   const {strikeY,bankX,bankZ,flatSite,surveyLevel,surveyAt}=a;
-   Object.assign(pose,{strikeY,bankX,bankZ,flatSite,surveyLevel,surveyAt});
+   const {strikeY,bankX,bankZ,flatSite,roostSite,surveyLevel,surveyAt}=a;
+   Object.assign(pose,{strikeY,bankX,bankZ,flatSite,roostSite,surveyLevel,surveyAt});
   }
   const {bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}=a;
   Object.assign(pose,structuredClone({bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}));

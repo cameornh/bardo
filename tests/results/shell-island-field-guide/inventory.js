@@ -286,6 +286,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "pickerelweed",
+  "name": "Pickerelweed",
+  "latin": "Pontederia cordata",
+  "note": "Blue-violet flower spikes rise above broad, heart-shaped leaves. Look along the shallow edges of fresh dune ponds. Shoots spread outward from a rooted patch, thinning where salt reaches the bank.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Open beach",
   "id": "beach-bean",
   "name": "Beach bean",
@@ -1596,21 +1606,19 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "willet",
+  "name": "Willet",
+  "latin": "Tringa semipalmata",
+  "note": "Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach. A released bird can fly off. Look for it on higher ground when the flat floods. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "snowy-egret",
   "name": "Snowy egret",
   "latin": "Egretta thula",
-  "note": "Look for a slim black bill and black legs ending in yellow feet. Fine plumes lengthen on the crown, chest and back in spring. Watch the S-shaped neck straighten as the bird strikes at a grass shrimp in shallow water. Deeper water can force it to leave the flat. A startled egret can take flight. Look for it on the bank after dark. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Pickerelweed",
-  "latin": "",
-  "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
+  "note": "Look for a slim black bill and black legs ending in yellow feet. Fine plumes lengthen on the crown, chest and back in spring. Watch the S-shaped neck straighten as the bird strikes at a grass shrimp in shallow water. Deeper water can force it to leave the flat. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Planned",
@@ -3422,17 +3430,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Semipalmated plover",
-  "latin": "",
-  "note": "Match hunting depths and seasonal stopovers to exposed prey.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Willet",
   "latin": "",
   "note": "Match hunting depths and seasonal stopovers to exposed prey.",
   "item": 21,

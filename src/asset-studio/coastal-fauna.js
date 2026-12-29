@@ -65,7 +65,7 @@ import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
 import {occupied,visitorPresent} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
-import {surveyEgret} from './snowy-egret.js';
+import {tidalHunters,surveyWader} from './snowy-egret.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {inTerritory,waders,waderOccupancy} from './coastal-waders.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
@@ -592,7 +592,7 @@ export class CoastalFaunaSim {
    kelpFlies: 'insect-chitin',
    dragonlets: 'insect-chitin',
    shorebirds: 'bird-plumage',
-   snowyEgrets: 'bird-plumage',
+   snowyEgrets: 'bird-plumage',willets:'bird-plumage',
    laughingGulls: 'bird-plumage', royalTerns: 'bird-plumage',
    baitfish: 'fish-scale',
    redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
@@ -1373,7 +1373,7 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
-  const finishSector=()=>{
+  const finishSector=flats=>{
    if(this.habitatTravel&&this.smallBedWildlife){
     const old=this.archive.get(secKey);
     if(band==='gulf'||old?.encrusters?.length)Object.assign(this.sectorRecords.get(secKey),
@@ -1408,10 +1408,11 @@ export class CoastalFaunaSim {
    if(this.pelagicNight&&this.subtidalLife&&land.barrierRunup)
     seedWaterColumn(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+71221)),
      pushAgent,band==='bay',this.swaleLevel??this.ecology?.tide?.effectiveDatumM??seaLevel);
-   if(this.articulatedBirds&&this.ecology?.seabirdBudgets?.snowyEgrets){
-    const visitor=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+18359));
-    surveyEgret(land,worldAtShore,aMid,visitor,spec=>pushAgent(spec,false,visitor),
-     this.ecology.tide?.effectiveDatumM??seaLevel,band==='bay');
+   if(this.articulatedBirds)for(const bird of Object.values(tidalHunters)){
+    if(!this.ecology?.seabirdBudgets?.[bird.guild]||bird.bayOnly&&band!=='bay')continue;
+    const visitor=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+bird.surveySalt));
+    surveyWader(bird,land,worldAtShore,aMid,visitor,spec=>pushAgent(spec,false,visitor),
+     this.ecology.tide?.effectiveDatumM??seaLevel,band==='bay',bird.submerged?undefined:flats);
    }
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
@@ -1573,7 +1574,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.0046, 0.0074, rng());
     pushAgent({speciesId: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', rank: (i + 0.3) / n, sex: rng() < 0.7 ? 'M' : 'F', len, width: len * 0.48, height: len * 0.48, wingSpan: len * 2.3, color: [0.025, 0.022, 0.018], accent: [0.62, 0.56, 0.42], x: cloud.x, y: cloud.h + 0.5, z: cloud.z, bedY: cloud.h, cloudX: cloud.x, cloudZ: cloud.z, orbitR: lerp(0.28, 1.05, rng()), orbitH: lerp(0.24, 0.88, rng()), orbitFreq: lerp(2.4, 4.8, rng()), state: 'zipping', stateLabel: 'zipping marsh swarm'});
    });
-   finishSector();
+   finishSector(hamBasins);
    return true;
   }
 

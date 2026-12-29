@@ -11,7 +11,7 @@ import {feedingContact} from './sketch-fauna/posture.js';
 import {observeDanger,respondToCue,advanceAlarm,power} from './wildlife-defence.js';
 import {immersion,swimColumn,verticalRadius} from './island-shore/surface-swimming.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
-import {egret,huntShallows,inWadingRange} from './snowy-egret.js';
+import {tidalHunters,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
 import {restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
@@ -896,7 +896,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
- if(a.guild===egret.guild)return inWadingRange(a,p,ctx);
+ if(tidalHunters[a.guild])return inWadingRange(a,p,ctx);
  if(a.guild==='swimmingCrabs' && (p.guild==='bayScallops'||p.guild==='seagrassShrimp') &&
     Math.abs(a.y-p.y)>strikeRadius(a,p,crabReach))return false;
  if(a.guild==='ghostCrabs' && (p.guild==='kelpFlies'||p.guild==='sandGnats')){
@@ -4199,7 +4199,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  }
  if(a.handMemory&&watchLanding(a,dt,ctx))return;
  if(shoreSketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
- if(sp===egret.id){huntShallows(a,dt,ctx,isPlaced,consumePrey,preyExposure);return;}
+ if(tidalHunters[a.guild]){huntShallows(a,dt,ctx,isPlaced,consumePrey,preyExposure);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);
  const ecoC = ecology?.cycles;

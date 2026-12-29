@@ -11,6 +11,7 @@ export const shorebirdForms = {
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 export const liveBirdForms={...shorebirdForms,
+ willet:{slenderBill:true,width:.149,keel:.154,head:.097,neck:.246,crown:.210,bill:.188,tail:.45,chord:.146,wrist:.54,sweep:.195},
  'snowy-egret':{slenderBill:true,longNeck:true,width:.094,keel:.099,head:.046,neck:.266,crown:.372,arc:.552,bill:.154,tail:.355,chord:.168,wrist:.54,sweep:.084}
 };
 const mix=(a,b,t)=>a+(b-a)*t;

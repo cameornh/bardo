@@ -39,9 +39,24 @@ export const marshPlants=[
   salt:[.10,.64],flood:[.075,.51],spacing:.31,spread:1.39,shoots:8,moisture:.61,
   note:'Look for lines of upright stems on brackish banks that flood regularly. Long leaf blades project past a small cluster of chestnut spikelets.'}
 ];
+// Root-zone depth relative to the fresh lens, in metres. The lens and
+// pore-water salt index change together with the local moisture balance.
+export const swalePlants=[
+ {id:'pickerelweed',name:'Pickerelweed',scientificName:'Pontederia cordata',
+  salt:[0,.18],depth:[-.045,.32],moisture:.83,spacing:.32,spread:1.18,shoots:7,
+  note:'Blue-violet flower spikes rise above broad, heart-shaped leaves. Look along the shallow edges of fresh dune ponds. Shoots spread outward from a rooted patch, thinning where salt reaches the bank.'}
+];
+export const swaleById=new Map(swalePlants.map(p=>[p.id,p]));
 export const marshById=new Map(marshPlants.map(p=>[p.id,p]));
 const ramp=x=>Math.max(0,Math.min(1,x));
 export function marshSuitability(spec,e,datum){
+ if(spec.depth){
+  // Emergent leaves must clear the water while the root stays saturated.
+  // A salt-sensitive plant has no minimum salinity requirement.
+  const depth=e.waterTable-e.elevation,[low,high]=spec.depth;
+  return ramp((depth-low)/.085)*ramp((high-depth)/.10)*ramp((spec.salt[1]-e.salinity)/.06)*
+   ramp((e.moisture-spec.moisture)/.11)*ramp((.43-e.slope)/.26)*(1-e.sandMobility)*(e.duneCover??1);
+ }
  const dz=e.elevation-datum;
  if(dz<-.08||dz>.84||e.moisture<spec.moisture||e.salinity<spec.salt[0])return 0;
  const wet=inundation(dz),[low,high]=spec.flood;
@@ -51,25 +66,32 @@ export function marshSuitability(spec,e,datum){
   (1-e.sandMobility)*(e.duneCover??1);
 }
 
-export function recruitMarsh(land,tx,tz,tile,out,variants,rand){
+export function recruitMarsh(land,tx,tz,tile,out,variants,rand,bank=marshPlants){
  // A founder must compete for a gap. Each new rooted shoot must still
  // survive its own flooding regime, including across a steep creek bank.
  const datum=land.climate.seaLevelOffset;
  const shore=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
- if(shore<28||shore>335)return;
+ const tidal=bank.every(s=>s.flood);
+ if(tidal&&(shore<28||shore>335))return;
  for(let i=0;i<22;i++){
   const x=(tx+rand())*tile,z=(tz+rand())*tile;
   const y=land.height(x,z);
-  if(y<datum-.08||y>datum+.84)continue;
+  if(tidal){
+   if(y<datum-.08||y>datum+.84)continue;
+  }else{
+   // Cheap rejection before sampling slope, shelter and substrate.
+   const depth=land.aquiferHead(land.shoreDistance(x,z))-y;
+   if(!bank.some(s=>depth>=s.depth[0]&&depth<=s.depth[1]))continue;
+  }
   const seedbed=land.environment(x,z,y);
   let total=0,spec;
-  for(const s of marshPlants){
+  for(const s of bank){
    if(!variants.has(s.id))continue;
    const weight=marshSuitability(s,seedbed,datum);
    if(weight>0){total+=weight;if(rand()*total<weight)spec=s;}
   }
   if(!spec||rand()>total)continue;
-  const heading=rand()*Math.PI*2,stem='stand/'+tx+'/'+tz+'/marsh-'+i;
+  const heading=rand()*Math.PI*2,stem='stand/'+tx+'/'+tz+(tidal?'/marsh-':'/swale-')+i;
   for(let j=0;j<spec.shoots;j++){
    const angle=heading+(j%2?Math.PI:0)+(rand()-.5)*(spec.id==='saltgrass'?.54:2.7);
    const reach=spec.spread*Math.ceil(j/2)*2/spec.shoots;

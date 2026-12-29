@@ -1,3 +1,4 @@
+import {wadingBirds,egret} from './snowy-egret.js';
 import {stepAperture} from './hermit-house.js';
 import {crabAnatomy,clawPose,chelaRadius,toeRadius,hasChelae} from './crab-form.js';
 import {spineOffsets} from './wildlife-spines.js';
@@ -706,8 +707,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
 export function createBipedRig(agent, land = null) {
  const width = agent.width || 0.045;
  const height = agent.height || 0.055;
- const tall=agent.speciesId==='snowy-egret';
- const legH = tall ? .34*agent.len : agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
+ const wader=wadingBirds[agent.speciesId],tall=wader===egret;
+ const legH = wader ? wader.legs*agent.len : agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
  // A tall wader stands closer to full extension. Retain enough slack
  // for a planted stride, using the same limb lengths during flight.
  const L1 = legH * (tall ? .51 : .68);

@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 42 | 33 |
+| Plants and algae | 65–85 | 75 | 43 | 32 |
 | Invertebrates | 130–180 | 156 | 49 | 107 |
-| Vertebrates | 50–70 | 64 | 25 | 39 |
-| Total | 245–335 | 295 | 116 | 179 |
+| Vertebrates | 50–70 | 64 | 26 | 38 |
+| Total | 245–335 | 295 | 118 | 177 |
 
 Count a shared model once, even when it represents a guild. Exclude the 25 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Pickerelweed and willets](FOOD-WEB-CHECKS.md#fresh-swales-and-exposed-flats) add a flowering plant of fresh pond margins and a seasonal shorebird that takes fiddler crabs on exposed bay flats.
 
 The [snowy egret and Atlantic oyster drill](FOOD-WEB-CHECKS.md#shallows-and-oyster-beds) hunt in the shallows and on oyster beds respectively.
 
@@ -38,7 +40,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Marsh & swale | Pickerelweed, Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
+| 18 | Plants | Marsh & swale | Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Coastal groundcherry, Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Seaside goldenrod, Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
@@ -68,7 +70,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Gulf menhaden, Bluefish | Compare buried prey, plankton filtration and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
-| 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
+| 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |
 | 21 | Vertebrates | Marsh & swale | Blue-winged teal | Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges. |

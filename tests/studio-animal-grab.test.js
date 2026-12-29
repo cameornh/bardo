@@ -86,6 +86,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
  assert.ok(wader);
  forms.set(wader.speciesId,{a:wader});
+ forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
  // Keep independent crawlers in the live hand survey even though

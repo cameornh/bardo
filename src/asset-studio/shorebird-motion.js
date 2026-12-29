@@ -15,6 +15,7 @@ const build={
  'american-oystercatcher':[.43,.55,.002],
  'wilsons-plover':[.18,.063,.0015],
  'snowy-egret':[.61,.37,.002],
+ willet:[.36,.215,.0017],
  'sanderling':[.19,.060,.0015],
  'royal-tern':[.46,.41,.008],
  'laughing-gull':[.39,.29,.009]

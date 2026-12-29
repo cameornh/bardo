@@ -4,6 +4,7 @@ import {billBed,birdAnatomy,faceFrame,featherGrowth} from './shorebird-form.js';
 import {updateCurveSize} from './curve-stroke.js';
 
 export const beachBirds={
+ willet:{head:[.246,.210],radius:.097,bill:.188,depth:.017,tail:.45,wing:.405},
  sanderling:{head:[.249,.157],radius:.097,bill:.174,depth:.014,tail:.463,wing:.436},
  'wilsons-plover':{head:[.218,.234],radius:.118,bill:.147,depth:.023,tail:.488,wing:.445}
 };
@@ -39,7 +40,7 @@ export function beachBirdPose(a,day=15,probeDepth){
  // Solve for the head height at full reach, including the rotating bill
  // and the pitch of a running bird. A prey item on a slope can be above
  // or below the feet. Bound the extra neck excursion by body length.
- const lower=plover||a.tucked||a.carried?0:.067*(1-spread);
+ const lower=plover||a.speciesId==='willet'||a.tucked||a.carried?0:.067*(1-spread);
  const length=a.len*(a.sizeScale??1),bed=billBed(a,length),target=a.attention;
  const dy=peck&&target?.kind==='prey'&&Math.hypot(target.x-a.x,target.z-a.z)<length*.7?
   Math.max(-.1,Math.min(.1,(target.y-bed)/length)):0;
@@ -96,8 +97,9 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
   return [(f*c-y*s)/L,(h*cr-w*sr)/L,(h*sr+w*cr)/L];
  };
  const frame=[head[0],head[1],adult,seed],pose=[Math.cos(az),Math.sin(az),Math.cos(tilt+pitch),Math.sin(tilt+pitch)];
- const back=plover?[.205,.156,.114]:[.365,.383,.395];
- const legColor=plover?[.407,.255,.188]:dark;
+ const willet=a.speciesId==='willet';
+ const back=willet?[.265,.244,.211]:plover?[.205,.156,.114]:[.365,.383,.395];
+ const legColor=willet?[.114,.148,.166]:plover?[.407,.255,.188]:dark;
  function shape(name,type,at,d,u,l,h,w,col,rough=.56){
   const [x,y,z]=world(at,L);
   const row=oval(out,a.x+x,a.y+y-L*lower,a.z+z,...world(d,L*l),...world(u,L*h),w/h,...col,density,.057,0,rough);
@@ -110,7 +112,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
     // The same rounded primitive is used for the eyes, ankles and toes.
     row.materialId=name==='eye'?materials.eye:name==='bill'?materials.bill:materials.leg;
    }
-   row.bird={name,tag:[type,+plover,plumage,-9],frame,pose};
+   row.bird={name,tag:[type,willet?2:+plover,plumage,-9],frame,pose};
   }
  }
  function link(name,type,start,end,h,w,col,normal=up,lap=.5){

@@ -55,7 +55,7 @@ function consumers(e,prey){
   ...birdConsumer(e,'wilsonsPlovers')};
  if(prey==='swimmingCrabs')return e.hunterBudgets;
  if(prey==='hermitCrabs')return {swimmingCrabs:e.swimmingCrabBudget,surfFish:e.hunterBudgets.surfFish,laughingGulls:e.seabirdBudgets.laughingGulls};
- if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget,...birdConsumer(e,'wilsonsPlovers')};
+ if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget,...birdConsumer(e,'wilsonsPlovers'),...birdConsumer(e,'willets')};
  if(prey==='marshPeriwinkles')return {laughingGulls:e.seabirdBudgets.laughingGulls,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget,
   ...birdConsumer(e,'oystercatchers')};

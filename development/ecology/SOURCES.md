@@ -494,3 +494,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [University of Florida IFAS, sweat bees of Florida](https://ask.ifas.ufl.edu/publication/in897) · Chat · Ground nests, pollen transport and development in provisioned cells. The beach uses a representative green bee and a simplified seasonal brood.
 - [Florida Fish and Wildlife Conservation Commission, striped mullet](https://myfwc.com/wildlifehabitats/profiles/saltwater/mullet/striped-mullet/) · Chat · Coastal schools, small mouth, blunt head, silver sides and longitudinal markings.
 - [Texas Parks and Wildlife, striped mullet](https://tpwd.texas.gov/huntwild/wild/species/mullet/) · Chat · Organic debris and food from the bottom. Inshore grazing represents only part of the diet.
+
+### Fresh swales and exposed flats
+
+- [University of Florida IFAS, Pontederia cordata](https://ask.ifas.ufl.edu/publication/FP490) · Chat · Shallow water, poor salt tolerance, flowering season and spread by division. The model’s salinity index and recruitment probabilities are estimates.
+- [University of Florida Gardening Solutions, pickerel weed](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/pickerel-weed/) · Chat · Broad leaves, upright habit and blue flower spikes above the leaves.
+- [Cornell Lab, Willet life history](https://www.allaboutbirds.org/guide/Willet/lifehistory) · Chat · Coastal marshes and flats, surface feeding and fiddler crabs as prey. The beach represents a visiting population and one feeding route.
+- [Cornell Lab, Willet identification](https://www.allaboutbirds.org/guide/Willet/id) · Chat · Proportions, straight bill, seasonal barring and the broad white wing stripe.

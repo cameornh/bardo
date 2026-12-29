@@ -5,7 +5,7 @@ import {probeSpawn} from './shore-probes.js';
 import {stepBipedIK} from './coastal-kinematics.js';
 import {tending,relieving} from './shorebird-families.js';
 import {provisionChick} from './coastal-reproduction.js';
-import {egret} from './snowy-egret.js';
+import {tidalHunters} from './snowy-egret.js';
 import {waders} from './coastal-waders.js';
 
 export const barrierSpecies=[
@@ -13,9 +13,10 @@ export const barrierSpecies=[
  {id:'american-oystercatcher',guild:'oystercatchers',commonName:'American oystercatcher',scientific:'Haematopus palliatus',group:'Shellfish-feeding shorebird',perSector:.45,baseCount:2,scaleRangeCm:[40,44],medium:'beach'},
  {id:'diamondback-terrapin',guild:'terrapins',commonName:'Diamondback terrapin',scientific:'Malaclemys terrapin',group:'Estuarine turtle',perSector:.65,baseCount:3,scaleRangeCm:[13,23],medium:'swale-water'}
 ];
-export const barrierTraits=Object.fromEntries([...barrierSpecies,egret].map(s=>[s.id,s]));
+export const barrierTraits=Object.fromEntries([...barrierSpecies,...Object.values(tidalHunters)].map(s=>[s.id,s]));
 export const barrierDiets={
  snowyEgrets:waders.snowyEgrets.diet,
+ willets:waders.willets.diet,
  wilsonsPlovers:waders.wilsonsPlovers.diet,
  oystercatchers:waders.oystercatchers.diet,
  terrapins:{marshPeriwinkles:.62,fiddlerCrabs:.38}

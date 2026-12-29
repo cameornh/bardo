@@ -5,6 +5,8 @@ import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
 // of the oystercatchers use distant breeding grounds. The timing, turnover
 // and relative densities are model parameters, not survey counts.
 export const waders={
+ willets:{diet:{fiddlerCrabs:1},length:.36,flat:.12,minDepth:-.23,wade:.16,
+  winter:1,summer:.62,spring:65,autumn:211,search:.115,maintenance:.0011,crowding:.014},
  snowyEgrets:{diet:{seagrassShrimp:1},length:.61,flat:-.10,minDepth:.012,wade:.32,
   winter:.58,summer:1,spring:57,autumn:254,search:.14,maintenance:.00019,crowding:.004},
  wilsonsPlovers:{diet:{fiddlerCrabs:.65,beachHoppers:.35},length:.18,flat:.07,

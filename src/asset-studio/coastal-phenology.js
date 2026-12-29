@@ -8,6 +8,7 @@ export const nectarGuilds={
 const plants={
  'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
+ pickerelweed:[88,266,326,'seed',.022],
  'sea-oxeye':[93,261,335,'seed'], saltgrass:[116,225,308,'grain'],
  'perennial-glasswort':[145,275,340,'seed'], saltwort:[107,240,312,'capsule'],
  'coastal-reed':[170,243,337,'grain'], 'sea-oats':[146,213,310,'grain'],

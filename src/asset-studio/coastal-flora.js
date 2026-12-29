@@ -2186,6 +2186,30 @@ export function growMarshPlant(spec,seed){
      .056+.009*rng(),.24,-.19,.4,'dune-bloom-gold',1.42,.02);
    }
   }
+ }else if(id==='pickerelweed'){
+  // Petioles fan from a short crown. A broad lamina and the two basal
+  // lobes share a mount. The tallest stalks carry a spiral of florets.
+  for(let i=0;i<9;i++){
+   const spike=i<2,phi=rot+i*GOLDEN;
+   const {section:s,length:L}=shoot(i,9,spike?.78:.51-.023*i,.106,
+    spike?.046+.08*i:.10+.06*i,'cordgrass-blade');
+   const u=spike?.68:1,tip=mountOnCapsule(s,u*L,phi,spike?null:.12);
+   const rise=1.7+rng(),length=.205+.087*rng();
+   const green=['#417538','#548337','#487f43'][i%3];
+   addRibbon(s,'leaf-blade',tip,outward(phi,rise),UP,length,.59,-.32,.37,'elder-leaf',.61,.15);
+   s.marks.at(-1).color=green;
+   for(const side of [-1,1]){
+    addRibbon(s,'leaf-lobe-'+side,tip,outward(phi+side*1.45,.20),UP,length*.26,.81,-.15,.32,'elder-leaf',1.28,.45);
+    s.marks.at(-1).color=green;
+   }
+   if(!spike)continue;
+   for(let j=0;j<39;j++){
+    const k=j/38,az=phi+j*GOLDEN,root=mountOnCapsule(s,L-.145*(1-k),az,j===38?.15:null);
+    addRibbon(s,'bloom-'+j,root,outward(az,.57+2.6*k*k),UP,.037,.55,.19,.19,'lupine-blue',1.42,.28);
+    s.marks.at(-1).color=['#7d6cc0','#716cd2','#9882db','#6551b3'][j%4];
+    addDab(s,'petal-'+j,root,outward(az,.24+1.16*k*k),UP,.036,.27,-.06,.23,'lupine-blue');
+   }
+  }
  }else if(id==='saltmarsh-bulrush'){
   // Three ranks of sheathing blades, with spreading involucral leaves
   // immediately below a compact head of one to five ovoid spikelets.
