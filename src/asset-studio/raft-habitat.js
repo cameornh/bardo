@@ -32,6 +32,14 @@ export function floatingCover(a,ctx,range,clearance){
  if(best)return {site:best,sites,score};
 }
 
+// Keep the mixed surface layer moving with the weed. Below it use a
+// linear vertical mode with zero normal displacement at the sea floor.
+export function stirredFraction(a,level,bed=a.bedY){
+ if(bed==null||level<=bed)return 1;
+ const depth=level-bed;
+ return Math.max(0,Math.min(1,(a.y-bed)/Math.max(depth*.5,depth-.45)));
+}
+
 // Share the stirred layer with the floating vegetation. Horizontal components
 // are along and across the coast. Surface heave is integrated separately.
 export function parcelVelocity(a,ctx,level){
@@ -41,7 +49,9 @@ export function parcelVelocity(a,ctx,level){
  const q=driftVelocity({},wave,a.x*ALONG_DIR_X+a.z*ALONG_DIR_Z-r.along,
   ctx.land.shoreDistance(a.x,a.z)-r.inland,level-a.y);
  const u=q.u+f.along,v=q.v+f.inland;
- return {x:u*ALONG_DIR_X+v*INLAND_DIR_X,y:-q.down,z:u*ALONG_DIR_Z+v*INLAND_DIR_Z};
+ const fraction=stirredFraction(a,level);
+ return {x:fraction*(u*ALONG_DIR_X+v*INLAND_DIR_X),y:-q.down*fraction,
+  z:fraction*(u*ALONG_DIR_Z+v*INLAND_DIR_Z)};
 }
 
 // Store a contact as a coordinate along one twig. Once the limb cannot

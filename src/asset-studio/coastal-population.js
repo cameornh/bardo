@@ -1,4 +1,5 @@
 import {rememberSwimmers} from './raft-fauna.js';
+import {exportEggs} from './filefish-life.js';
 import {departure} from './raft-feeding.js';
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {houseTraits,vacate} from './lantern-hermit.js';
@@ -227,6 +228,7 @@ export function archiveSector(sim,key) {
    rows:old.rows.filter(row=>bedById.get(row[0])?.walker)
   });
   for(const a of old.raftCensus??old.raftAnimals??[])departure(a,sim.ecology);
+  exportEggs(old,sim.ecology);
   sim.archive.delete(oldest);
  }
 }

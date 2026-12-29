@@ -4,7 +4,8 @@ import {animalMass} from './wildlife-anatomy.js';
 import {fluidImpulse,pressure} from './animal-water.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
-import {floatingCover,gripPoint,nearestStem,parcelVelocity} from './raft-habitat.js';
+import {partner} from './filefish-life.js';
+import {floatingCover,gripPoint,nearestStem,parcelVelocity,stirredFraction} from './raft-habitat.js';
 import {feedingSite} from './raft-feeding.js';
 
 const {cos,sin,hypot,atan2}=Math;
@@ -17,7 +18,7 @@ const levelAt=(ctx,x,z)=>ctx.sea?.height?.(x,z)??ctx.seaLevel;
 // the current water frame for observation and picking as well as physics.
 function heavedHeight(a,level,bed){
  if(a.level==null||a.carried||a.y>a.level+.47*a.height||a.level<=bed)return a.y;
- return Math.max(bed+.5*a.height,a.y+(level-a.level));
+ return Math.max(bed+.5*a.height,a.y+stirredFraction(a,a.level,bed)*(level-a.level));
 }
 
 export function wavePose(a,sea){
@@ -30,8 +31,8 @@ export function wavePose(a,sea){
 // Local joints are in metres. The legs can keep moving while a hand is
 // carrying the shell without any changes to their world-space supports.
 export function localFrame(a){
- const c=cos(a.yaw),s=sin(a.yaw);
- return ([u,h,v])=>[a.x+c*u-s*v,a.y+h,a.z+s*u+c*v];
+ const c=cos(a.yaw),s=sin(a.yaw),p=cos(a.dive||0),q=sin(a.dive||0);
+ return ([u,h,v])=>[a.x+c*(p*u+q*h)-s*v,a.y+p*h-q*u,a.z+s*(p*u+q*h)+c*v];
 }
 
 export function startMotor(a){
@@ -39,7 +40,7 @@ export function startMotor(a){
  if(a.paddles){
   m.legs=[];
   for(const side of [-1,1])for(let i=0;i<3;i++){
-   const hip=[(.13-.14*i)*a.width,0,side*.29*a.width];
+   const hip=[(.104-.112*i)*a.width,-.043*a.width,side*.308*a.width];
    m.legs.push({side,i,hip,toe:[...hip],knee:[...hip]});
   }
   plantFeet(a,0,null,null,null,true);
@@ -67,7 +68,7 @@ export function plantFeet(a,dt,sites,sea,bed,first=false){
  for(const leg of m.legs){
   const {i,side,hip}=leg;
   const phase=m.beat+i*2.1+side*1.57;
-  const want=[(.35-.33*i)*W, -.32*W,side*(.76+.08*sin(phase))*W];
+  const want=[(.31-.266*i)*W, -.32*W,side*(.78+.056*sin(phase))*W];
   const [u,v,w]=world(want);
   const feetAir=bed==null||a.y-bed>W;
   const last=leg.grip;
@@ -82,7 +83,9 @@ export function plantFeet(a,dt,sites,sea,bed,first=false){
      if(Math.abs(a.x-p.x)>p.r*1.45||Math.abs(a.z-p.z)>p.r*1.45||Math.abs(a.y-p.y)>W+p.h*2)continue;
      const q=nearestStem(p,{x:u,y:v,z:w},sea);
      const d=hypot(u-q.x,v-q.y,w-q.z);
-     if(d<gap){hold=q;gap=d;}
+     // Keep adjacent shins from folding onto the same point.
+     const dx=q.x-a.x,dz=q.z-a.z;
+     if(d<gap&&side*(dz*c-dx*s)>.39*W&&Math.abs(dx*c+dz*s-want[0])<.132*W){hold=q;gap=d;}
     }
     if(!hold&&!feetAir&&Math.abs(v-bed)<.2*W)hold={x:u,y:bed,z:w,ground:true};
    }
@@ -91,8 +94,8 @@ export function plantFeet(a,dt,sites,sea,bed,first=false){
    const dx=hold.x-a.x,dz=hold.z-a.z;
    const toe=[dx*c+dz*s,hold.y-a.y,dz*c-dx*s];
    // Unhook on extension, on slip or during the recovery stroke.
-   const reach=hypot(toe[0]-hip[0],toe[1],toe[2]-hip[2]);
-   if(reach<=.84*W&&sin(phase)>-.89){
+   const reach=hypot(toe[0]-hip[0],toe[1]-hip[1],toe[2]-hip[2]);
+   if(reach<=.84*W&&side*toe[2]>.34*W&&Math.abs(toe[0]-want[0])<.17*W&&sin(phase)>-.89){
     leg.grip=hold;
     bend(leg,toe,.42*W);
     // A flexed leg pulls its normal resting footprint towards the
@@ -146,20 +149,58 @@ export function tailShape(m){
 function tips(a,x,y,z){
  const {points,b,x:u,z:v}=tailShape(a.motor);
  points.push([u-.16*cos(b),0,v-.16*sin(b)]);
- const c=a.len*cos(a.yaw),s=a.len*sin(a.yaw);
- return points.map(([u,,v])=>[x+c*u-s*v,y,z+s*u+c*v]);
+ const world=localFrame(a);
+ return points.map(([u,,v])=>{
+  const [i,j,k]=world([u*a.len,0,v*a.len]);
+  return [x+(i-a.x),y+(j-a.y),z+(k-a.z)];
+ });
 }
 
-function steer(a,dt,ctx,near,flow){
+// Search outward from the nearest visible growth, or browse the bed
+// itself in bare patches. A turn is limited by the same fins as at the raft.
+function browse(a,ctx,meadow,mate){
+ const L=a.len;
+ let weight=0,site;
+ for(const p of meadow??[]){
+  const distance=hypot(p.x-a.x,p.z-a.z);
+  if(distance>=2.4||p.bed>a.level-a.height)continue;
+  const value=p.patch*(2.4-distance);
+  if(value<=weight||blocked(barriers(ctx.land),a.x,a.y,a.z,p.x,p.bed+a.height,p.z,a.width*.5))continue;
+  site=p;weight=value;
+ }
+ const angle=a.phase+.27*ctx.time;
+ let x=(site?.x??a.x)+L*1.7*cos(angle),z=(site?.z??a.z)+L*1.7*sin(angle);
+ if(mate){
+  x=mate.x;z=mate.z;
+  const stop=Math.min(1,.54*(a.len+mate.len)/Math.max(.001,hypot(x-a.x,z-a.z)));
+  x+=(a.x-x)*stop;z+=(a.z-z)*stop;
+  notice(a,mate.id,'mate',mate.x,mate.y,mate.z,1.2,ctx.time,.9);
+ }else notice(a,a.foodSector,'food',x,a.bedY,z,.58,ctx.time,.55);
+ // Aim the leading edge of the beak at a patch one gape above the bed.
+ const ahead=.49*L;
+ const floor=floorBelow(ctx.land,a.x+cos(a.yaw)*ahead,a.z+sin(a.yaw)*ahead,a.y);
+ const y=Math.max(a.bedY+.5*a.height,floor+.242*L);
+ return [x-a.x,y-a.y,z-a.z];
+}
+
+function steer(a,dt,ctx,near,flow,neighbours,meadow){
  const W=a.width,L=a.len,crab=a.paddles,m=a.motor;
  const alarm=a.releaseAlarm;
  const support=near?.site;
  const threat=surfaceThreat(a,a,ctx);
  const fright=alarm?.risk??threat?.threat??0;
  const escaping=fright>.24;
+ const bottom=a.file?.settled;
+ const mate=bottom&&!escaping&&partner(a,neighbours,ctx);
  const bite=!escaping&&feedingSite(a,support,ctx,flow,dt);
+ if(bottom||a.dive){
+  const pitch=bottom&&!escaping ? .19 : 0;
+  a.dive=(a.dive||0)+(pitch-(a.dive||0))*-Math.expm1(-5*dt);
+ }
  let x=0,y=0,z=0;
- if(support){
+ if(bottom&&!escaping){
+  [x,y,z]=browse(a,ctx,meadow,mate);
+ }else if(support){
   if(bite?.seek){
    x=bite.x;y=bite.y;z=bite.z;
    const target=bite.target;
@@ -196,7 +237,7 @@ function steer(a,dt,ctx,near,flow){
  const condition=a.nutrition?Math.sqrt(a.nutrition.fill):1;
  const pace=a.pace*fast*condition*(escaping?2.5:support?1:.52);
  const distance=hypot(x,y,z);
- const approach=crab?2*W:(bite?.seek ? .55 : 2.7)*L;
+ const approach=crab?2*W:(bite?.seek ? .55 : bottom ? 1.4 : 2.7)*L;
  const thrust=pace/Math.max(escaping ? .001 : approach,distance);
  advanceGaze(a,dt,ctx.time);
  // Legs and paddles work sideways. The carapace can keep facing a
@@ -204,8 +245,8 @@ function steer(a,dt,ctx,near,flow){
  const bearing=atan2(z,x);
  const aim=bite?.seek?bite.angle:crab?bearing+(escaping?Math.PI:0):bearing;
  m.turn=limit(angle(aim-a.yaw),1.45);
- a.state=escaping?'escaping':bite?.seek?'foraging':support?'sheltering':'searching';
- a.stateLabel=escaping?'diving away':bite?.seek?'approaching a submerged twig':!support?'searching in open water':
+ a.state=escaping?'escaping':mate?'courting':bottom||bite?.seek?'foraging':support?'sheltering':'searching';
+ a.stateLabel=escaping?'diving away':mate?'approaching a mate':bottom?'browsing the seabed':bite?.seek?'approaching a submerged twig':!support?'searching in open water':
   crab?(m.load?'holding a stem':'paddling among fronds'):'hovering under floating cover';
  return {x:x*thrust,y:y*thrust,z:z*thrust};
 }
@@ -229,7 +270,7 @@ export function holdSwimmer(a,dt,effort=1){
  }
 }
 
-export function stepSwimmer(a,dt,ctx){
+export function stepSwimmer(a,dt,ctx,neighbours=[],meadow){
  if(!(dt>0))return;
  if(a.carried){
   if(!ctx.physics?.sphereGrip)holdSwimmer(a,dt);
@@ -242,8 +283,8 @@ export function stepSwimmer(a,dt,ctx){
  a.level=initial;
  const wet=a.y<initial+.47*H&&initial>bed;
  const flow=wet?parcelVelocity(a,ctx,initial):{x:0,y:0,z:0};
- const near=floatingCover(a,ctx,a.paddles?1.5:2.3,H);
- const goal=steer(a,dt,ctx,near,flow);
+ const near=a.file?.settled?null:floatingCover(a,ctx,a.paddles?1.5:2.3,H);
+ const goal=steer(a,dt,ctx,near,flow,neighbours,meadow);
  const column=wet?ctx.exchange?.point(a.x,a.y,a.z,initial,bed,flow):null;
  const mass=animalMass(a);
  const steps=Math.ceil(dt*90),h=dt/steps;
@@ -307,7 +348,7 @@ export function stepSwimmer(a,dt,ctx){
  }
  if(wet){
   const level=levelAt(ctx,a.x,a.z);
-  a.y+=level-initial;a.level=level;
+  a.y=heavedHeight(a,level,a.bedY);a.level=level;
  }
  if(m.load)plantFeet(a,0,near?.sites??[],sea,a.bedY);
  a.speed=hypot(a.vx,a.vz);

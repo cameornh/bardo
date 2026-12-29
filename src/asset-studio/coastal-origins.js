@@ -33,8 +33,9 @@ function losses(b){
  return total;
 }
 
-export function visitorBudget(opening=0){
- return {opening,imports:0,meals:0,stored:opening,departures:0,respiration:0,air:0,waste:0,overflow:0};
+export function visitorBudget(stored=0,{tissue=0,eggs=0}={}){
+ return {opening:stored+tissue+eggs,imports:0,meals:0,stored,tissue,eggs,
+  departures:0,respiration:0,air:0,waste:0,overflow:0,carrion:0};
 }
 
 // Keep the living stocks, weathered finds and drifting rafts across
@@ -68,7 +69,7 @@ export function startOrigins(e,prior,priorMollusks){
   field:prior?.rafts.field??driftField(e.seed)}};
  if(prior?.rafts.visitors){
   s.rafts.visitors={};
-  for(const [id,b] of Object.entries(prior.rafts.visitors))s.rafts.visitors[id]=visitorBudget(b.stored);
+  for(const [id,b] of Object.entries(prior.rafts.visitors))s.rafts.visitors[id]=visitorBudget(b.stored,b);
  }
  openWrackBudget(s.rafts,Math.max(0,e.resources.wrack-.02));
  refreshCover(s);
@@ -179,7 +180,7 @@ export function originError(s){
  let err=Math.abs(r.opening+r.growth+r.incoming-r.exported-r.landed-r.approach-r.offshore);
  if(r.wrackBudget)err=Math.max(err,Math.abs(wrackError(r)));
  for(const b of Object.values(r.visitors??{})){
-  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored));
+  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored-(b.tissue??0)-(b.eggs??0)-(b.carrion??0)));
  }
  for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
  for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));

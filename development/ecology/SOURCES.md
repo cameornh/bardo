@@ -364,3 +364,12 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [Interpretive guide to external anatomy, dorsal and ventral views](https://horseshoecrab.org/teacher-toolbox/wp-content/uploads/2015/06/Limulus-interpretive-external-anatomy-guide.pdf) locates the terminal projections beside the tail and the modified front legs of adult males. See the [articulated model](../../src/asset-studio/shield-geometry.js).
 - [Brockmann and Smith, Reproductive Competition and Sexual Selection, p. 214](https://www.horseshoecrab.org/research/sites/default/files/UP%20DONE%20Brockmann%20and%20Smith.pdf#page=16) describes how the single American pair of claspers holds those projections. The [contact solver](../../src/asset-studio/shield-contact.js) uses provisional forces.
+
+### Planehead filefish
+
+Chat, Sargassum visitors and the full planehead filefish life cycle. See the [controlled trials](TRANSFERS.md#planehead-filefish).
+
+- [Fahay, Early Stages of Fishes in the Western North Atlantic, pp. 1580–1581](https://www.nafo.int/Portals/0/PDFs/fahay/p1558-1603.pdf#page=23) illustrates the change from a slender larva to a deep-bodied fish. Floating weed shelters young fish. Adults also use bottom habitats. The account leaves the eggs undescribed.
+- [Age and growth in the Canary Islands](https://doi.org/10.1016/j.fishres.2003.07.002) gives sex-specific asymptotic lengths and a growth coefficient of 0.40 per year. The [growth model](../../src/asset-studio/filefish-life.js) uses these as a reference under ample food.
+- [Reproductive biology in the Canary Islands](https://doi.org/10.1007/s10228-014-0435-6) reports median maturity lengths of 13.9 cm for females and 14.9 cm for males, mean oocyte diameter of 0.47 mm and a long warm spawning season. The local temperature response, clutch cost, development time and fraction retained are estimates.
+- [Mancera Rodríguez, Canary Islands study, summary](https://accedacris.ulpgc.es/bitstream/10553/19989/4/0201889_00000_0000.pdf#page=13) describes changes in prey with size. The [feeding model](TRANSFERS.md#planehead-filefish) uses available coastal stocks as proxies. These studies do not establish Gulf rates.

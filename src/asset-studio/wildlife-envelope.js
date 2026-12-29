@@ -111,7 +111,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
  }
  if(a.motor){
-  drawSwimmer(a,out,ellipsoid,span);
+  drawSwimmer(a,out,ellipsoid,span,true,true);
   return out;
  }
  if(a.clubbed){

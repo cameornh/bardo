@@ -1038,11 +1038,11 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
-  "habitat": "Gulf surface",
+  "habitat": "Gulf surface & seabed",
   "id": "planehead-filefish",
-  "name": "Juvenile planehead filefish",
+  "name": "Planehead filefish",
   "latin": "Stephanolepis hispida",
-  "note": "These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Watch the fins ripple as the fish lines up its beak to nip tiny animals growing on a submerged twig. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore. The tail flexes in your grip. On release the fish dives away before resuming its search for food. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "sargassum-crab",
   "name": "Sargassum swimming crab",
   "latin": "Portunus sayi",
-  "note": "This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
+  "note": "This bright orange crab has a smooth shell just 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",

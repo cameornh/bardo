@@ -1,6 +1,6 @@
-import {fishProfiles} from './fish-form.js';
+import {sectionProfiles,filefishProfile} from './fish-form.js';
 
-const profiles=Object.values(fishProfiles).sort((a,b)=>a.id-b.id);
+const profiles=sectionProfiles.slice().sort((a,b)=>a.id-b.id);
 const count=profiles[0].sections.length;
 export const fishUniforms={
  fishSections:{value:new Float32Array(profiles.flatMap(p=>p.sections.flat()))},
@@ -40,6 +40,7 @@ export const fishGLSL=/* glsl */`
   float line=.012*sin(u*5.6)+.015;
   float grain=coastalMark(uv*vec2(1.83,1.35));
   vec3 belly=vec3(.807,.798,.702);
+  if(id==8)belly=vec3(.79,.624,.31);
   if(id==4)belly=vec3(.95,.704,.164);
   if(id==6&&back.w>1.5){
    back.rgb=vec3(.026,.1,.202);
@@ -77,6 +78,25 @@ export const fishGLSL=/* glsl */`
     color=mix(color,vec3(.745,.528,.143),.57*smoothstep(.36,.94,cos((uv.y-line)*193.))*smoothstep(.18,.3,u));
     color*=.13+.87*smoothstep(.017,.026,length(uv-vec2(.276,.056)));
    }
+  }else if(id==8){
+   // Broken olive saddles and darker flecks are pigment in the same
+   // continuous flank. No extra splats, height offsets or contact bumps.
+   vec2 q=uv+seed;
+   float cloud=fishNoise(q*vec2(13.,17.))-.5;
+   float weave=fishNoise(q*39.)-.5;
+   float bands=cos(32.*u+2.7*y+sin(y*5.+seed.y)+3.*cloud+seed.x);
+   float saddle=smoothstep(.21,.96,bands+weave)*smoothstep(-.72,.45,y+cloud);
+   float flecks=fishSpots((q+.021*vec2(weave,cloud))*vec2(27.,34.),.245)*
+    smoothstep(-.27,.19,fishNoise(q*22.)-.38);
+   float mask=smoothstep(.13,.33,u)*(1.-smoothstep(.78,.86,u));
+   color*=1.+.39*cloud+.16*weave;
+   color=mix(color,vec3(.09,.068,.022),mask*(.51*saddle+.27*flecks));
+   color=mix(color,vec3(.115,.074,.018),.66*(1.-smoothstep(.032,.058,
+    length((uv-vec2(.59,.049))*vec2(1.,1.1))+.028*cloud+.012*weave)));
+   float mouth=uv.y-mix(face.w,face.z,clamp(u/face.y,0.,1.));
+   color*=1.-.67*(1.-smoothstep(.001,.004,abs(mouth)))*(1.-smoothstep(.031,face.y,u));
+   color*=1.-.51*exp(-abs(u-face.x+.14*uv.y)*380.)*(1.-smoothstep(.03,.049,abs(uv.y)));
+   return color;
   }else if(id==7){
    color=mix(color,vec3(.852,.899,.906),.87*(1.-smoothstep(.01,.023,abs(uv.y+.007)))*smoothstep(.17,.22,u));
   }
@@ -100,19 +120,30 @@ export const fishGLSL=/* glsl */`
  void fishBody(vec3 closest,vec3 eye,mat3 axes,vec3 size,vec4 data,vec4 bend,vec4 back,
                out float depth,inout vec3 pigment,out vec3 normal){
   int id=int(data.x),base=id*${count};
-  vec3 scale=size*vec3(-1.,1.,1.)/data.y;
+  float bodyDepth=id==8?data.z:1.;
+  float ratio=id==8?${filefishProfile.ratio}:data.z;
+  vec3 scale=size*vec3(-1.,1./bodyDepth,1.)/data.y;
   vec3 o=closest*scale+vec3(.433,0.,0.),v=eye*scale;
-  vec2 stretch=vec2(1.,1./data.z);
+  vec2 stretch=vec2(1.,1./ratio);
   vec2 lateral=id==2?vec2(1.,0.):vec2(0.,1.);
   vec3 hit=vec3(0.),grad=vec3(0.);
   float radius=0.,midline=0.;
   depth=-4.;
   for(int i=0;i<${count-1};++i){
    vec4 l=fishSections[base+i],r=fishSections[base+i+1];
+   vec2 curve;
+   if(id==8){
+    // The last three joints start behind the rigid head and trunk.
+    vec2 t=clamp((vec2(l.x,r.x)-.668)/.057,0.,3.);
+    curve=bend.x*min(t,1.)+(bend.y-bend.x)*clamp(t-1.,0.,1.)+
+     (bend.z-bend.y)*max(t-2.,0.);
+    l.x-=bend.w*t.x/3.;
+    r.x-=bend.w*t.y/3.;
+   }else curve=vec2(fishCurve(bend,l.x),fishCurve(bend,r.x));
    if(o.x+1.6*abs(v.x)<l.x||o.x-1.6*abs(v.x)>r.x)continue;
    float dx=r.x-l.x;
-   vec2 center=vec2(l.y,0.)+lateral*fishCurve(bend,l.x);
-   vec2 dc=vec2(r.y,0.)+lateral*fishCurve(bend,r.x)-center;
+   vec2 center=vec2(l.y,0.)+lateral*curve.x;
+   vec2 dc=vec2(r.y,0.)+lateral*curve.y-center;
    float t0=(o.x-l.x)/dx,dt=v.x/dx;
    vec2 a=(o.yz-center-dc*t0)*stretch,b=(v.yz-dc*dt)*stretch;
    float k=r.z-l.z+l.w;
@@ -136,8 +167,8 @@ export const fishGLSL=/* glsl */`
    }
   }
   if(depth< -2.)discard;
-  normal=normalize(axes*vec3(-grad.x,grad.yz));
-  pigment=fishPaint(id,pigment,back,hit+vec3(0.,midline,0.),hit.y/radius,hit.z/(radius*data.z));
+  normal=normalize(axes*vec3(-grad.x,grad.y/bodyDepth,grad.z));
+  pigment=fishPaint(id,pigment,back,hit+vec3(0.,midline,0.),hit.y/radius,hit.z/(radius*ratio));
  }
  void fishDetail(vec3 o,vec3 v,mat3 axes,vec3 size,vec4 data,vec4 lo,vec4 hi,
                  out float depth,inout vec3 pigment,out vec3 normal){
@@ -147,8 +178,8 @@ export const fishGLSL=/* glsl */`
    depth=sqrt(d)-b;
    vec3 p=o+v*depth;
    normal=normalize(axes*(p/size));
-   float r=length(p.xy);
-   pigment*=.82+.18*p.y;
+   float r=length(p.xy-(data.x==8.?lo.xy:vec2(0.)));
+   if(data.x!=8.)pigment*=.82+.18*p.y;
    pigment=mix(pigment,vec3(.014,.012,.009),smoothstep(.774,.909,r));
    pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(.52,.6,r));
    return;

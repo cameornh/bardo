@@ -56,6 +56,11 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   if(id==='planehead-filefish'){
+    const shot=await evaluate('field.take("planehead-filefish",null,{adult:true})');
+    assert.ok(shot.data.startsWith('data:image/webp;base64,'));
+    await writeFile(new URL('../../../development/ecology/planehead-adult.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+   }
    // Keep one full animal in the roster and compare the three skull
    // families under identical lighting in the ecology notes.
    if(id==='giltjaw'){

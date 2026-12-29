@@ -1028,10 +1028,10 @@ export class CoastalFaunaSim {
 
  resetPopulation(land) {
   // A resurvey may keep the same water and food. Export the old
-  // population's labile reserves before discarding its active and away lists.
+  // population's reserves, body tissue and eggs before clearing the surveys.
   for(const b of Object.values(this.ecology?.origins?.rafts.visitors??{})){
-   b.departures+=b.stored;
-   b.stored=0;
+   b.departures+=b.stored+(b.tissue??0)+(b.eggs??0);
+   b.stored=b.tissue=b.eggs=0;
   }
   this._shelters=undefined;
   this.land = land;
@@ -2648,7 +2648,23 @@ export class CoastalFaunaSim {
    ctx.exchange=water.exchange;
    if(this.smallBedWildlife&&this.habitatTravel)ctx.shieldSteps=[];
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
-   if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology);
+   if(ecology?.origins){
+    ctx.filefish=[];
+    for(const sector of this.sectorRecords.values())for(const a of sector.raftAnimals??[]){
+     if(a.file&&a.stage==='adult')ctx.filefish.push(a);
+    }
+    // The individual tissue already funds these remains. A second debit
+    // against a regional fish guild would charge the death twice.
+    ctx.leaveFish=(a,amount)=>{
+     ecology.energyFlow.carrion+=amount;
+     ecology.energyFlow.deaths++;
+     const {x,y,z,len,width,height,vx,vy,vz,yaw,foodSector}=a;
+     addRemains(this,{x,y,z,len,width,height,vx,vy,vz,yaw,foodSector,
+      subtidal:y<waterHeightAt(sea,activeLand,x,z),densityKgM3:1060,
+      radius:.55*len,nutrition:amount/.008,unitMass:.008,ttl:120,color:[.48,.36,.16]});
+    };
+   }
+   if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology,ctx);
    const raftMeals=new Map();
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);

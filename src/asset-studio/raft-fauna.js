@@ -1,15 +1,14 @@
 import {Ray,Vector3} from 'three';
 import {randomSequence} from './family.js';
 import {frondScreen,frondStems,visitRafts} from './shore-sources.js';
-import {FAUNA_SECTOR_M as span} from './coastal-food.js';
+import {FAUNA_SECTOR_M as span,localStock,reserve} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {floatingCover,gripPoint,parcelVelocity} from './raft-habitat.js';
 import {startMotor,stepSwimmer,plantFeet,wavePose} from './raft-motion.js';
 import {incomingNutrition,requestMeal,settleMeals,departure} from './raft-feeding.js';
-
+import {ageFilefish,developFilefish,advanceEggs,planehead,pelagicLength,priorReproduction,year} from './filefish-life.js';
 export const raftSpecies=[
- {id:'planehead-filefish',name:'Juvenile planehead filefish',scientific:'Stephanolepis hispida',
-  min:.046,max:.074,width:.155,height:.465,pace:2.45},
+ planehead,
  {id:'sargassum-crab',name:'Sargassum swimming crab',scientific:'Portunus sayi',
   min:.014,max:.023,length:.58,height:.32,pace:4.2,paddles:true}
 ];
@@ -35,7 +34,7 @@ function survey(ctx,i){
 
 function body(species,traits,yaw){
  return {...traits,speciesId:species.id,commonName:species.name,scientific:species.scientific,
-  stage:'juvenile',alive:true,emerged:true,visibility:1,paddles:!!species.paddles,yaw,
+  stage:traits.stage??'juvenile',alive:true,emerged:true,visibility:1,paddles:!!species.paddles,yaw,
   state:'sheltering',sizeScale:1};
 }
 
@@ -48,10 +47,11 @@ function enterWater(a,ctx){
 
 function immigrant(species,random,id,p,ctx){
  const yaw=6.28*random(),phase=6.28*random(),paddles=!!species.paddles;
- const size=species.min+random()*(species.max-species.min);
+ const size=paddles?species.min+random()*(species.max-species.min):pelagicLength(random(),phase,ctx.ecology);
  const len=size*(species.length??1),width=size*(species.width??1),height=size*species.height;
  const a=body(species,{id,len,width,height,phase,pace:size*species.pace,
   stamina:.86+.14*random(),tint:random()},yaw);
+ if(!paddles)developFilefish(a);
  // Conditional on an established visitor, sample a reachable station
  // on a twig or below the blade canopy, including its immersion.
  if(paddles){
@@ -64,8 +64,8 @@ function immigrant(species,random,id,p,ctx){
  }
  a.level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
  a.bedY=ctx.land.height(a.x,a.z);
- if(a.level-a.bedY<height*2)return;
- a.y=Math.max(a.bedY+height*.5,Math.min(a.level-height*.44,a.y));
+ if(a.level-a.bedY<a.height*2)return;
+ a.y=Math.max(a.bedY+a.height*.5,Math.min(a.level-a.height*.44,a.y));
  enterWater(a,ctx);
  incomingNutrition(a,ctx.ecology);
  if(paddles)plantFeet(a,0,[p],ctx.sea,a.bedY);
@@ -103,18 +103,83 @@ function replenish(rec,ctx){
  rec.crossing=front;
 }
 
+function fishAt(ctx,id,p,random,len,history){
+ const {x,z}=p,bedY=ctx.land.height(x,z);
+ const level=ctx.sea?.height?.(x,z)??ctx.seaLevel;
+ const a=body(planehead,{id,x,z,level,bedY,len,phase:6.28*random(),
+  width:planehead.width*len,height:planehead.height*len,pace:planehead.pace*len,
+  stamina:.86+.14*random(),tint:random()},6.28*random());
+ a.foodSector='gulf:'+index(a);
+ developFilefish(a,history,history!=null);
+ a.y=bedY+a.height*(.5+.06*random());
+ if(a.file.settled)a.dive=.18;
+ enterWater(a,ctx);
+ return a;
+}
+
+// Settlers also reach the meadow from the rest of the shelf. The same
+// dated entrants generate an established survey and later immigration.
+// Potential arrivals have a random phase per sector, thinned by the area
+// of submerged cover and the available oxygen and food at that site.
+const interval=year/12;
+function shelfArrivals(rec,ctx,now){
+ if(!ctx.land.barrierRunup||!rec.seagrass?.length)return;
+ const i=rec.sectorIdx,seed=ctx.land.seed^Math.imul(i-219,351071);
+ const phase=randomSequence(seed)()*interval;
+ const last=Math.floor((now+phase)/interval);
+ if(last===rec.shelfCrossing)return;
+ const opening=rec.shelfCrossing==null;
+ const first=Math.max(last-72,(rec.shelfCrossing??-Infinity)+1);
+ const eco=ctx.ecology,key='gulf:'+i;
+ const supported=k=>Math.max(0,(localStock(eco,k,key)??0)-reserve(k));
+ const support=Math.min(1,supported('marineOxygen')/.18,
+  (supported('sandAmphipods')+supported('grassCeriths')+supported('bedWorms'))/.16);
+ const recruits=[];
+ for(let j=first;j<=last;j++){
+  const random=randomSequence(seed^Math.imul(752377,j+1));
+  // 7 cross-shore by 14 alongshore sample cells, including bare sites.
+  const p=rec.seagrass[Math.floor(98*random())];
+  if(!p||random()>=support*p.patch)continue;
+  const age=now+phase-interval*j;
+  const a=fishAt(ctx,'shelf/'+i+'/'+j,p,random,.08+random()*.034,age);
+  if(a.age>=a.file.lifespan||a.level-a.bedY<a.height*2)continue;
+  incomingNutrition(a,eco);
+  rec.raftAnimals.push(a);
+  recruits.push(a);
+ }
+ rec.shelfCrossing=last;
+ if(opening)for(const a of recruits)priorReproduction(a,rec,ctx);
+}
+
+function hatch(rec,ctx){
+ advanceEggs(rec,ctx,(eggs,n,len,random)=>{
+  const angle=random()*Math.PI*2,d=Math.sqrt(random())*eggs.radius;
+  const site={x:eggs.x+d*cos(angle),z:eggs.z+d*sin(angle)};
+  const p=ctx.land.height(site.x,site.z)+len<ctx.seaLevel?site:eggs;
+  const a=fishAt(ctx,eggs.id+'/'+n,p,random,len);
+  rec.raftAnimals.push(a);
+  return a;
+ });
+}
+
 // Active checkpoints preserve the whole rig. Away from the local solver
 // keep identities and positions in the moving water parcel, with no stale
 // footholds. A confined or beached visitor stays in its own pocket.
 export function rememberSwimmers(rec,land,ecology,away){
  const {raftAnimals,crossing}=rec,r=ecology?.origins?.rafts;
- if(!away||!r)return {raftAnimals,crossing};
- const saved={crossing,raftCensus:[]};
+ const state={crossing,shelfCrossing:rec.shelfCrossing,filefishEggs:rec.filefishEggs};
+ if(!away||!r)return {...state,raftAnimals};
+ const saved={...state,raftCensus:[],surveyHour:ecology.ecoHours,sectorIdx:rec.sectorIdx};
+ if(rec.shelfCrossing!=null)saved.seagrass=rec.seagrass;
  for(const a of raftAnimals){
   const {id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory}=a;
   const row={id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory};
   if(a.nutrition)row.nutrition={...a.nutrition};
-  if(a.confined||a.level==null||a.y>a.level+a.height||a.level<=a.bedY+a.height){
+  if(a.file){
+   const {age,sex,stage,lifeStage,dive,yaw,file}=a;
+   Object.assign(row,{age,sex,stage,lifeStage,dive,yaw,file:{...file}});
+  }
+  if(a.file?.settled||a.confined||a.level==null||a.y>a.level+a.height||a.level<=a.bedY+a.height){
    row.pocket=[a.x,a.y,a.z];
    row.confined=a.confined;
    if(a.confined)saved.confined=true;
@@ -132,10 +197,16 @@ export function rememberSwimmers(rec,land,ecology,away){
 // Close each passage on the drift clock. Copy on departure so a restored
 // sector never edits the checkpoint it was read from.
 const crossed=(row,r)=>!row.pocket&&row.v+r.inland>=-2;
-export function driftCensus(archive,eco){
+export function driftCensus(archive,eco,ctx){
  const r=eco?.origins?.rafts;
  if(!r)return;
- for(const [key,saved] of archive){
+ for(const [key,record] of archive){
+  let saved=record;
+  if(ctx&&saved.raftCensus&&eco.ecoHours-saved.surveyHour>=.5&&
+    (saved.shelfCrossing!=null||saved.filefishEggs?.length||saved.raftCensus.some(a=>a.file))){
+   saved=advanceSurvey(saved,ctx);
+   archive.set(key,saved);
+  }
   const list=saved.raftCensus;
   if(!list?.some(row=>crossed(row,r)))continue;
   const keep=[];
@@ -147,7 +218,9 @@ export function driftCensus(archive,eco){
  }
 }
 
-export function openRaftHabitat(rec,ctx,saved){
+function restoreSurvey(rec,ctx,saved){
+ rec.filefishEggs=structuredClone(saved?.filefishEggs??[]);
+ rec.shelfCrossing=saved?.shelfCrossing;
  const r=ctx.ecology?.origins?.rafts;
  if(!r?.field)return;
  rec.raftAnimals=structuredClone(saved?.raftAnimals??[]);
@@ -156,7 +229,7 @@ export function openRaftHabitat(rec,ctx,saved){
   if(crossed(row,r)){departure(row,ctx.ecology);continue;}
   const {pocket,u,v,depth,...traits}=row;
   const species=raftSpecies.find(sp=>sp.id===row.speciesId);
-  const a=body(species,structuredClone(traits),ctx.time+row.phase);
+  const a=body(species,structuredClone(traits),row.yaw??ctx.time+row.phase);
   if(pocket)[a.x,a.y,a.z]=pocket;
   else{
    [a.x,a.z]=ctx.worldAtShoreFn(ctx.land,v+r.inland,u+r.along);
@@ -170,8 +243,46 @@ export function openRaftHabitat(rec,ctx,saved){
  }
  // Migrate an earlier census without replaying a meal or resetting a
  // depleted store. A compact record has no feeding pose while away.
- for(const a of rec.raftAnimals)incomingNutrition(a,ctx.ecology);
+ for(const a of rec.raftAnimals){
+  if(!a.paddles){
+   a.commonName=planehead.name;
+   developFilefish(a);
+  }
+  incomingNutrition(a,ctx.ecology);
+ }
+}
+
+export function openRaftHabitat(rec,ctx,saved){
+ if(!ctx.ecology?.origins?.rafts?.field)return;
+ if(saved?.raftCensus&&ctx.ecology.ecoHours>saved.surveyHour)saved=advanceSurvey(saved,ctx);
+ restoreSurvey(rec,ctx,saved);
  replenish(rec,ctx);
+ shelfArrivals(rec,ctx,ctx.ecology.ecoHours??0);
+}
+
+// Away from the active water solver, keep a census in the moving parcel
+// or at the last bed station. Sample beak access at its resting pose, not
+// an invented twig contact. No pose, camera or local stroke is replayed.
+function advanceSurvey(saved,ctx){
+ const rec={sectorIdx:saved.sectorIdx,seagrass:saved.seagrass};
+ restoreSurvey(rec,ctx,saved);
+ const eco=ctx.ecology,now=eco.ecoHours;
+ for(let time=saved.surveyHour;time<now;){
+  const elapsedHours=Math.min(.5,now-time);
+  time+=elapsedHours;
+  const step={...ctx,elapsedHours};
+  const meals=new Map(),fish=rec.raftAnimals.filter(a=>a.file);
+  hatch(rec,step);
+  for(const a of fish){
+   a.foodSector='gulf:'+index(a);
+   ageFilefish(a,rec,step,fish);
+   if(a.alive)requestMeal(meals,a,null,step);
+  }
+  settleMeals(meals,eco);
+  rec.raftAnimals=rec.raftAnimals.filter(a=>a.alive);
+  shelfArrivals(rec,step,time);
+ }
+ return {...saved,...rememberSwimmers(rec,ctx.land,eco,true)};
 }
 
 export function rehomeSwimmers(sim){
@@ -194,11 +305,16 @@ export function swimPatch(rec,ctx,dt,batch){
  const list=rec.raftAnimals;
  if(!list||!ctx.ecology?.origins?.rafts?.field)return;
  replenish(rec,ctx);
+ if(dt>0){
+  shelfArrivals(rec,ctx,ctx.ecology.ecoHours??0);
+  hatch(rec,ctx);
+ }
  const meals=batch??new Map();
+ const neighbours=ctx.filefish??list.filter(a=>a.file);
  for(let i=list.length-1;i>=0;i--){
   const a=list[i];
   a.foodSector='gulf:'+index(a);
-  const site=stepSwimmer(a,dt,ctx);
+  const site=stepSwimmer(a,dt,ctx,neighbours,rec.seagrass);
   // The coastal survey ends at both open Gulf boundaries. A carried
   // or stranded animal remains a physical body outside the water.
   const d=ctx.land.shoreDistance(a.x,a.z);
@@ -210,7 +326,11 @@ export function swimPatch(rec,ctx,dt,batch){
    continue;
   }
   a.foodSector='gulf:'+index(a);
-  if(dt>0)requestMeal(meals,a,site,ctx);
+  if(dt>0){
+   ageFilefish(a,rec,ctx,neighbours);
+   if(!a.alive)list.splice(i,1);
+   else requestMeal(meals,a,site,ctx);
+  }
  }
  if(!batch)settleMeals(meals,ctx.ecology);
 }
@@ -220,7 +340,7 @@ export function swimPatch(rec,ctx,dt,batch){
 function raftPortrait(subject,ctx){
  const a=wavePose(subject,ctx?.sea);
  const d=a.paddles?Math.max(.054,3.26*a.width):2.12*a.len;
- const rise=a.paddles?Math.min(1.22*d,a.level-a.y-.012):-.38*d;
+ const rise=a.paddles?Math.min(1.22*d,a.level-a.y-.012):a.file?.settled ? .26*d : -.38*d;
  const target=[a.x,a.y,a.z];
  const sites=ctx&&floatingCover(a,ctx,1,a.height)?.sites;
  const stems=sites?.flatMap(p=>frondScreen(p,ctx.sea))??[];
@@ -251,12 +371,13 @@ function raftPortrait(subject,ctx){
  return {subject,sample:true,target,position:best,penalty};
 }
 
-export function findSwimmer(records,id,origin,ctx){
+export function findSwimmer(records,id,origin,ctx,stage){
  let best,score=-Infinity;
  for(const rec of records)for(const a of rec.raftAnimals??[]){
-  if(a.speciesId!==id||!a.alive||a.carried)continue;
+  if(a.speciesId!==id||!a.alive||a.carried||stage&&a.stage!==stage)continue;
   const distance=Math.hypot(a.x-origin.x,a.z-origin.z);
-  const value=10*Math.min(.088,a.level-a.y)+12*Math.max(a.width,a.len)+a.tint*.19+
+  const nursery=stage==='juvenile'&&!a.file?.settled;
+  const value=(nursery?2:0)+10*Math.min(.088,a.level-a.y)+12*Math.max(a.width,a.len)+a.tint*.19+
    .12*(a.motor.load||0)-.003*distance;
   if(value<=score)continue;
   const view=raftPortrait(a,ctx);

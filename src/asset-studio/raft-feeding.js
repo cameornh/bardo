@@ -12,13 +12,22 @@ const {cos,sin,hypot,min,max,expm1}=Math;
 // All dimensions are fractions of length or carapace width.
 export const upperLip=[.504,-.124,0],lowerLip=[.50,-.137,0];
 export const clawTip=(side,h)=>[.717,.035+.027*h,.278*side];
-const food=a=>a.paddles?'plankton':'raftFilm';
-const prey=(eco,key,source)=>Math.max(0,localStock(eco,source,key)-reserve(source));
+const prey=(eco,key,source)=>Math.max(0,(localStock(eco,source,key)??0)-reserve(source));
+function bottomFood(eco,key){
+ const foods=['sandAmphipods','grassCeriths','variegatedUrchins','bedWorms'];
+ return foods.reduce((a,b)=>prey(eco,key,b)>prey(eco,key,a)?b:a);
+}
+function food(a,eco,key){
+ if(a.paddles)return 'plankton';
+ if(a.file?.settled)return bottomFood(eco,key);
+ return a.stage==='larva'?'protozoa':a.len<.046?'plankton':'raftFilm';
+}
 const available=(n,half)=>n/(n+half);
 
 function point(a,u,h,v){
  const L=a.paddles?a.width:a.len,c=cos(a.yaw)*L,s=sin(a.yaw)*L;
- return {x:a.x+c*u-s*v,y:a.y+h*L,z:a.z+s*u+c*v};
+ const p=cos(a.dive||0),q=sin(a.dive||0),f=p*u+q*h;
+ return {x:a.x+c*f-s*v,y:a.y+(p*h-q*u)*L,z:a.z+s*f+c*v};
 }
 const mouth=a=>point(a,upperLip[0]+.018,(upperLip[1]+lowerLip[1])*.5,0);
 function clear(a,p,ctx,r){
@@ -31,7 +40,7 @@ function clear(a,p,ctx,r){
 // submerged portion of the axis, then measure to the near surface. A
 // drawing LOD may omit this branch but cannot change the contact.
 export function feedingSite(a,p,ctx,flow,dt=0){
- if(!p||a.paddles||!a.nutrition||a.carried)return;
+ if(!p||a.paddles||!a.nutrition||a.carried||a.len<.046||a.file?.settled)return;
  const lip=mouth(a),L=a.len;
  // The frond has already advected to the end of this decision interval.
  // Aim relative to the water carrying the swimmer over the same interval.
@@ -98,12 +107,13 @@ export function sweptFraction(a,ctx){
 }
 
 // One local stock unit per kg of equivalent wet biomass. Only a labile
-// fraction is available for metabolism. Structural mass and the inertial
-// ellipsoid stay constant over a passage. Rates use ecological hours.
-const capacity=a=>.08*animalMass(a)/PATCH_COUNT;
+// fraction is available for metabolism. Recalculate capacity after every
+// transfer to growing tissue. Rates use ecological hours.
+export const biomass=a=>animalMass(a)/PATCH_COUNT;
+export const capacity=a=>.08*biomass(a);
 const efficiency=.58;
 const maintenance=(a,drive)=>.064*(1+drive)*(.06/max(.005,a.len))**.19;
-const encounter=(a,n,access)=>access*available(n,a.paddles ? .29 : .004)*.9;
+const encounter=(a,n,access)=>access*available(n,a.paddles ? .29 : a.file?.settled||a.len<.046 ? .08 : .004)*.9;
 const aerobic=(eco,key)=>available(prey(eco,key,'marineOxygen'),.16);
 
 // Sample the upstream balance between intake and maintenance. The open
@@ -113,9 +123,35 @@ const aerobic=(eco,key)=>available(prey(eco,key,'marineOxygen'),.16);
 export function incomingNutrition(a,eco){
  if(a.nutrition||eco?.resources?.raftFilm==null)return;
  const random=randomSequence(a.phase*1e8);
- const access=a.paddles?capture(.024*random()):.02+.39*random();
- const rate=aerobic(eco)*encounter(a,prey(eco,null,food(a)),access);
+ const key=a.foodSector;
+ const access=a.paddles?capture(.024*random()):a.file?.settled ? .31+.53*random() : .02+.39*random();
+ const rate=aerobic(eco,key)*encounter(a,prey(eco,key,food(a,eco,key)),access);
  a.nutrition={fill:rate/(rate+maintenance(a,random()*.5)),counted:false};
+}
+
+export function visitorAccount(eco,id){
+ const accounts=eco.origins.rafts.visitors??={};
+ const b=accounts[id]??=visitorBudget();
+ // The original visitor ledger only held food reserves.
+ b.tissue??=0;b.eggs??=0;b.carrion??=0;
+ return b;
+}
+
+export function admit(a,eco){
+ const b=visitorAccount(eco,a.speciesId),store=a.nutrition;
+ if(!store.counted){
+  const amount=capacity(a)*store.fill;
+  b.imports+=amount;
+  b.stored+=amount;
+  store.counted=true;
+ }
+ if(a.file&&!a.file.counted){
+  const tissue=biomass(a)+a.file.roe;
+  b.imports+=tissue;
+  b.tissue+=tissue;
+  a.file.counted=true;
+ }
+ return b;
 }
 
 export function departure(a,eco){
@@ -125,6 +161,23 @@ export function departure(a,eco){
  const amount=capacity(a)*a.nutrition.fill;
  b.departures+=amount;
  b.stored-=amount;
+ if(a.file?.counted){
+  const tissue=biomass(a)+a.file.roe;
+  b.departures+=tissue;
+  b.tissue-=tissue;
+ }
+}
+
+function feedingAccess(a,source,site,ctx){
+ if(a.carried||a.releaseAlarm||a.state==='escaping')return 0;
+ if(a.paddles)return sweptFraction(a,ctx);
+ if(source==='raftFilm')return Number(!!feedingSite(a,site,ctx)?.contact);
+ const lip=mouth(a);
+ if(!clear(a,lip,ctx,.012*a.len))return 0;
+ if(source==='protozoa'||source==='plankton')return capture(a.pace*a.motor.drive);
+ // The active beak must reach within one gape of the substrate.
+ const gap=lip.y-floorBelow(ctx.land,lip.x,lip.z,lip.y);
+ return Number(gap>=0&&gap<.04*a.len);
 }
 
 // Gather demand at the solved pose. Even animals in different home
@@ -132,14 +185,8 @@ export function departure(a,eco){
 export function requestMeal(meals,a,site,ctx){
  const h=ctx.elapsedHours,eco=ctx.ecology;
  if(!a.nutrition||!(h>0)||!a.alive)return;
- const source=food(a),key=a.foodSector;
- const accounts=eco.origins.rafts.visitors??={};
- const b=accounts[a.speciesId]??=visitorBudget(),cap=capacity(a),store=a.nutrition;
- if(!store.counted){
-  b.imports+=cap*store.fill;
-  b.stored+=cap*store.fill;
-  store.counted=true;
- }
+ const key=a.foodSector,source=food(a,eco,key);
+ const b=admit(a,eco),cap=capacity(a),store=a.nutrition;
  const level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
  const temp=1.45**(((eco.waterTempC??25)-25)/10);
  const used=store.fill*-expm1(-h*temp*maintenance(a,a.motor.drive));
@@ -149,19 +196,27 @@ export function requestMeal(meals,a,site,ctx){
   b.stored-=cap*used;
   return;
  }
- const canFeed=!a.carried&&!a.releaseAlarm&&a.state!=='escaping';
- const access=!canFeed?0:a.paddles?sweptFraction(a,ctx):Number(!!feedingSite(a,site,ctx)?.contact);
+ const access=feedingAccess(a,source,site,ctx);
  const id=key+'/'+source;
  let group=meals.get(id);
  if(!group){
-  group={b,source,key,stock:prey(eco,key,source),request:0,spent:0,shares:[]};
+  group={source,key,stock:prey(eco,key,source),request:0,spent:0,shares:[],accounts:new Map()};
   meals.set(id,group);
  }
+ // Different consumers can draw on the same water. Divide a shortfall
+ // by demand, keeping each population's respiration and waste separate.
+ let share=group.accounts.get(b);
+ if(!share){
+  share={request:0,spent:0};
+  group.accounts.set(b,share);
+ }
+ share.spent+=cap*used;
  group.spent+=cap*used;
  if(access>0){
   const rate=temp*aerobic(eco,key)*encounter(a,group.stock,access);
   const gain=(1-store.fill)*-expm1(-rate*h);
   if(gain>0){
+   share.request+=cap*gain/efficiency;
    group.request+=cap*gain/efficiency;
    group.shares.push({a,gain});
   }
@@ -172,12 +227,13 @@ export function requestMeal(meals,a,site,ctx){
 // receiving stocks. Respired nutrient and rejected particles take separate
 // paths, and excess leaves the regional water column just once.
 export function settleMeals(meals,eco){
- for(const {b,source,key,request,spent,shares} of meals.values()){
+ for(const {accounts,source,key,request,spent,shares} of meals.values()){
   const taken=request>0?-changeFood(eco,source,key,-request):0;
   const fraction=request>0?min(1,taken/request):0;
   for(const {a,gain} of shares){
    a.nutrition.fill+=gain*fraction;
-   if(fraction>0)a.stateLabel=a.paddles?'catching plankton':'nipping a submerged twig';
+   if(fraction>0)a.stateLabel=source==='plankton'||source==='protozoa'?'catching plankton':
+    a.file?.settled?'picking prey from the bed':'nipping a submerged twig';
   }
   const waste=taken*(1-efficiency);
   const dissolved=changeFood(eco,'marineNutrients',key,spent);
@@ -187,10 +243,15 @@ export function settleMeals(meals,eco){
   water.excretion+=dissolved;
   water.biodeposits+=particles;
   water.oxygenUse-=changeFood(eco,'marineOxygen',key,-.42*spent);
-  b.meals+=taken;
-  b.stored+=taken*efficiency-spent;
-  b.respiration+=dissolved;
-  b.waste+=particles;
-  b.overflow+=spent-dissolved+waste-particles;
+  for(const [b,share] of accounts){
+   const amount=share.request*fraction;
+   const gas=spent>0?dissolved*share.spent/spent:0;
+   const solids=request>0?particles*share.request/request:0;
+   b.meals+=amount;
+   b.stored+=amount*efficiency-share.spent;
+   b.respiration+=gas;
+   b.waste+=solids;
+   b.overflow+=share.spent-gas+amount*(1-efficiency)-solids;
+  }
  }
 }

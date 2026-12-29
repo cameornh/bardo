@@ -234,13 +234,15 @@ export async function openField(){
  if(masked.length)animals.set(masked[0].speciesId,{a:masked[0]});
  const rafts=[],habitat={land,sea,seaLevel:sea.seaLevel,ecology:g.ecology,time:0,worldAtShoreFn:worldAtShore};
  for(let sectorIdx=-3;sectorIdx<4;sectorIdx++){
-  const rec={sectorIdx};
+  const rec={sectorIdx,seagrass:sim.sectorRecords.get('gulf:'+sectorIdx)?.seagrass};
   openRaftHabitat(rec,habitat);
   rafts.push(rec);
  }
  for(const sp of raftSpecies){
-  const portrait=findSwimmer(rafts,sp.id,{x:rx,z:rz},habitat);
-  if(portrait)animals.set(sp.id,{a:portrait.subject,portrait});
+  const young=rafts.map(r=>({raftAnimals:r.raftAnimals.filter(a=>!a.file?.settled)}));
+  const portrait=findSwimmer(young,sp.id,{x:rx,z:rz},habitat);
+  const adult=sp.paddles?null:findSwimmer(rafts,sp.id,{x:rx,z:rz},habitat,'adult');
+  if(portrait)animals.set(sp.id,{a:portrait.subject,portrait,adult});
  }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
@@ -265,7 +267,9 @@ export async function openField(){
   const nocturnal=nightCommunity.get(id);
   const mask=maskRank!=null&&nocturnal?.form==='mask';
   const bask=id==='diamondback-terrapin';
-  const subject=animals.get(id)?.a;
+  const portrait=exposure.adult?animals.get(id).adult:animals.get(id)?.portrait;
+  if(exposure.adult&&!portrait)throw Error('No adult in shelf survey');
+  const subject=portrait?.subject??animals.get(id)?.a;
   const [sx,sz]=hammock.get(id)??(subject?.clubbed?worldAtShore(land,14,1):worldAtShore(land,subject?.walk?4:bask?17:14,3));
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
@@ -300,8 +304,8 @@ export async function openField(){
    const {x,y,z}=colony;
    dir.set(.39,.93,.52);
    box.set(new Vector3(x-.027,y-.012,z-.031),new Vector3(x+.027,y+.026,z+.021));
-  }else if(animals.get(id)?.portrait){
-   const {a,portrait}=animals.get(id);
+  }else if(portrait){
+   const a=portrait.subject;
    wildlife.sectorRecords.set('gulf:0',{raftAnimals:[a]});
    const w=a.paddles?a.width*1.12:a.len*.59;
    box.set(new Vector3(a.x-w,a.y-.7*w,a.z-w),new Vector3(a.x+w,a.y+.7*w,a.z+w));
@@ -655,7 +659,6 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const portrait=animals.get(id)?.portrait;
   const range=nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;

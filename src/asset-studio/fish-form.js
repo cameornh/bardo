@@ -54,11 +54,21 @@ export const fishProfiles={
  },
 };
 
+// This swimmer drives its own tail joints, lips and median fin waves. Share
+// the section solver without adding it to the rigid studio fish roster.
+export const filefishProfile={
+ id:8,ratio:.34,eye:[.267,.079,.042],gill:.344,jaw:[.052,-.121],
+ upper:[-.122,-.087,-.021,.063,.156,.204,.212,.192,.139,.086,.049,.045,.002],
+ lower:[-.122,-.153,-.16,-.166,-.191,-.225,-.198,-.165,-.124,-.076,-.041,-.042,.002],
+ back:[.178,.139,.043],flank:[.56,.373,.105]
+};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile];
+
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
 const slope=(p,i)=> (p[Math.min(i+1,p.length-1)]-p[Math.max(i-1,0)])/
  (stations[Math.min(i+1,p.length-1)]-stations[Math.max(i-1,0)]);
-for(const p of Object.values(fishProfiles)){
+for(const p of sectionProfiles){
  const r2=p.upper.map((y,i)=>((y-p.lower[i])*.5)**2);
  p.height=Math.max(...p.upper,...p.lower.map(y=>-y));
  p.sections=stations.map((u,i)=>{

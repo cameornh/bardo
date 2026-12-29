@@ -96,9 +96,9 @@ group('Beach','Animals','Foredune',[
 group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
-for(const s of raftSpecies)add('Beach','Animals','Gulf surface',s.id,s.name,s.scientific,s.paddles?
- 'This bright orange crab has a cream-spotted shell only 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away.':
- 'These 46–74 mm juveniles hover beneath floating Sargassum. Look for the steep snout, two dark flank patches and a spine above the eye. Watch the fins ripple as the fish lines up its beak to nip tiny animals growing on a submerged twig.');
+for(const s of raftSpecies)add('Beach','Animals',s.paddles?'Gulf surface':'Gulf surface & seabed',s.id,s.name,s.scientific,s.paddles?
+ 'This bright orange crab has a smooth shell just 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away.':
+ 'Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore.');
 group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
@@ -193,7 +193,8 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
- [['planehead-filefish','sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
+ [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
+ [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
