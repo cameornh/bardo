@@ -1,3 +1,4 @@
+import {menhadenLane,menhadenPace} from './gulf-menhaden.js';
 import {mulletLane,mulletPace} from './striped-mullet.js';
 import {croakerLane,croakerPace} from './atlantic-croaker.js';
 import {carryBell} from './night-life/bell.js';
@@ -350,9 +351,9 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    if(!pocket)return a;
   }
   let x=a.homeX,z=a.homeZ;
-  const search=id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
+  const search=id==='gulf-menhaden'?menhadenLane:id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
   if(search){
-   a.route=(a.route+seconds*(search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
+   a.route=(a.route+seconds*(search===menhadenLane?menhadenPace:search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
    const lane=search(a,2);
    if(level-land.height(lane.x,lane.z)>3*a.size){
     x=lane.x;z=lane.z;
@@ -366,7 +367,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   }
   const bed=land.height(x,z);
   const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:0)):
-   search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
+   search===menhadenLane?Math.max(.35*a.size,level-bed-3*a.size):search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
   Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vz:0,surface:level,datum:level});
   placeReturn(sim,key,a,i,seconds,pocket,level,land);
   if(id==='cownose-ray'){

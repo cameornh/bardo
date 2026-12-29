@@ -1,4 +1,5 @@
 import {porcelainId,drawPorcelain} from './porcelain-form.js';
+import {displayBedOffset} from './fauna-contact.js';
 import {Vector3 as V} from 'three';
 
 const {sin,cos,min,max}=Math;
@@ -77,7 +78,7 @@ function drawFan(a,frame,width,out,span){
  }
 }
 
-export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster,drawDrill){
+export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster,drawDrill,physical,bed){
  for(const a of list){
   if(!a.alive)continue;
   const distance=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
@@ -96,9 +97,17 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
    record?.(a,first,out.length);
    continue;
   }
-  if(a.speciesId==='eastern-oyster'){
+  if(a.speciesId==='eastern-oyster'||a.byssus){
    const first=out.length;
    drawOyster(a,width,out,oval);
+   // On soft sediment the displayed triangle can be several centimetres
+   // away from the physical footing. Keep both valves together at the
+   // plant base, preserving any actual burial and release height.
+   if(a.byssus&&!a.carried&&physical&&bed&&physical!==bed){
+    const y=physical.height(a.x,a.z);
+    const dy=displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);
+    for(let i=first;i<out.length;i++)out[i].cy+=dy;
+   }
    record?.(a,first,out.length);
    continue;
   }

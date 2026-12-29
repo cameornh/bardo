@@ -72,6 +72,8 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. They share this food with drifting pompano and flounder larvae. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry.':fieldNotes[s.id]??s.group);
 }
+add('Beach','Animals','Marsh & swale','ribbed-mussel','Ribbed mussel','Geukensia granosissima',
+ 'Look for clusters of brown shells at the base of cordgrass and black needlerush. Fine ridges fan out from each narrow hinge. The valves part on the flood tide to filter phytoplankton. A tug closes the shell and a stronger pull can break its anchoring threads.');
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
@@ -112,6 +114,7 @@ group('Beach','Animals','Gulf visitors',[
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
  ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return.'],
+ ['gulf-menhaden','Gulf menhaden','Brevoortia patronus','Watch for a dark spot behind the gill cover and smaller spots trailing along a silvery flank. These deep-bodied fish swim in schools high in the water. Look for open mouths as they strain plankton from the passing water.'],
  ['striped-mullet','Striped mullet','Mugil cephalus','A blunt snout, two separate dorsal fins and fine lengthwise stripes distinguish this seasonal visitor. Watch a loose school tip down in the shallows to graze on bottom algae and organic particles.'],
  ['atlantic-croaker','Atlantic croaker','Micropogonias undulatus','Broken bronze stripes run diagonally across a silver flank. Watch for short barbels under the chin as a summer visitor tips down toward a clam worm or a burrowing sand amphipod. Deep sand can put a meal out of reach.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','Gold spots and a dark first dorsal fin mark this fast swimmer. Finlets lead back to a deeply forked tail. Watch a school turn toward baitfish. When they are out of reach, a mackerel can turn on a nearby brief squid. How well the school feeds on the beach and offshore affects its next visit.'],
@@ -225,7 +228,7 @@ const handling=[
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],
  [['bees','mice','spiders','snakes'],'Flees or seeks cover. After a close call it responds to a hand from farther away.'],
- [['striped-mullet','atlantic-croaker','spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
+ [['striped-mullet','gulf-menhaden','atlantic-croaker','spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
@@ -290,6 +293,7 @@ for(const r of records){
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
+   r.id==='gulf-menhaden'?'Look just below the Gulf surface in the warmer months.':
    r.id==='striped-mullet'?'Look just above the bottom when the water is warm.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':

@@ -36,23 +36,28 @@ export function anchorSnail(site,land,cache,sim){
  }
  if(!best)return;
  available.splice(available.indexOf(best),1);
+ site.stem=stemFrame(best,sim);
+ const {x,z}=site.stem,bedY=land.height(x,z);
+ Object.assign(site,{x,z,bedY,y:bedY+site.height*.62});
+}
+
+export function stemFrame(best,sim,partId='base-0'){
  const parts=sim.marshAssets?.[best.variant]?.parts;
- const base=parts?.find(p=>p.id==='base-0')?.transform.position??[0,0,0];
+ const base=parts?.find(p=>p.id===partId)?.transform.position??[0,0,0];
  const tip=parts?.find(p=>p.id==='tip-0')?.transform.position??[0,.75,0];
  const size=best.size,c=Math.cos(best.yaw)*size,s=Math.sin(best.yaw)*size;
  const x=best.x+c*base[0]+s*base[2],z=best.z-s*base[0]+c*base[2];
  const dx=tip[0]-base[0],dz=tip[2]-base[2];
- const bedY=land.height(x,z);
- site.stem={id:best.id,x,z,dx:c*dx+s*dz,dz:c*dz-s*dx,height:(tip[1]-base[1])*size};
- Object.assign(site,{x,z,bedY,y:bedY+site.height*.62});
+ return {id:best.id,x,z,dx:c*dx+s*dz,dz:c*dz-s*dx,height:(tip[1]-base[1])*size};
 }
 
 // Broken lower stems remain unavailable after the physics body is parked.
 export function stemIntact(stem,stand){
  if(!stem)return false;
  if(!stand)return true;
- const base=stand.active?.get(stem.id)?.records.find(r=>r.part.id==='base-0')
-  ??stand.parked?.get(stem.id)?.saved.get('base-0');
+ const part=stem.partId??'base-0';
+ const base=stand.active?.get(stem.id)?.records.find(r=>r.part.id===part)
+  ??stand.parked?.get(stem.id)?.saved.get(part);
  return !base?.jointBroken;
 }
 

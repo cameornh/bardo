@@ -77,7 +77,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  coastal.ecology.reset(land.seed,{...land.climate,dayOfYear:200});
  coastal.habitatTravel=true;
  coastal.spawnSector(0,land,'gulf');
- for(const group of ['grasshoppers','croakers','raccoons','mullet','sweatBees']){
+ for(const group of ['grasshoppers','croakers','raccoons','mullet','menhaden','sweatBees']){
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
@@ -95,6 +95,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  // Keep independent crawlers in the live hand survey even though
  // they share the same reef storage as the cemented residents.
  coastal.smallBedWildlife=coastal.habitatTravel=true;
+ coastal.spawnSector(1,land,'bay');
+ for(const a of coastal.sectorRecords.get('bay:1').encrusters)if(a.cement)attached.add(a.speciesId);
+ assert.ok(attached.has('ribbed-mussel'));
  const reefWalkers=['atlantic-oyster-drill','green-porcelain-crab'];
  for(let i=1;i<=4&&reefWalkers.some(id=>!forms.has(id));i++){
   coastal.spawnSector(i,land,'gulf');
@@ -183,7 +186,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(['grasshoppers','croakers','raccoons','sweatBees','mullet'].includes(group)){
+  if(['grasshoppers','croakers','raccoons','sweatBees','mullet','menhaden'].includes(group)){
    const jumping=group==='grasshoppers',start=a.x;
    assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
    if(group==='raccoons')assert.ok(animated&&a.stride.feet.every(f=>!f.plant));

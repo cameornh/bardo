@@ -600,6 +600,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "ribbed-mussel",
+  "name": "Ribbed mussel",
+  "latin": "Geukensia granosissima",
+  "note": "Look for clusters of brown shells at the base of cordgrass and black needlerush. Fine ridges fan out from each narrow hinge. The valves part on the flood tide to filter phytoplankton. A tug closes the shell and a stronger pull can break its anchoring threads."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Shallows",
   "id": "bead-hermit",
   "name": "Bead Hermit",
@@ -1145,6 +1154,15 @@ const inventory=[
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
   "note": "Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Gulf visitors",
+  "id": "gulf-menhaden",
+  "name": "Gulf menhaden",
+  "latin": "Brevoortia patronus",
+  "note": "Watch for a dark spot behind the gill cover and smaller spots trailing along a silvery flank. These deep-bodied fish swim in schools high in the water. Look for open mouths as they strain plankton from the passing water. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look just below the Gulf surface in the warmer months."
  },
  {
   "status": "Beach",
@@ -2482,17 +2500,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Marsh & swale",
   "id": null,
-  "name": "Ribbed mussel",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
   "name": "Coffee bean snail",
   "latin": "",
   "note": "Connect burrows and stem refuges to tidal exposure.",
@@ -3342,18 +3349,7 @@ const inventory=[
   "id": null,
   "name": "Gulf flounder",
   "latin": "",
-  "note": "Compare buried prey, plankton filtration and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Gulf menhaden",
-  "latin": "",
-  "note": "Compare buried prey, plankton filtration and pursuit.",
+  "note": "Compare buried prey and pursuit.",
   "item": 20,
   "category": "Vertebrates"
  },
@@ -3364,7 +3360,7 @@ const inventory=[
   "id": null,
   "name": "Bluefish",
   "latin": "",
-  "note": "Compare buried prey, plankton filtration and pursuit.",
+  "note": "Compare buried prey and pursuit.",
   "item": 20,
   "category": "Vertebrates"
  },

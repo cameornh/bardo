@@ -97,6 +97,20 @@ export const fishGLSL=/* glsl */`
    color*=1.-.67*(1.-smoothstep(.001,.004,abs(mouth)))*(1.-smoothstep(.031,face.y,u));
    color*=1.-.51*exp(-abs(u-face.x+.14*uv.y)*380.)*(1.-smoothstep(.03,.049,abs(uv.y)));
    return color;
+  }else if(id==11){
+   // Dark opercular shoulder mark and a line of diminishing flank spots.
+   vec2 ink=uv+.005*vec2(grain,fishNoise(uv*83.)-.5);
+   float marks=length(ink-vec2(.291,.049))-.024;
+   for(int j=0;j<6;j++){
+    float t=float(j);
+    float x=.355+.053*t+.004*cos(2.2*t);
+    marks=min(marks,length(ink-vec2(x,.048-.0045*t+.004*sin(t*2.1)))-(.011-.00115*t));
+   }
+   float aa=max(.001,fwidth(u)*.72);
+   color=mix(color,vec3(.023,.036,.033),1.-smoothstep(-aa,aa,marks));
+   float gape=back.w*(1.-smoothstep(.02,face.y,u));
+   float lip=abs(uv.y-mix(face.w,face.z,clamp(u/face.y,0.,1.)));
+   color=mix(color,vec3(.142,.055,.042),(1.-smoothstep(.014*gape,.014*gape+aa,lip))*gape);
   }else if(id==10){
    // Fine longitudinal pigment follows the scale rows, narrowing toward
    // the caudal peduncle. Filter it away below the pixel footprint.

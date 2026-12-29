@@ -168,9 +168,9 @@ export function rememberSector(sim, key, away=false) {
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
  const pelagic=rec.raftAnimals&&rememberSwimmers(rec,sim.land,sim.ecology,away);
- return {...pelagic,bases,encrusters,biodeposits,shellBed:rec.shellBed,hermitSpecies,
+ return {...pelagic,bases,encrusters,biodeposits,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
-  egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, mullet:sim.sectorRecords.get(key).mullet, sweatBees:sim.sectorRecords.get(key).sweatBees, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+  egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:sim.sectorRecords.get(key).sweatBees, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -228,7 +228,13 @@ export function archiveSector(sim,key) {
   const old=sim.archive.get(oldest);
   // Even an empty flat is a survey. Retain its walkers and any hatchlings
   // after the larger scenery record is evicted, without repeating a flood.
-  if(old.shellBed)sim.shellArchive.set(oldest,{shellTime:old.shellTime,shellBed:old.shellBed});
+  // The stem survey includes empty and broken anchors. A carried shell
+  // may now belong to a reef far from the culm where it settled.
+  const marsh=old.marshBed||old.encrusters?.some(a=>a.byssus);
+  if(old.shellBed||marsh){
+   const {shellTime,shellBed,marshBed,bases,encrusters,biodeposits}=old;
+   sim.shellArchive.set(oldest,{shellTime,shellBed,...(marsh?{marshBed,bases,encrusters,biodeposits}:null)});
+  }
   if(old.tidalFlat)sim.tidalFlats.set(oldest,{
    hour:old.hour,bedAwaySince:old.bedAwaySince,bedHatches:old.bedHatches,
    rows:old.rows.filter(row=>bedById.get(row[0])?.walker)

@@ -74,8 +74,16 @@ export const mulletProfile={
  lower:[-.024,-.047,-.067,-.083,-.094,-.097,-.092,-.078,-.063,-.050,-.038,-.042,.001],
  back:[.063,.123,.112],flank:[.57,.634,.626],fin:[.237,.267,.224],tail:[.135,.889,.884,1]
 };
-const drawingProfiles={...fishProfiles,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile];
+// Compressed flanks, a high shoulder just behind the gill, one dorsal
+// and a narrow peduncle leading into a strongly forked caudal fin.
+export const menhadenProfile={
+ id:11,ratio:.43,eye:[.103,.036,.026],gill:.254,jaw:[.095,-.027],
+ upper:[.014,.057,.102,.135,.15,.147,.127,.096,.066,.045,.029,.038,.001],
+ lower:[.014,-.053,-.101,-.134,-.138,-.13,-.111,-.088,-.062,-.045,-.03,-.04,.001],
+ back:[.051,.141,.107],flank:[.66,.708,.65],fin:[.45,.382,.145],tail:[.151,.894,.862,1]
+};
+const drawingProfiles={...fishProfiles,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -119,6 +127,10 @@ function finPlan(p){
    p.id===9?[notch,1.009,.999,tip]:[notch,fork?notch-.009:Math.min(1.035,notch+.011),fork?tip-.063:tip+.018,tip],p.id===1?[.108,.115,.103]:p.fin);
  }
  switch(p.id){
+  case 11:
+   longitudinal('dorsal-fin',.399,.593,[.126,.107,.077,.049],[.136,.317,.147,.063]);
+   longitudinal('anal-fin',.573,.751,[-.067,-.045,-.031,-.028],[-.067,-.155,-.087,-.043]);
+   break;
   case 10:
    longitudinal('dorsal-fin',.374,.50,[.086,.088,.083,.075],[.09,.258,.118,.081]);
    longitudinal('soft-dorsal',.606,.75,[.071,.059,.042,.037],[.072,.205,.092,.048]);
@@ -231,7 +243,7 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
  const swing=Math.max(...bend.map(Math.abs));
  const height=p.height+(p.flat?swing:0),width=p.height*p.ratio+(p.flat?0:swing);
  make(plus(origin,scale(aft,.01*L)),scale(aft,-.45*L),
-  scale(up,L*height),L*width,p.flank,[p.id,L,p.ratio,-5],bend,[...p.back,(a.rank??.5)+(a.sex==='M'?2:0)],'body');
+  scale(up,L*height),L*width,p.flank,[p.id,L,p.ratio,-5],bend,[...p.back,p.id===11?(a.gape??0):(a.rank??.5)+(a.sex==='M'?2:0)],'body');
  if(dist>17)return;
  for(const f of p.fins){
   const tail=f.name.startsWith('tail-');

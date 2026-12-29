@@ -5,6 +5,7 @@ import {shoreSketchById} from './sketch-fauna/residents.js';
 import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
+import {visitorPresent} from './wildlife-presence.js';
 import {subjectHeight} from './wildlife-follow.js';
 import {visitTubeWorms} from './coastal-bed-life.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
@@ -93,13 +94,24 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,len}=subject,u=len*Math.cos(yaw),v=len*Math.sin(yaw);
   return {sample:true,subject,target:[x,y+.02*len,z],position:[x+.47*u-1.12*v,y+1.18*len,z+.47*v+1.12*u]};
  }
+ if(key==='gulf-menhaden'){
+  let subject,distance=Infinity;
+  for(const rec of sim.sectorRecords.values())for(const a of rec.menhaden??[]){
+   if(a.carried||!visitorPresent(a,sim.ecology))continue;
+   const d=Math.hypot(a.x-origin.x,a.z-origin.z);
+   if(d<distance){subject=a;distance=d;}
+  }
+  if(!subject)return null;
+  const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
+  return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
+ }
  const mobile=key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
- if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'||key==='raccoon'){
+ if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:key==='raccoon'?rec.raccoons:rec.duneSites)??[]){
    if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
-   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'?.096:.024)):0);
+   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||key==='ribbed-mussel'?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }
   if(!subject)return null;
@@ -108,6 +120,10 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x+.22*u,y,z+.22*v],
     position:[x+3*u+1.3*v,y+4*len,z+3*v-1.3*u]};
+  }
+  if(key==='ribbed-mussel'){
+   const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
+   return {sample:true,subject,target:[x,y,z],position:[x+1.3*u-1.6*v,y+2.45*len,z+1.3*v+1.6*u]};
   }
   if(fixed){
    const d=Math.max(.077,len*5.4);

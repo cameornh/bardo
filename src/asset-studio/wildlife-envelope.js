@@ -173,7 +173,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   firstHermit(a,null,out,ellipsoid,span,1,0,true);
   return out;
  }
- if(a.speciesId==='eastern-oyster')return valves(a);
+ if(a.speciesId==='eastern-oyster'||a.byssus)return valves(a);
  if(a.speciesId==='atlantic-oyster-drill'){
   const {whorls,flesh,canal,head,tip,tentacles}=drillPose(a);
   out.push(...whorls,...flesh);
@@ -298,7 +298,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return out;
  }
- if(a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'){
+ if(a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'||a.speciesId==='gulf-menhaden'){
   const {at}=fishPose(a);
   const axis=t=>new V().copy(at(t));
   out.push(oval(axis(.353),forward,vertical,side,l*.349,.5*h,.5*w));

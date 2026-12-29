@@ -31,18 +31,34 @@ export function larvalContact(b,h,water){
  return b.arrivals>=b.threshold;
 }
 
-export function settleOyster(b){
+const ribbedMussel={id:'ribbed-mussel',name:'Ribbed mussel',scientific:'Geukensia granosissima'};
+export {settleBivalve as settleOyster};
+export function settleBivalve(b){
  b.cohort++;
  b.arrivals=0;b.threshold=null;b.empty=false;
  const rng=randomSequence(b.seed^Math.imul(b.cohort,37157)),len=.004;
- const rank=rng(),width=(.52+.22*rng())*len,height=(.29+.09*rank)*len;
- return {speciesId:easternOyster.id,commonName:easternOyster.name,scientific:easternOyster.scientific,
+ const rank=rng(),width=len*(b.stem ? .37+.09*rng() : .52+.22*rng()),height=(.29+.09*rank)*len;
+ const species=b.stem?ribbedMussel:easternOyster;
+ const a={speciesId:species.id,commonName:species.name,scientific:species.scientific,
   id:b.id+':'+b.cohort,baseId:b.id,cement:true,alive:true,carried:false,emerged:true,visibility:1,
   x:b.x+.5*height*b.nx,y:b.y+.5*height*b.ny,z:b.z+.5*height*b.nz,
   nx:b.nx,ny:b.ny,nz:b.nz,bedY:b.y,yaw:2*Math.PI*rng(),rank,phase:rng()*Math.PI*2,
   massStock:spatMass,densityKgM3:1570,capacity:b.diameter,len,width,height,
   wet:0,openness:0,alarm:0,age:0,life:-Math.log(1-rng())*12500,
   state:'closed',stateLabel:'closed valves'};
+ if(b.stem){
+  // A tuft of threads loads only a fraction of the footprint. Its
+  // anterior end stays by the culm while the shell grows outwards.
+  a.byssus=.12;
+  a.yaw=b.yaw;
+  growFromHinge(a,len);
+ }
+ return a;
+}
+
+function growFromHinge(a,extension){
+ a.x+=.45*extension*Math.cos(a.yaw);
+ a.z+=.45*extension*Math.sin(a.yaw);
 }
 
 // Shell closure is quick under disturbance. Reopening and gill flow lag
@@ -70,6 +86,7 @@ export function assimilate(a,h,meal,buried){
  if(a.cement&&size>a.len){
   const scale=size/a.len,rise=.5*a.height*(scale-1);
   a.x+=a.nx*rise;a.y+=a.ny*rise;a.z+=a.nz*rise;
+  if(a.byssus)growFromHinge(a,size-a.len);
   a.len=size;a.height*=scale;a.width*=scale;
  }
  return old+meal-a.massStock;
@@ -92,12 +109,16 @@ function tideHistory(land,years){
 
 export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false){
  const sites=settlementSites(land,index,worldAtShore,4,rec.bases);
+ for(const b of sites)b.oyster=true;
+ seedValves(rec,land,sites,waterFood(eco,'gulf:'+index),years,mobile);
+}
+
+export function seedValves(rec,land,sites,water,years,mobile=false){
  if(!sites.length)return;
- const water=waterFood(eco,'gulf:'+index);
  const heights=tideHistory(land,years);
  const now=coastalDatum(gulfTideState(land.climate));
  const living=[],visitors=[],crabs=[];
- for(const b of sites){b.cohort=0;b.oyster=true;}
+ for(const b of sites)b.cohort=0;
  // Process each tide across the entire patch so a mobile predator can
  // reach a neighbouring valve. Prehistory has its own external budgets.
  for(const [step,level] of heights.entries()){
@@ -116,7 +137,7 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
    }
    if(!b.resident?.alive){
     if(b.y>=level||!larvalContact(b,4,water))continue;
-    b.resident=settleOyster(b);
+    b.resident=settleBivalve(b);
    }
    const a=b.resident;
    const intake=clearance(a,50,4,water,immersion(a,level));

@@ -1,4 +1,4 @@
-import {gulfPassages,schoolShare,bottomFood,accessiblePrey} from './gulf-cohorts.js';
+import {gulfPassages,schoolShare,secondaryFood,accessiblePrey} from './gulf-cohorts.js';
 export {passages,gulfPassages,schoolShare} from './gulf-cohorts.js';
 import {recordMeal,mealError} from './coastal-meal-audit.js';
 import {openShelf,advanceShelfStock,arrive,shelfError,tissueYield} from './island-shore/passage-shelf.js';
@@ -10,14 +10,18 @@ import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,P
 const routes=Object.entries(gulfPassages);
 const feedingCapacity=c=>Math.max(0,1.15*c.arrival-c.mass)/tissueYield;
 export function initialMigration(briefSquid=false,bedWildlife=false){
- return Object.fromEntries(routes.filter(([id,r])=>r.probing||r.grazing?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
+ return Object.fromEntries(routes.filter(([id,r])=>r.probing||r.grazing||r.suspension?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
   arrival:0,mass:0,imports:0,exports:0,meals:0,waste:0,visits:0,age:0,stay:0,rest:0,credit:0
  }]));
 }
 
 export function openPassages(migration){
  for(const [id,c] of Object.entries(migration))if(!c.shelf)openShelf(id,c);
- for(const [id,c] of Object.entries(migration))if(gulfPassages[id].probing||gulfPassages[id].grazing)c.bed??={rows:{}};
+ for(const [id,c] of Object.entries(migration)){
+  const r=gulfPassages[id];
+  if(r.probing||r.grazing)c.bed??={rows:{}};
+  if(r.suspension)c.filtered??={rows:{}};
+ }
  const squid=migration['brief-squid'];
  if(squid&&!squid.audit){
   squid.audit={rows:{},openingLoss:squid.predation??0,external:0,
@@ -30,9 +34,10 @@ export function passageError(eco){
  let error=0;
  for(const c of Object.values(m)){
   const meals=c.meals+(c.squidMeals??0);
-  if(c.bed){
+  const audit=c.bed??c.filtered;
+  if(audit){
    let total=0;
-   for(const row of Object.values(c.bed.rows)){
+   for(const row of Object.values(audit.rows)){
     total+=row.background+row.observed;
     error=Math.max(error,mealError(row));
    }
@@ -133,8 +138,8 @@ function hourlyDemand(c,stock){
  return c.mass*.0025*stock/(stock+.35);
 }
 
-// One saturating response to all encounters. Weight the part of the
-// bottom that is actually accessible before sharing the search time.
+// Share one saturating response between two particle classes or two
+// benthic foods. Only bottom probes have a finite burial reach.
 function encounter(eco,r,other,key,shell,pods){
  const first=(1-other.effort)*Math.max(0,shell-.02)/r.typical*access(eco,r.prey,key)*accessiblePrey(r,r);
  const second=other.effort*Math.max(0,pods-.02)/other.typical*accessiblePrey(r,other);
@@ -144,12 +149,13 @@ export function bottomEncounter(eco,r,other,key){
  return encounter(eco,r,other,key,localStock(eco,r.prey,key),localStock(eco,other.prey,key));
 }
 
-// A strike represents a tenth of an hour of the local school's demand.
+// A discrete strike represents a tenth of an hour of local demand.
+// Continuous filtration supplies exposure from the swept water volume.
 // Limit outstanding meals to half an hour even if many animals strike at once.
-export function visitorStrike(eco,id,prey,request,sector,preyStage){
+export function visitorStrike(eco,id,prey,request,sector,preyStage,exposureHours=.1){
  const r=gulfPassages[id],c=eco.migration[id];
  if(!sector)return preyStage?0:visitorMeal(eco,id,prey,request,sector);
- const other=bottomFood(eco,r);
+ const other=secondaryFood(eco,r);
  if(!c.mass||(r.prey!==prey&&other?.prey!==prey))return 0;
  if(other){
   if(preyStage)return 0;
@@ -159,7 +165,7 @@ export function visitorStrike(eco,id,prey,request,sector,preyStage){
   const channel=mealChannel(id);
   const pending=k=>eco.foodPatches[k]?.cells[sector]?.[channel]?.paid??0;
   const room=.5*rate*total-pending(r.prey)-pending(other.prey);
-  const bite=Math.min(request,.1*rate*effort/PATCH_COUNT);
+  const bite=Math.min(request,exposureHours*rate*effort/PATCH_COUNT);
   if(!(bite>0)||bite*PATCH_COUNT>room+1e-12)return 0;
   return visitorMeal(eco,id,prey,bite,sector);
  }
@@ -168,14 +174,14 @@ export function visitorStrike(eco,id,prey,request,sector,preyStage){
  const share=schoolShare(c,sector);
  const local=hourlyDemand(c,stock)*share*access(eco,prey,sector);
  const pending=cell?.[mealChannel(id)]?.paid??0;
- const bite=Math.min(request,.1*local/PATCH_COUNT);
+ const bite=Math.min(request,exposureHours*local/PATCH_COUNT);
  if(!(bite>0)||pending+bite*PATCH_COUNT>.5*local+1e-12)return 0;
  return visitorMeal(eco,id,prey,bite,sector,true,preyStage);
 }
 
 export function visitorMeal(eco,id,prey,request,sector,observed=true,preyStage){
  const c=eco.migration[id],route=gulfPassages[id];
- const other=bottomFood(eco,route);
+ const other=secondaryFood(eco,route);
  if(!c.mass || (route.prey!==prey&&other?.prey!==prey) || !(request>0) ||
     (other&&preyStage)||((other||c.shelf)&&!schoolShare(c,sector)))return 0;
  // Bound feeding even when many sectors are visited in one biological hour.
@@ -209,9 +215,10 @@ function settleMeal(eco,id,prey,amount,sector,observed,distribution){
  eco.energyFlow.assimilated+=gain;
  const {recycled,overflow}=eco._distribute(amount,null,0,sector,gain,true);
  if(prey==='bayScallops')recordMeal(eco.molluskBudgets[prey].audit,id,observed,amount,gain,0,recycled,overflow);
- if(c.bed){
-  eco.marineBudget.bedMeals+=amount;
-  recordMeal(c.bed,prey,observed,amount,gain,0,recycled,overflow);
+ if(c.bed||c.filtered){
+  if(c.filtered)eco.marineBudget.filterFeeding+=amount;
+  else eco.marineBudget.bedMeals+=amount;
+  recordMeal(c.bed??c.filtered,prey,observed,amount,gain,0,recycled,overflow);
  }else if(prey===gulfPassages[id].benthos?.prey){
   eco.marineBudget.bedMeals+=amount;
   const audit=eco.molluskBudgets[gulfPassages[id].prey].audit;
@@ -220,7 +227,7 @@ function settleMeal(eco,id,prey,amount,sector,observed,distribution){
  if(prey==='baitfish')recordBaitMeal(eco,id,observed,amount,gain,0,recycled,overflow);
 }
 
-function forageBottom(eco,id,r,other,c,stock,h){
+function forageMixture(eco,id,r,other,c,stock,h){
  const sources=[r.prey,other.prey],channel=mealChannel(id);
  const capacity=feedingCapacity(c);
  const credit=Math.min(c.credit,capacity,h*hourlyDemand(c,stock));
@@ -246,7 +253,7 @@ function forageBottom(eco,id,r,other,c,stock,h){
   const density={};
   for(const key of keys)density[key]=bottomEncounter(eco,r,other,key).total;
   redistribute(c,eco.foodPatches[r.prey],r,stock,h,density);
- },['seagrassHealth']);
+ },r.suspension?undefined:['seagrassHealth']);
  for(let i=0;i<sources.length;i++){
   const m=meals[i];
   if(!m.amount)continue;
@@ -367,7 +374,7 @@ export function advanceMigration(eco,h,{season,waterTempC}){
   const c=eco.migration[id];
   if(!c)continue;
   if(c.shelf)advanceShelfStock(id,c.shelf,h);
-  const other=bottomFood(eco,r);
+  const other=secondaryFood(eco,r);
   const stock=other?bottomEncounter(eco,r,other,null).total:Math.max(0,eco.guilds[r.prey]-.02)/r.typical;
   const warm=season.day>=r.start && season.day<=r.end;
   c.rest=Math.max(0,c.rest-h);
@@ -406,7 +413,7 @@ export function advanceMigration(eco,h,{season,waterTempC}){
    c.rest=c.shelf?r.gap:r.gap*(1+.28*Math.cos(c.visits*3.7));
    continue;
   }
-  if(other){forageBottom(eco,id,r,other,c,stock,h);continue;}
+  if(other){forageMixture(eco,id,r,other,c,stock,h);continue;}
   const field=eco.foodPatches[r.prey];
   redistribute(c,field,r,stock,h);
   // Share the passage capacity before taking any bites. A starved school

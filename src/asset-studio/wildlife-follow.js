@@ -9,7 +9,7 @@ function resident(sim,a){
   if(a.alive===false||a.kind&&a.present===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
   if(sim.agents.includes(a))return a;
   for(const r of sim.sectorRecords?.values()??[])
-   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a))return a;
+   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a)||r.menhaden?.includes(a))return a;
  };
 }
 
@@ -31,7 +31,7 @@ export function subjectHeight(a,p,physical,bed){
  if(a.decomposer&&a.sessile)return floor+.5*a.height*a.nightGrowth;
  if(a.speciesId==='coquina-clam')return floor+.22*a.len*scale-(a.burrowDepth??0);
  const ground=physical.height(p.x,p.z);
- return p.y+displayBedOffset(floor,ground,p.y-ground,Math.max(.004,a.size??0,.5*a.len*scale));
+ return p.y+displayBedOffset(floor,ground,p.y-ground,Math.max(.004,a.size??0,.5*(a.len??0)*scale));
 }
 
 // Translate the original view without inheriting turns, bobbing of the head

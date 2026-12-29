@@ -12,9 +12,13 @@ export function bottomFood(eco,route){
  const food=route.benthos;
  return food&&eco?.barrierWildlife&&eco.resources?.[food.prey]!=null?food:null;
 }
+// A mixed ration can also sample particles carried by the same water.
+export const secondaryFood=(eco,r)=>r.suspension??bottomFood(eco,r);
 export const gulfPassages={
  ...passages,
  'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25},
+ 'gulf-menhaden':{prey:'phytoplankton',start:57,end:319,temp:16,stay:260,gap:52,size:.011,typical:.21,
+  suspension:{prey:'plankton',typical:.39,effort:.46}},
  'striped-mullet':{prey:'bedDiatoms',start:43,end:321,temp:14,stay:340,gap:48,size:.019,typical:.25,
   grazing:{reach:.021},benthos:{prey:'sedimentFood',typical:2,effort:.34}},
  'atlantic-croaker':{prey:'clamWorms',start:74,end:302,temp:16,stay:167,gap:54,size:.008,typical:.018,

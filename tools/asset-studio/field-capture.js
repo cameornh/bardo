@@ -46,6 +46,7 @@ import {REGIONAL_FAUNA,CoastalFaunaSim,resolveEffectiveLand,findVault,shellBedAt
 import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
 import {meadowSite} from '../../src/asset-studio/submerged-cover.js';
 import {REED_TILE,Wetland} from '../../src/asset-studio/wetland.js';
+import {stemFrame} from '../../src/asset-studio/coastal-periwinkles.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
 
@@ -136,7 +137,7 @@ export async function openField(){
  for(let i=0;i<5;i++){
   coastal.spawnSector(i,land,'gulf');
   const survey=coastal.sectorRecords.get('gulf:'+i);
-  for(const key of ['grasshoppers','croakers','raccoons','sweatBees','mullet'])for(const a of survey[key]??[]){
+  for(const key of ['grasshoppers','croakers','raccoons','sweatBees','mullet','menhaden'])for(const a of survey[key]??[]){
    const id=a.kind??a.speciesId;
    if(!animals.has(id))animals.set(id,{a,key});
   }
@@ -147,6 +148,13 @@ export async function openField(){
   const a=coastal.agents.find(a=>a.speciesId===id);
   if(a)animals.set(id,{a});
  }
+ const marsh=coastal.sectorRecords.get('bay:0');
+ // Choose a mature cluster and keep its supporting culm in this portrait.
+ const rootOf=a=>marsh.bases.find(b=>b.id===a.baseId).stem;
+ const neighbours=a=>marsh.encrusters.filter(b=>b.byssus&&rootOf(a).id===rootOf(b).id);
+ const spread=a=>neighbours(a).reduce((sum,b)=>sum+b.len,0)+a.len;
+ const mussel=marsh.encrusters?.filter(a=>a.byssus&&a.alive).sort((a,b)=>spread(b)-spread(a))[0];
+ if(mussel)animals.set(mussel.speciesId,{a:mussel});
  let drill,reef,reefKey,porcelain;
  for(const [sector,r] of coastal.sectorRecords){
   for(const a of r.encrusters??[])if(a.speciesId==='green-porcelain-crab'&&!a.refuge&&a.openness>.8&&
@@ -394,6 +402,21 @@ export async function openField(){
    const r=drill.len;
    dir.set(Math.sin(drill.yaw)+.35*Math.cos(drill.yaw),.75,-Math.cos(drill.yaw)+.35*Math.sin(drill.yaw));
    box.setFromCenterAndSize(new Vector3().copy(drill),new Vector3(1.46*r,.86*r,1.48*r));
+  }else if(id==='ribbed-mussel'&&mussel){
+   wildlife.sectorRecords.set('bay:0',marsh);
+   const stem=rootOf(mussel),asset=plants.get(stem.speciesId),scale=asset.ecology?.naturalScale??1;
+   props.contact.update(land,stem,view.sand,view.activePhysics?.sandTerrain);
+   const base=props.contact.height(stem.x,stem.z);
+   const ins={id:stem.id,assetId:asset.id,transform:{position:[stem.x,base,stem.z],rotation:[0,0,0],scale:[scale,scale,scale]}};
+   const crown=plantedCrown(ins,reeds.assets.indexOf(asset));
+   const axis=stemFrame(crown,{marshAssets:reeds.assets},stem.partId);
+   ins.transform.position[0]=crown.x+=stem.x-axis.x;
+   ins.transform.position[2]=crown.z+=stem.z-axis.z;
+   reeds.instances=[ins];reeds.placed=[crown];reeds.placedSet=new Set(reeds.placed);
+   const {yaw,len}=mussel,c=Math.cos(yaw),s=Math.sin(yaw);
+   dir.set(c-.83*s,1.85,s+.83*c);
+   const center=new Vector3(stem.x+.25*len*(c-.83*s),base+.21*len,stem.z+.25*len*(s+.83*c));
+   box.setFromCenterAndSize(center,new Vector3(1.64*len,len,1.64*len));
   }else if(id==='eastern-oyster'&&oyster){
    allowProps=true;
    wildlife.sectorRecords.set('gulf:1',patch);
@@ -440,7 +463,7 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','mullet'].includes(key);
+   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','mullet','menhaden'].includes(key);
    const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
@@ -767,6 +790,7 @@ export async function openField(){
   }
   const worm=wildlife.agents[0];
   if(id==='pink-thread'&&worm?.underTimber)dir.set(Math.cos(worm.shelterYaw),.96,Math.sin(worm.shelterYaw));
+  if(id==='gulf-menhaden')dir.set(.23,.075,1);
   if(fishProfiles[id])dir.set(.19,id==='southern-flounder'?3.8:.128,1);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
   if(id==='beach-bean')center.add(new Vector3(-.115,0,.22));
@@ -789,7 +813,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=record?.shellBed?height*1.29:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=record?.shellBed?height*1.29:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -804,7 +828,7 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);

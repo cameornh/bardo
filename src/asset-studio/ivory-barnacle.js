@@ -1,3 +1,4 @@
+import {stemIntact} from './coastal-periwinkles.js';
 import {randomSequence} from './family.js';
 import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
@@ -7,7 +8,7 @@ import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
 import {carryStride} from './ground-stride.js';
 import {porcelainId} from './porcelain-form.js';
 import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain} from './porcelain-crab.js';
-import {waterFood,larvalContact,settleOyster,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
+import {waterFood,larvalContact,settleBivalve,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
 
 const {min,max,abs,hypot,exp,sin,cos}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -57,7 +58,7 @@ export function seedEncrusters(land,index,worldAtShore,saved,ecology,mobile=fals
 // A circular cement joint resists shear and tensile opening. Compression
 // seats the shell. Return its reaction to the same compliant hand spring.
 const stiffness=2.4e6,strength=13800; // N/m³ and Pa, effective porous interface
-const area=a=>Math.PI*.43**2*a.len*(a.width??a.len);
+const area=a=>Math.PI*.43**2*a.len*(a.width??a.len)*(a.byssus??1);
 export function cementHolds(a,fx,fy,fz){
  const compression=min(0,fx*a.nx+fy*a.ny+fz*a.nz);
  const tension=hypot(fx-compression*a.nx,fy-compression*a.ny,fz-compression*a.nz);
@@ -166,7 +167,10 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  const sites=new Map();
  for(const b of rec.bases??[]){
   sites.set(b.id,b);
-  if(!b.broken&&undercut(land,b,cuts))b.broken=true;
+  if(!b.broken){
+   const lost=b.stem?!stemIntact(b.stem,ctx.marshStand)||land.height(b.x,b.z)<b.y-.035:undercut(land,b,cuts);
+   if(lost)b.broken=true;
+  }
   if(b.openReef){
    const drill=recruitDrill(b,h,surface(b),land,cuts);
    if(drill)rec.encrusters.push(drill);
@@ -180,11 +184,11 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
    }
   }
   if(b.broken||!b.empty||!food||b.y>=surface(b)||land.height(b.x,b.z)>=b.y)continue;
-  if(b.oyster){
+  if(b.oyster||b.stem){
    if(!larvalContact(b,h,water??=waterFood(e,key)))continue;
    const amount=filter(e,key,spatMass);
    if(amount<spatMass){waste+=amount;continue;}
-   rec.encrusters.push(settleOyster(b));
+   rec.encrusters.push(settleBivalve(b));
    continue;
   }
   b.arrivals=(b.arrivals??0)+h*food*.002*b.diameter**2;
@@ -214,7 +218,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const lip=a.y+.5*a.height*a.ny;
   const buried=land.height(a.x,a.z)>lip;
   const wet=a.wet=buried?0:immersion(a,level);
-  if(a.speciesId==='eastern-oyster'){
+  if(a.speciesId==='eastern-oyster'||a.byssus){
    water??=e?.foodPatches?waterFood(e,key):{algae:0,oxygen:0};
    const demand=clearance(a,dt,h,water,wet);
    valves.push({a,base,buried,demand});

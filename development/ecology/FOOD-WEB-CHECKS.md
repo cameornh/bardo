@@ -531,3 +531,39 @@ Survey at noon on day 155, Gulf sectors −80 through 80. Sizes are means ± pop
 The initial daylight gape solves the damped hinge at rest. In the central nine sectors of each survey, ten cycles of a second of darkness followed by five seconds of midday light in still water retained all 25 pearls. At 15 decisions per second, final opening differed from the initial angle by less than 0.00012 radians and all centres returned within a micrometre. This checks mechanical settling at matching light. It cannot establish a long-run distribution for recruitment or persistent removal.
 
 [Numerical checks](../../tests/studio-giant-clam.test.js) cover an unoccupied saddle, a different pearl, altered terrain, water momentum, handling, impacts and travel through cache eviction and restore. The CPU integrates translation, weight, buoyancy, drag against a water column and bed friction. The valves share a single hinge angle. Contacts use a central tangent plane and 20 or 24 sections per valve with six spans per section. The GPU evaluates the fluted surface continuously. The whole shell stays upright. Away from loaded sectors, the model allows up to 12 seconds of settling in still water and relaxes the hinge under the returning light. It cannot reconstruct distant storm transport.
+
+## Marsh roots and surface schools
+
+[Field references](SOURCES.md#marsh-roots-and-surface-schools) informed the choice of habitat and feeding mode. For a live example, try seed 2187, day 159 at noon under steady weather. Both Natural origins views found animals there. The survey at the beach four days earlier had no menhaden in view.
+
+### Gulf ribbed mussels
+
+The [marsh survey](../../src/asset-studio/ribbed-mussel.js) samples six quadrats per bay sector. It checks living, rooted stems, flooding, salinity, spacing and ground height. Both smooth cordgrass and black needlerush held clusters. Each stem offers two to four spaces. Suspended larvae can settle in empty spaces. The oyster model integrates filtration, growth and mortality at four-hour intervals through the preceding tides, holding local food and oxygen at the opening boundary. Closed, exposed or buried animals stop filtering. The tissue budget covers feeding and waste. Mineral shell mass and a species-specific larval supply remain outside it.
+
+On seed 2187, day 155 at noon, sectors −5 through 6 had the same 176 candidate spaces in both runs. Spread is the population standard deviation among occupied spaces.
+
+| History | Occupied | Stems with shells | Length (mm) | Mean age (hours) | Age–length covariance (m·h) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Five years, live opening | 160 | 57 | 75.64 ± 23.43 | 13,681 | 131.53 |
+| Thirteen years, control | 165 | 58 | 76.55 ± 21.73 | 12,792 | 111.52 |
+
+The shorter history left five more vacancies and retained a positive age–length relationship. This is a finite approximation under fixed resources. The stem sampling rate limits visible density. Travel and restore retain individual shells and damage. Individual growth pauses outside the active area. A bundle of byssal threads acts as one joint with 12% of the equivalent cement contact area. Pulling hard enough, removing support or breaking the stem releases the shell. It can reopen and feed elsewhere. Individual thread regrowth is unresolved.
+
+### Gulf menhaden
+
+The [swimmers](../../src/asset-studio/gulf-menhaden.js) enter from the seasonal shelf population. A candidate group has seven to thirteen fish along a bar 13–45 m offshore, subject to depth and passage availability. The school starts at the current passage age. Each swimmer steers, drives its tail and filters water through its immersed mouth. Forward speed relative to the water, gape and mouth area set the volume sampled. The local plankton and phytoplankton taken by the fish count toward the regional passage ration. The shelf represents mobile stock and does not resolve individual spawning or nursery stages.
+
+Two adjacent annual windows around the opening date gave the following results at matching four-day phases across seeds 733, 3191, 842 and 4253. Each window has 364 samples. Stocks are normalized simulation units.
+
+| Measure | Earlier year | Later year |
+| --- | ---: | ---: |
+| Nearshore presence | 59.07% | 60.44% |
+| Nearshore mass | 0.04516 ± 0.03802 | 0.04689 ± 0.03845 |
+| Shelf mass | 0.23824 ± 0.04040 | 0.23706 ± 0.04074 |
+| Nearshore–shelf covariance | −0.001283 | −0.001284 |
+| Phytoplankton | 0.24005 ± 0.01638 | 0.23970 ± 0.01638 |
+| Plankton | 0.40788 ± 0.01945 | 0.40903 ± 0.01853 |
+
+Maximum absolute passage and marine balance errors were 2.50 × 10⁻¹² and 1.08 × 10⁻⁷. Replaying all 96 intervals of the rebuilt coastal history with `node tools/asset-studio/dune-years.mjs --checkpoints` reached the next stored state within 6.67 × 10⁻¹⁰. These checks address handoff and drift over the sampled years. They do not establish an invariant distribution.
+
+[Numerical tests](../../tests/studio-suspension-feeders.test.js) cover cold and depleted water, flow matching the fish, doubling swim speed, halving length, loss of stem support, handling, travel and restore. The CPU steps the animals and food balances. The existing GPU renderer projects and lights the resulting poses.

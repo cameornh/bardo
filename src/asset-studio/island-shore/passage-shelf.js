@@ -9,6 +9,7 @@ const rates={
  'cownose-ray':{ration:.06,maintenance:.0048,days:900},
  'spanish-mackerel':{ration:.06,maintenance:.0053,days:365},
  'brief-squid':{ration:.12,maintenance:.009,days:90},
+ 'gulf-menhaden':{ration:.071,maintenance:.0062,days:495},
  'striped-mullet':{ration:.06,maintenance:.0048,days:950},
  'atlantic-croaker':{ration:.06,maintenance:.0048,days:650}
 };

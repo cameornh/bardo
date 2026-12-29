@@ -46,8 +46,8 @@ export function seedMullet(land,atShore,mid,rng){
 
 // Steer away from neighbours inside one body length. Read the old poses
 // together so reordering the swimmers cannot propagate a turn in one tick.
-export function shoalIntent(a,school){
- const aim=mulletLane(a,-2),L=2*a.size;
+export function shoalIntent(a,school,lane=mulletLane){
+ const aim=lane(a,-2),L=2*a.size;
  for(const b of school){
   if(b===a||b.carried||!b.presence)continue;
   const x=a.x-b.x,z=a.z-b.z,d=hypot(x,a.y-b.y,z);

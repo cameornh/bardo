@@ -45,6 +45,7 @@ import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
+import {seedMarshBed} from './ribbed-mussel.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
 import {shelfCuts} from './intertidal-settlement.js';
 import {reliefGLSL} from './wildlife-relief.js';
@@ -124,6 +125,7 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
 import {seedSweatBees,stepSweatBees,drawSweatBees} from './sweat-bee.js';
+import {seedMenhaden,surveyMenhaden} from './gulf-menhaden.js';
 import {seedMullet,surveyMullet} from './striped-mullet.js';
 import {seedCroakers} from './atlantic-croaker.js';
 import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,squidSurveyVisibility,resolveSurveyedSquid,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
@@ -1386,20 +1388,25 @@ export class CoastalFaunaSim {
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=flats=>{
    if(this.habitatTravel&&this.smallBedWildlife){
-    const old=this.archive.get(secKey);
+    const old=this.archive.get(secKey)??this.shellArchive.get(secKey);
+    this.shellArchive.delete(secKey);
     if(this.sketchWildlife&&land.barrierRunup){
-     const saved=old?.shellBed?old:this.shellArchive.get(secKey);
-     const savedBed=saved?.shellBed;
+     const savedBed=old?.shellBed;
      if(savedBed||band==='gulf'){
       const rec=this.sectorRecords.get(secKey);
       rec.shellBed=savedBed?structuredClone(savedBed):shellBedAt(shelf,sectorIdx,this.seed);
-      this.shellArchive.delete(secKey);
       for(const a of rec.shellBed)a.carried=false;
-      if(saved?.shellTime<this.time)resumeShellBed(rec,this.time-saved.shellTime,shelf);
+      if(old?.shellTime<this.time)resumeShellBed(rec,this.time-old.shellTime,shelf);
      }
     }
-    if(band==='gulf'||old?.encrusters?.length)Object.assign(this.sectorRecords.get(secKey),
+    const bed=this.sectorRecords.get(secKey);
+    if(band==='gulf'||old?.bases)Object.assign(bed,
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel));
+    if(band==='bay'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
+     bed.marshBed=true;
+     if(!old?.marshBed)seedMarshBed(bed,shelf,sectorIdx,worldAtShore,this,
+      makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1429)));
+    }
    }
    const fresh=!this.archive.has(secKey);
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
@@ -2201,6 +2208,19 @@ export class CoastalFaunaSim {
      plantSites:this.marshCrowns,plantAssets:this.marshAssets,placedPlants:this.marshPlaced,marshStand:this.marshStand,
      time:this.time,windSpeed:land.climate?.prevailingWindSpeed??0},!saved?.grasshoppers);
    }
+   if(this.ecology?.migration?.['gulf-menhaden']){
+    const passage=this.ecology.migration['gulf-menhaden'];
+    const sameVisit=saved?.menhaden?.[0]?.visit===passage.visits;
+    sector.menhaden=roster('menhaden',sameVisit?null:()=>seedMenhaden(land,worldAtShore,aMid,
+     makeRng(sectorHash(this.seed,land.seed,sectorIdx,1171)),passage));
+    for(const [i,v] of sector.menhaden.entries()){
+     v.id??=secKey+'/'+v.speciesId+'/'+i;
+     if(v.presence==null||!v.fishSpine){
+      syncVisitorPresence(v,this.ecology,0);
+      surveyMenhaden(v,{land,ecology:this.ecology,time:this.time,seaLevel});
+     }
+    }
+   }
    if(this.ecology?.migration?.['striped-mullet']){
     sector.mullet=roster('mullet',()=>seedMullet(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1153))));
     for(const [i,v] of sector.mullet.entries()){
@@ -2521,7 +2541,7 @@ export class CoastalFaunaSim {
     // Use the same start-of-step positions as the resident predator lists.
     // The passage budget already pays for these hunters, so never add them
     // to the resident population or charge another meal.
-    for(const group of [sector.visitors,sector.mackerel,sector.squid,sector.croakers,sector.mullet]){
+    for(const group of [sector.visitors,sector.mackerel,sector.squid,sector.croakers,sector.mullet,sector.menhaden]){
      if(!group)continue;
      for(let i=0;i<group.length;i++){
       const v=group[i],sk='gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M);
@@ -2530,7 +2550,7 @@ export class CoastalFaunaSim {
       if(v.presence==null)syncVisitorPresence(v,ecology,0);
       if(this.habitatTravel&&!visitorPresent(v,ecology))continue;
       if(v.handMemory&&dt>0)watchHandler(v,this.stimuli,seaLevel);
-      if(v.speciesId==='striped-mullet'){
+      if(v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
        if(this.sketchWildlife)pushBucket('silhouettes',sk,v);
       }else if(v.speciesId==='atlantic-croaker'||v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
        if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !this.habitatTravel&&!(v.visibility*v.presence>.15))continue;
@@ -2815,6 +2835,7 @@ export class CoastalFaunaSim {
      stepRaccoons(sector.raccoons,dt,ctx);
      ctx.raccoons.push(...sector.raccoons);
     }
+    if(sector.menhaden)stepGulfHunters(sector.menhaden,dt,ctx);
     if(sector.mullet)stepGulfHunters(sector.mullet,dt,ctx);
     if(sector.croakers)stepGulfHunters(sector.croakers,dt,ctx);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
@@ -3200,7 +3221,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
   if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
-  if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill);
+  if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside);
@@ -3211,6 +3232,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
   if(rec.raftAnimals)drawSwimmers(rec.raftAnimals,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,sea);
   if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.smallBedWildlife?focalPixels||600:null,outside);
+  if(rec.menhaden)drawVisitors(rec.menhaden,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.mullet)drawVisitors(rec.mullet,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.croakers)drawVisitors(rec.croakers,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null,outside);

@@ -1,3 +1,5 @@
+import {animalMass} from './wildlife-anatomy.js';
+import {fluidImpulse} from './animal-water.js';
 import {power,exert} from './wildlife-defence.js';
 
 const {sin,cos,atan2,hypot,PI,min,max,exp}=Math;
@@ -44,14 +46,18 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
  v.vx??=0;v.vz??=0;v.vy??=0;v.turn??=0;v.pitch??=0;
  v.surface=ctx.sea?.height?.(v.x,v.z)??ctx.seaLevel;
  v.bed=ctx.land.height(v.x,v.z);
- const wet=clamp((v.surface-v.bed)/(.32*L),0,1);
+ const tracking=skim?.submergence!=null;
+ const mass=tracking?animalMass(v):0;
+ const water=tracking?ctx.exchange?.at(v.x,v.z,v.surface,v.bed,flow):null;
+ const wet=tracking?clamp((v.surface-Math.max(v.bed,v.y-.14*L))/(.28*L),0,1):clamp((v.surface-v.bed)/(.32*L),0,1);
  const effort=wet*power(v)*(escape?1:.07+.51*approach);
  if(!escape)exert(v,.085*effort*effort,dt);
  for(let i=0;i<ticks;i++){
   const c=cos(v.yaw),s=sin(v.yaw);
   const error=atan2(sin(heading-v.yaw),cos(heading-v.yaw));
   const turn=clamp(error*2,-1,1);
-  const vx=v.vx-(flow?.x??0)*.45,vz=v.vz-(flow?.z??0)*.45;
+  const current=tracking?1:.45;
+  const vx=v.vx-(water?.u??flow?.x??0)*current,vz=v.vz-(water?.w??flow?.z??0)*current;
   const along=c*vx+s*vz,across=c*vz-s*vx;
   const fin=finStroke(v,h,effort,across,turn);
   // Bilateral steering torque and braking from spread pectorals.
@@ -65,12 +71,26 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
   const lateral=.16*wet*fin.side+trim*sway-3.2*across;
   v.turn+=h*(wet*(turn*(escape?42:22)-.14*fin.side/L)-7*v.turn);
   v.yaw+=h*v.turn;
-  v.vx+=h*(forward*c-lateral*s);v.vz+=h*(forward*s+lateral*c);
+  const du=h*(forward*c-lateral*s),dw=h*(forward*s+lateral*c);
+  if(tracking){
+   // Thrust, braking and lift react against the same moving water.
+   // The vertical trim point stays below the surface. When released in
+   // air the body falls until it actually meets water or the bottom.
+   const target=Math.max(v.bed+.18*L,v.surface-skim.submergence*L);
+   const lift=clamp(54*(target-v.y),-3,3)-11*(v.vy-(water?.v??flow?.y??0));
+   fluidImpulse(v,mass,water,wet*du,wet*h*lift,wet*dw,wet*h*3.2);
+   v.vy-=(1-wet)*h*9.81;
+  }else{v.vx+=du;v.vz+=dw;}
   const x=v.x+v.vx*h,z=v.z+v.vz*h;
   const floor=ctx.land.height(x,z);
   if(floor+.29*L<v.surface&&floor<v.y){v.x=x;v.z=z;v.bed=floor;}
   else v.vx=v.vz=0;
   v.pitch+=(1-exp(-6*h))*((skim?.pitch??.226*dive)-v.pitch);
+  if(tracking){
+   v.y+=h*v.vy;
+   if(v.y<v.bed+.14*L){v.y=v.bed+.14*L;v.vy=max(0,v.vy);}
+   continue;
+  }
   const clearance=skim?.clearance??(.124+.024*dive);
   const depth=skim?.depth??(escape?.93:goal?.151+.44*(1-dive):.78+.21*cos(v.route*4));
   const target=min(v.surface-.21*L,v.bed+depth*L);
@@ -80,5 +100,6 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
   if(y!==v.y)v.vy=0;
  }
  v.speed=hypot(v.vx,v.vz);
- v.visibility=wet;
+ // A fish dropped in air is still visible while it falls.
+ v.visibility=tracking?1:wet;
 }

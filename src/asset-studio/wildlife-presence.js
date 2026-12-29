@@ -5,7 +5,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','croakers','raccoons','mullet','sweatBees'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','croakers','raccoons','mullet','menhaden','sweatBees'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function passageSupply(eco,v,key){
@@ -34,7 +34,7 @@ export function visitorPresent(v,eco){
  if(!cohort||v.visit!==cohort.visits||!funded(passageSupply(eco,v,key),v.rank))return false;
  // Visiting swimmers need a water column. Stranded drifters remain
  // physical until a loss is recorded, even when the tide has receded.
- return v.surface==null||v.bed==null||v.surface-v.bed>=dimensions(v).h;
+ return v.state==='stranded'||v.surface==null||v.bed==null||v.surface-v.bed>=dimensions(v).h;
 }
 
 export function occupied(a,eco){

@@ -508,3 +508,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Neo and colleagues, The behaviour of giant clams](https://pmc.ncbi.nlm.nih.gov/articles/PMC4231208/) · Chat · Exposing the mantle in daylight, withdrawal and valve closure under disturbance. Response times in the simulation are illustrative.
 - [Marine Fisheries Review, giant clam biology](https://spo.nmfs.noaa.gov/sites/default/files/pdf-content/MFR/mfr422/mfr4222.pdf#page=2) · Chat · Large adults can rest under their own weight. The model omits attached juvenile stages.
 - [GIA, flame structure in pearls from tridacnid bivalves](https://www.gia.edu/gems-gemology/summer-2019-evidence-rotation-flame-structure-pearls-from-bivalves-tridacnidae) · Chat · Non-nacreous, porcelain-like pearls. The free spheres, conspicuous diameters and frequency here are artistic choices.
+
+### Marsh roots and surface schools
+
+- [Honig and colleagues, Gulf ribbed mussels across a salinity gradient](https://esajournals.onlinelibrary.wiley.com/doi/10.1890/ES14-00499.1) · Chat · Recruitment, growth and density in Gulf marshes. The modeled salinity threshold is a broad habitat filter.
+- [Logarbo, Gulf ribbed mussels on living shorelines](https://www.lacoast.gov/crms/crms_public_data/publications/Logarbo%202021.pdf#page=11) · Chat · Gulf species, edge habitat and association with black needlerush as well as smooth cordgrass.
+- [Virginia Institute of Marine Science, ribbed mussels](https://glados.vims.edu/ccrm/research/ecology/fauna/mussels/) · Chat · Clustering around stems, filtration and sediment deposits in the Atlantic congener. The attachment strengths and deposition rates are model choices.
+- [Louisiana Sea Grant, Gulf menhaden](https://www.seagrantfish.lsu.edu/biological/misc/gulfmenhaden.htm) · Chat · Nearshore schools, feeding near the surface, silver sides and dark spots behind the gill cover.
+- [Outdoor Alabama, Gulf menhaden](https://outdooralabama.com/other-species/gulf-menhaden) · Chat · Plankton straining, proportions, fin colors and the shoulder mark. The feeding coefficients and visit dates are simulation assumptions.

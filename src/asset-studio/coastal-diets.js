@@ -76,6 +76,7 @@ export function splitPreyCredits(eco){
 }
 const regional=Object.entries(diets).filter(([guild])=>guild!=='reefSwaleFish' && guild!=='seabirds' && guild!=='benthicMollusks');
 // Passage meals are settled separately from resident feeding rates.
+diets['gulf-menhaden']={phytoplankton:1,plankton:1};
 diets['atlantic-croaker']={clamWorms:1};
 diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};

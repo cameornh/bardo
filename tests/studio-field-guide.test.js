@@ -44,7 +44,7 @@ test('each visible entry has its own screenshot and no planned entry gets a subs
 test('natural diversity totals reconcile with named batches, excluding remains, sketches and aggregates',()=>{
  const vertebrates=new Set(['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher','snowy-egret','willet','raccoon',
   'planehead-filefish','baitfish','red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
-  'atlantic-stingray','bonnethead-shark','spanish-mackerel','atlantic-croaker','striped-mullet','cownose-ray','racerunner','diamondback-terrapin','mice','snakes']);
+  'atlantic-stingray','bonnethead-shark','spanish-mackerel','atlantic-croaker','striped-mullet','gulf-menhaden','cownose-ray','racerunner','diamondback-terrapin','mice','snakes']);
  const names=new Set(),living={Plants:0,Invertebrates:0,Vertebrates:0},planned={...living};
  for(const r of inventory){
   if(r.status==='Beach'&&r.latin!=='Imagined species'){
@@ -58,9 +58,9 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   names.add(name);
  }
  assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
- assert.deepEqual(living,{Plants:43,Invertebrates:49,Vertebrates:26});
- assert.deepEqual(planned,{Plants:32,Invertebrates:107,Vertebrates:38});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,179);
+ assert.deepEqual(living,{Plants:43,Invertebrates:50,Vertebrates:27});
+ assert.deepEqual(planned,{Plants:32,Invertebrates:106,Vertebrates:37});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,177);
  for(const name of ['Redhead duck','Lesser scaup','Blue-winged teal']){
   assert.ok(inventory.some(r=>r.name===name&&r.kind==='Animals'&&r.status==='Planned'));
  }
