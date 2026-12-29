@@ -1,4 +1,5 @@
 import {clearance} from './chamber-clearance.js';
+import {obliqueAxes,obliqueBox} from './chamber-overlap.js';
 import {Quaternion,Vector3} from 'three';
 
 // Work on the union of nearby solid colliders. Plane coordinates keep even
@@ -538,15 +539,14 @@ export function overlaps(g,grid){
  const result=new Map(),{cuts,stride,n,label,regions}=grid;
  if(g.grid.cuts===cuts&&g.grid.label===label)return new Map([[regions[g.id],g.volume]]);
  const same=g.grid.anchor.handle===grid.anchor.handle;
- const aligned=same||grid.axes.every(a=>g.grid.axes.some(b=>Math.abs(a.dot(b))>1-1e-9));
+ const axes=obliqueAxes(g.grid,grid);
  for(const cell of g.cells){
-  if(!aligned){
-   const other=grid.at(cell.center);
-   if(other)result.set(other,(result.get(other)??0)+cell.volume);
-   continue;
-  }
   let {lo,hi}=cell;
-  if(!same){
+  let rotated;
+  if(axes){
+   rotated=obliqueBox(grid.local(cell.center),xyz.map(i=>(hi[i]-lo[i])*.5),axes);
+   lo=rotated.lo;hi=rotated.hi;
+  }else if(!same){
    // Two opposite corners still span the box when the new frame is
    // translated, reflected along an axis or permuted by a quarter turn.
    const map=v=>grid.local(g.grid.world(new Vector3(...v))).toArray();
@@ -561,7 +561,12 @@ export function overlaps(g,grid){
     for(let x=start[0];x<n[0]&&cuts[0][x]<hi[0];x++){
      const other=regions[label[x+y*stride[1]+z*stride[2]]];
      if(!other)continue;
-     const dv=length(0,x)*length(1,y)*length(2,z);
+     let dv=length(0,x)*length(1,y)*length(2,z);
+     if(rotated&&dv>0){
+      const indices=[x,y,z];
+      const half=indices.map((j,i)=>(cuts[i][j+1]-cuts[i][j])*.5);
+      dv=rotated.overlap(indices.map((j,i)=>cuts[i][j]+half[i]),half);
+     }
      if(dv>1e-15)result.set(other,(result.get(other)??0)+dv);
     }
  }

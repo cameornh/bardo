@@ -68,6 +68,11 @@ class Pocket{
   budget.workJ+=C*(before-this.T);
   budget.ambientWorkJ+=this.ambient*(this.V-previous);
   this.update();
+  // Another port can sample this compartment in the same step. Move
+  // the existing layers now if only the fill changed. A repartition
+  // still needs the old fields intact until all recipients are known.
+  if(this.flow?.region===this.g)chamberFlow(this);
+  if(this.bath?.region===this.g)bathFlow(this);
  }
  // Limit a flash by the saturation pressure reached during the same heat
  // step. Unspent energy stays in the liquid, ready to flash on release.

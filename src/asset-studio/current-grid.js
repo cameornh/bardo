@@ -80,14 +80,19 @@ export class CurrentGrid{
   }
   for(const k of odd)this.order.push(k);
   this.ready=true;
-  this.project(32);
+  this.project(32,true);
   this.p.fill(0);
  }
- project(sweeps){
+ project(sweeps,zeroPressure=false){
   const {p,div,relax,order,stride:[dx,dy,dz],v:[u,v,w]}=this;
+  let solved=zeroPressure;
   for(let i=0;i<order.length;i++){
    const k=order[i];div[k]=u[k-dx]-u[k]+v[k-dy]-v[k]+w[k-dz]-w[k];
+   if(div[k]!==0)solved=false;
   }
+  // A fresh grid with exactly balanced faces already has the solution.
+  // Keep the pressure iterations on warm starts and any nonzero flux.
+  if(solved)return;
   // Pressure impulse divided by density and grid spacing. Solve the
   // Poisson equation in red/black order, with solid neighbours omitted.
   const omega=sweeps>=20?1.72:1.42;

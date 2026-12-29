@@ -1,6 +1,7 @@
 import {ChamberFlow,chamberFlow,sameDomain} from './chamber-flow.js';
 import {bathFlow} from './bath-flow.js';
 import {tags} from './gas-combustion.js';
+import {obliqueAxes,obliqueBox} from './chamber-overlap.js';
 
 const scalars=['air','steam','other','energy',...tags];
 
@@ -93,14 +94,15 @@ export function chamberShares(p,parts){
  return shares;
 }
 
-// Intersect a source cube with the receiving grid. A changed, skew
-// anchor uses the transformed centre and the original cube width.
-function stencil(field,point,h){
+// Use the same intersection for circulation samples and pressure cells.
+function stencil(field,point,h,axes){
  const {grid,origin}=field,w=grid.h,r=h/2;
+ const rotated=axes&&obliqueBox(point,[r,r,r],axes);
  const spans=origin.map((a,i)=>{
-  const x=point.getComponent(i)-a,row=[];
-  for(let j=Math.max(0,Math.floor((x-r)/w));j<grid.shape[i]&&j*w<x+r;j++){
-   const d=Math.min((j+1)*w,x+r)-Math.max(j*w,x-r);
+  const lo=(rotated?rotated.lo[i]:point.getComponent(i)-r)-a;
+  const hi=(rotated?rotated.hi[i]:point.getComponent(i)+r)-a,row=[];
+  for(let j=Math.max(0,Math.floor(lo/w));j<grid.shape[i]&&j*w<hi;j++){
+   const d=Math.min((j+1)*w,hi)-Math.max(j*w,lo);
    if(d>1e-10)row.push([j,d]);
   }
   return row;
@@ -108,7 +110,9 @@ function stencil(field,point,h){
  const links=[];
  for(const [x,a] of spans[0])for(const [y,b] of spans[1])for(const [z,c] of spans[2]){
   const k=grid.index(x,y,z);
-  if(grid.fluid[k])links.push([k,a*b*c]);
+  if(!grid.fluid[k])continue;
+  const v=rotated?rotated.overlap(field.centres[k].toArray(),[w/2,w/2,w/2]):a*b*c;
+  if(v>0)links.push([k,v]);
  }
  return links;
 }
@@ -163,12 +167,13 @@ function redistribute(to,shares,liquid){
  for(const s of shares){
   const from=liquid?s.bath:s.flow;
   if(!from?.grid.cells.length)continue;
+  const axes=obliqueAxes(from.region.grid,to.region.grid);
   for(const k of from.grid.cells){
    const fraction=liquid?1:s.weights?.[k]??s.f;
    if(!fraction)continue;
    const point=local(from,to.region,k);
    if(liquid&&s.f<1&&to.region.grid.at(to.region.grid.world(point.clone()))!==to.region)continue;
-   const links=stencil(to,point,from.grid.h);
+   const links=stencil(to,point,from.grid.h,axes);
    if(!links.length)links.push([to.nearest(to.region.grid.world(point.clone())),to.grid.h**3]);
    for(const [j,v] of links)covered[j]+=v;
    donors.push({from,k,point,links,fraction,volume:liquid?s.fill:s.state.V/s.f});
@@ -184,7 +189,7 @@ function redistribute(to,shares,liquid){
   nearest.links.push([j,to.grid.h**3]);
  }
  circulation(to,donors);
- if(liquid)covered.fill(0);
+ if(liquid){covered.fill(0);to.temperatureK.fill(0);}
  else for(const name of scalars)to[name].fill(0);
  for(const {from,k,links,fraction} of donors){
   let sum=0;

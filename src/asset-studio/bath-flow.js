@@ -12,9 +12,10 @@ class BathFlow extends ChamberDomain{
   this.transport.diffusivity=0;
   this.temperatureK=field();
  }
- initialize(p,before){
+ initialize(p,occupied,swept){
   this.groups=null;this.contacts=null;
-  for(const k of this.grid.cells)if(!before[k])this.temperatureK[k]=0;
+  if(!occupied)this.temperatureK.fill(0);
+  if(!occupied||swept)this.restoreTemperature(p);
  }
  temperature(k){return this.temperatureK[k];}
  // Apportion the grid's heat capacity by proximity, splitting the last

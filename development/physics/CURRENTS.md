@@ -131,7 +131,29 @@ On reunion or a change in grid dimensions, the solver distributes each old cell 
 
 In a 16 cm chamber with one warm wall, a 30 mg release of combustible vapour on the left used to divide 15 mg to each side. The source side now retains the full 30 mg when the centre divider goes in. Repeated openings allow transport again. Tests cover two orientations, a three-way split of uniform gas, wet compartments, finite positive heat capacity, no flow through closed faces, and a 0.4 mm lid movement that changes the circulation grid from eight rows to seven without changing the pressure partition. Moving an edited wall before the rigid step now updates the collider before caching its pressure geometry. A 6 mm stroke in a 16 cm square bore displaced 153.6 mL in that same pressure step.
 
-The handoff resolves circulation cells, up to eight along the longest side with a 3 mm minimum. Fine reaction cells are gathered before a partition change. Detail below the circulation scale, thin moving fill masks and large simultaneous wall changes can still mix. A replacement wall frame reprojects centres and velocities and approximates skew overlaps with equal-width cubes. Fully unresolved compartments use their bulk inventory.
+The handoff resolves circulation cells, up to eight along the longest side with a 3 mm minimum. Fine reaction cells are gathered before a partition change. Detail below the circulation scale, thin moving fill masks and large simultaneous wall changes can still mix. A replacement wall frame reprojects centres and velocities and [clips oblique cells](#moving-liquid-and-angled-partitions). Fully unresolved compartments use their bulk inventory.
+
+### Moving liquid and angled partitions
+
+December 29, 2026 · [Fill tests](../../tests/studio-chamber-sweep.test.js) · [Partition tests](../../tests/studio-chamber-overlap.test.js) · [CPU comparison](../../tools/asset-studio/bench-chamber-transfer.mjs)
+
+When liquid covered a gas cell, the old solver filled newly exposed cells from the chamber mean and scaled the remaining quantities independently. A warm patch could cross the vessel in one step, leaving gas colder than either fluid. The [displacement calculation](../../src/asset-studio/chamber-sweep.js) now finds the smallest sum of squared volume transfers along faces open before or after the change. Each connected part keeps its own inventory. If an entire part appears or vanishes below grid resolution, it exchanges with the nearest sample inside the same pressure compartment. A completely unresolved phase retains its bulk state.
+
+The same fractions carry the gas constituents, reaction inventories, sensible heat and each half of a velocity face. Liquid samples carry their temperatures, reconciled with the actual parcel enthalpies. A change in fill updates both fields before another port samples them. The pressure solver accounts for compression work once. Closing faces and projecting velocities can remove motion. The transfer caps kinetic energy at constant density when the occupied cells change. It adds no second impulse to the walls and does not recover numerical losses as heat.
+
+* In a 16 cm cube with 2 cm cells, add 10 mg of steam and 30 mg of oil vapour at 380 K near the left wall. Alternate the surface slope between −0.31 and level without stepping heat or flow. Previously the whole 30 mg appeared on the right at the first tilt and the minimum temperature fell to 246.42 K. Now none crosses on the first tilt or return and the minimum stays at 293.15 K. The peak falls from 367.28 to 361.24 K on the first tilt. After 24 abrupt changes 1.44 mg has crossed through numerical mixing. Total oil error remained below 2 × 10⁻²⁰ kg over 288 changes. A −0.04 slope leaves the occupied cells and the patch unchanged.
+* With both fluids initially at 293.15 K, brake and reverse the vessel over 96 steps at 120 Hz. The old minimum was 231.94 K. The new range was 293.149869–293.150021 K and the largest imbalance across gas, fuel, liquid, walls and pressure work was 4.66 × 10⁻⁹ J. Separate checks mirror and rotate the patch, change the amount of liquid, remove and restore the headspace, and isolate two gas volumes above one bath.
+* Replace the floor, turn the chamber ±45° and insert an 8 mm divider through the old centre. Assigning the entire old box by its centre previously exhausted 4.93 g of trapped air. [Clipping the boxes](../../src/asset-studio/chamber-overlap.js) gives each side 38.921% geometric overlap with the old cube. The closed vessel keeps all its gas, with the 30 mg patch on its original side. Removing the lid vents it. A separate solid clipping calculation agreed within 10⁻¹² m³ on 4,000 intersections across 500 rotations. These volumes describe the pressure boxes and circulation cells. Liquid parcels still choose a compartment by position.
+
+Run `node tools/asset-studio/bench-chamber-transfer.mjs`. Three paired runs against `2f77fb7` on a MacBook Pro, Intel i9-8950HK, Node 22.22.2. Times are the middle of three medians and of three 95th percentiles in ms per step. Transfers exclude 48 warm-up changes. Driving includes startup. No rendering or beach simulation.
+
+| CPU work | Steps per run | Previous median / p95 | Revised median / p95 |
+| --- | ---: | ---: | ---: |
+| Change occupied cells | 240 | 0.856 / 1.969 | 1.666 / 3.146 |
+| Keep occupied cells | 240 | 0.482 / 1.360 | 0.426 / 0.948 |
+| Drive the vessel | 96 | 14.916 / 27.804 | 13.378 / 29.418 |
+
+An early version took 21.2 ms per driven step. The solver now reuses the list of connected faces within a displacement solve and skips pressure iterations when pressure and every divergence are already zero on a fresh grid. Drive times overlap between versions and exceed the 8.33 ms real-time budget on this machine. The added cost of changing both fluid grids and mixing below the circulation scale remain open.
 
 ### Shell Island fire
 

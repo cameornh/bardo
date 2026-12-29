@@ -2,6 +2,7 @@ import {tags} from './gas-combustion.js';
 import {Vector3} from 'three';
 import {CurrentGrid} from './current-grid.js';
 import {GasTransport,buoyancy,dryAir} from './gas-transport.js';
+import {configurePhase} from './chamber-sweep.js';
 
 const axes=[0,1,2],closed=[false,false,false];
 const sitesOf=f=>f.sites??f.record.field?.sites;
@@ -51,9 +52,8 @@ export class ChamberDomain{
   const {g,level}=p,{grid:q,centres}=this;
   this.region=g;this.level=level;this.pocket=p;
   this.sx=p.surface?.x??0;this.sz=p.surface?.z??0;
-  // Reuse the state on rigid motion. A moving liquid interface displaces
-  // inventory from covered cells. Each phase reconciles its own totals.
-  const before=q.fluid.slice();
+  // Build the receiving mask before a moving surface closes any faces.
+  const next=new Uint8Array(q.p.length);
   const world=new Vector3();
   const topology=g.grid;
   const ids=new Int32Array(q.p.length).fill(-1);
@@ -64,21 +64,23 @@ export class ChamberDomain{
     if(topology.label[id]===g.id)ids[k]=id;
    }
   }
-  q.configure((x,y,z)=>{
-   const k=q.index(x,y,z),id=ids[k];
-   if(id<0)return true;
+  cells:for(let k=0;k<ids.length;k++){
+   const id=ids[k];
+   if(id<0)continue;
    // Two fluid centres may have a thin solid between them in the exact
    // partition. Rasterize that wall on one side of the unresolved face.
    for(const a of axes){
     const j=ids[k+q.stride[a]],d=topology.stride[a];
-    for(let i=id+d;i<j;i+=d)if(topology.label[i]!==g.id)return true;
+    for(let i=id+d;i<j;i+=d)if(topology.label[i]!==g.id)continue cells;
    }
-   return false;
-  });
+   next[k]=1;
+  }
+  const occupied=this.volume&&q.cells.length;
+  const swept=configurePhase(this,next,this.liquid?p.fill:p.V);
   this.walls=[];
   if(this.front&&this.front.mask.some((x,k)=>x!==q.fluid[k]))this.front=null;
   if(!q.cells.length)return;
-  this.initialize(p,before);
+  this.initialize(p,occupied,swept);
   // Uniform pressure needs just one resultant per wall. Thermal contact
   // needs area samples along its face so a hot edge can start a roll.
   for(const f of g.faces){
@@ -133,9 +135,9 @@ export class ChamberFlow extends ChamberDomain{
   for(const name of tags)this[name]=field();
   this.transport=new GasTransport(grid,[this.air,this.steam,this.other,this.energy,...tags.map(n=>this[n])]);
  }
- initialize(p,before){
+ initialize(p,occupied){
   const count=this.grid.cells.length;
-  for(const k of this.grid.cells)if(!before[k]){
+  if(!occupied)for(const k of this.grid.cells){
    this.air[k]=p.air/count;this.steam[k]=p.steam/count;
    this.other[k]=p.other/count;this.energy[k]=p.T*p.capacity()/count;
    for(const name of tags)this[name][k]=p[name]/count;
