@@ -1,5 +1,8 @@
 import {covers} from './shorebird-families.js';
 import {eatRaidMeal,spendRaidFood} from './coastal-raid-food.js';
+import {visibleTarget} from './animal-attention.js';
+import {billLandmarks} from './beach-birds.js';
+import {plantBlocks} from './plant-sight.js';
 
 // Energy is a fraction of an adult's reserve. Counts represent nursery cohorts
 // for broadcast spawners, individual offspring for the bird scrapes.
@@ -64,6 +67,30 @@ function exposed(raider,site,p,ctx){
  return ctx.land.height(p.x,p.z)>=(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02;
 }
 
+// A clutch is one food target. Sample its remaining shells individually,
+// from the midpoint of the eye stalks or the current bird head pose.
+function sightFraction(raider,site,p,ctx){
+ const length=(raider.len??0)*(raider.sizeScale??1),yaw=raider.yaw??0;
+ const eye=raider.speciesId==='laughing-gull'?billLandmarks(raider).eye:{
+  x:raider.x+.34*length*Math.cos(yaw),z:raider.z+.34*length*Math.sin(yaw),
+  y:raider.y+.56*(raider.height??0)*(raider.sizeScale??1)*(raider.alertStage===1?1.55:1.22+.24*(raider.gazeWeight||0))};
+ const eggs=site===p,count=eggs?(site.remaining??site.plan.count):1;
+ const dx=p.x-eye.x,dz=p.z-eye.z,d=Math.hypot(dx,dz)||1;
+ let visible=0;
+ for(let i=0;i<count;i++){
+  const shell=eggs&&site.clutch?.[i*site.clutch.length/site.plan.count];
+  const x=shell?shell[0]:p.x,z=shell?shell[2]:p.z;
+  const radius=eggs?(shell?Math.hypot(shell[6],shell[8]):.018):p.width*(p.sizeScale??1)/2;
+  const y=eggs?ctx.land.height(x,z)+.71*radius:p.y;
+  for(const offset of [-.6,0,.6]){
+   const target={x:x-offset*radius*dz/d,y,z:z+offset*radius*dx/d};
+   if(visibleTarget(ctx.land,eye,target)&&!plantBlocks(ctx,eye,target))visible++;
+  }
+ }
+ return visible/(3*count);
+}
+
+const detailedSight=ctx=>ctx.nestCare&&ctx.plantSites&&ctx.plantAssets;
 export function broodTarget(raider,ctx,limit2){
  if(!ctx.nests||ctx.paused||raider.isPlaced||raider.hunger<.34||ctx.time<(raider.digestUntil??0))return;
  let best;
@@ -74,10 +101,17 @@ export function broodTarget(raider,ctx,limit2){
   for(const p of eggs?[site]:site.children){
    const d2=(raider.x-p.x)**2+(raider.z-p.z)**2;
    if(d2>=limit2||d2>36)continue;
-   const cover=ctx.ecology?.foodAt?.('duneFloraVigor',adult.sectorKey)??1;
-   const reach=(.6+5.4*raider.hunger)*Math.exp(-.78*cover)*(eggs?1:1-3*p.growth);
-   if(d2>=reach*reach)continue;
-   if(!exposed(raider,site,p,ctx))continue;
+   const reach=(.6+5.4*raider.hunger)*(eggs?1:1-3*p.growth);
+   if(d2>=reach*reach||!exposed(raider,site,p,ctx))continue;
+   if(detailedSight(ctx)){
+    // Apparent area falls as distance squared. Meteorological range
+    // describes the distance at which only 2% contrast remains.
+    const contrast=ctx.weather?.visibilityM>0?.02**(Math.sqrt(d2)/ctx.weather.visibilityM):1;
+    if(d2>=reach*reach*contrast*sightFraction(raider,site,p,ctx))continue;
+   }else{
+    const cover=ctx.ecology?.foodAt?.('duneFloraVigor',adult.sectorKey)??1;
+    if(d2>=(reach*Math.exp(-.78*cover))**2)continue;
+   }
    limit2=d2;best=p;
   }
  }
@@ -89,6 +123,7 @@ export function raidBrood(raider,target,ctx){
  if(ctx.paused||raider.isPlaced||ctx.time<(raider.digestUntil??0)||Math.hypot(raider.x-target.x,raider.z-target.z)>.26)return false;
  const egg=target.phase==='eggs',site=egg?target:target.natalSite;
  if(!site||raider.hunger<.34||(!egg&&(site.phase!=='young'||!site.children.includes(target)))||!exposed(raider,site,target,ctx))return false;
+ if(detailedSight(ctx)&&!sightFraction(raider,site,target,ctx))return false;
  const gain=egg?.32:.48,eco=ctx.ecology;
  const fraction=eco?.recordNestRaid?.(raider.guild,site.parent.guild,egg,gain,site.parent.sectorKey,site)
   ??eco?.recordPredation?.(raider.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;

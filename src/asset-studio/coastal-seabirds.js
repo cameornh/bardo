@@ -3,6 +3,7 @@ import {ternNestSupply,ternPrey} from './coastal-terns.js';
 import {nestSupply} from './coastal-gulls.js';
 import {advanceHabitat,stageKeys,paidIntake,mealChannel} from './coastal-food.js';
 import {crabFeedingCost,crabYield} from './coastal-ghost-crabs.js';
+import {feedWaders,localShare,waderGuilds} from './coastal-waders.js';
 
 export const guanoShare=roost=>.45+.08*roost;
 export const birdYield=.35;
@@ -45,6 +46,7 @@ export function linkSeabirds(eco){
 }
 
 const birdGuilds=[...Object.keys(seabirdSpecies),'shorebirds'];
+const coastalBirds=[...birdGuilds,...waderGuilds];
 
 // Column order shared by the two nursery integrations. Gull nests use
 // the adult column for both the parents and the raiding gull population.
@@ -59,7 +61,7 @@ export const birdMortality=stock=>.048*stock*stock;
 
 export function startSeabirds(eco,prior){
  const budgets={};
- for(const k of birdGuilds){
+ for(const k of eco.barrierWildlife && 'origins' in eco?coastalBirds:birdGuilds){
   const eggs=prior?.[k]?.eggs??0,chicks=prior?.[k]?.chicks??0;
   // Food from a raid has already entered the adult stock. The next
   // brood step still needs its provisioning signal across a checkpoint.
@@ -68,8 +70,11 @@ export function startSeabirds(eco,prior){
    eggs,chicks,observed:{},background:{},pending,laid:0,hatched:0,fledged:0,
    carcasses:0,sediment:0,eggsTaken:0,chicksTaken:0,eggLoss:0,chickLoss:0,respiration:0,mortality:0,predation:0,waste:0,guano:0,litter:0,overflow:0};
  }
- const away=prior?.shorebirds?.away??0;
- Object.assign(budgets.shorebirds,{openingAway:away,away,arrivals:0,departures:0,awayLoss:0});
+ for(const k of ['shorebirds',...waderGuilds]){
+  if(!budgets[k])continue;
+  const away=prior?.[k]?.away??0;
+  Object.assign(budgets[k],{openingAway:away,away,arrivals:0,departures:0,awayLoss:0});
+ }
  return budgets;
 }
 
@@ -93,7 +98,7 @@ export function settleSeabirds(eco,h,f,fluxes){
   const food=h*q.feeding+b.pending;
   b.pending=0;
 
-  if(k==='shorebirds')moveSanderlings(eco,b,h,f.season.shorebirdMigration);
+  if(k==='shorebirds')exchangeFlyway(eco,k,b,h,f.season.shorebirdMigration);
   else q.provision=food;
   const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*guanoShare(f.avianRoostBoost));
   const diverted=h*(q.carrionRate??0);
@@ -111,24 +116,32 @@ export function settleSeabirds(eco,h,f,fluxes){
  }
  // Settle both species before any raids so meal timing is independent of loop order.
  for(const k in seabirdSpecies)settleBrood(eco,k,h,f,fluxes.birds[k].provision);
+ for(const k of waderGuilds){
+  const b=eco.seabirdBudgets[k];
+  if(!b)continue;
+  const before=b.guano;
+  feedWaders(eco,k,h,f,birdYield,guanoShare(f.avianRoostBoost));
+  fluxes.guanoInput+=(b.guano-before)/h;
+  exchangeFlyway(eco,k,b,h,localShare(k,f.season.day));
+ }
 }
 
 // Away is a finite flyway reserve. Outside the island we track only
 // exchange and attrition, without simulating distant food or nests. Travel rates
-// use the accelerated food-web clock. No local nests or automatic recruits.
-function moveSanderlings(eco,b,h,winter){
- const local=eco.guilds.shorebirds-.02;
+// use the accelerated food-web clock. A vacant flyway cannot supply arrivals.
+function exchangeFlyway(eco,k,b,h,share){
+ const local=eco.guilds[k]-.02;
  // Compare shares of the surviving stock so a stationary calendar cannot
  // continuously export a fixed fraction into an ever-growing reserve.
- const excess=local-winter*(local+b.away);
- const out=winter===0 && local<1e-14 ? local : Math.max(0,excess)*-Math.expm1(-h*.055);
+ const excess=local-share*(local+b.away);
+ const out=share===0 && local<1e-14 ? local : Math.max(0,excess)*-Math.expm1(-h*.055);
  const back=Math.max(0,-excess)*-Math.expm1(-h*.003);
  const loss=(b.away-back)*-Math.expm1(-h*(.00006+.00012*b.away));
  b.awayLoss+=loss;
  b.departures+=out;
  b.arrivals+=back;
  b.away+=out-back-loss;
- eco.guilds.shorebirds+=back-out;
+ eco.guilds[k]+=back-out;
 }
 
 // The caller works in local units. Only the unobserved fraction of each
@@ -195,7 +208,7 @@ export function seabirdBalance(eco,k){
  const b=eco.seabirdBudgets[k];
  const meals=[...Object.values(b.background),...Object.values(b.observed)].reduce((a,v)=>a+v,0);
  return {
-  ...(k==='shorebirds'?{away:b.away-(b.openingAway+b.departures-b.arrivals-b.awayLoss)}:{}),
+  ...(b.away!=null?{away:b.away-(b.openingAway+b.departures-b.arrivals-b.awayLoss)}:{}),
   adults:eco.guilds[k]-.02-(b.opening+(b.arrivals??0)-(b.departures??0)+meals-b.waste-b.respiration-b.mortality-b.predation-b.laid+b.fledged),
   eggs:b.eggs-(b.openingEggs+b.laid-b.hatched-b.eggLoss-b.eggsTaken),
   chicks:b.chicks-(b.openingChicks+b.hatched-b.fledged-b.chickLoss-b.chicksTaken)

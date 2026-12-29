@@ -57,3 +57,42 @@ This is a [stand estimate](SOURCES.md#dune-light-local-losses-and-fish-schools).
 Spacing is mean nearest-neighbour distance in three dimensions. Radius is root mean square distance from the school centre. Both are ratios to the matching control. Compare each frame before taking extremes over the first six seconds, then average the four trials. Late radius compares means over the last two seconds. Depth is water column height at the fish positions. On a flat bottom the alarm still spreads but the depth advantage disappears.
 
 A central pass broke sensory contact between groups in two trials. All four central passes ended with one connected school and no fish still fleeing. Two quiet controls also separated briefly, so a split by itself is weak evidence. The [checks](../../tests/studio-school-pass.test.js) also compare spacing and recovery. There were no breaches. The current depth solver constrains the fish below the surface, so it cannot predict a breach rate.
+
+## Seasonal shorebirds
+
+Wilson’s plovers now leave in autumn and return in spring. American oystercatchers stay through the year, with additional arrivals as the summer ends. The [regional observations](SOURCES.md#shorebird-passage) motivate the difference. The dates, rates and relative abundance are provisional.
+
+On the live beach the [flyway](../../src/asset-studio/coastal-seabirds.js) divides surviving biomass between the island and a distant reserve. The calendar changes the preferred share. Only existing birds can move between the two, and losses continue while away. A plover’s preferred local share ranges from zero to one. An oystercatcher’s ranges from 0.55 to one. Local food and mortality can change total biomass, so peak abundance need not coincide with the highest local share. A survey slot represents one member of that population. Seasonal vacancies preserve the pair’s identities in the survey, and a scrape needs both partners to open a clutch.
+
+[Feeding](../../src/asset-studio/coastal-waders.js) uses daylight, water level relative to the feeding flat, bird size and remaining prey. Gulf sand offers beach hoppers and coquinas. Bay flats also offer fiddler crabs and scallops. The regional remainder blends the habitats. Visible strikes offset the same consumer’s next demand for that prey in the same 48 m stretch. Checks cover repeated strikes, inaccessible prey, high water, a lost adult, travel, a depleted flyway and save continuity. Food assimilation, maintenance, crowding losses, litter, guano and export enter the balance. The CPU model tracks aggregate travel and attrition. Individual flight routes, distant feeding grounds and separate regional cohorts for the two species’ eggs and chicks remain unresolved.
+
+### Calendar comparison
+
+Four uninterrupted [history runs](../../tools/asset-studio/build-coastal-history.mjs) used seeds 733, 3191, 842 and 4253 for 15 years before the survey year. Compare these with fresh live starts at midnight on the same calendar days, using seeds 733, 3191, 4253 and 2187 to sample all four regional histories. The live starts replay local weather from the preceding checkpoint. Entries are mean local biomass above the reserve ± population standard deviation across four coasts.
+
+| Day | Plover, generated | Plover, continued | Oystercatcher, generated | Oystercatcher, continued |
+| --- | --- | --- | --- | --- |
+| 1 | 0 | 0 | 0.122 ± 0.006 | 0.117 ± 0.007 |
+| 105 | 0.199 ± 0.010 | 0.209 ± 0.008 | 0.149 ± 0.005 | 0.145 ± 0.006 |
+| 166 | 0.182 ± 0.010 | 0.183 ± 0.015 | 0.128 ± 0.002 | 0.124 ± 0.003 |
+| 228 | 0.137 ± 0.011 | 0.141 ± 0.005 | 0.096 ± 0.004 | 0.093 ± 0.002 |
+| 310 | 0 | 0 | 0.115 ± 0.005 | 0.112 ± 0.003 |
+
+Across the 20 matched observations, correlations between local and distant stock were −0.945 and −0.941 for generated and continued plovers, respectively. Oystercatchers gave +0.365 and +0.385. Total food-supported biomass changes across the year even as the share away changes. The sample is small. In particular, fresh starts had less spread in June, and the comparison does not establish an invariant distribution.
+
+The four coasts supplied 100 refreshed checkpoints. Replaying all 96 successive intervals with `node tools/asset-studio/dune-years.mjs --checkpoints` gave a maximum absolute state difference of 3.33 × 10⁻¹¹ or less. Across the long runs the largest sampled bird balance error was below 4.2 × 10⁻⁹, and all four prey transfer errors stayed below 10⁻⁹. Run [the passage tests](../../tests/studio-wader-passage.test.js) for the seasonal handoff and disturbance controls.
+
+## Seeing a nest
+
+A hungry ghost crab or grounded laughing gull now checks the view from its eyes to three points across each remaining egg or vulnerable chick. Projected area, sight distance and atmospheric contrast limit detection. Parents, flooding, approach and final contact still matter. The [plant check](../../src/asset-studio/plant-sight.js) uses the authored stems and four curved-blade segments at rest, including crown size, season and cut supports. It ignores momentary wind deflection and treats blade widths as round sections. Terrain uses three intermediate heights plus the solid obstacle query. These are local CPU checks, independent of camera detail. Unresolved regional losses still use aggregate habitat.
+
+Run `node tools/asset-studio/nest-visibility.mjs` to repeat the search comparison on the same four coasts. The 45 generated gull and tern scrapes supplied 1,242 clutch days. Hold each clutch intact and unguarded. Try 12 bearings and distances per day at noon during its egg phase, skipping submerged approaches. Repeat the same sampling pattern with the scrape resurveyed 18 m inland. The dune-edge comparison changes only the experiment. Live birds keep their chosen sites.
+
+| Location | Searcher | Dry approaches | Terrain alone | With vegetation | With vegetation and weather |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Generated scrape | Ghost crab | 14,844 | 14,684 | 14,684 | 14,655 |
+| Generated scrape | Laughing gull | 14,844 | 14,817 | 14,817 | 14,777 |
+| 18 m inland | Ghost crab | 14,904 | 14,369 | 13,972 | 13,930 |
+| 18 m inland | Laughing gull | 14,904 | 14,878 | 14,165 | 14,123 |
+
+Vegetation blocked no additional searches at the open scrapes. Inland it blocked 397 crab searches and 713 gull searches. These are possible discoveries, with no egg consumption. The [sightline tests](../../tests/studio-nest-sight.test.js) isolate low and tall cover, stem removal, a moved obstacle, parental attendance, weather, chick exposure and a rotated sea oat across a tile seam.

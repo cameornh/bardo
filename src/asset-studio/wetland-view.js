@@ -726,6 +726,7 @@ export class WetlandView{
   this.props.crownsForTile=(tx,tz,habitat=land)=>plantedCrowns(habitat,tx,tz,assets,this.reeds.placed);
   this.fauna.sim.marshCrowns=this.props.crownsForTile;
   this.fauna.sim.marshAssets=assets;
+  this.fauna.sim.marshPlaced=this.reeds.placed;
   this.props.configure(land);
   const tissue=this.view.islandShore?library.materials.find(m=>m.id===frondMaterial)?.density:undefined;
   if(this._faunaSeed!==land.seed){

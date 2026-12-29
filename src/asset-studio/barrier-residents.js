@@ -5,6 +5,7 @@ import {probeSpawn} from './shore-probes.js';
 import {stepBipedIK} from './coastal-kinematics.js';
 import {tending,relieving} from './shorebird-families.js';
 import {provisionChick} from './coastal-reproduction.js';
+import {waders} from './coastal-waders.js';
 
 export const barrierSpecies=[
  {id:'wilsons-plover',guild:'wilsonsPlovers',commonName:'Wilson’s plover',scientific:'Anarhynchus wilsonia',group:'Beach-nesting plover',perSector:.6,baseCount:3,scaleRangeCm:[16,20],medium:'beach'},
@@ -13,8 +14,8 @@ export const barrierSpecies=[
 ];
 export const barrierTraits=Object.fromEntries(barrierSpecies.map(s=>[s.id,s]));
 export const barrierDiets={
- wilsonsPlovers:{fiddlerCrabs:.65,beachHoppers:.35},
- oystercatchers:{coquinaClams:.70,bayScallops:.30},
+ wilsonsPlovers:waders.wilsonsPlovers.diet,
+ oystercatchers:waders.oystercatchers.diet,
  terrapins:{marshPeriwinkles:.62,fiddlerCrabs:.38}
 };
 const limit=(lo,hi,x)=>Math.max(lo,Math.min(hi,x));
@@ -30,7 +31,7 @@ export function barrierResidents(land,point,band,along,rng,add){
   const a=along+(rng()-.5)*24,bay=band==='bay';
   for(let d=bay?205:-8;d<=(bay?294:46);d+=bay?2:1){
    const [x,z]=point(land,d,a),h=land.height(x,z)-sea;
-   const err=Math.abs(h-(turtle?-.38:plover?.07:-.035));
+   const err=Math.abs(h-(turtle?-.38:waders[s.guild].flat));
    if(err<flatError){flatError=err;flat={x,z,h:h+sea};}
    const be=Math.abs(h-(turtle?.65:.86));
    if(h>.36 && be<bankError){bankError=be;bank={x,z,h:h+sea};}
@@ -179,7 +180,9 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
   if(score>availability){source=guild;availability=score;}
  }
  if(!source){a.feedTimer=1.7;return;}
- const paid=eco.transfer(source,a.guild,.000028*(a.len/.2),.35,undefined,sector,0,true);
+ const request=.000028*(a.len/.2);
+ const paid=eco.seabirdBudgets?.[a.guild]?eco.feedLocal(a.guild,source,sector,request,.125)
+  :eco.transfer(source,a.guild,request,.35,undefined,sector,0,true);
  a.feedTimer=paid>0?3.4:1.7;
  if(paid>0){const before=a.satiation;a.satiation=limit(0,1,a.satiation+.14*paid);a.lastMeal=source;reserveCatch(before);}
 }

@@ -16,6 +16,7 @@ import {recentTide,tidalShore,visitTide} from './spawning-shore.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
+import {waders,waderOccupancy} from './coastal-waders.js';
 import {newFlock,updateFlocks,flockCapacity} from './coastal-sanderlings.js';
 import {newPatrol,updatePatrols,patrolQuality,patrolCover} from './coastal-patrols.js';
 import {updateTrough,surfCapacity} from './coastal-pompano.js';
@@ -1079,6 +1080,10 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   const supply=foodSupply(sim.ecology,guild,id,key);
   let quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
   let capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
+  // These slots sample the whole flyway. Seasonal departures already
+  // reduce occupancy. Do not evict the pair a second time in winter.
+  const passage=waders[guild]&&sim.ecology?.seabirdBudgets?.[guild];
+  if(passage)capacity=sites.length;
   if(guild==='surfFish'){
    capacity=Math.floor(sites.length*surfCapacity(supply));
    // Recent settlers remain in their nursery. A lone resident should not
@@ -1228,6 +1233,14 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      continue;
     }
     if(sim.agents.length>=1800)continue;
+    if(passage){
+     const site=sites[i];
+     if(n+moved>=capacity||site.rank>waderOccupancy(localStock)||residents.some(a=>a.slot===site.slot))continue;
+     rec.create({...site},true);
+     moved++;
+     if(flow)flow.immigrants++;
+     continue;
+    }
     const spec=sites[Math.floor(rec.random()*sites.length)];
     if(roll<birth && isFlier(guild)){
      rec.create({...spec,rank:rec.random(),age:0,lifeStage:'adult',growth:1},true);

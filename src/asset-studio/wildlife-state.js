@@ -1,7 +1,7 @@
 import {Resident} from './coastal-fauna.js';
 // One publication includes both sides of every transaction. Preserve identity
 // for the objects shared by a school, a food cell, the picker and the renderer.
-const external = new Set(['land','movingGrainNear','assignSupport','marshStand','marshAssets','marshCrowns','fishNeighborhood','wildlife','perception','poseLag']);
+const external = new Set(['land','movingGrainNear','assignSupport','marshStand','marshAssets','marshCrowns','marshPlaced','fishNeighborhood','wildlife','perception','poseLag']);
 const persistent = new Set(['_recruitClock','_lastStreamKey','_calcHunger','_hxThreatX','_hxThreatZ']);
 const keep = key => !external.has(key) && (key[0]!=='_' || persistent.has(key));
 const kindOf = o => Array.isArray(o)?'array':o instanceof Map?'map':o instanceof Set?'set':ArrayBuffer.isView(o)?'typed':'object';

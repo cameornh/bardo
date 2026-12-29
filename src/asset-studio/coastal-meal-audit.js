@@ -40,6 +40,10 @@ function shoreView(k,b){
  return b;
 }
 
+function birdConsumer(e,guild){
+ const bird=e.seabirdBudgets[guild];
+ return bird?{[guild]:bird}:{};
+}
 function consumers(e,prey){
  if(prey==='dragonlets')return {};
  if(isFlier(prey))return {...e.duneHunterBudgets,ghostCrabs:e.ghostCrabBudget,dragonlets:e.flierBudgets.dragonlets};
@@ -47,12 +51,14 @@ function consumers(e,prey){
  if(prey==='tigerBeetles')return {ghostCrabs:e.ghostCrabBudget,racerunners:e.duneHunterBudgets.racerunners};
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='beachHoppers')return {ghostCrabs:e.ghostCrabBudget,...e.duneHunterBudgets,
-  shorebirds:e.seabirdBudgets.shorebirds,laughingGulls:e.seabirdBudgets.laughingGulls};
+  shorebirds:e.seabirdBudgets.shorebirds,laughingGulls:e.seabirdBudgets.laughingGulls,
+  ...birdConsumer(e,'wilsonsPlovers')};
  if(prey==='swimmingCrabs')return e.hunterBudgets;
  if(prey==='hermitCrabs')return {swimmingCrabs:e.swimmingCrabBudget,surfFish:e.hunterBudgets.surfFish,laughingGulls:e.seabirdBudgets.laughingGulls};
- if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget};
+ if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget,...birdConsumer(e,'wilsonsPlovers')};
  if(prey==='marshPeriwinkles')return {laughingGulls:e.seabirdBudgets.laughingGulls,swimmingCrabs:e.swimmingCrabBudget};
- if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget};
+ if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget,
+  ...birdConsumer(e,'oystercatchers')};
  if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
  const stars=prey==='coquinaClams'&&e.origins?{'live-sea-star':e.origins.bed['live-sea-star']}:null;
  return {...stars,...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};

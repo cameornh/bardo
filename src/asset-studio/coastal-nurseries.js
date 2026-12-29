@@ -1,4 +1,5 @@
 import {bindPair,linkResidents,shoreCare} from './shorebird-families.js';
+import {inTerritory} from './coastal-waders.js';
 import {assignRecruit} from './coastal-food.js';
 import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
@@ -240,7 +241,8 @@ export function syncNurseries(sim,land,makeYoung){
      if(!s.mate&&sim.speciesCare)linkResidents(s,sim.agents);
      const female=s.parent.sex==='F'?s.parent:s.mate;
      // Egg production is charged once. Both adults pay for their own care.
-     s.remaining=s.mate&&s.mate.alive!==false&&present.has(s.mate)&&female
+     s.remaining=s.mate&&s.mate.alive!==false&&present.has(s.mate)&&female&&
+      inTerritory(sim.ecology,s.parent)&&inTerritory(sim.ecology,s.mate)
       ?fundBrood({parent:female,plan:s.plan},sim.ecology):0;
     }else s.remaining=s.parent.guild==='coastalSharks'?s.plan.count:fundBrood(s,sim.ecology);
    }

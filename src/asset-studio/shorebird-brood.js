@@ -130,7 +130,9 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco,sites){
   }
  }
  if(a.guild==='wilsonsPlovers' && state==='pecking' && dt>0 && a.satiation<.78 && time>=(a.nextPeckMeal??0)){
-  const fraction=eco?.transfer('beachHoppers',a.guild,.000006,.35,undefined,a.foodSector??a.sectorKey,0,true)??0;
+  const key=a.foodSector??a.sectorKey;
+  const fraction=eco?.seabirdBudgets?.[a.guild]?eco.feedLocal(a.guild,'beachHoppers',key,.000006,.05)
+   :eco?.transfer('beachHoppers',a.guild,.000006,.35,undefined,key,0,true)??0;
   a.satiation+=fraction*.12;a.nextPeckMeal=time+3;
  }
  const steer=Math.hypot(x-a.x,z-a.z)>.001;

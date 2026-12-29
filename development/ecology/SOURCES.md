@@ -415,3 +415,8 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - [A stand-level light interception model for horizontally and vertically heterogeneous canopies](https://www.sciencedirect.com/science/article/pii/S0304380014000064) describes light interception in layered, mixed vegetation. Shell Island uses a simpler Beer–Lambert estimate. The three projected leaf areas, layer ordering and effects on flower production are assumptions. No dune field measurements set their values.
 - The [recovery trials](DUNE-SEASONS.md#local-loss-and-recruitment) and [school passes](FOOD-WEB-CHECKS.md#predator-passes) measure the simulation. The loss widths, artificial seabed slope and passing predator trajectory are experimental conditions.
+
+### Shorebird passage
+
+- [Gulf Islands National Seashore](https://www.nps.gov/guis/learn/nature/wilsonsplovers.htm) describes Wilson’s plover breeding habitat and seasonal use of the northern Gulf Coast.
+- [Florida Fish and Wildlife Conservation Commission](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/american-oystercatcher/) describes both breeding residents and winter visitors. The [American Oystercatcher Working Group](https://amoywg.org/american-oystercatcher/migration/) distinguishes the movements of northern breeders from those of southern residents. Neither source sets the simulation’s local share, travel rates or exact dates.

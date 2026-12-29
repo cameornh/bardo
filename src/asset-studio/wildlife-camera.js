@@ -105,7 +105,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
  const barrier=barrierTraits[key]||key==='racerunner',sketch=imaginedById.get(key);
- if(key==='wilsons-plover' && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
+ if(key==='wilsons-plover' && !sim.ecology?.seabirdBudgets?.wilsonsPlovers && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):

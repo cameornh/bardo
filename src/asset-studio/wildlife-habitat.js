@@ -7,6 +7,7 @@ import {Pools} from './island-shore/pools.js';
 // Snapshot the external forcing once per biology tick. The worker samples the
 // same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
 import {Wetland,plantedCrowns} from './wetland.js';
+import {plantScreen} from './plant-sight.js';
 import {WindSea,SpectralBand} from './ocean.js';
 import {ShoreBreak} from './shore-break.js';
 import {ShoreDeposits} from './shore-deposits.js';
@@ -44,6 +45,7 @@ export function habitatPlanting(garden){
   varyPlantTraits:!!garden.land?.varyPlantTraits,
   formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
+   screen:garden.fauna.sim.nestCare?plantScreen(a):undefined,
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };
@@ -71,9 +73,13 @@ export function habitatInput(view,physics,wind){
   const b=r.body;if(!b||b.isFixed())continue;
   const v=b.linvel();if(Math.hypot(v.x,v.y,v.z)>.45)bodies.push([id,b.translation(),v]);
  }
- const broken=[];
- for(const [id,v] of physics.stand?.active??[])if(v.records.find(r=>r.part.id==='base-0')?.jointBroken)broken.push(id);
- for(const [id,v] of physics.stand?.parked??[])if(v.saved.get('base-0')?.jointBroken)broken.push(id);
+ const broken=[],cuts=[];
+ function damage(id,key,r){
+  if(key==='base-0'&&r.jointBroken)broken.push(id);
+  else if(fauna.sim.nestCare&&(r.jointBroken||r.sawn))cuts.push([id,key,!!r.jointBroken,!!r.sawn]);
+ }
+ for(const [id,v] of physics.stand?.active??[])for(const r of v.records)damage(id,r.part.id,r);
+ for(const [id,v] of physics.stand?.parked??[])for(const [key,r] of v.saved)damage(id,key,r);
  const edits=[];
  for(const map of [props?.settledEdits,props?.dynamicGroups])for(const [id,g] of map??[]){
   if(g.g?.grain||g.parcel||g.onSand||g.swashHeld||g.dx||g.dz||g.depositOrigin!==undefined){
@@ -86,9 +92,9 @@ export function habitatInput(view,physics,wind){
  }
  const barriers=fauna.sim.habitatTravel?bindBarriers(land,physics):null;
  const shelterEdits=fauna.sim.habitatTravel&&fauna.sim.sketchWildlife?activeShelterChanges(fauna.sim,props,land,st):undefined;
- return {shelfCuts:fauna.sim.habitatTravel?shelfCuts(props):undefined,barriers,shelterEdits,seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
+ return {shelfCuts:fauna.sim.habitatTravel?shelfCuts(props):undefined,barriers,shelterEdits,seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','visibilityM','airTemperature','windSpeed']),
   windBed:st?.base.aeolian?.history.state,impacts:st?.base.aeolian?.ripples,
-  water,sand,perches,bodies,broken,edits,liveShore:!!physics.shore,aim:view.aimedGrab?.(),
+  water,sand,perches,bodies,broken,cuts,edits,liveShore:!!physics.shore,aim:view.aimedGrab?.(),
   strandFragments:props?.strandFragments?.size?props.strandFragments:undefined,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
 }
 
@@ -102,6 +108,7 @@ export class WildlifeHabitat {
   if(!planting)return;
   sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
   sim.marshAssets=planting.assets;sim.marshCrowns=this.props.crownsForTile;
+  sim.marshPlaced=planting.placed;
  }
  apply(input,sim,eco){
   const {land,props}=this;
@@ -155,6 +162,11 @@ export class WildlifeHabitat {
   if(sim.habitatTravel)setBarriers(land,this.barriers,sand?.shoreBed);
   const physics={shelfCuts:input.shelfCuts,shelterEdits:input.shelterEdits,barriers:this.barriers??null,sandTerrain,bodies:new Map(input.bodies.map(([id,p,v])=>[id,{body:{translation:()=>p,linvel:()=>v}}])),
    stand:{parked:new Map(input.broken.map(id=>[id,{saved:new Map([['base-0',{jointBroken:true}]])}]))},islandClock:{wildlife:this.spatial?.ready?this.spatial:null}};
+  for(const [id,key,jointBroken,sawn] of input.cuts??[]){
+   const stand=physics.stand.parked;
+   if(!stand.has(id))stand.set(id,{saved:new Map()});
+   stand.get(id).saved.set(key,{jointBroken,sawn});
+  }
   // Every split adds exactly one child. Refresh just the affected cues.
   for(const [key,rows] of input.strandFragments??[])if(rows.size!==props.strandFragments?.get(key)?.size)
    props.sensoryGrains?.delete(key);

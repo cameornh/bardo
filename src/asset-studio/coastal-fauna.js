@@ -63,6 +63,7 @@ import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
 import {occupied,visitorPresent} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
+import {inTerritory,waders,waderOccupancy} from './coastal-waders.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
@@ -1216,6 +1217,7 @@ export class CoastalFaunaSim {
     _gLand: null, _gSandVer: 0, _gx: 1e9, _gz: 1e9, _gRad: 0, _gMargin: 0, _gRaw: 0, _gSup: 0,
     _wLand: null, _wSandVer: 0, _wDirX: 0, _wDirZ: 0, _wx: 1e9, _wz: 1e9, _wExp: 1,
    }, spec);
+   if(!inTerritory(this.ecology,a)){a.emerged=false;a.visibility=0;}
    // The first hard shell can cover less than 20% of the growth clock.
    initAgentDrives(a, rng, this.smallBedWildlife&&crabMolts[a.speciesId]?0:undefined);
    if(a.guild==='hermitCrabs'){
@@ -2342,9 +2344,15 @@ export class CoastalFaunaSim {
     }
     if(barrierTraits[a.speciesId] && ecology){
      const stock=openingStock(a.guild,sk)??0;
-     const day=climate.dayOfYear;
-     const winter=a.guild==='wilsonsPlovers'&&(day<65||day>285);
-     frac=winter?0:Math.min(frac,Math.max(0,(stock-.02)/.49));
+     if(waders[a.guild]&&ecology.seabirdBudgets?.[a.guild]){
+      // Activity changes what a resident does. A resting partner still
+      // occupies its territory and can attend the nest.
+      frac=waderOccupancy(stock);
+     }else{
+      const day=climate.dayOfYear;
+      const winter=a.guild==='wilsonsPlovers'&&(day<65||day>285);
+      frac=winter?0:Math.min(frac,Math.max(0,(stock-.02)/.49));
+     }
     }
     // Migrants leave actual vacancies. Fill the occupied slots in order so
     // a lone returning bird is not hidden behind a departed flockmate.
@@ -2614,6 +2622,7 @@ export class CoastalFaunaSim {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
     films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
+    plantSites:this.marshCrowns,plantAssets:this.marshAssets,placedPlants:this.marshPlaced,
     seaLevel, windSpd, windX, windZ,
     nearList,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
@@ -2735,7 +2744,9 @@ export class CoastalFaunaSim {
     if(a.age>=a.maxAge){
      a.alive=false;
      a.deathCause='senescence';
-     ctx.onDeath(a,a.deathCause);
+     // Losses outside the survey already belong to the flyway. They
+     // cannot produce a carcass or a second withdrawal on this beach.
+     if(a.emerged||inTerritory(ecology,a))ctx.onDeath(a,a.deathCause);
      continue;
     }
     if (!a.emerged) {

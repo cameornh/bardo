@@ -1,0 +1,99 @@
+import {advanceHabitat,feedingResponse,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
+
+// The local and distant shares form one finite population. Only a fraction
+// of the oystercatchers use distant breeding grounds. The timing, turnover
+// and relative densities are model parameters, not survey counts.
+export const waders={
+ wilsonsPlovers:{diet:{fiddlerCrabs:.65,beachHoppers:.35},length:.18,flat:.07,
+  winter:0,summer:1,spring:50,autumn:234,search:.12,maintenance:.0018,crowding:.016},
+ oystercatchers:{diet:{coquinaClams:.70,bayScallops:.30},length:.42,flat:-.035,
+  winter:1,summer:.55,spring:44,autumn:248,search:.16,maintenance:.0008,crowding:.006}
+};
+export const waderGuilds=Object.keys(waders);
+export const waderOccupancy=stock=>Math.max(0,(stock-.02)/.49);
+export function inTerritory(eco,a){
+ if(!waders[a.guild]||!eco?.seabirdBudgets?.[a.guild])return true;
+ const share=waderOccupancy(eco.foodAt(a.guild,a.sectorKey));
+ return share>0&&share>=(a.rank??0);
+}
+export const waderLoss=(guild,stock)=>waders[guild].crowding*stock*stock;
+const saturate=x=>Math.max(0,Math.min(1,x));
+function passage(day,start,duration){
+ const t=saturate((day-start)/duration);
+ return t*t*(3-2*t);
+}
+export function localShare(k,day){
+ const p=waders[k];
+ return p.winter+(p.summer-p.winter)*(passage(day,p.spring,38)-passage(day,p.autumn,52));
+}
+
+// Within the survey tolerance of the preferred flat, integrate the fraction
+// reachable by a standing bird. Live birds additionally test the actual bed.
+export function flatAccess(p,tide){
+ const edge=(tide?.effectiveDatumM??0)-.29*p.length;
+ return saturate((p.flat+.16-edge)/.32);
+}
+function encounter(p,source,stock,key){
+ if(key?.startsWith('gulf:')&&(source==='fiddlerCrabs'||source==='bayScallops'))return 0;
+ return p.search*(p.diet[source]??0)*feedingResponse(Math.max(0,stock-.02));
+}
+export function waderRation(eco,k,source,key){
+ const p=waders[k],birds=Math.max(0,localStock(eco,k,key)-.02);
+ return birds*flatAccess(p,eco.tide)*encounter(p,source,localStock(eco,source,key),key)/PATCH_COUNT;
+}
+
+const menus=Object.fromEntries(waderGuilds.map(k=>[k,[k,...Object.keys(waders[k].diet),'detritusPool','duneNutrients']]));
+
+// Settle local catches before pooling. Food already carried away in a bill
+// offsets only this consumer, prey and stretch. Tissue lost to crowding
+// enters litter. The guano share applies only to unassimilated food.
+export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
+ const p=waders[k],b=eco.seabirdBudgets[k],menu=menus[k],channel=mealChannel(k);
+ const nutrients=menu.length-1,debrisPool=nutrients-1;
+ const effort=h*flatAccess(p,f.tide)*saturate(f.daylight*2);
+ const paid=eco.mealCredits[k];
+ advanceHabitat(eco,menu,(row,key,area)=>{
+  const stock=Math.max(0,row[0]-.02);
+  const cost=Math.min(stock,h*p.maintenance*stock);
+  const hazard=Math.min(stock-cost,h*waderLoss(k,stock));
+  const loss=hazard-paidIntake(eco,k,key,h,hazard,'birdLoss');
+  let intake=0;
+  for(let i=1;i<debrisPool;i++){
+   const source=menu[i],demand=stock*effort*encounter(p,source,row[i],key);
+   const prior=paidIntake(eco,source,key,h,demand,channel);
+   const credit=paid?.[source];
+   const covered=credit?Math.min(demand-prior,credit.amount/area):0;
+   if(credit)credit.amount=Math.max(0,credit.amount-area*covered);
+   const meal=Math.min(Math.max(0,row[i]-.02),demand-prior-covered);
+   row[i]-=meal;
+   intake+=meal;
+   const amount=meal*area;
+   if(!amount)continue;
+   const prey=eco.molluskBudgets[source]??strandBudget(eco,source);
+   const catches=source==='beachHoppers'?prey.background:prey.catches;
+   catches[k]=(catches[k]??0)+amount;
+   b.background[source]=(b.background[source]??0)+amount;
+   const gain=amount*yieldShare,waste=amount-gain;
+   const guano=Math.min(waste*guanoShare,area*Math.max(0,3.2-row[nutrients]));
+   const litter=Math.min(waste-guano,area*Math.max(0,3.2-row[debrisPool]));
+   const overflow=waste-guano-litter;
+   row[debrisPool]+=litter/area;row[nutrients]+=guano/area;
+   b.litter+=litter;b.guano+=guano;b.overflow+=overflow;b.waste+=waste;
+   eco.shoreBudget.mealWaste+=litter;
+   if(source==='bayScallops')recordMeal(prey.audit,k,false,amount,gain,0,guano+litter,overflow);
+   else recordSwashMeal(prey.audit,k,false,amount,gain,0,0,litter,guano,overflow);
+  }
+  row[0]+=yieldShare*intake-cost-loss;
+  const debris=Math.min(loss,Math.max(0,3.2-row[debrisPool]));
+  row[debrisPool]+=debris;
+  b.respiration+=area*cost;b.mortality+=area*loss;
+  b.litter+=area*debris;b.overflow+=area*(loss-debris);
+  eco.shoreBudget.mealWaste+=area*debris;
+ });
+ if(paid)for(const source in paid){
+  const credit=paid[source];
+  credit.remaining-=h;
+  if(credit.remaining<=0||credit.amount<=1e-14)delete paid[source];
+ }
+}
