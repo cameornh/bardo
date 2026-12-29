@@ -19,14 +19,29 @@ export function nearestFuel(tile,g,hit){
 // Released stock can still be aloft or moving with the water. The
 // anchor records the hand displacement but not the subsequent drift.
 export function stockPoint(sim,tile,p,out=new Vector3()){
- const g=p.anchor,pose=g.grain&&sim.shore.props.grainPose(g,tile,sim.shore.land,sim.sandTerrain);
- return out.set(p.x+(pose?.dx??0),p.y+(pose?.dy??0)+(g.shift??0),p.z+(pose?.dz??0));
+ const g=p.anchor;
+ if(!g.grain)return out.set(p.x,p.y+(g.shift??0),p.z);
+ // The render bed's triangle correction (g.shift) varies with the view.
+ // Use the physical floor and the same rotation pivot as the contacts.
+ const pose=sim.shore.props.grainPose(g,tile,sim.shore.land,sim.sandTerrain);
+ const pivot=tile.ellipsoids[g.indices[0]];
+ out.set(p.x,p.y,p.z);
+ if(pose.rotation){
+  out.x-=pivot.cx;out.y-=pivot.cy;out.z-=pivot.cz;
+  out.applyQuaternion(pose.rotation);
+  out.x+=pivot.cx;out.y+=pivot.cy;out.z+=pivot.cz;
+ }else if(!g.manual){
+  out.y+=sim.matter.groundHeight(sim,p.x,p.z)-g.baseH;
+ }
+ out.x+=pose.dx;out.y+=pose.dy;out.z+=pose.dz;
+ return out;
 }
 
 // Store the section index rather than a reference to a streamed tile.
 export function stockFuel(sim,key,tile,index){
  const p=tile.items[index],g=p.anchor,material=sim.materialWorld.palette.get(p.materialId);
- const position=stockPoint(sim,tile,p),ground=sim.matter.groundHeight(sim,position.x,position.z);
+ const position=g.grain?stockPoint(sim,tile,p):new Vector3(p.x,p.y,p.z);
+ const ground=sim.matter.groundHeight(sim,position.x,position.z);
  const k=g.sections.find(k=>k.index===index);
  // Lateral area of a strand with known gauge, including curved stock.
  const area=k.area??(g.cord?.radius?2*k.mass/(material.density*g.cord.radius):undefined);

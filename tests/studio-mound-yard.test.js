@@ -204,6 +204,15 @@ test('a hot vessel keeps its heat at its released height and loses contact mater
  w.lightning.update(sim,[],.125);
  near(site.position.y,p.y+.8);
  near(site.position.x,p.x+.3);
+ g.shift=.12; // Only the rendered terrain changed.
+ body.rotation.setFromAxisAngle(new Vector3(0,0,1),Math.PI/2);
+ w.lightning.update(sim,[],.125);
+ const base=g.walls[0];
+ near(site.position.x,base.cx-(origin.y-base.cy));
+ body.rotation.identity();
+ w.lightning.update(sim,[],.125);
+ near(site.position.y,p.y+.8);
+ g.shift=0;
  assert.ok(w.apply(site,'bulkHeat',1.2));
  for(let i=0;i<25;i++){
   const rate=react(site,w.air,w.air.at(site.position),.125,1,w.fire);
