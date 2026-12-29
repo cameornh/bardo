@@ -376,6 +376,14 @@ Chat, Sargassum visitors and the full planehead filefish life cycle. See the [co
 
 ## 2026-12-29
 
+### Sargassum crab recruitment
+
+Chat, Shell Island ecology backlog. See [broods and the open Gulf](TRANSFERS.md#sargassum-crab-recruitment).
+
+- [Fisheries and Oceans Canada, *Portunus sayi*, p. 158](https://publications.gc.ca/collections/collection_2007/dfo-mpo/Fs97-4-2359E.pdf#page=163) gives an egg diameter of 0.2 mm and records females with eggs in most months. That supports using egg volume and allowing incubation outside a narrow seasonal window.
+- A [rearing study of *P. pelagicus*](https://www.aensiweb.com/old/jasa/rjfh/2006/35-44.pdf#page=1) found hatching after eight days at 28–30 °C and a further 15–18 days to the first crab. [Observations of developing eggs](https://sciresol.s3.us-east-2.amazonaws.com/IJST/Articles/2015/Issue-6/Article2.pdf#page=1) describe the change from yellow through orange and brown to dark gray in that species. These guide the time scale and pigment change in the model.
+- [Dineshbabu, Sreedhara and Muniyappa (2008)](https://eprints.cmfri.org.in/106/) estimate three years of life for *P. pelagicus* off Karnataka. That gives an order of magnitude for adult survival in another swimming crab. The age distribution, egg investment, encounter rate, mortality, time on a mat and larval retention in this model are provisional. Direct evidence from Gulf *P. sayi* is still needed.
+
 ### Hunters beneath floating weed
 
 Chat, Shell Island ecology backlog. The [pursuit trials](TRANSFERS.md#hunts-beneath-floating-weed) test possible interactions. The exact pairings, detection ranges and catch rates remain model assumptions.

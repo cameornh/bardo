@@ -5,6 +5,7 @@ import {fluidImpulse,pressure} from './animal-water.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 import {partner} from './filefish-life.js';
+import {crabPartner} from './raft-brood.js';
 import {floatingCover,gripPoint,nearestStem,parcelVelocity,stirredFraction} from './raft-habitat.js';
 import {feedingSite} from './raft-feeding.js';
 import {sightVisitors} from './raft-predation.js';
@@ -192,14 +193,22 @@ function steer(a,dt,ctx,near,flow,neighbours,meadow){
  const fright=alarm?.risk??threat?.threat??0;
  const escaping=fright>.24;
  const bottom=a.file?.settled;
- const mate=bottom&&!escaping&&partner(a,neighbours,ctx);
+ const mate=!escaping&&(crab?crabPartner(a,neighbours,ctx):bottom&&partner(a,neighbours,ctx));
  const bite=!escaping&&feedingSite(a,support,ctx,flow,dt);
  if(bottom||a.dive){
   const pitch=bottom&&!escaping ? .19 : 0;
   a.dive=(a.dive||0)+(pitch-(a.dive||0))*-Math.expm1(-5*dt);
  }
  let x=0,y=0,z=0;
- if(bottom&&!escaping){
+ if(mate&&crab){
+  // Regulate separation with the paddles, keeping the eyes and shell
+  // pointed at the other swimmer even when backing away.
+  const dx=mate.x-a.x,dz=mate.z-a.z;
+  const span=.75*(mate.width+W),gap=hypot(dx,dz);
+  const approach=(gap-span)/Math.max(gap,.001);
+  x=dx*approach;z=dz*approach;y=mate.y-a.y;
+  notice(a,mate.id,'mate',mate.x,mate.y,mate.z,1.2,ctx.time,.9);
+ }else if(bottom&&!escaping){
   [x,y,z]=browse(a,ctx,meadow,mate);
  }else if(support){
   if(bite?.seek){
@@ -244,7 +253,7 @@ function steer(a,dt,ctx,near,flow,neighbours,meadow){
  // Legs and paddles work sideways. The carapace can keep facing a
  // threat or a branch while the animal backs away.
  const bearing=atan2(z,x);
- const aim=bite?.seek?bite.angle:crab?bearing+(escaping?Math.PI:0):bearing;
+ const aim=mate&&crab?atan2(mate.z-a.z,mate.x-a.x):bite?.seek?bite.angle:crab?bearing+(escaping?Math.PI:0):bearing;
  m.turn=limit(angle(aim-a.yaw),1.45);
  a.state=escaping?'escaping':mate?'courting':bottom||bite?.seek?'foraging':support?'sheltering':'searching';
  a.stateLabel=escaping?(y>=0?'fleeing through the water':'diving away'):mate?'approaching a mate':bottom?'browsing the seabed':bite?.seek?'approaching a submerged twig':!support?'searching in open water':

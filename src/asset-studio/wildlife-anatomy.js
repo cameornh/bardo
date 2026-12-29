@@ -47,7 +47,8 @@ export function dimensions(a,folded=false){
 // limb, pulsing a bell or folding up to enter cover cannot change its mass.
 export function animalMass(a,size=dimensions(a)){
  // Wet tissue accumulated inside an unexpanded shell already has inertia.
- return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h+(a.hermit?.home?.mass??0)+(a.shellCycle?.built??0);
+ return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h+(a.hermit?.home?.mass??0)+
+  (a.shellCycle?.built??0)+(a.shellCycle?.eggKg??0);
 }
 
 export function spinePoint(a,t,length){

@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "sargassum-crab",
   "name": "Sargassum swimming crab",
   "latin": "Portunus sayi",
-  "note": "Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover. A screen of blades can hide it from a red drum approaching from below. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
+  "note": "Look for orange crabs of several sizes among the blades. Hooked feet grip a twig while the claws catch plankton. After a molt the pale empty shell sinks and the crab rests its claws until the new shell hardens. Flattened paddles help it escape a hunting red drum. Adults face each other briefly. Look under the female for a clutch that darkens as the eggs develop. The larvae drift and feed before tiny crabs about 2 mm wide begin swimming on their own. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",

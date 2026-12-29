@@ -1,6 +1,7 @@
 import {localFrame,wavePose} from './raft-motion.js';
 import {carapace,clawTip,orange as shellColor,swimmerLimbs} from './raft-limbs.js';
 import {drawFilefish} from './filefish-form.js';
+import {incubation} from './raft-brood.js';
 
 const {cos,sin}=Math;
 const eye=[.008,.005,.009],cream=[1,.855,.55];
@@ -21,6 +22,17 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true,contact=false){
  const orange=shellColor(a.tint),rust=[.62,.037,.002],apricot=[1,.31,.023];
  shell(0,0,0,...carapace,orange);
  shell(.055,-.051,0,.238,.114,.398,apricot);
+ if(a.shellCycle?.incubation!=null){
+  // One porous egg mass tucked under the abdomen. Resolve its volume
+  // from carried wet mass at an estimated packing fraction of 0.62.
+  const radius=Math.cbrt(a.shellCycle.eggKg/(1000*.62*4*Math.PI/3*.45*1.45))/L;
+  // Development consumes the yellow yolk and replaces it with darker
+  // embryos. Use the same thermal and oxygen clock as hatching.
+  const t=Math.min(1,a.shellCycle.incubation/incubation);
+  const yolk=1-t;
+  shell(-.05,-.152,0,radius,.45*radius,1.45*radius,
+   [.034+.946*yolk,.027+.59*yolk**3,.018+.012*t],.52);
+ }
  for(const side of [-1,1]){
   const leg=(x,y,z)=>[x,y,z*side];
   const {spine,arm:[shoulder,elbow,wrist],paddle:[base,joint,end]}=swimmerLimbs(side,m);

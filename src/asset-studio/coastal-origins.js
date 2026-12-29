@@ -33,8 +33,8 @@ function losses(b){
  return total;
 }
 
-export function visitorBudget(stored=0,{tissue=0,eggs=0}={}){
- return {opening:stored+tissue+eggs,imports:0,meals:0,stored,tissue,eggs,
+export function visitorBudget(stored=0,{tissue=0,eggs=0,larvae=0}={}){
+ return {opening:stored+tissue+eggs+larvae,imports:0,meals:0,stored,tissue,eggs,larvae,
   departures:0,respiration:0,air:0,waste:0,overflow:0,carrion:0,casts:0,predators:{}};
 }
 
@@ -187,7 +187,7 @@ export function originError(s){
  if(r.wrackBudget)err=Math.max(err,Math.abs(wrackError(r)));
  for(const b of Object.values(r.visitors??{})){
   const eaten=Object.values(b.predators??{}).reduce((sum,n)=>sum+n,0);
-  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored-(b.tissue??0)-(b.eggs??0)-(b.carrion??0)-(b.casts??0)-eaten));
+  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored-(b.tissue??0)-(b.eggs??0)-(b.larvae??0)-(b.carrion??0)-(b.casts??0)-eaten));
  }
  for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
  for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));

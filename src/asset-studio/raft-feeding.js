@@ -138,7 +138,7 @@ export function visitorAccount(eco,id){
  const accounts=eco.origins.rafts.visitors??={};
  const b=accounts[id]??=visitorBudget();
  // The original visitor ledger only held food reserves.
- b.tissue??=0;b.eggs??=0;b.carrion??=0;b.casts??=0;
+ b.tissue??=0;b.eggs??=0;b.carrion??=0;b.casts??=0;b.larvae??=0;
  return b;
 }
 
@@ -254,19 +254,7 @@ export function requestMeal(meals,a,site,ctx){
   return;
  }
  const access=feedingAccess(a,source,site,ctx);
- const id=key+'/'+source;
- let group=meals.get(id);
- if(!group){
-  group={source,key,stock:prey(eco,key,source),request:0,spent:0,shares:[],accounts:new Map()};
-  meals.set(id,group);
- }
- // Different consumers can draw on the same water. Divide a shortfall
- // by demand, keeping each population's respiration and waste separate.
- let share=group.accounts.get(b);
- if(!share){
-  share={request:0,spent:0};
-  group.accounts.set(b,share);
- }
+ const {group,share}=ration(meals,eco,key,source,b);
  share.spent+=cap*used;
  group.spent+=cap*used;
  if(access>0){
@@ -280,6 +268,34 @@ export function requestMeal(meals,a,site,ctx){
  }
 }
 
+function ration(meals,eco,key,source,b){
+ const id=key+'/'+source;
+ let group=meals.get(id);
+ if(!group){
+  group={source,key,stock:prey(eco,key,source),request:0,spent:0,shares:[],accounts:new Map()};
+  meals.set(id,group);
+ }
+ // Different consumers can draw on the same water. Divide a shortfall
+ // by demand, keeping each population's respiration and waste separate.
+ let share=group.accounts.get(b);
+ if(!share){
+  share={request:0,spent:0};
+  group.accounts.set(b,share);
+ }
+ return {group,share};
+}
+
+// A microscopic cohort eats from the same suspension as individual
+// swimmers. Its assimilate goes straight into the growing larvae.
+export function requestLarvalMeal(meals,eco,key,b,cohort,gain,spent){
+ const {group,share}=ration(meals,eco,key,'plankton',b);
+ share.spent+=spent;
+ group.spent+=spent;
+ group.request+=gain/efficiency;
+ share.request+=gain/efficiency;
+ group.shares.push({cohort,gain,share,spent});
+}
+
 // One withdrawal per sector and food. Return only what fits in the
 // receiving stocks. Respired nutrient and rejected particles take separate
 // paths, and excess leaves the regional water column just once.
@@ -287,9 +303,17 @@ export function settleMeals(meals,eco){
  for(const {accounts,source,key,request,spent,shares} of meals.values()){
   const taken=request>0?-changeFood(eco,source,key,-request):0;
   const fraction=request>0?min(1,taken/request):0;
-  for(const {a,gain} of shares){
+  for(const {a,gain,cohort,share,spent:cost} of shares){
+   if(cohort){
+    const net=gain*fraction-cost;
+    cohort.mass+=net;
+    share.larvae=(share.larvae??0)+net;
+    continue;
+   }
    a.nutrition.fill+=gain*fraction;
-   if(fraction>0)a.stateLabel=source==='plankton'||source==='protozoa'?'catching plankton':
+   if(a.paddles&&a.state==='courting')continue;
+   if(fraction>0)a.stateLabel=a.shellCycle?.incubation!=null?'carrying eggs and catching plankton':
+    source==='plankton'||source==='protozoa'?'catching plankton':
     a.file?.settled?'picking prey from the bed':'nipping a submerged twig';
   }
   const waste=taken*(1-efficiency);
@@ -305,7 +329,8 @@ export function settleMeals(meals,eco){
    const gas=spent>0?dissolved*share.spent/spent:0;
    const solids=request>0?particles*share.request/request:0;
    b.meals+=amount;
-   b.stored+=amount*efficiency-share.spent;
+   b.stored+=amount*efficiency-share.spent-(share.larvae??0);
+   if(share.larvae)b.larvae+=share.larvae;
    b.respiration+=gas;
    b.waste+=solids;
    b.overflow+=share.spent-gas+amount*(1-efficiency)-solids;

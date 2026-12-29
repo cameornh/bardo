@@ -30,6 +30,7 @@ import {DEFAULT_COASTAL_CLIMATE} from '../../src/asset-studio/coastal-climate.js
 import {initialRunup} from '../../src/asset-studio/barrier-geology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
 import {raftSpecies,openRaftHabitat,findSwimmer} from '../../src/asset-studio/raft-fauna.js';
+import {incubation} from '../../src/asset-studio/raft-brood.js';
 import {raftView} from '../../src/asset-studio/shore-sources.js';
 import {originPresent} from '../../src/asset-studio/coastal-origins.js';
 import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
@@ -239,10 +240,25 @@ export async function openField(){
   rafts.push(rec);
  }
  for(const sp of raftSpecies){
-  const young=rafts.map(r=>({raftAnimals:r.raftAnimals.filter(a=>!a.file?.settled)}));
+  const young=rafts.map(r=>({raftAnimals:r.raftAnimals.filter(a=>a.paddles?a.stage==='juvenile':!a.file?.settled)}));
   const portrait=findSwimmer(young,sp.id,{x:rx,z:rz},habitat);
   const adult=sp.paddles?null:findSwimmer(rafts,sp.id,{x:rx,z:rz},habitat,'adult');
   if(portrait)animals.set(sp.id,{a:portrait.subject,portrait,adult});
+ }
+ // Only survey the wider coastline for the extra brood photograph.
+ function broodPortrait(id){
+  const carrying=r=>({raftAnimals:r.raftAnimals.filter(a=>a.shellCycle?.incubation>.7*incubation)});
+  const origin={x:rx,z:rz},angle={...habitat,broodView:true};
+  let adult=findSwimmer(rafts.map(carrying),id,origin,angle,'adult');
+  for(let i=4;i<=120&&(!adult||adult.penalty>.15);i++){
+   for(const sectorIdx of [-i,i]){
+    const rec={sectorIdx};
+    openRaftHabitat(rec,habitat);
+    const view=findSwimmer([carrying(rec)],id,origin,angle,'adult');
+    if(view&&(!adult||view.penalty<adult.penalty))adult=view;
+   }
+  }
+  return adult;
  }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
@@ -267,7 +283,9 @@ export async function openField(){
   const nocturnal=nightCommunity.get(id);
   const mask=maskRank!=null&&nocturnal?.form==='mask';
   const bask=id==='diamondback-terrapin';
-  const portrait=exposure.adult?animals.get(id).adult:animals.get(id)?.portrait;
+  const record=animals.get(id);
+  if(exposure.adult&&record?.a.paddles)record.adult??=broodPortrait(id);
+  const portrait=exposure.adult?record.adult:record?.portrait;
   if(exposure.adult&&!portrait)throw Error('No adult in shelf survey');
   const subject=portrait?.subject??animals.get(id)?.a;
   const [sx,sz]=hammock.get(id)??(subject?.clubbed?worldAtShore(land,14,1):worldAtShore(land,subject?.walk?4:bask?17:14,3));

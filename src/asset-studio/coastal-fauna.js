@@ -95,6 +95,7 @@ import {startWorm,wormPlans} from './vermiform.js';
 import {advanceRecoil,separateRecoil} from './wildlife-recoil.js';
 import {openRaftHabitat,rehomeSwimmers,swimPatch,driftCensus} from './raft-fauna.js';
 import {settleHunts} from './raft-predation.js';
+import {pairCrabs} from './raft-brood.js';
 import {settleMeals} from './raft-feeding.js';
 import {drawSwimmers} from './raft-forms.js';
 import {orange as swimmerColor} from './raft-limbs.js';
@@ -1037,8 +1038,8 @@ export class CoastalFaunaSim {
   // A resurvey may keep the same water and food. Export the old
   // population's reserves, body tissue and eggs before clearing the surveys.
   for(const b of Object.values(this.ecology?.origins?.rafts.visitors??{})){
-   b.departures+=b.stored+(b.tissue??0)+(b.eggs??0);
-   b.stored=b.tissue=b.eggs=0;
+   b.departures+=b.stored+(b.tissue??0)+(b.eggs??0)+(b.larvae??0);
+   b.stored=b.tissue=b.eggs=b.larvae=0;
   }
   this._shelters=undefined;
   this.land = land;
@@ -2657,9 +2658,11 @@ export class CoastalFaunaSim {
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(ecology?.origins){
     ctx.filefish=[];
+    ctx.raftCrabs=[];
     if(dt>0&&this.smallBedWildlife)ctx.hunts=new Map();
     for(const sector of this.sectorRecords.values())for(const a of sector.raftAnimals??[]){
      if(a.file&&a.stage==='adult')ctx.filefish.push(a);
+     if(a.paddles&&a.stage==='adult')ctx.raftCrabs.push(a);
     }
     // The individual tissue already funds these remains. A second debit
     // against a regional fish guild would charge the death twice.
@@ -2684,6 +2687,7 @@ export class CoastalFaunaSim {
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
    settleMeals(raftMeals,ecology);
+   if(ctx.raftCrabs?.length)pairCrabs(ctx.raftCrabs,ctx,dt);
    for(let i=0;i<confinedSites.length;i+=4)
     checkReturnStep(confinedSites[i],confinedSites[i+1],confinedSites[i+2],confinedSites[i+3],activeLand,seaLevel,t);
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);

@@ -8,7 +8,8 @@ import {startMotor,stepSwimmer,plantFeet,wavePose} from './raft-motion.js';
 import {incomingNutrition,requestMeal,settleMeals,departure,oxygenAccess,exposedStress} from './raft-feeding.js';
 import {ecologyHoursPerSecond} from './coastal-origins.js';
 import {ageFilefish,developFilefish,advanceEggs,planehead,pelagicLength,priorReproduction,year} from './filefish-life.js';
-import {swimmer,incomingShell,ageSwimmerCrab} from './raft-molt.js';
+import {swimmer,inletInstar,nurseryInstar,incomingShell,newShell,ageSwimmerCrab} from './raft-molt.js';
+import {driftLarvae,firstWidth,pairCrabs,priorBrood} from './raft-brood.js';
 export const raftSpecies=[planehead,swimmer];
 // The coast axes are stored to six decimal places. Invert their scale
 // when reconstructing a world position to avoid drift on repeat visits.
@@ -18,7 +19,7 @@ const index=a=>Math.floor(along(a)/span);
 const {cos,sin}=Math;
 
 // Open Gulf nursery. Each marked volume of incoming water has an
-// independent chance of carrying a juvenile. Weight the possible sites
+// independent chance of carrying a visitor. Weight the possible sites
 // by intercepted frond area. An empty volume has nothing to recruit from.
 const edge=88,strip=8;
 // Limit the steady-flow reconstruction to the drift field's 96 h history.
@@ -45,9 +46,10 @@ function enterWater(a,ctx){
  startMotor(a);
 }
 
-function immigrant(species,random,id,p,ctx,opening){
+function immigrant(species,random,id,p,ctx,rec){
  const yaw=6.28*random(),phase=6.28*random(),paddles=!!species.paddles;
- const size=paddles?species.min+random()*(species.max-species.min):pelagicLength(random(),phase,ctx.ecology);
+ const instar=paddles&&inletInstar(random(),phase,ctx.ecology);
+ const size=paddles?instar.width:pelagicLength(random(),phase,ctx.ecology);
  const len=size*(species.length??1),width=size*(species.width??1),height=size*species.height;
  const a=body(species,{id,len,width,height,phase,pace:size*species.pace,
   stamina:.86+.14*random(),tint:random()},yaw);
@@ -71,13 +73,22 @@ function immigrant(species,random,id,p,ctx,opening){
  // On first survey condition the upstream sample on surviving the trip
  // so far. Live entrants face this exposure in ordinary decision steps.
  const speed=ctx.ecology.origins.rafts.transport?.inland;
- const travel=opening&&speed>0?passageHours(p.across,speed):0;
+ const travel=rec.crossing==null&&speed>0?passageHours(p.across,speed):0;
  let stress=0;
  if(travel&&balance){
   stress=exposedStress(0,travel,oxygenAccess(ctx.ecology,a.foodSector),a.nutrition.fill);
   if(stress>=1)return;
  }
- if(paddles)incomingShell(a,ctx.ecology,balance,ctx,travel);
+ if(paddles){
+  incomingShell(a,ctx.ecology,balance,ctx,travel,instar);
+  priorBrood(a,rec,ctx.ecology,instar.brood,(q,hours)=>{
+   const prior=nurseryInstar(hours,ctx.ecology);
+   if(!prior)return;
+   const keep=randomSequence(q.seed^0x52ed1);
+   const water={x:a.x,z:a.z,level:a.level,bed:a.bedY};
+   for(let n=0;n<q.count;n++)if(keep()<prior.retained)youngCrab(rec,ctx,q,n,water,prior);
+  });
+ }
  if(stress)(a.file??a.shellCycle).stress=stress;
  if(paddles)plantFeet(a,0,[p],ctx.sea,a.bedY);
  return a;
@@ -105,7 +116,7 @@ function replenish(rec,ctx){
     const mean=.17*Math.PI*p.r*p.r*Math.min(1.5,p.supply);
     for(let draw=-Math.log(1-random());draw<mean;draw-=Math.log(1-random())){
      const id='gulf/'+i+'/'+j+'/'+sp.id+'/'+serial++;
-     const a=immigrant(sp,random,id,p,ctx,rec.crossing==null);
+     const a=immigrant(sp,random,id,p,ctx,rec);
      if(a)rec.raftAnimals.push(a);
     }
    }
@@ -162,7 +173,39 @@ function shelfArrivals(rec,ctx,now){
  if(opening)for(const a of recruits)priorReproduction(a,rec,ctx);
 }
 
-function hatch(rec,ctx){
+// First crabs enter the mixed surface layer. The same identity and
+// anatomy apply when reconstructing a recent arrival with its siblings.
+function youngCrab(rec,ctx,q,n,water,prior){
+ const random=randomSequence(q.seed^Math.imul(n+1,193413));
+ const width=prior?.width??firstWidth;
+ const angle=random()*2*Math.PI,d=.18*Math.sqrt(random());
+ let x=water.x+d*cos(angle),z=water.z+d*sin(angle);
+ let bedY=ctx.land.height(x,z),level=ctx.sea?.height?.(x,z)??ctx.seaLevel;
+ if(level-bedY<width){x=water.x;z=water.z;bedY=water.bed;level=water.level;}
+ const y=level-width*.5-random()*Math.min(.23,level-bedY-width);
+ const a=body(swimmer,{id:q.id+'/'+n,x,y,z,level,bedY,width,len:width*swimmer.length,
+  height:width*swimmer.height,pace:width*swimmer.pace,phase:6.28*random(),
+  stamina:.86+.14*random(),tint:random()},6.28*random());
+ a.foodSector='gulf:'+index(a);
+ if(prior)incomingShell(a,ctx.ecology,incomingNutrition(a,ctx.ecology),ctx,0,prior);
+ else newShell(a);
+ enterWater(a,ctx);
+ rec.raftAnimals.push(a);
+ return a;
+}
+
+function hatch(rec,ctx,meals){
+ // The leading edge of a larval patch follows the bulk transport even
+ // while the sector is archived. Use the current food cell at each step.
+ const r=ctx.ecology.origins.rafts;
+ driftLarvae(rec,ctx,meals,q=>{
+  const across=ctx.land.shoreDistance(q.x,q.z)+(r.inland-q.inland);
+  if(across>=-2||across< -edge-strip)return;
+  const u=along(q)+(r.along-q.along);
+  const [x,z]=ctx.worldAtShoreFn(ctx.land,across,u);
+  return {x,z,key:'gulf:'+Math.floor(u/span),bed:ctx.land.height(x,z),
+   level:ctx.sea?.height?.(x,z)??ctx.seaLevel};
+ },(q,n,water)=>youngCrab(rec,ctx,q,n,water));
  advanceEggs(rec,ctx,(eggs,n,len,random)=>{
   const angle=random()*Math.PI*2,d=Math.sqrt(random())*eggs.radius;
   const site={x:eggs.x+d*cos(angle),z:eggs.z+d*sin(angle)};
@@ -178,7 +221,7 @@ function hatch(rec,ctx){
 // footholds. A confined or beached visitor stays in its own pocket.
 export function rememberSwimmers(rec,land,ecology,away){
  const {raftAnimals,crossing}=rec,r=ecology?.origins?.rafts;
- const state={crossing,shelfCrossing:rec.shelfCrossing,filefishEggs:rec.filefishEggs};
+ const state={crossing,shelfCrossing:rec.shelfCrossing,filefishEggs:rec.filefishEggs,crabLarvae:rec.crabLarvae};
  if(!away||!r)return {...state,raftAnimals};
  const saved={...state,raftCensus:[],surveyHour:ecology.ecoHours,sectorIdx:rec.sectorIdx};
  if(rec.shelfCrossing!=null)saved.seagrass=rec.seagrass;
@@ -187,8 +230,8 @@ export function rememberSwimmers(rec,land,ecology,away){
   const row={id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory};
   if(a.nutrition)row.nutrition={...a.nutrition};
   if(a.shellCycle){
-   const {stage,lifeStage,yaw,softHours,shellCycle}=a;
-   Object.assign(row,{stage,lifeStage,yaw,softHours,shellCycle:{...shellCycle}});
+   const {stage,lifeStage,age,sex,yaw,softHours,shellCycle}=a;
+   Object.assign(row,{stage,lifeStage,age,sex,yaw,softHours,shellCycle:{...shellCycle}});
   }
   if(a.file){
    const {age,sex,stage,lifeStage,dive,yaw,file}=a;
@@ -218,7 +261,7 @@ export function driftCensus(archive,eco,ctx){
  for(const [key,record] of archive){
   let saved=record;
   if(ctx&&saved.raftCensus&&eco.ecoHours-saved.surveyHour>=.5&&
-    (saved.shelfCrossing!=null||saved.filefishEggs?.length||saved.raftCensus.length)){
+    (saved.shelfCrossing!=null||saved.filefishEggs?.length||saved.crabLarvae?.length||saved.raftCensus.length)){
    saved=advanceSurvey(saved,ctx);
    archive.set(key,saved);
   }
@@ -234,6 +277,7 @@ export function driftCensus(archive,eco,ctx){
 }
 
 function restoreSurvey(rec,ctx,saved){
+ rec.crabLarvae=structuredClone(saved?.crabLarvae??[]);
  rec.filefishEggs=structuredClone(saved?.filefishEggs??[]);
  rec.shelfCrossing=saved?.shelfCrossing;
  const r=ctx.ecology?.origins?.rafts;
@@ -289,11 +333,11 @@ function advanceSurvey(saved,ctx){
   const step={...ctx,elapsedHours};
   const meals=new Map(),fish=rec.raftAnimals.filter(a=>a.file);
   const present=rec.raftAnimals.length;
-  hatch(rec,step);
+  hatch(rec,step,meals);
   for(let i=0;i<present;i++){
    const a=rec.raftAnimals[i];
    a.foodSector='gulf:'+index(a);
-   if(a.paddles)ageSwimmerCrab(a,step);
+   if(a.paddles)ageSwimmerCrab(a,step,rec);
    else ageFilefish(a,rec,step,fish);
    if(a.alive)requestMeal(meals,a,null,step);
   }
@@ -325,16 +369,17 @@ export function swimPatch(rec,ctx,dt,batch){
  const list=rec.raftAnimals;
  if(!list||!ctx.ecology?.origins?.rafts?.field)return;
  replenish(rec,ctx);
+ const meals=batch??new Map();
  if(dt>0){
   shelfArrivals(rec,ctx,ctx.ecology.ecoHours??0);
-  hatch(rec,ctx);
+  hatch(rec,ctx,meals);
  }
- const meals=batch??new Map();
  const neighbours=ctx.filefish??list.filter(a=>a.file);
+ const crabs=ctx.raftCrabs??list.filter(a=>a.paddles&&a.stage==='adult');
  for(let i=list.length-1;i>=0;i--){
   const a=list[i];
   a.foodSector='gulf:'+index(a);
-  const site=stepSwimmer(a,dt,ctx,neighbours,rec.seagrass);
+  const site=stepSwimmer(a,dt,ctx,a.paddles?crabs:neighbours,rec.seagrass);
   // The coastal survey ends at both open Gulf boundaries. A carried
   // or stranded animal remains a physical body outside the water.
   const d=ctx.land.shoreDistance(a.x,a.z);
@@ -347,12 +392,13 @@ export function swimPatch(rec,ctx,dt,batch){
   }
   a.foodSector='gulf:'+index(a);
   if(dt>0){
-   if(a.paddles)ageSwimmerCrab(a,ctx);
+   if(a.paddles)ageSwimmerCrab(a,ctx,rec);
    else ageFilefish(a,rec,ctx,neighbours);
    if(!a.alive)list.splice(i,1);
    else requestMeal(meals,a,site,ctx);
   }
  }
+ if(!ctx.raftCrabs)pairCrabs(crabs,ctx,dt);
  if(!batch)settleMeals(meals,ctx.ecology);
 }
 
@@ -360,8 +406,9 @@ export function swimPatch(rec,ctx,dt,batch){
 // broad flank, leaving the animal and the frond exactly where they are.
 function raftPortrait(subject,ctx){
  const a=wavePose(subject,ctx?.sea);
- const d=a.paddles?Math.max(.054,3.26*a.width):2.12*a.len;
- const rise=a.paddles?Math.min(1.22*d,a.level-a.y-.012):a.file?.settled ? .26*d : -.38*d;
+ const underside=ctx?.broodView&&a.shellCycle?.incubation!=null;
+ const d=underside?1.9*a.width:a.paddles?Math.max(.054,3.26*a.width):2.12*a.len;
+ const rise=underside?-1.62*d:a.paddles?Math.min(1.22*d,a.level-a.y-.012):a.file?.settled ? .26*d : -.38*d;
  const target=[a.x,a.y,a.z];
  const sites=ctx&&floatingCover(a,ctx,1,a.height)?.sites;
  const stems=sites?.flatMap(p=>frondScreen(p,ctx.sea))??[];
@@ -369,7 +416,8 @@ function raftPortrait(subject,ctx){
  const size=Math.max(a.width,a.len);
  const angles=a.paddles?[.46,-.46,1,-1,1.6,-1.6,2.4,-2.4]:[1.32,-1.32,1.82,-1.82];
  let best,penalty=Infinity;
- for(const dy of a.paddles?[rise,Math.min(.4*d,rise),-.33*d]:[rise,Math.min(.08*d,a.level-a.y-.012)])for(const theta of angles){
+ const heights=underside?[rise,-2*d,-1.2*d]:a.paddles?[rise,Math.min(.4*d,rise),-.33*d]:[rise,Math.min(.08*d,a.level-a.y-.012)];
+ for(const dy of heights)for(const theta of angles){
   const b=a.yaw+theta,position=[a.x+d*cos(b),a.y+dy,a.z+d*sin(b)];
   ray.origin.fromArray(position);
   ray.direction.fromArray(target).sub(ray.origin);

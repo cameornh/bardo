@@ -56,10 +56,13 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
-   if(id==='planehead-filefish'){
-    const shot=await evaluate('field.take("planehead-filefish",null,{adult:true})');
+   if(id==='planehead-filefish'||id==='sargassum-crab'){
+    // Look up between the fronds from behind the swimming paddles.
+    const exposure=id==='sargassum-crab'?{adult:true,direction:[.309,-1,.951]}:{adult:true};
+    const shot=await evaluate('field.take('+JSON.stringify(id)+',null,'+JSON.stringify(exposure)+')');
     assert.ok(shot.data.startsWith('data:image/webp;base64,'));
-    await writeFile(new URL('../../../development/ecology/planehead-adult.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+    const name=id==='sargassum-crab'?'sargassum-brood':'planehead-adult';
+    await writeFile(new URL('../../../development/ecology/'+name+'.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
    }
    // Keep one full animal in the roster and compare the three skull
    // families under identical lighting in the ecology notes.
