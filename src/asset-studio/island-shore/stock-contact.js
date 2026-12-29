@@ -8,7 +8,7 @@ import {XpbdRod} from '../../xpbd-rod.js';
 import {cutRod,shortenRow} from './cut-span.js';
 import {splitUnderLoad} from './timber-load.js';
 import {carriedMass,pointLimit,reaction,driveStiffness,driveDamping} from './grip-reaction.js';
-import {orientation} from './held-pose.js';
+import {detachPoint,orientation} from './held-pose.js';
 import {contactIslands,rigidSurfaces,startRigid,predictRigid,commitRigid,projectRigid,
  inverseRigid,queryShape,mixFinish,finishOf,recordImpact} from './mixed-contact.js';
 
@@ -223,12 +223,14 @@ function onShape(a,b,p,r,mu,s,dir,length){
  const result=queryShape(b,s,p,r,dir,length);
  if(result)contact(a,b,hit.copy(result.point1),normal.copy(result.normal1),result.distance,mu);
 }
+function spineOffset(spine,d){
+ return normal.copy(rel).addScaledVector(spine.dir,-Math.min(spine.length,Math.max(0,d)));
+}
 function onSpine(a,b,p,r,mu,spine,radius){
  const d=rel.subVectors(p,spine.base).dot(spine.dir);
  const limit=radius+r;
  if(d< -limit||d>spine.length+limit)return;
- normal.copy(rel).addScaledVector(spine.dir,-Math.min(spine.length,Math.max(0,d)));
- const l2=normal.lengthSq();
+ const l2=spineOffset(spine,d).lengthSq();
  if(l2>=limit*limit||l2<1e-16)return;
  const l=Math.sqrt(l2);
  normal.multiplyScalar(1/l);
@@ -439,7 +441,54 @@ export function pinchCord(item,p,r){
  item.swing=null;
 }
 
-function solveCord(c,bodies,dt,floor,iteration){
+function prepareCord(st){
+ const c=st.line??=makeCord(st);
+ c.grip=slipFactor(st.g.film);
+ const {edges,mass}=c.rod;
+ let piece=0;
+ for(let i=0;i<c.nodes.length;i++){
+  const node=c.nodes[i],e=edges[i],prev=edges[i-1];
+  if(e){
+   const row=st.tile.ellipsoids[st.g.indices[i]];
+   const radius=!row||row.spent||row.severed?0:c.radius*(row.remaining??1);
+   // The disappearing annulus leaves with its local velocity. Use
+   // the same surviving cross section for inertia and contact.
+   if(radius!==e.r&&e.r){
+    e.mass*=(radius/e.r)**2;
+    e.r=radius;
+    e.iw=e.mass?1/(e.mass*(e.len*e.len/12+radius*radius/2)):0;
+   }
+   // The extension solve must stop at both cuts and burned gaps.
+   if(!e.r){e.cut=true;piece++;}
+   e.piece=piece;
+  }
+  node.radius=Math.max(e?.r??0,prev?.r??0);
+  mass[i]=((e?.mass??0)+(prev?.mass??0))/2;
+  // A freely hanging turn must carry only the weight of the line.
+  // Limit mass contrast more strongly just at the driven contacts.
+  c.rod.w[i]=node.w=node.radius?Math.min(2800,1/mass[i]):0;
+  if(!node.radius)c.rod.vel[i].setScalar(0);
+ }
+ if(piece)c.rod.ties=c.rod.ties.filter(t=>!edges[t.a].cut);
+ for(const hand of st.handles??[]){
+  // A wide grasp can still be bearing on the surviving fibres. Never
+  // reattach a lost pinch to whatever material is now closest.
+  if(piece)hand.knuckles=hand.knuckles.filter(k=>c.nodes[k.index].radius>0);
+  if(!hand.knuckles.length){
+   st.held=detachPoint(hand);
+   const {grip}=hand,index=grip.points?.indexOf(hand);
+   if(index>=0){
+    grip.points.splice(index,1);
+    if(grip.mass!=null)grip.mass=Math.max(.001,grip.mass-st.g.mass);
+   }
+   continue;
+  }
+  for(const {index} of hand.knuckles)c.rod.w[index]=c.nodes[index].w=Math.min(245,c.rod.w[index]);
+ }
+ return c;
+}
+
+function solveCord(c,bodies,dt,floor,iteration,probe){
  const {st,rod,nodes}=c;
  if(iteration<5)for(const h of st.handles??[]){
   for(const k of h.knuckles){
@@ -460,6 +509,7 @@ function solveCord(c,bodies,dt,floor,iteration){
  // Leave the last sweeps for tension and collision only. Projecting
  // length after contact can silently invert a tight over/under crossing.
  rod.limitExtension();if(iteration>=5)rod.limitExtension();
+ probe?.(c,'length');
  for(let i=0;i<nodes.length;i++){
   const node=nodes[i],p=node.pos,radius=node.radius;
   if(!radius)continue;
@@ -468,6 +518,7 @@ function solveCord(c,bodies,dt,floor,iteration){
   const gap=p.y-radius-floor(p.x,p.z);
   if(gap<0)contact(node,null,p,Y,gap,.68);
  }
+ probe?.(c,'bearing');
  // Sweep finite segments, including the gaps between the particles.
  // Insertion sort follows the previous order for slowly moving loops.
  const boxes=c.order;
@@ -500,8 +551,9 @@ function crossStrands(left,right){
    if(b.max.x<a.min.x||!other.edges[n].r||a.max.y<b.min.y||b.max.y<a.min.y||a.max.z<b.min.z||b.max.z<a.min.z)continue;
    if(self){
     const lo=Math.min(m,n),hi=Math.max(m,n);
-    if(rod.arc[hi]-rod.arc[lo+1]<=rod.edges[m].r+rod.edges[n].r)continue;
-    left.contact.pair(rod,hi,lo,rod,mu);
+    const near=rod.arc[hi]-rod.arc[lo+1]<=rod.edges[m].r+rod.edges[n].r;
+    if(near&&rod.edges[m].piece===rod.edges[n].piece)continue;
+    left.contact.pair(rod,hi,lo,rod,mu,near);
    }else left.contact.pair(rod,m,n,other,mu);
   }
  }
@@ -576,8 +628,67 @@ function bedSampler(land,sand){
  };
 }
 
-export function solveStock(props,dt,land,sand,extraPasses=0){
- if(!(dt>0))return false;
+// Resolve approach along each local contact normal. Distant ends of a
+// swinging pole can be moving much faster than the winding on its shaft.
+const surfaceVelocity=v(),angularVelocity=v();
+function approachRate(cords,b,dt){
+ frame(b);
+ if(b.st.held||b.st.embedded||b.st.locked||b.st.g.fixed){
+  surfaceVelocity.subVectors(b.target,b.pos).divideScalar(dt);
+  delta.copy(b.targetQ).multiply(delta2.copy(b.q).invert());
+  angularVelocity.set(delta.x,delta.y,delta.z).multiplyScalar((delta.w<0?-2:2)/dt);
+ }else{
+  surfaceVelocity.copy(b.vel);
+  angularVelocity.copy(b.omega);
+ }
+ let rate=0;
+ for(const {nodes,rod} of cords)for(let i=0;i<nodes.length;i++){
+  const {pos,radius}=nodes[i];
+  if(!radius)continue;
+  for(const spine of b.spines){
+   const d=rel.subVectors(pos,spine.base).dot(spine.dir);
+   const distance=spineOffset(spine,d).length();
+   if(distance<1e-10)continue;
+   normal.divideScalar(distance);
+   const speed=tmp.crossVectors(angularVelocity,lever.subVectors(pos,b.pos))
+    .add(surfaceVelocity).sub(rod.vel[i]).dot(normal);
+   // Time for the strand centre to reach the solid. An existing
+   // overlap is dealt with by projection and cannot shorten the clock.
+   const gap=distance-radius-(spine.r??spine.radius);
+   if(speed>0)rate=Math.max(rate,speed/(radius+Math.max(0,gap)));
+  }
+ }
+ return rate;
+}
+
+// CCD finds the hit, but a single contact correction can push a short
+// link through its opposite endpoint. Resolve fast motion in smaller
+// increments. Keep one clock for both participants, grips and reactions.
+function cordSteps(cords,bodies,steps,dt){
+ if(!cords.length)return steps;
+ let rate=0;
+ for(const b of bodies)rate=Math.max(rate,approachRate(cords,b,dt));
+ for(const {rod} of cords){
+  for(let i=0;i<rod.edges.length;i++){
+   const e=rod.edges[i];
+   if(e.cut)continue;
+   const a=rod.vel[i],b=rod.vel[i+1];
+   // Closing ends, or a leading end stopped against a surface. Pure
+   // transverse translation cannot reverse the axial order.
+   const axis=tmp.subVectors(rod.p[i+1],rod.p[i]).normalize();
+   const left=a.dot(axis),right=b.dot(axis);
+   rate=Math.max(rate,(Math.max(0,left)+Math.max(0,-right))/e.len);
+  }
+ }
+ // Bound work on very short offcuts. This is a prediction at entry,
+ // not a guarantee for impacts arising midway through the interval.
+ let factor=1;
+ while(factor<8&&factor*steps<dt*rate)factor*=2;
+ return steps*factor;
+}
+
+export function solveStock(props,dt,land,sand,extraPasses=0,resolution){
+ if(!(dt>0&&Number.isFinite(dt)))return false;
  const rigids=rigidSurfaces(props,dt),shore=props.view?.activePhysics?.shore;
  if(shore){
   shore.rigidSurfaces=rigids;
@@ -586,42 +697,14 @@ export function solveStock(props,dt,land,sand,extraPasses=0){
  const islands=contactIslands(props,dt,rigids);
  if(!islands.length)return false;
  const floor=bedSampler(land,sand);
- for(const {stock,external} of islands)solveIsland(props,dt,floor,shore,stock,external,extraPasses);
+ for(const {stock,external} of islands)solveIsland(props,dt,floor,shore,stock,external,extraPasses,resolution);
  return true;
 }
-function solveIsland(props,dt,floor,shore,active,external,extraPasses){
+function solveIsland(props,dt,floor,shore,active,external,extraPasses,resolution){
  const bodies=[],cords=[];
  for(const st of active){
   st.sleeping=false;st.restingOn=[];
-  if(st.g.cord){
-   const c=st.line??=makeCord(st);
-   c.grip=slipFactor(st.g.film);
-   const size=i=>{
-    const e=st.tile.ellipsoids[st.g.indices[i]];
-    return !e||e.spent||e.severed?0:c.radius*(e.remaining??1);
-   };
-   for(let i=0;i<c.nodes.length;i++){
-    const node=c.nodes[i];
-    if(i<c.rod.edges.length){
-     const e=c.rod.edges[i];
-     e.r=size(i);
-     // The extension solve must stop at both cuts and burned gaps.
-     if(!e.r)e.cut=true;
-    }
-    node.radius=Math.max(size(i),size(i-1));
-    // A freely hanging turn must carry only the weight of the line.
-    // Limit mass contrast more strongly just at the driven contacts.
-    c.rod.w[i]=node.w=node.radius?Math.min(2800,1/c.rod.mass[i]):0;
-    if(!node.radius)c.rod.vel[i].setScalar(0);
-   }
-   for(const hand of st.handles??[])for(const {index} of hand.knuckles){
-    c.rod.w[index]=c.nodes[index].w=Math.min(245,c.rod.w[index]);
-   }
-   if(st.g.cord.cuts?.length||st.g.sections.some(k=>k.spent)){
-    c.rod.ties=c.rod.ties.filter(t=>size(t.a));
-   }
-   cords.push(c);continue;
-  }
+  if(st.g.cord){cords.push(prepareCord(st));continue;}
   const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
   if(st.wood)st.stockStep=true;
   if(shore&&st.g.rings)(shore.hotTimber??=new Set()).add(st);
@@ -670,7 +753,12 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
   bodies.push(b);
  }
  const hz=cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
- const steps=Math.min(32,Math.max(1,Math.ceil(dt*hz-1e-6))),h=Math.min(1/hz,dt/steps);
+ // A coarse caller can request more than 32 ticks. The winding and
+ // its supports must still integrate the entire prescribed motion.
+ const ticks=Math.max(1,Math.ceil(dt*hz-1e-6));
+ const base=cords.length?ticks:Math.min(32,ticks);
+ const steps=(resolution?.fixed?base:cordSteps(cords,bodies,base,dt))*(resolution?.subdivide??1);
+ const h=cords.length?dt/steps:Math.min(1/hz,dt/steps);
  const gravity=props.view.activePhysics?.world?.gravity?.y??-9.81;
  // Native pairs already have a contact manifold. Visit each other
  // unordered pair once per iteration, independent of insertion order.
@@ -703,7 +791,7 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
     if(a.w||b.w)logContact(a,b);
    }
    if(k%2)for(const b of bodies)ground(b,floor);
-   for(const c of cords)solveCord(c,surfaces,h,floor,k);
+   for(const c of cords)solveCord(c,surfaces,h,floor,k,resolution?.probe);
    for(let i=0;i<cords.length;i++)for(let j=0;j<i;j++)crossStrands(cords[j],cords[i]);
    if(k>=6&&k+1<passes&&!cords.some(needsRelaxation))break;
   }
@@ -717,6 +805,7 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
     for(const k of hand.knuckles)f.addScaledVector(k.lambda,1/(steps*h*h));
    }
    c.rod.finish(h);
+   resolution?.sample?.(c,h);
   }
  }
  for(const b of external)commitRigid(b);

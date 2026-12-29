@@ -7,7 +7,7 @@ import {coat,weatherFilm} from '../../asset-studio/island-shore/contact-film.js'
 import {gels} from '../../asset-studio/island-shore/gels.js';
 import {CycleObserver} from './recurrence.js';
 
-export function stockBench(height=()=>0){
+export function stockBench(height=()=>0,resolution){
  const states=new Map(),tile={groups:[],ellipsoids:[]};
  const props={view:{islandShore:true,activePhysics:{world:{gravity:new Vector3(0,-9.81,0)}}},
   tiles:new Map([['bench',tile]]),dynamicGroups:states,_applyGroupTransform(){},_savePose(){}};
@@ -33,7 +33,7 @@ export function stockBench(height=()=>0){
  function stick(x,y,r,half,mass){
   return piece(x,y,0,half+r,mass,[{cx:x,cy:y,cz:0,ax:0,ay:0,az:half,bx:r,by:0,bz:0,nx:0,ny:r,nz:0}]);
  }
- return {rope,stick,step(dt,extraPasses){solveStock(props,dt,{height},undefined,extraPasses);}};
+ return {rope,stick,step(dt,extraPasses){solveStock(props,dt,{height},undefined,extraPasses,resolution);}};
 }
 
 const r=.0055,wood=.032,offset=.034,half=.38;
@@ -71,8 +71,10 @@ export function finishSample(owner,dry=false){
  return f;
 }
 
-export function runLoadStudy({crossed=true,finish='bare',cycles=5,shock=0,mass=.28,extraPasses=0}={}){
- const bench=stockBench((x,z)=>Math.abs(z)<.145?-.065:0);
+export function runLoadStudy({crossed=true,finish='bare',cycles=5,shock=0,mass=.28,extraPasses=0,
+ resolution={fixed:true},actuate}={}){
+ // Preserve the original fixed-rate comparison as a control.
+ const bench=stockBench((x,z)=>Math.abs(z)<.145?-.065:0,resolution);
  const driven=bench.stick(-offset,wood,wood,half,.28),free=bench.stick(offset,wood,wood,half,mass);
  const cord=bench.rope(paths(crossed),r,crossed?.082:0);
  if(finish!=='bare')finishSample(cord,finish==='dry');
@@ -88,6 +90,7 @@ export function runLoadStudy({crossed=true,finish='bare',cycles=5,shock=0,mass=.
   const phase=(t-rise)%hz,angle=phase*2*Math.PI/hz;
   driven.dy=gauge(t<rise?t*.006:.006*rise+.033*(1-Math.cos(angle)));
   if(shock&&t===rise+hz/2){free.vy-=shock;revision++;}
+  if(t>=rise)actuate?.(driven,cord,(t-rise)/hz);
   pinch.clear();
   bench.step(dt,extraPasses);
   const b=free.bodyState;

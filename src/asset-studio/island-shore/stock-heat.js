@@ -55,11 +55,17 @@ export function wear(tile,g,k,fuel,charFuel,shed=false,moisture){
  if(moisture!=null)k.moisture=moisture;
  if(shed)releaseLayer(tile,g,k);
  const was=k.fuel??1;
- g.mass=Math.max(0,g.mass+(fuel-was)*k.mass);
+ const loss=(was-fuel)*k.mass;
+ g.mass=Math.max(0,g.mass-loss);
+ if(g.cord)for(const h of g.manual?.handles??[]){
+  if(h.grip.mass!=null)h.grip.mass=Math.max(.001,h.grip.mass-loss);
+ }
  k.fuel=fuel;k.charFuel=charFuel;
  const band=Math.ceil(100*fuel),char=Math.round(15*Math.min(1,(1-fuel)*2+charFuel));
  const spent=fuel<.0001;
- if(band===k.band&&char===k.char&&spent===k.spent)return false;
+ // A moving cord uses the residual section for its particle masses.
+ // A display colour band alone cannot describe the lost material.
+ if(band===k.band&&char===k.char&&spent===k.spent&&(!g.cord||fuel===was))return false;
  k.spent=spent;
  k.band=band;k.char=char;
  const scale=Math.sqrt(fuel);

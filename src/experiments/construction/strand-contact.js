@@ -25,8 +25,16 @@ export class StrandContacts{
     this.boxes=r.edges.map(()=>({min:new Vector3(),max:new Vector3()}));
     this.hit={};this.count=0;this.sweeps=0;
   }
-  pair(r,i,j,other=r,mu=r.friction){
-    const {prev,p,w}=r,{p:q,prev:old}=other,h=this.hit,R=r.edges[i].r+other.edges[j].r;
+  pair(r,i,j,other=r,mu=r.friction,acrossCut=false){
+    const {prev,p}=r,{p:q,prev:old}=other,h=this.hit,R=r.edges[i].r+other.edges[j].r;
+    // The two freshly cut faces coincide. Their round collision caps
+    // overlap, but there is no stored compression to launch them apart.
+    // Resist closing only, until the centres clear the full diameter.
+    const start=acrossCut?distance(prev[i],prev[i+1],old[j],old[j+1],h):R;
+    if(start<R){
+      if(start<1e-9&&h.x<1e-8&&h.y>1-1e-8)n.copy(u).normalize().add(temp.copy(v).normalize());
+      return this.resolve(r,i,j,other,mu,start);
+    }
     const end=distance(p[i],p[i+1],q[j],q[j+1],h);
     // Distance between convex segments is Lipschitz in the largest
     // displacement of either endpoint. Skip sweeps outside that bound.
@@ -44,7 +52,10 @@ export class StrandContacts{
       }
       this.sweeps++;
     }else if(end>=R)return;
-    const {x,y}=h;
+    this.resolve(r,i,j,other,mu,R);
+  }
+  resolve(r,i,j,other,mu,R){
+    const {prev,p,w}=r,{p:q,prev:old}=other,{x,y}=this.hit;
     if(n.lengthSq()<1e-18)n.crossVectors(u,v);
     if(n.lengthSq()<1e-18)return;
     n.normalize();

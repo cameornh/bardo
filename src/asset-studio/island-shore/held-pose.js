@@ -70,6 +70,9 @@ export function detachPoint(item){
  st.handles.delete(item);st.span=null;
  const remaining=st.handles.values().next().value;
  if(remaining){
+  // Cord pinches are independent. Relatching the other hand here
+  // would reset its rotation while retaining its old fibre offsets.
+  if(st.g.cord)return true;
   if(!st.locked)remaining.reaction=null;
   remaining.carried=null;
   latch(remaining,actual(remaining));
