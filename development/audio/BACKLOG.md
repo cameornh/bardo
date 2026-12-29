@@ -8,9 +8,11 @@ Shell Island Beach starts silent on every visit. Use **Enable studio sound** to 
 
 December 28. [Sound around obstacles and inside sculpts](HISTORY.md#sound-around-obstacles-and-inside-sculpts) passed the five-clip comparison and moving listener check. The live path uses the edited ground, wood and rock volumes, and a single dominant detour. Enclosed air volumes derive late decay from the surrounding surfaces. See the [listening test](../../tests/studio-live-acoustics.html) and [numerical checks](../../tests/studio-live-acoustics.test.js).
 
-Profile the longest full-mix updates with physics running. Separate new voice synthesis, geometry refresh and ray costs under matched loads. Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
+December 29. [Sound through openings](HISTORY.md#sound-through-openings) covers staggered barriers, thin plates and pierced or split stone. The [five-clap comparison](../../tests/studio-sound-openings.html) isolates edge travel from transmission. The [live mix profile](../../tools/asset-studio/bench-acoustics.mjs) found separate spikes in call synthesis on the beach and geometry refresh at the offshore columns.
 
-For more complex shadows, test staggered obstacles with no common clearing direction, thin pieces and pierced stone lofts. Check visibility outside the physical shore survey. Underwater late decay and interference between multiple edge paths remain open.
+Reduce first-use costs and repeat the profile with a moving listener and a repeatable call sequence. Preserve voice timing and bill movement. Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
+
+Check narrow diagonal gaps, clusters of more than four obstructions and visibility outside the physical shore survey. Underwater late decay and interference between multiple edge paths remain open.
 
 ## Evidence
 

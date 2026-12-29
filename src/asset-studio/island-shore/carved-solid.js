@@ -147,7 +147,17 @@ function outline(type){
  return blanks.get(type);
 }
 export function loftGeometry(desc,stride=1,planes=[],draft=false){
- const {around:w,rows:h,radii:r}=draft?outline(desc.type):sections(desc);
+ return surface(desc,stride,planes,draft?outline(desc.type):sections(desc),1);
+}
+
+// Run the tools on a coarser bench without forcing a full carving or
+// consulting display state. The openings still use original stock units.
+export function sampledLoft(desc,planes=[]){
+ const stock=desc.blank??desc;
+ const pitch=stockSize(stock.type)[0]/96;
+ return surface(desc,1,planes,carve(stock,pitch),pitch);
+}
+function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch){
  const n=w/stride,m=h/stride,size=n*(m+1),cap=size+2*n;
  let pos=new Float32Array(3*(cap+2)),normal=new Float32Array(pos.length);
  let light=new Float32Array(cap+2);
@@ -188,7 +198,7 @@ export function loftGeometry(desc,stride=1,planes=[],draft=false){
   }
  }
  if(piercings(desc.blank??desc).length){
-  ({pos,normal,access:light,index}=lineOpenings(desc.blank??desc,w,h,stride,pos,normal,light,index));
+  ({pos,normal,access:light,index}=lineOpenings(desc.blank??desc,w*pitch,h*pitch,stride*pitch,pos,normal,light,index));
  }
  if(desc.blank){
   const {scale:s,offset:o}=desc;

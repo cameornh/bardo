@@ -1,4 +1,6 @@
-import {Matrix3,Vector3} from 'three';
+import {Matrix3,Ray,Vector3} from 'three';
+import {sampledLoft} from './island-shore/carved-solid.js';
+import {BoundaryChords} from './island-shore/section-rays.js';
 import {posedLobe} from './island-shore/prop-contact.js';
 import {propRadiusSquared} from './island-shore/timber-surface.js';
 import {bedloadPose,bindBedload} from './shore-bedload.js';
@@ -6,7 +8,15 @@ import {bedloadPose,bindBedload} from './shore-bedload.js';
 // A translation changes neither the inverse axes nor the normal transform.
 // Compare the full posed frame so a roll, a cut or a rescale invalidates it.
 const frames=new WeakMap();
+const boundaries=new WeakMap();
 const minAxis2=.02**2;
+// A thin plate can still cover a broad patch of the wavefront. Require
+// two resolved axes in any orientation. Reject lines and flecks.
+function resolved(e){
+ const l=e.ax*e.ax+e.ay*e.ay+e.az*e.az>=minAxis2;
+ const w=e.bx*e.bx+e.by*e.by+e.bz*e.bz>=minAxis2;
+ return l===w?l:e.nx*e.nx+e.ny*e.ny+e.nz*e.nz>=minAxis2;
+}
 const supported=g=>g.timber||g.outcrop||g.hardbottom||g.grain?.stone;
 
 // Take a read-only snapshot at the acoustic update rate. No tile loads, wakeups
@@ -17,11 +27,10 @@ export function shoreSolids(view,sim,ear,range){
  const palette=new Map(view.library.materials.map(m=>[m.id,m])),seen=new Set();
  const matrix=new Matrix3(),pose={};
  function add(e,material,source=e){
-  if(!material||source.spent||source.severed||source.wallOnly||source.maxRange<0||source.carving)return;
-  const {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz,planes}=e;
+  if(!material||source.spent||source.severed||source.wallOnly||source.maxRange<0)return;
+  const {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz,planes,carving}=e;
   const l=ax*ax+ay*ay+az*az,w=bx*bx+by*by+bz*bz,h=nx*nx+ny*ny+nz*nz;
-  // Resolve bulk obstructions, excluding thin grain strokes and flecks.
-  if(Math.min(l,w,h)<minAxis2)return;
+  if(!resolved(e))return;
   const r=Math.sqrt((l+w+h)*(planes?4:propRadiusSquared));
   if((cx-ear.x)**2+(cy-ear.y)**2+(cz-ear.z)**2>(range+r)**2)return;
   matrix.set(ax,bx,nx,ay,by,ny,az,bz,nz);
@@ -37,7 +46,7 @@ export function shoreSolids(view,sim,ear,range){
   let cell=cells.get(key);
   if(!cell)cells.set(key,cell={center,r,rows:[]});
   cell.r=Math.max(cell.r,cell.center.distanceTo(center)+r);
-  cell.rows.push({center,r,inv:frame.inv,normal:frame.normal,planes,material});
+  cell.rows.push({center,r,inv:frame.inv,normal:frame.normal,planes,material,carving});
  }
  function group(key,g,tile,held){
   if(seen.has(key))return;
@@ -46,10 +55,7 @@ export function shoreSolids(view,sim,ear,range){
   let rows=tile.ellipsoids,slots=g.indices;
   // A rigid rotation preserves thickness. Reject small pebbles before
   // looking up their motion or preparing a copy of the bedload.
-  if(g.grain&&slots.length===1){
-   const e=rows[slots[0]];
-   if(e.nx**2+e.ny**2+e.nz**2<minAxis2)return;
-  }
+  if(g.grain&&slots.length===1&&!resolved(rows[slots[0]]))return;
   const id=g.grain?.stone??tile.items?.[g.itemIndices?.[0]]?.materialId??
    (g.timber?'driftwood':g.hardbottom?'limestone-ledge':'coquina-rock');
   const mat=palette.get(id);
@@ -82,10 +88,22 @@ export function shoreSolids(view,sim,ear,range){
  return Array.from(cells.values());
 }
 
+// The outer planes only reject misses. Resolve the remaining material at
+// a fixed pitch, independent of the display worker.
+function carved(s,p,v,limit){
+ let cache=boundaries.get(s.carving);
+ if(!cache||cache.planes!==s.planes){
+  const mesh=sampledLoft(s.carving,s.planes);
+  cache={planes:s.planes,query:new BoundaryChords(mesh)};
+  boundaries.set(s.carving,cache);
+ }
+ return cache.query.intervals(new Ray(p,v),limit);
+}
+
 // Use the same finite planes as a cut rock, or the covariance envelope of a
 // branch. Ray parameters stay in metres under a non-uniform transform.
 export function shoreIntersections(cells,origin,dir,limit,spans){
- let hit;
+ let hit,candidates;
  const p=new Vector3(),v=new Vector3();
  function misses(s){
   p.subVectors(origin,s.center);
@@ -114,13 +132,26 @@ export function shoreIntersections(cells,origin,dir,limit,spans){
     const root=Math.sqrt(disc);
     a=Math.max(0,(-q-root)/along);b=Math.min(limit,(-q+root)/along);
    }
-   if(b<=a)continue;
+   if(b<=a||hit&&a>=hit.t)continue;
+   if(s.carving){
+    if(spans){
+     for(const q of carved(s,p,v,limit))spans.push({a:q.a,b:q.b,material:s.material});
+    }else (candidates??=[]).push({s,a,point:p.clone(),dir:v.clone()});
+    continue;
+   }
    if(spans)spans.push({a,b,material:s.material});
    else if(!hit||a<hit.t){
     const n=normal?new Vector3().fromArray(normal):p.clone().addScaledVector(v,a);
     hit={t:a,n:n.applyNormalMatrix(s.normal),material:s.material};
    }
   }
+ }
+ // Reflections only need the first surface. A near hit can rule out
+ // entire courses behind it before their section index is constructed.
+ if(candidates)for(const c of candidates.sort((a,b)=>a.a-b.a)){
+  if(hit&&hit.t<=c.a)break;
+  const [q]=carved(c.s,c.point,c.dir,hit?.t??limit);
+  if(q)hit={t:q.a,n:q.n.applyNormalMatrix(c.s.normal),material:c.s.material};
  }
  return hit;
 }

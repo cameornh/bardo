@@ -591,11 +591,12 @@ const friezes={march,coil,armour,greaves};
 export function stockSize(type){
  return type==='story'?[768,240]:[384,type==='base'?104:type==='crown'?48:24];
 }
-export function carve(desc){
+export function carve(desc,pitch=1){
  const {type,seed,angle,role}=desc;
  const rand=randomSequence(seed);
  const tall=type==='story';
- const loft=new StoneLoft(...stockSize(type));
+ const [around,rows]=stockSize(type);
+ const loft=new StoneLoft(around/pitch,rows/pitch);
  if(!tall)band(loft,type,angle,rand);
  else if(desc.register)friezes[desc.register](loft,angle,rand);
  else{
@@ -632,5 +633,5 @@ export function carve(desc){
   }
  }
  const depth=desc.register==='march'?.271:desc.register?.342:.312;
- return loft.finish(tall?depth:type==='base'?.151:type==='collar'?.077:.132,rand()*6.28);
+ return loft.finish(tall?depth:type==='base'?.151:type==='collar'?.077:.132,rand()*6.28,pitch);
 }

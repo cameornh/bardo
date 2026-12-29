@@ -223,8 +223,11 @@ export class AcousticScene{
   return integrateMedia(from,to,this.layers,this.spans(from,to,emitters),mat=>this.profile(mat));
  }
  clearLeg(from,to,medium,emitters){
+  const spans=this.spans(from,to,emitters);
+  // Omit the bed and wave survey for a leg already blocked by a wall.
+  if(spans.some(s=>s.b-s.a>1e-8&&s.material?.phase!=='gas'&&s.material?.phase!=='liquid'))return false;
   const survey={ridge:[]};
-  integrateMedia(from,to,this.layers,this.spans(from,to,emitters),mat=>this.profile(mat),survey);
+  integrateMedia(from,to,this.layers,spans,mat=>this.profile(mat),survey);
   return !survey.blocked&&!survey.mixed&&survey.fluid===medium;
  }
  // Search only primary paths. Reflection legs must not recursively diffract.

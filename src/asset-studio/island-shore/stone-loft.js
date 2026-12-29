@@ -13,7 +13,7 @@ export class StoneLoft {
  }
  // Retain a narrow circular arris at the joints. The original planes
  // bound the material remaining after the stone is carved.
- finish(depth,seed){
+ finish(depth,seed,pitch=1){
   const {around:n,rows:m,radii:r}=this;
   const edge=Math.cos(Math.PI/24),blank=[];
   // Separate the angular and vertical terms of the two long waves.
@@ -39,8 +39,8 @@ export class StoneLoft {
    r[k]=.56*z+.22*(row[i]+r[k+n]);row[i]=z;
   }
   for(let j=0;j<=m;j++){
-   const lip=smooth(1-Math.min(j,m-j)/Math.min(4,m*.23));
-   const a=Math.cos(j*.074),b=Math.sin(j*.074),c=Math.cos(j*.14),d=Math.sin(j*.14);
+   const lip=smooth(1-Math.min(j,m-j)/Math.min(4/pitch,m*.23));
+   const a=Math.cos(j*pitch*.074),b=Math.sin(j*pitch*.074),c=Math.cos(j*pitch*.14),d=Math.sin(j*pitch*.14);
    for(let i=0;i<n;i++){
     const k=j*n+i;
     const figure=unit((r[k]+.16)/1.16);

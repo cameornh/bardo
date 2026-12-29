@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound through openings</title>
+<style>
+ body{font:1rem/1.5 system-ui,sans-serif;max-width:55rem;margin:2rem auto;padding:0 1rem}
+ h1{font-size:1.45rem}#readout,pre{overflow:auto}
+ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+ th,td{padding:.6rem;border-bottom:1px solid #aaa;text-align:right}
+ th:first-child,td:first-child{text-align:left}button{font:inherit;cursor:pointer}
+ details{margin-top:1.3rem}
+</style>
+<h1>Sound through openings</h1>
+<p>Play the same clap six metres away. Reflections are off to isolate the direct sound and the shortest route around the edges. Levels are relative to open air.</p>
+<div id="readout">
+ <table>
+  <thead><tr><th>Play sample</th><th>Level</th><th>Direct arrival</th><th>Edge arrival</th><th>Edge path</th></tr></thead>
+  <tbody id="clips"></tbody>
+ </table>
+</div>
+<p id="status" role="status">Rendering stereo responses…</p>
+<details><summary>Measurements</summary><pre id="report"></pre></details>
+<script type="module">
+import {Matrix4} from 'three';
+import {authoredProxy} from '../src/asset-studio/sound-paths.js';
+import {spatialVoice} from '../src/asset-studio/studio-sound.js';
+import {synthesize} from '../src/asset-studio/sound-synthesis.js';
+import {v,palette,sceneAt,course,panel} from './studio-opening-fixture.js';
+
+const rate=24000,ear=v(0,2,3),source=v(0,2,-3);
+const samples=synthesize('clap',palette.get('stone'),.4,17009,rate);
+const turn=new Matrix4().makeRotationY(Math.PI/2),walls=sceneAt();
+walls.objects=[panel(-1,2.5),panel(1,-2.2)].map(p=>authoredProxy([p],turn,palette));
+const cases=[
+ ['Open air',sceneAt()],
+ ['Two walls · through stone only',walls,true],
+ ['Two walls · with detour',walls],
+ ['Aligned bore',sceneAt([course(Math.PI/2)])],
+ ['Side recesses',sceneAt([course()])]
+];
+
+async function compare(){
+ const outputs=[],clips=[];
+ let playback,playing;
+ for(const [label,scene,throughOnly] of cases){
+  const ctx=new OfflineAudioContext(2,rate,rate);
+  ctx.listener.setPosition(ear.x,ear.y,ear.z);
+  const path={...scene.transport(ear,source),echoes:[]};
+  if(throughOnly)delete path.bend;
+  const buffer=ctx.createBuffer(1,samples.length,rate);
+  buffer.copyToChannel(samples,0);
+  const voice=spatialVoice(ctx,ctx.destination,buffer,ear,source,path,.7);
+  const result=await ctx.startRendering();
+  voice.stop();
+  let energy=0,peak=0;
+  for(let c=0;c<2;c++)for(const x of result.getChannelData(c)){
+   energy+=x*x;peak=Math.max(peak,Math.abs(x));
+  }
+  outputs.push(result);
+  const db=10*Math.log10(energy/(clips[0]?.energy??energy));
+  clips.push({label,energy,peak,db,detourMetres:path.bend?.length,arrivalMs:1000*path.seconds,
+   edgeMs:path.bend&&1000*path.bend.seconds});
+  const button=document.createElement('button');
+  button.textContent=label;
+  button.onclick=async()=>{
+   playback??=new AudioContext();
+   await playback.resume();
+   playing?.stop();
+   playing=playback.createBufferSource();playing.buffer=result;
+   playing.connect(playback.destination);playing.start();
+  };
+  const row=document.querySelector('#clips').insertRow();
+  row.insertCell().append(button);
+  row.insertCell().textContent=db.toFixed(1)+' dB';
+  row.insertCell().textContent=(1000*path.seconds).toFixed(2)+' ms';
+  row.insertCell().textContent=path.bend?(1000*path.bend.seconds).toFixed(2)+' ms':'—';
+  row.insertCell().textContent=path.bend?path.bend.length.toFixed(2)+' m':'—';
+ }
+ const [open,direct,bent,aligned,side]=clips;
+ const pass=clips.every(c=>c.peak>0&&c.peak<1)&&bent.detourMetres>6&&
+  direct.energy<bent.energy&&bent.energy<open.energy&&side.energy<aligned.energy&&
+  Math.abs(aligned.energy/open.energy-1)<.01;
+ document.querySelector('#status').textContent=(pass?'Checks passed':'Check failed')+' · CPU paths · 24 kHz stereo';
+ document.querySelector('#report').textContent=JSON.stringify({pass,rate,clips},null,2);
+ return outputs;
+}
+window.comparison=compare().catch(e=>{document.querySelector('#status').textContent=String(e.stack??e);});
+</script>

@@ -2,6 +2,34 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Sound through openings
+
+December 29, 2026. The [stereo comparison](../../tests/studio-sound-openings.html) plays one synthesized handclap from 6 m away. Each clip uses the same gain, 24 kHz sampling and no reflections. The second clip isolates transmission for comparison with the third. Levels compare energy across both channels over one second. Arrival times come from the model.
+
+| Arrangement | Relative level | Direct arrival | Edge arrival |
+| --- | ---: | ---: | ---: |
+| Open air | 0 dB | 17.49 ms | — |
+| Two staggered walls, transmission alone | −47.0 dB | 16.42 ms | — |
+| Same walls, including travel around the edges | −15.9 dB | 16.42 ms | 19.38 ms |
+| Aligned opening in stone | 0 dB | 17.49 ms | — |
+| Same stone turned a quarter turn | −6.6 dB | 16.20 ms | 17.59 ms |
+
+The two walls leave no common clear side within the search range. The 6.648 m route passes opposite edges in succession. With three shorter alternating walls, the best route shortened from 8.95 to 6.70 m. The [numerical checks](../../tests/studio-sound-openings.test.js) exercise reversed paths, rotated and submerged walls, vertical gaps, overlapping solids, sealed and open controls, moving rigid bodies, a 12 mm plate, broken stone and an offshore court in seed 2187. The previous [wall and room comparison](../../tests/studio-live-acoustics.html) also passed.
+
+**Resolution.** For two to four distinct solid intervals on the direct line, the CPU samples both faces horizontally and vertically. It tests routes through up to 32 edge points against solids, ground and the fluid boundary. The outer contour search still runs for a single interval and denser clusters. The 5.12 m transverse reach, 65 m range and [single dominant path approximation](SOURCES.md#2026-12-28) still apply. Only a fraction of the power blocked on the direct path can take the detour. This misses some narrow or diagonal gaps and omits interference.
+
+Shore pieces need two half-axes of at least 2 cm. The stone survey samples 96 positions around the blank with 12 rows on a crown and 30 on a story. It uses the original opening dimensions and fragment cuts. A local triangle index records each entry and exit along a ray independently of display detail. On 128 oblique rays per shape, the median absolute error in traversed length against the full carving was 0.022 blank radii for a crown and 0.016 for a coil story. The 95th percentiles were 0.085 and 0.109. A trial with 48 positions missed too much relief on the crown (0.467 at the 95th percentile).
+
+**Live mix.** Run `node tools/asset-studio/bench-acoustics.mjs VITE_PORT CHROME_DEBUG_PORT` with an isolated, muted Chrome profile. Append `stelae` for the offshore columns. The [probe](../../tools/asset-studio/bench-acoustics.mjs) checks the muted start, starts physics and enables studio sound in its own tab. Each run includes startup and about 12 seconds of the live mix on the CPU. These samples used seed 2187, headless Chrome 159 on an Intel Mac, 1120 × 720, Node 22.22.2. Timings are milliseconds per call.
+
+| Site | Sections | Sound updates | Whole median / p95 / max | Survey median / p95 | Direct trace median / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Beach, `8ff60f6` | 785 | 60 | 5.1 / 22.5 / 33.2 | 4.5 / 6.5 | 0.1 / 0.4 |
+| Beach, with openings | 839 | 64 | 1.3 / 20.0 / 48.7 | 4.6 / 8.2 | 0.1 / 0.3 |
+| Offshore columns | 48 | 68 | 0.9 / 11.5 / 71.4 | 1.2 / 26.4 | 0.3 / 0.6 |
+
+In the longest beach update, preparing a laughing gull buffer took 38.4 ms, its paths took 1.7 ms and geometry refresh took 4.0 ms. The longest offshore update included 31.5 ms of survey work, 10.0 ms of direct traces and 8.0 ms of surf sampling. No new call buffers were requested offshore. The profiler times outer calls, so nested work is counted only once. Refresh cadence and call sequences differed between runs. These short samples identify expensive operations without establishing a frame rate or simulation speed change.
+
 ## Sound around obstacles and inside sculpts
 
 December 28, 2026. In the live **Walls and echoes** test the 5 m open and doorway strikes both arrived at 14.6 ms with no direct loss. Behind the stone pier the through path lost 19.3 dB and arrived at 13.4 ms. The path around the edge travelled 5.36 m in air and arrived at 15.6 ms. The [numerical tests](../../tests/studio-live-acoustics.test.js) compare authored and running rigid geometry, travel in both directions, a sealed shell, an edited crest, a waterline crossing, a lifted log, a cut block and a rotating stone. The landing test also runs without a display attached.
