@@ -8,6 +8,8 @@
 // contactEdits records per-tick broad and narrow phase loads and a CPU
 // profile, independently of the deposit survey and playback measurements.
 // Set BEACH_SKIP_PROFILE=1 for just the contact and message timings.
+// BEACH_SPLIT_UPDATES=1 enables the live inter-slice delivery experiment.
+// Both contact traces count accepted ticks between slices of one admission.
 // shelfTravel measures publication delays on first and repeated visits
 // to the same coquina outcrop, without scooping or sampling a CPU profile.
 import assert from 'node:assert/strict';
@@ -77,7 +79,7 @@ async function capture(mode){
   }
 
   const script=bench.toString();
-  await evaluate('void ('+script+')('+JSON.stringify(mode)+').catch(e=>window.fault=e.stack)');
+  await evaluate('void ('+script+')('+JSON.stringify(mode)+','+(process.env.BEACH_SPLIT_UPDATES==='1')+').catch(e=>window.fault=e.stack)');
   let before="";
   for(let n=0;n<250;n++){
    await wait(1300);
@@ -209,6 +211,8 @@ function rows(mode,run){
    values.motion_ms_sim_s=cost('motion');
    const published=counters('published'),replays=counters('replays').filter(r=>r.reason==='loose body contact');
    values.published_ticks=published.length;
+   values.followup_slices=sum(samples,s=>s.followups);
+   values.between_ticks=sum(samples,s=>s.between);
    values.publish_median_ms=at(published,.5);values.publish_p95_ms=at(published,.95);
    values.contact_handoffs=replays.length;
    values.contact_replayed_ticks=sum(replays,r=>r.ticks);
@@ -295,7 +299,7 @@ function rows(mode,run){
  });
 }
 
-async function bench(mode){
+async function bench(mode,splitUpdates){
  const surveyEdits=mode==='surveyEdits',contacts=mode==='contactEdits'||mode==='shelfTravel';
  const pressureEdits=mode==='pressureEdits'||surveyEdits||mode==='contactEdits',poolEdits=mode==='poolEdits'||pressureEdits;
  const swash=mode==='opticsSwash'||mode==='swashEdits'||poolEdits;
@@ -349,6 +353,7 @@ async function bench(mode){
  await startStudioApp();
  while(!v)await frame();
  if(field('sound').checked) throw Error('unexpected audio');
+ if(splitUpdates)field('perf-splitUpdates').click();
  const change=(key,value)=>{const e=field(key);e.value=value;e.onchange();};
  const slide=(key,value)=>{const e=field(key);e.value=value;e.oninput();};
  if(shelf){change('eco-cycle','manual');change('weather-regime','steady');slide('wind-speed',6.8);slide('wind-heading',220);change('transect','coquina-high');}
@@ -596,6 +601,8 @@ async function bench(mode){
   if(swash)traceSwash();
   bindPressure();
   const c=sim.islandClock,d=c.decisions,w=sim.stand.windRunner,sh=sim.shore;
+  meta.splitUpdates=!!d?.splitUpdates;
+  if(meta.splitUpdates!==splitUpdates)throw Error('Unexpected wildlife delivery mode');
   const timings=new Map();
   function ticket(epoch,tick){
    const id=epoch+':'+tick;
@@ -680,7 +687,24 @@ async function bench(mode){
     return fn.apply(this,arguments);
    }
   }
-  c.observeBudget=(wall,got)=>{if(cur)cur.budgets.push([wall,got,d?.waiting,w?.queued,d?.pacing?.rate,d?.pacing?.admission,d?.pacing?.presentationHz]);};
+  let previous;
+  if(contacts){
+   // A new budget starts a new timer turn. Count only worker results
+   // applied before another slice of that same budget actually runs.
+   const advance=sim.advance;
+   sim.advance=function(seconds){
+    if(cur&&previous!==undefined){
+     cur.followups++;
+     cur.between+=d.stats.ticks-previous;
+    }
+    previous=d.stats.ticks;
+    return advance.call(this,seconds);
+   };
+  }
+  c.observeBudget=(wall,got)=>{
+   previous=undefined;
+   if(cur)cur.budgets.push([wall,got,d?.waiting,w?.queued,d?.pacing?.rate,d?.pacing?.admission,d?.pacing?.presentationHz]);
+  };
  }
  const at=()=>sim?.time??0;
  function snapshot(){
@@ -695,7 +719,7 @@ async function bench(mode){
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
   if(trace||poolEdits)a.contact={faces:0,peak:0};
   if(poolEdits)a.pool={steps:0,cells:0,changed:0,donors:0};
-  if(contacts){a.contacts=[];a.published=[];a.replays=[];a.delivered=[];a.reused=0;}
+  if(contacts){a.contacts=[];a.published=[];a.replays=[];a.delivered=[];a.reused=0;a.followups=a.between=0;}
   if(surveyEdits)Object.assign(a.pool,{surveyed:0,pileCells:0,pileUpdates:0,pileMoves:0});
   if(swash){a.swash=[];a.bed={created:0,replaced:0,grains:0,exchange:p.exchange};}
   const t=now();last=t;cur=a;

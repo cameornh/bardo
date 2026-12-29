@@ -110,6 +110,16 @@ export class DecisionRunner{
   this.recentRipples=this.recentRipples.slice(-12);
   this.pacing.record(data.count,data.solveMs+data.packMs,this.pending[0].input.dt);
   this.pending.splice(0,data.count);
+  // A later input may already own a water snapshot taken before this
+  // publication. Keep exactly the impulses missing from the oldest such
+  // snapshot, including their depth-resolved wakes. The live sea has
+  // already received these loads and must never receive them again.
+  const through=this.pending[0]?.input.heardThrough;
+  if(through===undefined)this.replayWater=null;
+  else{
+   this.replayWater=this.replayWater?.filter(p=>p.tick>through);
+   for(const p of data.loads??[])if(p.water&&p.tick>through)(this.replayWater??=[]).push(p);
+  }
   this.flight-=data.count;
   this.stats.ticks+=data.count;this.stats.batches++;
   this.stats.spatial=data.spatial;this.stats.solveMs=data.solveMs;this.stats.packMs=data.packMs;
@@ -205,6 +215,7 @@ export class DecisionRunner{
   habitat.duneSurvey=this.duneSurvey;
   habitat.formationSource=this.physics.sandTerrain?.base?.aeolian;
   habitat.ripples=this.recentRipples;
+  habitat.pendingWater=this.replayWater;this.replayWater=null;
   const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read,a.perch.readWood]);
   const existingSectors=new Set(sim.sectorRecords.values());
   const existingPerches=new Set(perches.map(([perch])=>perch));
@@ -228,6 +239,7 @@ export class DecisionRunner{
   }
  }
  discard(){
+  this.replayWater=null;
   this.finishPreview?.();
   clearTimeout(this.timer);this.epoch++;this.ready=false;this.flight=0;
   if(this.root?.sim)this.root.sim.beforeWorldEdit=null;

@@ -31,7 +31,7 @@ import {startDecisionWorker} from './wildlife-decision-runner.js';
 import {startWildlifeWorker} from './wildlife-runner.js';
 import {startPerception} from './perception.js';
 import {BeachPresentation,DrawQueue,beachDecisionSteps} from './playback-pacing.js';
-import {advanceIsland} from './island-clock.js';
+import {advanceIsland,BeachTurns} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
 import {briefSquidSurvey} from './coastal-migration.js';
@@ -269,6 +269,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live)view.birdCalls=new BirdCalls();
  const sound=new StudioSound(view,test.roomLayout,live);
  const clock=view.studioClock=new StudioClock(performance.now());
+ let turns;
  const lightning=view.stormElectricity?lightningControls(view,$,clock):null;
  const fireStudy=lightning?fireControls(view,$,notice,async()=>{
   if(clock.paused||(!liveBeach&&preparation.building))return null;
@@ -1233,6 +1234,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  let islandTimer;
  function resetPhysics(){
+  turns?.cancel();
   const weather=view?.wetland?.weather;
   if(weather?.storm){
    weather.seekAttachment=weather.attachmentHeight=weather.depositLightning=null;
@@ -1739,24 +1741,39 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  // Run the island clock independently of presentation. Limit recovery after a
  // stall and leave the other studio tests on their original preview clock.
  function resetClock(){
+  turns?.cancel();
   clock.islandAt=performance.now();
   if(liveBeach&&physics?.islandClock)physics.islandClock.reserve=0;
  }
  document.addEventListener('visibilitychange',resetClock);
  function stepIsland(){
-  const remaining=clock.island(performance.now());
-  if(!remaining||squidSeek||disposed||stop||document.hidden||!playing||!physics?.islandClock)return;
+  if(turns?.remaining)return;
+  const wall=clock.island(performance.now());
+  if(wall)runIsland(wall);
+ }
+ function runIsland(wall){
+  if(squidSeek||disposed||stop||document.hidden||clock.paused||!playing||!physics?.islandClock){
+   turns?.cancel();return;
+  }
   try{
    physics.motorEnabled=$('motors').checked;
-   simulationTotal+=advanceIsland(physics,view,library.world.wind,remaining);
-  }catch(e){playing=false;notice(e.message);}
+   // A change in preference applies to the next admission. Finish any
+   // already admitted work even if the checkbox changed between slices.
+   const split=liveBeach&&physics.islandClock.decisions?.splitUpdates;
+   if(split&&!turns&&typeof MessageChannel==='function')turns=new BeachTurns(()=>runIsland(0));
+   simulationTotal+=advanceIsland(physics,view,library.world.wind,wall,split||turns?.remaining?turns:null);
+  }catch(e){turns?.cancel();playing=false;notice(e.message);}
  }
  const beachPresentation=new BeachPresentation();
  const drawQueue=live?new DrawQueue(view.renderer.getContext()):null;
- let lastPulse=-1;
+ let lastPulse=-1,lastTurn=0;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
  const running=playing&&!clock.paused&&physics?.islandClock;
+ // Splitting a recovery interval mustn't multiply expensive draws. If
+ // another interval already started, still show the last completed one.
+ if(running&&turns?.remaining&&lastTurn===turns.completed)return;
  if(!beachPresentation.due(now,running&&decisions?.worker?decisions.pacing.presentationHz:60))return;
+ if(turns)lastTurn=turns.completed;
  // Keep one draw in flight when the editor and a large sculpt compete
  // for the GPU. Leave physics and camera updates on their usual clocks.
  const limitDraws=running||(live&&mode==='asset'&&!physics&&currentPart().stamps.length>LIMITS.stamps);
@@ -1791,7 +1808,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  // The animation timestamp can precede already completed solver ticks.
  const sampledAt=liveBeach?performance.now():now;
  if(sampledAt-rateAt>1000){performanceOptions?.read();fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(sampledAt-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(sampledAt-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=sampledAt;}}
- window.addEventListener('pagehide',()=>{disposed=true;drawQueue?.clear();preparation.reset();clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
+ window.addEventListener('pagehide',()=>{disposed=true;turns?.dispose();drawQueue?.clear();preparation.reset();clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
  if(liveBeach&&view.garden){
   // Populate the visible habitat and compile its initial programs before
   // taking the wildlife snapshot. No physics time is charged for loading.

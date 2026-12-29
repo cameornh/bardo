@@ -46,6 +46,8 @@ export const performanceControls=`<fieldset id="studio-performance"><legend>Perf
  ${slider('foam','Ambient foam range',4,37,1)}
  ${slider('publication','Wildlife update batch',125,375,125)}
  <small>Longer batches save work but can delay visible movement. Decisions run at the same rate.</small>
+ <label class="studio-check"><input id="studio-perf-splitUpdates" type="checkbox"> Accept wildlife updates between physics steps</label>
+ <small>During catch-up, this can reduce visible pauses but slow overall simulation.</small>
  ${slider('sweeps','Wet sand solver passes',4,48,4)}
  <label class="studio-check"><input id="studio-perf-settle" type="checkbox"> Stop when sand forces converge</label>
  <label class="studio-check"><input id="studio-perf-fire" type="checkbox"> Resolve local fire circulation</label>
@@ -70,7 +72,10 @@ export function applySimulationOptions(sim,options){
  const grains=sim.matter?.capillary;
  if(grains){grains.convergence=settle;grains.maxSweeps=sweeps;}
  const decisions=sim.islandClock?.decisions;
- if(decisions)decisions.publicationMs=publication;
+ if(decisions){
+  decisions.publicationMs=publication;
+  decisions.splitUpdates=!!options.splitUpdates;
+ }
 }
 
 // Use the bounds and choices actually offered on this device. Old or
@@ -88,7 +93,7 @@ export function bindPerformance($,view,params,currentPhysics=()=>view.activePhys
  const panel=$('performance');
  const live=params.get('scene')==='asset-studio';
  const defaults={aa:live?'fxaa':'off',water:'shared',plants:'compact',mirror:view.balancedBeach?8:12,foam:37,
-  publication:250,sweeps:32,settle:true,fire:true};
+  publication:250,splitUpdates:false,sweeps:32,settle:true,fire:true};
  const units={mirror:' Hz',foam:' m',publication:' ms',sweeps:''};
  const initial={...defaults,plants:params.get('plants')==='shared'?'shared':'compact',fire:params.get('fire')!=='legacy'};
  const options={...initial};

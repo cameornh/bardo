@@ -2,6 +2,41 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Worker replies between physics slices
+
+December 29, 2026 · [Measurements](beach-turns-2026-12-29.csv) · [Numerical controls](../../tests/studio-beach-turns.test.js) · [Live benchmark](../../tools/asset-studio/bench-beach.mjs)
+
+**Cause.** The [previous trace](#wildlife-handoffs-during-contact) caught both unfinished work and completed patches queued behind a long main-thread task. A busy timer could run up to 200 ms of simulated time as three consecutive calls into the physics solver. Even a patch posted before the first call could sit unread throughout all three. A possible animal strike then forced a synchronous repeat of its outstanding decisions.
+
+**Change.** In **Performance experiments**, select **Accept wildlife updates between physics steps**. It is off by default. When it is on, the main loop posts a continuation after a solver slice if the worker has outstanding decisions and at least one more full step fits. This gives messages and input a chance to run. It never waits for the worker. The timer charges elapsed time, reserve, wind capacity and wildlife capacity once. The same turn can resume at most twice. A pause, reset, visibility change or exit invalidates the continuation. A local solver or a browser without MessageChannel keeps the synchronous path. Switching the option mid-turn takes effect on the next admission. An unfinished turn allows at most one presentation of the previous completed turn. The 60 FPS ceiling remains in place.
+
+Each slice still admits at most 75 ms. The 120 Hz solver, 24 Hz water and 8 Hz wildlife clocks keep their phases. No collision sweep is interrupted. A possible strike with pending work still runs the remaining decisions and checks the current pose before applying any impulse. The unchanged fallback only rechecks when the available pose yields a candidate. A target entering the path entirely within unpublished motion can still be missed.
+
+**Partial wildlife updates and water.** The earlier code applied each swimmer's impulse to live water on publication. A later decision could already hold a frozen water snapshot from before that impulse. The worker carried the missing motion forward. A local replay of the later decision lost it. On f71839c, the third probe after two submerged strokes read 0 instead of −0.013696 m/s along x. With either scheduling mode, replay now retains only water loads newer than the oldest outstanding snapshot. The existing [water exchange](../physics/WAKES.md) adds their mean impulses and circulation to the appropriate frozen views. Acknowledging a snapshot, completing the queue or abandoning the world releases the history. The live sea receives each impulse once.
+
+**Controls.** Compare publication after all three decisions, publication in one or two partial batches, a mix of old and current snapshots, a fresh snapshot for every decision and a fully local replay. At 7.2 cm below the surface in 31 cm of water, velocities and final wake energy agree within 10⁻¹¹ for forward, reversed and absent pushes. With both target sizes the projectile trials compare the first contact time, a second hit across a cell boundary and momentum with a synchronous control. They also check misses, a target leaving the path, a published target entering it and rejection of a late answer after recoil. Irregular wall times, wind limits, a worker that never replies and cancellation during an outstanding turn preserve the fixed-step counts and decision phases.
+
+**Full beach.** Fresh Chrome pages with a disposable profile, muted sound and the 14-scoop or shelf route in [bench-beach](../../tools/asset-studio/bench-beach.mjs). The control was f71839c. Split used the revised delivery schedule and the wake fix. Each CPU speed limit reading was 100%. Use seed 2187 at 200% LOD, 1920 × 1080 at 85% resolution (1632 × 918). The Mac i9-8950HK ran the clocks, physics, replay and decision logic on the CPU. The Radeon Pro 560X ran the WebGL film via Metal and the worker reported validated WebGPU for schooling, spine poses and hearing. Run `pressureEdits` for playback, `BEACH_SKIP_PROFILE=1` with `contactEdits` for the trace and `shelfTravel` for the two visits. Use `BEACH_SPLIT_UPDATES=1` to exercise the option on the current build. One control trace failed clock validation when the apparent worker start preceded submission by 8.1 ms. It was discarded and rerun. The table uses total simulated seconds divided by elapsed time. Settling covers the first four simulated seconds after the last drop.
+
+| Workload | Build | Overall | Settling | FPS | Frame p95, ms | Median delivery, ms | Median submission to application, ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playback | Control | 0.426× | 0.373× | 1.60 | 907 | — | — |
+| Playback | Split | 0.408× | 0.361× | 2.12 | 649 | — | — |
+| Traced edits | Control | 0.408× | 0.316× | 1.54 | 983 | 228 | 534 |
+| Traced edits | Split | 0.407× | 0.345× | 2.17 | 666 | 121 | 400 |
+| Shelf trip 1 | Control | 0.447× | — | 2.11 | 908 | 142 | 599 |
+| Shelf trip 1 | Split | 0.379× | — | 2.40 | 720 | 80 | 590 |
+| Shelf trip 2 | Split | 0.461× | — | 2.60 | 617 | 112 | 535 |
+| Shelf trip 2 | Control | 0.509× | — | 2.20 | 768 | 135 | 560 |
+
+**What reached the solver.** The edit control applied no wildlife results in the gaps between its 388 follow-up slices. The revised run applied 248 decision ticks there, over 356 follow-up slices. Some messages carry two ticks. Median delay from posting the patch to handling it fell 47%, while end-to-end p95 fell from 833 to 722 ms. The trace showed four interruptions costing 1.63 s in the control and three costing 1.20 s in the update. During drop 12 a patch was still queued after 60 ms and the strike forced a 311 ms replay. The worker completed one other decision 72 ms before replay but posted its batch 26 ms after replay began. Delivery, batching and unfinished solves all still matter. These are separate runs with different contact histories.
+
+**Travel.** The first trip included two interruptions and three replayed ticks in the control, four interruptions and six ticks with splitting. The longest replay took 1.35 s. None of these replays had a patch posted in time. The repeat reversed test order. Neither run had a contact interruption. The split run accepted 98 ticks between slices, the control zero. The first travel control predates the two new counters, so those cells are empty. The shelf was generated on the first visit and reused on return in every trial.
+
+**Why the option is off by default.** During playback, posing and drawing went from 107.5 to 99.0 ms per frame. But the split run presented 207 frames in 39.8 simulated seconds compared with 152 in 40.4 seconds. That took 514 versus 405 ms per simulated second. The solver took 1,771 versus 1,785 ms per simulated second. Both split runs against f71839c also spent more time drawing per simulated second. Shorter frame gaps and earlier delivery have value for interaction, but these trials show no sustained improvement in simulation speed. These timings cover one machine, one seed and fresh terrain.
+
+**Final control check.** On the same build and route, the default accepted zero ticks between 141 follow-up slices. Enabling the checkbox accepted 87 ticks between 129 slices. Frame p95 fell from 921 to 650 ms and median delivery from 167 to 103 ms. This time playback rose from 0.370× to 0.388×. Both trials included two interruptions, with four replayed ticks off and three on. The [measurements](beach-turns-2026-12-29.csv) include these runs as `switchOff` and `switchOn`. CPU monitoring resumed during the first run and returned 100% on all 33 checks across the pair. They lack individual timestamps, so the per-run CPU columns are blank.
+
 ## Wildlife handoffs during contact
 
 December 29, 2026 · [Beach measurements](wildlife-handoff-2026-12-29.csv) · [Matched replay](../../tools/asset-studio/bench-wildlife-handoff.mjs) · [Collision and boundary checks](../../tests/studio-wildlife-handoff.test.js)
@@ -436,6 +471,8 @@ The CSV reports time per completed simulation second for main thread work, time 
 - **Wildlife.** In an alternating CPU comparison of 1,054 agents over 88 ticks, positions, survival, state and energy matched. Mean decision time fell from 52.28 to 51.15 ms and mean publication time from 33.32 to 31.92 ms. Looking up the five nearest neighbors for a packed 300-fish school fell from 3.94 to 1.76 ms in Node. At 800 fish it fell from 18.49 to 5.89 ms. The fine search falls back to the full radius unless all five are closer than every excluded candidate. Sparse groups keep their ordinary index. Dense full-scene workers still exceeded the 125 ms decision budget.
 
 ### Live comparisons
+
+**Accept wildlife updates between physics steps** is an optional [delivery experiment](#worker-replies-between-physics-slices). It takes effect at the next physics interval and resets to off. It leaves the wildlife clock and batch setting unchanged.
 
 Open **Performance experiments** at the top of the live beach controls. All sections start closed. The live beach starts with FXAA and restores it on reset. Standalone benchmarks keep anti-aliasing off. Switch anti-aliasing, shore transport, foliage depth and projection reuse, ambient foam range, reflection frequency, decision batching, grain sweeps, convergence and local plume circulation. The default wildlife batch target is 250 ms with an idle flush. This changes delivery latency while preserving the 8 Hz decision clock. Water, sand and fire changes can affect the future trajectory. Changes apply immediately. Refreshing the live beach in the same tab restores the selected values when session storage is available. Choose **Restore performance defaults** before reloading for a clean baseline. The button leaves the current physical state intact. Use the same camera path, initial state and elapsed simulation time for each pass.
 
