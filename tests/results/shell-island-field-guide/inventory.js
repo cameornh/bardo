@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores. Where scrub shades the grass, runners spread more slowly and less grain fills."
+  "note": "Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores. Cool, damp sand breaks seed dormancy. Look for grass returning from surviving runners even where seeds have yet to sprout. In the shade of scrub, runners spread more slowly and less grain fills."
  },
  {
   "status": "Beach",
@@ -24,7 +24,7 @@ const inventory=[
   "id": "bitter-panic",
   "name": "Bitter panicgrass",
   "latin": "Panicum amarum",
-  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases. Look for faster spread across open sand than under dense scrub."
+  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases. After a storm, look for grass spreading from the edges of bare patches. Surviving roots compete with creeping vines for the open sand."
  },
  {
   "status": "Beach",
@@ -33,7 +33,7 @@ const inventory=[
   "id": "railroad-vine",
   "name": "Railroad vine",
   "latin": "Ipomoea pes-caprae",
-  "note": "Vines trail beneath the grasses. In dense stands the flowers can stay open while yielding less nectar."
+  "note": "Moving sand wears down the hard seed coat. A worn seed can sprout once the bed is warm, moist and shallow enough. Surviving stems also spread into gaps. Flowers beneath dense grass yield less nectar."
  },
  {
   "status": "Beach",
@@ -42,7 +42,7 @@ const inventory=[
   "id": "beach-elder",
   "name": "Beach elder",
   "latin": "Iva imbricata",
-  "note": "Openings in the grass let more light reach new seedlings."
+  "note": "Look for openings in the grass where light reaches new seedlings before creeping plants fill the gaps."
  },
  {
   "status": "Beach",
@@ -51,7 +51,7 @@ const inventory=[
   "id": "goldenaster",
   "name": "Godfrey's goldenaster",
   "latin": "Chrysopsis godfreyi",
-  "note": "In autumn, look for flowers among the grass heads. Scrub overhead limits the nectar available to bees."
+  "note": "Look for autumn flowers among grass heads. Seedlings have a better chance in gaps where sunlight reaches the sand. Scrub overhead also limits nectar."
  },
  {
   "status": "Beach",
@@ -60,7 +60,7 @@ const inventory=[
   "id": "prickly-pear",
   "name": "Coastal prickly pear",
   "latin": "Opuntia humifusa",
-  "note": "Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit. Dense patches of scrub shade both grass and the seedlings below."
+  "note": "Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit. Look for sunny gaps at the edges of scrub. As the surrounding crowns expand, they shade both grass and new seedlings."
  },
  {
   "status": "Beach",
@@ -78,7 +78,7 @@ const inventory=[
   "id": "saw-palmetto",
   "name": "Saw palmetto",
   "latin": "Serenoa repens",
-  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales. Thick stands leave less light for dune grass and low flowers."
+  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales. On stable sand, the edge of a thicket can expand into gaps. Thick stands leave less light for dune grasses and low flowers."
  },
  {
   "status": "Beach",
@@ -87,7 +87,7 @@ const inventory=[
   "id": "rosemary",
   "name": "Florida rosemary",
   "latin": "Ceratiola ericoides",
-  "note": "Look between thickets for well-lit sand where seedlings can take hold."
+  "note": "Look between thickets for well-lit sand where seedlings can take hold. Scrub spreads more slowly where sand keeps burying the shoots."
  },
  {
   "status": "Beach",
@@ -96,7 +96,7 @@ const inventory=[
   "id": "sand-live-oak",
   "name": "Sand live oak",
   "latin": "Quercus geminata",
-  "note": "Where scrub closes over the ridge, less light reaches the grass below."
+  "note": "Sheltered scrub can expand into bare patches on the ridge, shading the grass below."
  },
  {
   "status": "Beach",
@@ -114,7 +114,7 @@ const inventory=[
   "id": "sand-pine",
   "name": "Coastal sand pine",
   "latin": "Pinus clausa",
-  "note": "Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through. Dense cover on the ridge slows the spread of grass below."
+  "note": "Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through. As neighboring crowns fill gaps on the ridge, shade slows the spread of grass below."
  },
  {
   "status": "Beach",
@@ -132,7 +132,7 @@ const inventory=[
   "id": "sea-rocket",
   "name": "Sea rocket",
   "latin": "Cakile constricta",
-  "note": "Open sand lets the low flowers gather more light and supply more nectar."
+  "note": "On open sand the low flowers get more light and supply more nectar. Spreading vines compete for the same gaps."
  },
  {
   "status": "Beach",
@@ -141,7 +141,7 @@ const inventory=[
   "id": "gulf-bluestem",
   "name": "Gulf bluestem",
   "latin": "Schizachyrium maritimum",
-  "note": "Where scrub casts shade, the grass spreads more slowly."
+  "note": "Watch the grass at the edges of open patches. Scrub shade slows its spread and leaves more room for other plants."
  },
  {
   "status": "Beach",
@@ -150,7 +150,7 @@ const inventory=[
   "id": "dune-sunflower",
   "name": "Beach dune sunflower",
   "latin": "Helianthus debilis",
-  "note": "Bees can still visit the flowers in shaded stands, but find less nectar there."
+  "note": "Bees find less nectar in shade. A visit to an open flower can start fruit that feeds mice or leaves seeds in the sand."
  },
  {
   "status": "Beach",
@@ -159,7 +159,7 @@ const inventory=[
   "id": "sea-purslane",
   "name": "Sea purslane",
   "latin": "Sesuvium portulacastrum",
-  "note": "Look for gaps in taller growth where light reaches the sand."
+  "note": "Look for low growth spreading across sunny gaps. After overwash, salt left in the sand can delay new seedlings."
  },
  {
   "status": "Beach",
@@ -186,7 +186,7 @@ const inventory=[
   "id": "saltmeadow-cordgrass",
   "name": "Saltmeadow cordgrass",
   "latin": "Spartina patens",
-  "note": "The grass layer shades low flowers and young seedlings."
+  "note": "As the grass fills gaps it shades low flowers and young seedlings. A break in the grass admits more light to the sand."
  },
  {
   "status": "Beach",
@@ -195,7 +195,7 @@ const inventory=[
   "id": "seashore-dropseed",
   "name": "Seashore dropseed",
   "latin": "Sporobolus virginicus",
-  "note": "The grass competes for light with taller scrub along the ridge."
+  "note": "On the ridge, grass competes with low runners for space. Taller scrub slows both by shading them."
  },
  {
   "status": "Beach",
@@ -213,7 +213,7 @@ const inventory=[
   "id": "broomsedge",
   "name": "Bushy broomsedge",
   "latin": "Andropogon glomeratus",
-  "note": "As grasses fill in, less light reaches seedlings on the sand below."
+  "note": "Dense grass shades the seed bed. After a disturbance, surviving grass can reclaim space before new seeds sprout."
  },
  {
   "status": "Beach",
@@ -222,7 +222,7 @@ const inventory=[
   "id": "beach-pennywort",
   "name": "Beach pennywort",
   "latin": "Hydrocotyle bonariensis",
-  "note": "Gaps between grass clumps let more light reach the lowest layer."
+  "note": "Look between grass clumps. Light reaching the lowest leaves helps creeping plants spread into open sand."
  },
  {
   "status": "Beach",
@@ -231,7 +231,7 @@ const inventory=[
   "id": "gulf-lupine",
   "name": "Gulf Coast lupine",
   "latin": "Lupinus westianus",
-  "note": "Spring flowers contribute more nectar where the grass layer gets strong light."
+  "note": "Spring flowers offer more nectar in bright light. Bee visits help replenish the seed supply that mice collect and bury."
  },
  {
   "status": "Beach",
@@ -280,7 +280,7 @@ const inventory=[
   "id": "myrtle-oak",
   "name": "Myrtle oak",
   "latin": "Quercus myrtifolia",
-  "note": "Acorns take root in gaps between established plants on stable backdunes. Short evergreen thickets break up around damp swales and shifting sand. Look for acorns among the short sprays of leaves in autumn."
+  "note": "Acorns take root in gaps between established plants on stable backdunes. Short evergreen thickets break up around damp swales and shifting sand. Look for acorns among the short sprays of leaves in autumn. A well-rooted dune crest shelters scrub from smaller surges. Water crossing the whole ridge can still thin the stand."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "A red bill and two short arcs of pale feathers around each eye stand out against the dark hood. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also raid an exposed nest to feed its own brood. From a gull’s height, eggs can be visible above a low screen of grass. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
+  "note": "Look for a red bill and two pale arcs around each eye. Pairs favor a gap among low plants on raised ground. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also see over low grass and raid an exposed nest to feed its brood. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. The webbed feet sweep back below the surface, leaving short wakes. The webs fold on the return stroke."
  },
  {
   "status": "Beach",
@@ -397,7 +397,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Look for a bright orange bill, a narrow crest of dark feathers and black webbed feet. The pair takes turns on a single egg and can defend it against raiding gulls and crabs. A ridge of sand can hide that egg from a crab approaching along the ground. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. A hunting adult can also plunge for a small tide nautilus drifting at the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
+  "note": "Look for a bright orange bill, a narrow dark crest and black webbed feet. Pairs favor level, open sand above the wash. Both parents incubate a single egg and defend it against gulls and crabs. A sand ridge can hide the egg from an approaching crab. Chicks gather with nearby broods. Each pair brings fish to its own young, even after first flight. Watch for a plunge after a small tide nautilus near the surface. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. A plunge drives water down under the bird and back up beside it. Look for the outer wing trailing the shoulder at takeoff."
  },
  {
   "status": "Beach",
@@ -1278,7 +1278,7 @@ const inventory=[
   "id": "needle-palm",
   "name": "Needle palm",
   "latin": "Rhapidophyllum hystrix",
-  "note": "Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump. Watch for yellowing at the ends of older fans."
+  "note": "Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump. Watch for yellowing at the ends of older fans. Look for sheltered stands inland. A surge that overtops the ridge can still reach this layer of vegetation."
  },
  {
   "status": "Beach",
@@ -1287,7 +1287,7 @@ const inventory=[
   "id": "dwarf-palmetto",
   "name": "Dwarf palmetto",
   "latin": "Sabal minor",
-  "note": "Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first."
+  "note": "Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray. The oldest fan tips dry first. Look for fans behind the dune ridge. Gaps in the ridge expose more of the sheltered vegetation to salt water during storms."
  },
  {
   "status": "Beach",

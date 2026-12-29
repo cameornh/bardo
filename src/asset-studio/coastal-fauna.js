@@ -123,6 +123,7 @@ import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {syncArchivedBroods,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
 import {seedPairs,rotateCare,linkResidents} from './shorebird-families.js';
+import {nestSurvey} from './shorebird-sites.js';
 import {attendClutch} from './coastal-nest-care.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
@@ -1553,6 +1554,8 @@ export class CoastalFaunaSim {
   const bermRoost = findSectorBermRoost(land, aMid, 4.5, 10.5, seaLevel);
   const nestRoost = findSectorBermRoost(land, aMid + lerp(-6, 6, rng()), 11.5, 19.5, seaLevel);
   const ternRoost = findSectorBermRoost(land, aMid + lerp(-8, 8, rng()), 2.2, 6.2, seaLevel);
+  const nest=this.speciesCare&&nestSurvey(this,secKey,land,aMid,worldAtShore,
+   offset=>makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+offset)));
 
   const gnatClouds = [];
   for (let c = 0; c < 3; c++) {
@@ -1909,6 +1912,7 @@ export class CoastalFaunaSim {
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
     homeAlong: along, waterRestX: !hasNest && (sectorIdx+i)%2===0 ? waterRestX : undefined, waterRestZ, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
+    ...(hasNest&&nest?nest('laughingGulls',46021):null),
     roostX: bermRoost.x + lerp(-1.8, 1.8, rng()), roostZ: bermRoost.z + lerp(-1.8, 1.8, rng()),
     airborne: startAir, tucked: false, state: startAir ? 'soaring' : 'loafing', stateLabel: startAir ? 'soaring coastal updrafts' : 'loafing windward on berm',
    });
@@ -1928,7 +1932,7 @@ export class CoastalFaunaSim {
     color: [0.68, 0.72, 0.76], accent: [0.96, 0.96, 0.94],
     x, y: Math.max(supH, seaLevel) + lerp(3.6, 5.2, rng()), z, bedY: supH,
     homeAlong: along, podObj: baitPods[i % baitPods.length],
-    hasNest:true,nestX:nestRoost.x+1.7,nestZ:nestRoost.z+.8,
+    ...(nest?nest('royalTerns',46023):{hasNest:true,nestX:nestRoost.x+1.7,nestZ:nestRoost.z+.8}),
     roostX: ternRoost.x + lerp(-1.1, 1.1, rng()), roostZ: ternRoost.z + lerp(-1.1, 1.1, rng()),
     airborne: true, divePhase: 'patrol', diveCooldown: i * 2.2,
     state: 'patrolling', stateLabel: 'scanning nearshore for baitfish',

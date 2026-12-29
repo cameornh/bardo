@@ -24,6 +24,16 @@ const returns={
  duneNutrients:['swaleNutrients','duneFloraVigor','swaleFloraVigor']
 };
 const stages=new Map();
+// A cohort can have several interchangeable foods with different futures.
+// Keep the original field as the mixed remainder, including old deposits.
+// Each extra lot uses its own ordinary spatial weights and transport.
+const mixtures=new Map();
+export function stageMixture(source,id,names){
+ const parts=[source,...stageKeys(id,names,mixing[source],[])];
+ mixtures.set(source,{id,parts});
+ for(const key of parts)stages.get(key).lots=id;
+ return parts;
+}
 export function stageKeys(id,names,exchange,drivers){
  const keys=names.map(name=>{
   const key=id+'.'+name;
@@ -46,6 +56,7 @@ function poolFor(eco,source){
  const stage=stages.get(source);
  if(stage){
   const {id}=stage;
+  if(stage.lots&&eco[stage.lots])return eco[stage.lots];
   if(id==='baitfish')return eco.baitfishBudget;
   if(id==='seedBank'||(source==='dune.seeds' && eco.seedBank))return eco.seedBank;
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
@@ -62,6 +73,15 @@ function poolFor(eco,source){
 const background=f=>Math.max(0,(PATCH_COUNT-f.sum)/(PATCH_COUNT-f.keys.length));
 
 export function localStock(eco,source,key){
+ const mix=mixtures.get(source);
+ if(mix&&eco[mix.id]){
+  let total=0;
+  for(const part of mix.parts)total+=localComponent(eco,part,key);
+  return total;
+ }
+ return localComponent(eco,source,key);
+}
+export function localComponent(eco,source,key){
  const regional=poolFor(eco,source)?.[stages.get(source)?.name??source];
  const f=eco.foodPatches?.[source];
  if(!key||!f)return regional;
@@ -327,6 +347,23 @@ function finishLandings(f,seed){
 // Signed regional units. Change only this cell's absolute balance, then
 // renormalize its neighbours so a meal cannot reduce their food as well.
 export function changeFood(eco,source,key,delta,id,loss){
+ const mix=mixtures.get(source);
+ if(delta<0&&key&&mix&&eco[mix.id]){
+  const stock=localStock(eco,source,key);
+  if(!stock)return 0;
+  // Eating samples the local mix. Keep a common appetite credit even
+  // where every last grain belongs to an identified lot.
+  trackHabitat(eco,source,key);
+  let taken=0;
+  for(const part of mix.parts){
+   const amount=localComponent(eco,part,key);
+   if(amount>0)taken+=changeComponent(eco,part,key,delta*amount/stock);
+  }
+  return taken;
+ }
+ return changeComponent(eco,source,key,delta,id,loss);
+}
+export function changeComponent(eco,source,key,delta,id,loss){
  const pool=poolFor(eco,source);
  if(!key||!delta||!pool)return 0;
  const name=stages.get(source)?.name??source;

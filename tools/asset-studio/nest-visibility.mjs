@@ -20,12 +20,14 @@ const observers=[
 const totals=[0,18].map(inland=>observers.map(({speciesId})=>({inland,speciesId,attempts:0,bare:0,clear:0,weather:0})));
 const bare=()=>[];
 for(const seed of seeds){
- const land=new Wetland(seed,{dayOfYear:250,solarHour:12},null,1,initialRunup);
+ const land=new Wetland(seed,{dayOfYear:136,solarHour:12},null,1,initialRunup);
  land.regionalPalms=land.varyPlantTraits=true;
  const assets=reedFamily(exampleWorlds.find(t=>t.id==='wetland').create(null,seed),true);
  const plants=(x,z)=>plantedCrowns(land,x,z,assets,[]);
  const sim=new CoastalFaunaSim(seed);
  sim.nestCare=sim.speciesCare=sim.habitatTravel=true;
+ sim.marshCrowns=plants;sim.marshAssets=assets;
+ sim.ecology={succession:regionalSample(seed,136+30).state.succession};
  for(let i=-3;i<=3;i++)sim.spawnSector(i,land);
  const nests=[...sim.sectorRecords.values()].flatMap(rec=>rec.nurseries??[])
   .filter(s=>s.plan.type==='nest'&&['laughingGulls','royalTerns'].includes(s.parent.guild))
@@ -39,12 +41,15 @@ for(const seed of seeds){
  });
  const samples=new Map();
  let visits=0;
+ // Sample the full laying season looking back from day 250. Use the
+ // latest checkpoint at each visit, before the 30-day local replay.
+ land.climate.dayOfYear=250;
  visitShoreWeather(land,(d,c,h,sky,wind,tide)=>{
   const day=c.dayOfYear;
   if(c.solarHour!==12||day<119||day>190)return;
   land.climate.dayOfYear=day;
   const block=Math.floor((day-1)/15);
-  if(!samples.has(block))samples.set(block,regionalSample(seed,day).state.succession);
+  if(!samples.has(block))samples.set(block,regionalSample(seed,day+30).state.succession);
   const ctx={land,seaLevel:tide.effectiveDatumM,nestCare:true,time:0,
    ecology:{succession:samples.get(block)},plantAssets:assets};
   for(const pair of transects){

@@ -274,6 +274,15 @@ function resumeFlat(sim,group,elapsed){
  visitTide(sim,group,at,Math.min(24,elapsed));
 }
 
+// A saved pair still owns its site after the cover around it changes.
+// Unloaded flocks keep their territory even if they lost the clutch.
+export function savedTerritory(sim,key,guild){
+ const {id,ledger}=colonies[guild];
+ const colony=sim[ledger]?.get(key);
+ if(colony)return colony.sites.find(s=>s.hasNest)??{hasNest:false};
+ return sim.archive.get(key)?.rows.find(r=>r[0]===id&&r[26]?.hasNest)?.[26];
+}
+
 export function openSector(sim,key,habitat,create,random,bedRandom) {
  const rec=sim.sectorRecords.get(key);
  rec.habitat=habitat;

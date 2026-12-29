@@ -1,6 +1,6 @@
 # Bees and coachwhips across seasons
 
-The [local recovery trials](#local-loss-and-recruitment), arrival comparison and temperature trials below use the current [canopy model](FOOD-WEB-CHECKS.md#dune-light). The earlier depleted-coast and paired-start results, diet estimate and chart describe the model before canopy light competition.
+The [local recovery trials](#local-loss-and-recruitment), arrival comparison and temperature trials below use the [canopy model](FOOD-WEB-CHECKS.md#dune-light) before the [seed bank changes](FOOD-WEB-CHECKS.md#seed-survival). The earlier depleted-coast and paired-start results, diet estimate and chart describe the model before canopy light competition.
 
 The old regional coast was running out of both species. With the same four depleted coasts and the same next year of weather, both stocks now grow in all four. A new coast draws the whole food web from a longer history. Loading an existing coast retains its own losses.
 

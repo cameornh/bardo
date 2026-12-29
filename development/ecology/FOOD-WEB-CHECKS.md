@@ -86,7 +86,7 @@ The four coasts supplied 100 refreshed checkpoints. Replaying all 96 successive 
 
 A hungry ghost crab or grounded laughing gull now checks the view from its eyes to three points across each remaining egg or vulnerable chick. Projected area, sight distance and atmospheric contrast limit detection. Parents, flooding, approach and final contact still matter. The [plant check](../../src/asset-studio/plant-sight.js) uses the authored stems and four curved-blade segments at rest, including crown size, season and cut supports. It ignores momentary wind deflection and treats blade widths as round sections. Terrain uses three intermediate heights plus the solid obstacle query. These are local CPU checks, independent of camera detail. Unresolved regional losses still use aggregate habitat.
 
-Run `node tools/asset-studio/nest-visibility.mjs` to repeat the search comparison on the same four coasts. The 45 generated gull and tern scrapes supplied 1,242 clutch days. Hold each clutch intact and unguarded. Try 12 bearings and distances per day at noon during its egg phase, skipping submerged approaches. Repeat the same sampling pattern with the scrape resurveyed 18 m inland. The dune-edge comparison changes only the experiment. Live birds keep their chosen sites.
+In the [original comparison](https://github.com/cameornh/bardo/blob/8f725b4/tools/asset-studio/nest-visibility.mjs), 45 generated gull and tern scrapes supplied 1,242 clutch days. Hold each clutch intact and unguarded. Try 12 bearings and distances per day at noon during its egg phase, skipping submerged approaches. Repeat the same sampling pattern with the scrape resurveyed 18 m inland. The dune-edge comparison changes only the experiment. Live birds keep their chosen sites.
 
 | Location | Searcher | Dry approaches | Terrain alone | With vegetation | With vegetation and weather |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -96,6 +96,48 @@ Run `node tools/asset-studio/nest-visibility.mjs` to repeat the search compariso
 | 18 m inland | Laughing gull | 14,904 | 14,878 | 14,165 | 14,123 |
 
 Vegetation blocked no additional searches at the open scrapes. Inland it blocked 397 crab searches and 713 gull searches. These are possible discoveries, with no egg consumption. The [sightline tests](../../tests/studio-nest-sight.test.js) isolate low and tall cover, stem removal, a moved obstacle, parental attendance, weather, chick exposure and a rotated sea oat across a tile seam.
+
+## Nest placement
+
+The old pair inherited a point near a roost. Now the [survey](../../src/asset-studio/shorebird-sites.js) checks 36 locations across a 48 m stretch and nearby gaps at up to four promising patches. A scrape needs an unblocked centre, at least 10 cm of clearance above the sea level offset and a grade below 35% across the footprint. Sixteen vertical probes in a 1 m radius count vegetation 2 cm to 1 m high and taller cover up to 4 m. Both birds favor open approaches. Relative preference for low cover peaks at 65% for gulls and zero for terns. Those are estimated weights. A pair can accept a less favorable plot or find no usable site. [Saved territories](../../tests/studio-shorebird-sites.test.js) retain their positions after a cut, reload or return visit.
+
+Run `node tools/asset-studio/nest-sites.mjs` on day 136, seven stretches each on coasts 733, 3191, 842 and 4253. The control hides vegetation during selection only. Measure both sets of sites with the plants present. Bare means no hits. Sparse includes bare through less than 25% total cover. Low cover is mean ± population standard deviation across scrapes.
+
+| Search | Bird | Sites | Bare | Bare or sparse | Over 50% low cover | Low cover | Mean inland distance |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Terrain alone | Laughing gull | 19 | 15 | 16 | 0 | 4.9 ± 10.8% | 31.0 m |
+| Terrain alone | Royal tern | 28 | 21 | 22 | 1 | 7.4 ± 14.9% | 32.6 m |
+| With plants | Laughing gull | 19 | 1 | 1 | 1 | 33.6 ± 12.2% | 54.8 m |
+| With plants | Royal tern | 28 | 23 | 27 | 0 | 1.6 ± 3.6% | 32.2 m |
+
+Terns usually found the open ground described in the [Gulf references](SOURCES.md#nest-placement-and-seed-survival). Gulls used more low vegetation, though only one plot exceeded the preferred half cover. Available vegetation, probe resolution and the limited search all constrain this comparison. This tests one territory per breeding species per stretch. It does not estimate colony density or the probability of a nest surviving.
+
+Repeat `node tools/asset-studio/nest-visibility.mjs` with those 47 scrapes and canopy samples every 15 days. Over 1,296 clutch days, 15,536 approaches were dry. A ghost crab saw the clutch 14,103 times with terrain alone, 10,342 with plants and 10,319 with plants and weather. The corresponding gull counts were 14,877, 10,210 and 10,185. Nest counts, placement and the regional canopy changed since the original comparison. Compare columns within a run to isolate screening.
+
+## Seed survival
+
+Each 48 m stretch tracks three fruit stocks. Grass grain fills during the sea oat season. The share of bee visits attributed to railroad vine follows its share of open flowers. Other fruit and grain from earlier saves retain the mixed response. [Seed lots](../../src/asset-studio/dune-seed-bank.js) retain their origin and dormancy while loose, carried by mice or buried. The same appetite draws from the local mixture. Moving or releasing seed transfers its existing mass. Loss feeds litter and establishment pays for new tissue. Seedlings, stolons, rhizomes and expanding crowns compete for the same openings. Vegetative spread redistributes cover at the existing biomass.
+
+The [regional evidence](SOURCES.md#nest-placement-and-seed-survival) supports a chilling requirement in Panhandle sea oats and a hard coat in railroad vine. Cool, damp and relatively fresh sand releases a fraction of remaining dormant grain at each step. Moving sediment can abrade a coat, with less wear in a cache. A permeable seed decays faster in moist soil. The rates, burial protection and temperature response are estimates. A bed holds a distribution of requirements by mass. It cannot locate individual seeds.
+
+Run `node --test tests/studio-seed-dormancy.test.js`. In initially bare sand after 30 days at 5 °C with rain, 92.2% of the oat seed survived. Of the survivors 88.8% had left dormancy. None germinated in the cold. Seven warm days established 2.60% of the original mass in the grass layer. Without rain 99.6% survived and none left dormancy. Continuous warmth alone released none. Intact vine seed did not respond to chilling followed by warmth. In warm moving sand for 30 days, 23.44% of the original vine seed mass established in the pioneer layer. The tests also compare downwind and upwind stores, mouse collection, save and worker transfers and a bed without any seed or survivors.
+
+In the first trial, oat seed stopped supplying unrelated plants. Only grass could spread across gaps and by the last January the mean pioneer fraction had fallen to 0.0066. Giving creeping stems a faster spread rate than grass raised the mean to 0.2292 and overgrew the reference coast in the [arrival test](../../tests/studio-ecology-history.test.js). In that run, scrub retained only 0.07–0.11% of rooting space. A year on coast 733 showed that overwash dominated the loss of established scrub.
+
+Grass and low runners now start at the same estimated daily rate of 0.022 before light, salt and the local bed affect them. In the [ridge test](../../tests/studio-seed-dormancy.test.js), keep total plant cover fixed and replace exposed low plants with rooted foredune. The model estimates that fraction of the shore has a protective crest. Water passes through gaps. Among crests, the estimated fraction overtopped increases linearly with normalized wash. The resulting shelter reduces direct losses of scrub in a moderate surge. It makes no difference in calm weather or complete inundation. This approximates exposure within a stretch, without moving water or changing terrain. Burial and seed bed moisture still use the shared surface. Removing all plants and all seed still leaves bare sand.
+
+The [history builder](../../tools/asset-studio/build-coastal-history.mjs) integrates automatic weather on four coasts for 15 years before the sample year. In its daily callback compare days −245 and −65 with days 120 and 300. Sum each type across loose, carried and buried seed. Fractions report the ready share of survivors. Stocks are regional indices. Spread is the population standard deviation across the four coasts.
+
+| Calendar day | Year | Sea oats ready | Vine ready | Total seed | Beach mice | Seed and mouse correlation |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 121 | Prior | 65.71 ± 0.47% | 42.76 ± 0.45% | 0.1020 ± 0.0060 | 0.0811 ± 0.0058 | 0.985 |
+| 121 | Sample | 64.36 ± 0.68% | 42.20 ± 0.98% | 0.1026 ± 0.0043 | 0.0787 ± 0.0020 | 0.444 |
+| 301 | Prior | 1.42 ± 0.04% | 43.05 ± 0.31% | 0.6523 ± 0.0104 | 0.0725 ± 0.0019 | −0.536 |
+| 301 | Sample | 1.37 ± 0.16% | 43.89 ± 0.26% | 0.6769 ± 0.0131 | 0.0719 ± 0.0022 | 0.834 |
+
+The seasonal contrast repeats. With only four coasts even the sign of the autumn correlation changes. In the last two January samples, mean pioneer cover was 16.18% and 16.09%. Scrub occupies 0.15–0.26% of rooting area in the final January, up from the second trial but below the previous archive’s 0.39–0.55%. Woody recruitment still depends on mixed seed and the exposed seed bed. Neither scrub abundance nor the joint distribution is established as stationary.
+
+All 100 regional checkpoints contain the evolved lots. Run `node tools/asset-studio/dune-years.mjs --checkpoints` to replay the 96 adjacent transitions. The largest absolute state difference was 3.70 × 10⁻¹¹. Across daily checks of fruit, seed, caches, litter and the marine balance, the largest absolute residual was 1.06 × 10⁻⁷.
 
 ## Ray diets
 

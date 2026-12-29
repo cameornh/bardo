@@ -41,12 +41,17 @@ export function prepareSuccession(state,keys,c,dt,wind=0){
   for(const name in background)background[name]+=((patches[k][name]??background[name])-background[name])/count;
   delete patches[k];
  }
+ for(const k of keys)patches[k]??={...background};
+ state.cover={pioneer:0,foredune:0,scrub:0};
+ return seedDrift(keys,c,dt,wind);
+}
+
+export function seedDrift(keys,c,dt,wind=0){
  const delta=new Map();
  const drift=fraction(dt*(.006+.005*Math.abs(wind))),east=.5+.46*Math.tanh(wind/5);
  const read=k=>keys.has(k)?c.mean*(c.f.cells[k]?.weight??c.bg):c.rest;
  let balance=0;
  for(const k of keys){
-  patches[k]??={...background};
   const split=k.lastIndexOf(':')+1,band=k.slice(0,split),i=Number(k.slice(split));
   if(!split||!Number.isInteger(i))continue;
   const change=drift*(east*read(band+(i-1))+(1-east)*read(band+(i+1))-read(k));
@@ -54,7 +59,6 @@ export function prepareSuccession(state,keys,c,dt,wind=0){
   balance-=change;
  }
  delta.set(null,balance/(PATCH_COUNT-keys.size));
- state.cover={pioneer:0,foredune:0,scrub:0};
  return delta;
 }
 
@@ -78,15 +82,20 @@ function establishment(p,dt,f,salinity,wash){
 
 // Effective rates per day, calibrated for relative responses rather than a
 // particular storm. Burial integrates deposition and relaxes as shoots emerge.
-export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65,light){
+export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65,light,ready){
  const wash=sat((f.overwashFlux-.35)*1.2),salt=sat((salinity-.18)*1.55);
  const load=Math.max(0,(f.sandPotential??0)-.45)*.31+wash+.6*(f.sandDisturbance??0);
  p.burial+=(load-p.burial)*fraction(dt*(load>p.burial ? .38 : .085));
  const deep=sat((p.burial-.54)*2),moderate=sat(4*p.burial)*(1-deep);
  const occupied=p.pioneer+p.foredune+p.scrub;
+ // The strand and dune face see the incoming wash. Behind the ridge,
+ // use rooted foredune area to estimate the share of paths with a crest.
+ // Gaps pass the full pulse. A uniformly distributed crest threshold
+ // gives an overtopped fraction equal to the normalized pulse height.
+ const leeWash=ready?wash*(1-p.foredune*(1-wash)):wash;
  p.pioneer*=Math.exp(-dt*(.0018+.15*wash+.035*deep+.001*salt));
  p.foredune*=Math.exp(-dt*(.0006+.23*wash+.016*deep+.003*salt));
- p.scrub*=Math.exp(-dt*(.0002+.49*wash+.065*deep+.012*salt+.00045*moderate));
+ p.scrub*=Math.exp(-dt*(.0002+.49*leeWash+.065*deep+.012*salt+.00045*moderate));
  const remaining=p.pioneer+p.foredune+p.scrub;
  const dead=occupied>0?green*sat(1-remaining/occupied):0;
  const open=sat(1-remaining),stable=(1-wash)*(1-deep);
@@ -98,30 +107,65 @@ export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65,li
  // chance of finding another suitable microsite declines.
  const ridge=sat((.57+.09*moderate-p.foredune)/.24);
  const shelter=sat((.39-.14*moderate-p.scrub)/.23);
- const a=(.08+p.pioneer+open*1.7)*(1-.28*salt)*sat((.52-p.pioneer)/.32);
+ const gaps=sat((.52-p.pioneer)/.32);
+ const strand=(1-.28*salt)*gaps;
+ const colonists=.08+p.pioneer+open*1.7;
+ const a=ready?colonists*strand:colonists*(1-.28*salt)*gaps;
  const b=(.12+p.foredune+moderate*.45)*(1-.65*salt)*ridge;
  const c=(.04+p.scrub)*remaining*(1-salt)*(1-.72*moderate)*shelter;
  const germination=establishment(p,dt,f,salinity,wash);
  // Only established seedlings leave the viable pool. Use relative canopy
  // transmission over the growth interval, so night doesn't reset growth.
- const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*germination*stable*open*(a+b+c)*(light?.ground??1)));
- const area=sprouts/.12/Math.max(1e-9,a+b+c);
- p.pioneer+=area*a;p.foredune+=area*b;p.scrub+=area*c;
+ const exposure=dt*.038*germination*stable*open;
+ const opportunity=exposure*(light?.ground??1);
+ let mixed=availableSeed*fraction(ready?opportunity*(a+b+c):exposure*(a+b+c)*(light?.ground??1));
+ let sprouts=Math.min(open*.12,mixed);
+ let pioneer=0,foredune=0;
+ if(ready){
+  // Identified seed can only recruit into its own layer. All applicants
+  // compete for the same free area and the remaining live tissue capacity.
+  pioneer=ready.pioneer*fraction(opportunity*a);
+  foredune=ready.foredune*fraction(opportunity*b);
+  const demand=mixed+pioneer+foredune;
+  sprouts=Math.min(open*.12,ready.room,demand);
+  const scale=demand?sprouts/demand:0;
+  mixed*=scale;pioneer*=scale;foredune*=scale;
+ }
+ const area=(ready?mixed:sprouts)/.12/Math.max(1e-9,a+b+c);
+ p.pioneer+=area*a+pioneer/.12;p.foredune+=area*b+foredune/.12;p.scrub+=area*c;
  // Sustained litter cover shelters advancing runners. Integrate over
  // a week so a single tide cannot immediately expand the grass canopy.
  const mulch=p.mulch??1;
  p.mulch=mulch+(.5+litter/(.65+litter)-mulch)*fraction(dt/7);
  const growth=growing*sat((green-dead)*2);
  const runners=growth*(light?.foredune??1);
- p.foredune+=(open-sprouts/.12)*fraction(dt*.022*mulch*runners*p.foredune*(1+moderate)*(1-salt)*ridge);
+ const space=Math.max(0,open-sprouts/.12);
+ // Keep the original order of integration for the single-pool scenes.
+ const interval=ready?1:dt;
+ const spread=interval*.022;
+ const rhizome=spread*mulch*runners*p.foredune*(1+moderate)*(1-salt)*ridge;
+ const canopy=interval*.003*growth*(light?.scrub??1)*p.scrub*(1-salt)*(1-.72*moderate)*shelter;
+ if(ready){
+  // Surviving stolons, rhizomes and woody crowns can reach the same
+  // uncovered sand. Partition it by their competing rates. Rooted area
+  // can expand without creating new tissue or consuming seed.
+  const stolon=spread*growth*light.pioneer*p.pioneer*strand;
+  const rate=stolon+rhizome+canopy;
+  const colonized=rate?space*fraction(dt*rate)/rate:0;
+  p.pioneer+=colonized*stolon;
+  p.foredune+=colonized*rhizome;
+  p.scrub+=colonized*canopy;
+ }else p.foredune+=(open-sprouts/.12)*fraction(rhizome);
  // Established canopies displace neighbours, returning the displaced
  // biomass to litter. Only occupied area can change hands.
  const grass=p.pioneer*fraction(dt*.004*runners*p.foredune*(1+moderate)*ridge);
  p.pioneer-=grass;p.foredune+=grass;
- const shade=fraction(dt*.003*growth*(light?.scrub??1)*p.scrub*(1-salt)*(1-.72*moderate)*shelter);
+ const shade=fraction(ready?dt*canopy:canopy);
  const woody=shade*(p.pioneer+p.foredune);
  p.pioneer*=1-shade;p.foredune*=1-shade;p.scrub+=woody;
- return {dead:dead+(green-dead)*sat(grass+woody),sprouts};
+ const result={dead:dead+(green-dead)*sat(grass+woody),sprouts};
+ if(ready)result.used=[mixed,foredune,pioneer];
+ return result;
 }
 
 export function recordSuccession(state,dt){
