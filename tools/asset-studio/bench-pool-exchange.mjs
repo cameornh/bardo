@@ -1,11 +1,14 @@
 // Pass a checkout with dependencies to compare the entire evolving grid.
-// Keep the wall footprint still so the old reset on barrier changes is
-// outside this comparison. Both runs receive the same changing bed.
+// The default comparison keeps the wall footprint still so the old
+// reset on barrier changes stays outside that timing.
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from '../../src/asset-studio/coastal-climate.js';
+import {bedReplay} from './bench-shore-bed.mjs';
 
+// Add --bed-replay for 14 scoops, supported piles, compression and wakes.
+const edited=process.argv.includes('--bed-replay');
 const dt=1/24;
 async function scenario(root){
  const base=pathToFileURL(resolve(root,'src/asset-studio')+'/');
@@ -18,9 +21,10 @@ async function scenario(root){
   shoreDistance:(x,z)=>nx*x+nz*z,height:(x,z)=>.056*(nx*x+nz*z)-.08};
  sea.coastal={land,waveDecayLen:18};
  const ground=(x,z)=>land.height(x,z)+fill*Math.max(0,1-(x*x+z*z)*.8);
- const p=sea.pools=new Pools(sea,ground);
+ const bed=edited?await bedReplay(base,sea,land,dt):null;
+ const p=sea.pools=bed?.pools??new Pools(sea,ground);
  p.momentum=new FaceMomentum();
- p.barriers([{packets:[{position:{x:0,z:0}}]}]);
+ if(!edited)p.barriers([{packets:[{position:{x:0,z:0}}]}]);
  const patch=new Map();
  for(let i=-45;i<=45;i++)for(let j=-27;j<=27;j++){
   const x=i*CELL,z=j*CELL,k=key(i,j);
@@ -39,7 +43,9 @@ async function scenario(root){
   fill=.18*Math.sin(tick*.06);
   if(tick%7===0)p.fluidLoad({x:-2,z:-1,jx:.04,jy:-.03,jz:.02,dt});
   const start=performance.now();
+  bed?.step(tick);
   p.advance(dt,true);
+  if(edited)p.snapshot();
   if(tick>=40)times.push(performance.now()-start);
  }};
 }
@@ -55,21 +61,25 @@ function state(p){
   water[i++]=c.pressure;water[i++]=c.incoming;
  }
  const falls=p.falls.map(f=>[f.from.k,f.into.k,f.top,f.depth,f.tracer,f.t]);
- return [water,falls,p.initial,p.exchange,p.transit,p.infiltration,p.bedImpulse,p.reservoirImpulse];
+ return [water,falls,p.initial,p.exchange,p.transit,p.infiltration,p.bedImpulse,p.reservoirImpulse,p.wake?.snapshot()];
 }
 
-const runs=await Promise.all([process.cwd(),...process.argv.slice(2)].map(scenario));
-let count=0,residual=0;
+const runs=await Promise.all([process.cwd(),...process.argv.slice(2).filter(x=>x!=='--bed-replay')].map(scenario));
+let count=0,faces=0,residual=0;
 for(let i=0;i<160;i++){
  for(const run of runs)run.step(i);
  const p=runs[0].p;
- count+=p.cells.size;
+ count+=p.cells.size;faces+=p.wake?.rows.size??0;
  residual=Math.max(residual,Math.abs(p.volume()+p.transit+p.infiltration-p.exchange-p.initial));
  if(runs.length>1){
   const reference=state(p);
-  for(const other of runs.slice(1))assert.deepEqual(state(other.p),reference,'column mismatch on tick '+i);
+  for(const other of runs.slice(1))assert.deepEqual(state(other.p),reference,'water mismatch on tick '+i);
  }
  runs.reverse();
+}
+if(edited){
+ assert.ok(faces>0);
+ console.log(faces,'transported wake records');
 }
 assert.ok(residual<1e-9);
 console.log(count,'column steps, peak volume error',residual,'m³');

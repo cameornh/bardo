@@ -1,12 +1,7 @@
 export {supportLoads} from './grain-bridges.js';
 export {weatherGrains} from './grain-flow.js';
 
-// A roof is a walking surface, but does not dam the water below its soffit.
-export function solidBed(st,x,z,bed,footprint=0){
- const islands=st?.shoreBed?.islands;if(!islands?.length)return bed;
- const bounds=st.shoreBed.bounds;
- if(bounds&&(x<bounds.x0-footprint||x>bounds.x1+footprint||
-   z<bounds.z0-footprint||z>bounds.z1+footprint))return bed;
+function sections(islands,x,z,footprint){
  const spans=[];
  for(const i of islands){
   const b=i.bounds,r=i.radius+footprint;
@@ -20,6 +15,37 @@ export function solidBed(st,x,z,bed,footprint=0){
   }
  }
  spans.sort((a,b)=>a[0]-b[0]);
+ return spans;
+}
+
+// Only fixed stations reuse grain intersections. The snapshot owns its
+// survey, so a restore with the same revision or a retired water column
+// cannot keep old grains alive. An unversioned pile is always sampled.
+const surveys=new WeakMap();
+function stationSections(field,station,x,z,footprint){
+ let survey=surveys.get(field);
+ if(!survey||survey.version!==field.version){
+  survey={version:field.version,sites:new WeakMap()};
+  surveys.set(field,survey);
+ }
+ let hit=survey.sites.get(station);
+ if(!hit||hit.x!==x||hit.z!==z||hit.footprint!==footprint){
+  hit={x,z,footprint,spans:sections(field.islands,x,z,footprint)};
+  survey.sites.set(station,hit);
+ }
+ return hit.spans;
+}
+
+// Recheck contact from the current ground up. A roof can become a dam
+// when sand rises under it and reopen a gap when the bed erodes.
+export function solidBed(st,x,z,bed,footprint=0,station){
+ const field=st?.shoreBed;
+ if(!field?.islands?.length)return bed;
+ const bounds=field.bounds;
+ if(bounds&&(x<bounds.x0-footprint||x>bounds.x1+footprint||
+   z<bounds.z0-footprint||z>bounds.z1+footprint))return bed;
+ const spans=station&&field.version!=null?stationSections(field,station,x,z,footprint):
+  sections(field.islands,x,z,footprint);
  for(const [lo,hi,r] of spans)if(lo<=bed+r*.32)bed=Math.max(bed,hi);
  return bed;
 }

@@ -653,12 +653,12 @@ export class Pools{
   // swaps slots in the packed grid. Only the positive side owns a pair.
   for(const c of cells.values()){
    const links=c[adjacent],k=links.slot;
-   const active=momentum.read(c,k);
+   if(momentum.tryInterior(c,k))continue;
    for(let f=0;f<4;f++){
     const b=links[f];
     if(b){
      if(!(f%2)&&(c.d||b.d))momentum.propose(k,f);
-    }else if(active){
+    }else{
      const outside=this.exterior(c.k+steps[f],c.x+faces[f][0]*CELL,c.z+faces[f][1]*CELL);
      // A dry exterior can receive tracked runoff only.
      if(outside.level>outside.bed||c.carried)momentum.propose(k,f,outside);

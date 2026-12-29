@@ -75,9 +75,11 @@ export class ShoreCoupling{
     }else column.height=column.base+wind.driftHeight(x,z);
     column.wind=version;column.fine=fineVersion;
    }
-   let bed=column.height+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
+   const cuts=sim.cuts;
+   const cut=cuts?.surveyOffset?cuts.surveyOffset(x,z):cuts?.offset(x,z);
+   let bed=column.height+st.offset(x,z)+(cut||0);
    if(sim.matter.beds?.size)for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
-   return solidBed(st,x,z,bed,CELL*.44);
+   return solidBed(st,x,z,bed,CELL*.44,station);
   };
   this.pools=new Pools(this.sea,(x,z)=>surveyBed(x,z),sim.groundMaterial);
   this.pools.surveyBed=surveyBed;

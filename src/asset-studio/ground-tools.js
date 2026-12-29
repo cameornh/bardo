@@ -12,7 +12,23 @@ export function groundWedge(x,z,depth,height){
  return {top,ring,depth,volume:CELL*CELL*depth};
 }
 export class GroundCuts{
+ #bounds;
  constructor(){this.nodes=new Map();this.version=0;}
+ // A survey can cover thousands of points around just a few compressed
+ // nodes. Outside the support of their triangular basis the offset is
+ // exactly zero. Rebuild the bounds once per changed set of cuts.
+ surveyOffset(x,z){
+  if(!this.nodes.size)return 0;
+  let b=this.#bounds;
+  if(!b||b.version!==this.version||b.nodes!==this.nodes){
+   b=this.#bounds={version:this.version,nodes:this.nodes,x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity};
+   for(const {i,j} of this.nodes.values()){
+    b.x0=Math.min(b.x0,(i-1)*CELL);b.x1=Math.max(b.x1,(i+1)*CELL);
+    b.z0=Math.min(b.z0,(j-1)*CELL);b.z1=Math.max(b.z1,(j+1)*CELL);
+   }
+  }
+  return x<b.x0||x>b.x1||z<b.z0||z>b.z1?0:this.offset(x,z);
+ }
  offset(x,z){
   if(!this.nodes.size)return 0;
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v);let depth=0;
@@ -24,7 +40,11 @@ export class GroundCuts{
  node(x,z){
   const i=Math.round(x/CELL),j=Math.round(z/CELL),key=i+','+j;
   let n=this.nodes.get(key);
-  if(!n){if(this.nodes.size>=MAX_CUTS)return null;n={i,j,x:i*CELL,z:j*CELL,depth:0,elastic:0};this.nodes.set(key,n);}
+  if(!n){
+   if(this.nodes.size>=MAX_CUTS)return null;
+   n={i,j,x:i*CELL,z:j*CELL,depth:0,elastic:0};
+   this.nodes.set(key,n);this.#bounds=undefined;
+  }
   return n;
  }
  extract(x,z,depth,height){

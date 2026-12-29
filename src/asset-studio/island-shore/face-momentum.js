@@ -97,11 +97,18 @@ export class FaceMomentum{
   v[k+FLAGS]=(c.finite||c.isolated?RESOLVED:0)|(c.du||c.dw?KICK:0)|
    (c.fluid?LIQUID:0)|(c.spans?SCREEN:0)|(c.diff||c.pressure?PERTURBED:0);
  }
- read(c,k){
-  const v=this.data;
+ // The packed grid already knows which positive faces we own. Only
+ // moving or perturbed columns at an open edge need the full boundary
+ // walk in map order. A quiet column can still receive from a neighbour.
+ tryInterior(c,k){
+  const v=this.data,e=v[k+E]|0,n=v[k+N]|0,d=v[k+D];
   c.tx=v[k+T];c.tz=v[k+T+1];
   c.qx=v[k+Q];c.qz=v[k+Q+1];
-  return (v[k+FLAGS]&(RESOLVED|KICK|PERTURBED))||c.tx||c.tz||c.qx||c.qz;
+  const active=(v[k+FLAGS]&(RESOLVED|KICK|PERTURBED))||c.tx||c.tz||c.qx||c.qz;
+  if(active&&(!e||!n||!v[k+W]||!v[k+S]))return false;
+  if(e&&(d||v[e+D]))this.propose(k,0);
+  if(n&&(d||v[n+D]))this.propose(k,2);
+  return true;
  }
  advance(dt,viscosity){
   this.count=0;

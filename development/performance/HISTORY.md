@@ -2,6 +2,40 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Water flow around edited sand
+
+December 29, 2026 · [Live windows](shore-bed-2026-12-29.csv) · [Matching grid and contact checks](../../tests/studio-shore-stations.test.js) · [Edited bed replay](../../tools/asset-studio/bench-shore-bed.mjs)
+
+The CPU solver stages the two positive faces of an interior column from its packed neighbours. At an open edge it visits all four directions in the original order whenever the exterior could contribute. A quiet or dry owner can still receive water from a disturbed neighbour. The grid remains 12.5 cm, the local wake spacing 6.25 cm and the nominal water step 1/24 s.
+
+A cut node contributes to triangles at most one ground cell away. The fixed survey skips lookups outside the rectangle enclosing those triangles. It also keeps the sorted vertical intersections of a station with a versioned pile of settled grains. Each step still walks those spans upward from the **current** sand elevation. A gap beneath a bridge can close and reopen. A moved station, changed footprint or replaced pile gets a new survey. Moving contacts and unversioned piles keep the direct intersection test. Weak references let retired columns and old snapshots go. The extra storage scales with stations inside the pile bounds and their intersections.
+
+**Matched CPU runs.** On the i9-8950HK with Node 22.22.2, run `node tools/asset-studio/bench-pool-exchange.mjs --bed-replay /path/to/control` with dependencies in a checkout of `c855117`. Omit the flag for the original changing-bed control. Each pair alternates execution order over 160 steps and times the last 120. The replay uses the same wave, wind and pressure changes, fourteen spherical scoops of radius 16 cm, their supported piles, compression, relaxation, moving sand and twelve attempted strokes per step for the first 140 steps. The final twenty steps let the wakes decay. Pile positions are prescribed boundary inputs. The test includes gathering and publishing wakes and excludes rendering and the wildlife worker.
+
+| Scenario and pair | Control median / p95, ms | Updated median / p95, ms |
+| --- | ---: | ---: |
+| Edited sand 1 | 9.275 / 15.601 | 7.876 / 14.235 |
+| Edited sand 2 | 9.236 / 14.042 | 7.597 / 12.481 |
+| Edited sand 3 | 9.077 / 14.410 | 7.719 / 13.076 |
+| Original 1 | 4.803 / 6.158 | 4.834 / 6.289 |
+| Original 2 | 4.632 / 5.595 | 4.501 / 5.408 |
+| Original 3 | 4.536 / 5.517 | 4.424 / 5.434 |
+
+The edited median fell by 15.0–17.7%. The original median ranged from 0.6% higher to 2.8% lower. Each pair matched 800,800 column records, falling sheets, water and impulse accounts and, for the edits, 38,351 exported wake records. Maximum absolute water balance error was below 3 × 10⁻¹³ m³. The [direct neighbour walk](../../tests/studio-shore-stations.test.js) also checks the sequence of face visits through drying, retirement, slot swaps and reactivation.
+
+**Live beach.** Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/bed pressureEdits` in the [local setup](#what-ran). Each run started on a fresh page at seed 2187 with a stationary camera, 200% LOD and 1632 × 918 pixels. The Radeon Pro 560X ran WebGL 2 film and validated WebGPU school, spine and hearing kernels. The maximum reported film error was 1.2 × 10⁻⁶ with zero scene GL errors. All 182 readings from `pmset -g therm` at two-second intervals reported a 100% CPU speed limit. The limit does not measure clock frequency.
+
+| Run order | Physics overall | First settling window | FPS | Frame p95, ms | Staging, µs/column | Bed and wave forcing, µs/column |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| c855117 | 0.600× | 0.514× | 2.38 | 632.0 | 0.558 | 0.762 |
+| Updated | 0.615× | 0.585× | 2.38 | 603.5 | 0.534 | 0.783 |
+| Updated | 0.596× | 0.548× | 2.33 | 605.6 | 0.524 | 0.789 |
+| c855117 | 0.604× | 0.492× | 2.27 | 667.6 | 0.586 | 0.783 |
+
+Across both pairs, staging transfers took 7.6% less time per column, and face exchange including the pressure solution and application took 4.5% less. Bed and wave forcing took 1.7% more per column. The replay deliberately keeps supported piles in place. Live contact histories and bed occupancy differ across runs. The first four simulated seconds after the final drop went from 0.503× to 0.566×. Across all windows, total simulated time divided by total wall time was 0.602× and 0.605× respectively. The two pairs disagree on the direction of the overall change, so a general playback improvement remains unconfirmed.
+
+**Wake experiments.** Tried storing separate addresses, direct references, linking vertical samples, sharing the sample and transfer index, and inserting directly into the receiving map. The [complete wake cycle](../../tools/asset-studio/bench-shore-kernels.mjs) with `--wake-cycle` agreed on all 415,238 records. Direct insertion took 4.66–4.82 ms against 3.85–4.14 ms, and the shared index took 4.04–4.20 ms against 3.93–4.15 ms. None showed a reliable saving worth the storage or complexity. Kept the existing solver and both buffers.
+
 ## Shore pressure and wake transport
 
 December 28, 2026 · [Edited beach windows](shore-pressure-2026-12-28.csv) · [Rebuild and wake checks](../../tests/studio-shore-reuse.test.js) · [Pressure law and resolution](../physics/SHORE-WAKE.md#pressure-and-grid-resolution)
@@ -63,7 +97,7 @@ The first pair had 100% CPU speed limits at the recorded spot checks. The revers
 
 **Settling breakdown.** The first updated settling window measured 568 ms per simulated second in pool updates. Wakes used 225 ms, including 113 ms moving circulation between faces. The other stages measured 128 ms for bed refresh, tides, loads and arrivals, 45 ms for momentum transport, 112 ms for interior and exterior water exchange, 32 ms for mixing, seepage and retirement, and 22 ms for bank reconstruction. The bed changed on 95 of 98 steps. Timings include nested work, so do not add the wake transport time twice.
 
-**Next work.** Measure wake velocity sampling and publication cost per substep, and compare forcing on a replay of identical mobile sand and body contacts. Repeat under stable clock limits with saved terrain and on RTX. Keep the fixed simulation step and use the [shelf pulse](../physics/SHORE-WAKE.md#flooding-a-natural-shelf) to guard against temporal changes to flow.
+**Next work.** The [pressure comparison](#shore-pressure-and-wake-transport) now measures wake publication and the [edited bed replay](#water-flow-around-edited-sand) holds sand inputs and strokes constant. Split the remaining preparation time into velocity sampling and strain per substep. Repeat under stable clock limits with saved terrain and on RTX. Keep the fixed simulation step and use the [shelf pulse](../physics/SHORE-WAKE.md#flooding-a-natural-shelf) to guard against temporal changes to flow.
 
 ## Water surface surveys
 
