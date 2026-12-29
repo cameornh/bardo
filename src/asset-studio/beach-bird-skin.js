@@ -2,8 +2,10 @@
 // surface so a turn or a probing stroke carries the markings with the head.
 // CPU counterpart of the shaped surface below for one pointer ray. o is
 // the closest point in unit covariance space, d points towards the viewer.
+import {throatDepth} from './wader-neck.js';
 const join=(a,b,k)=>Math.min(a,b)-.25*Math.max(0,k-Math.abs(a-b))**2/k;
 export function beachBirdDepth({tag,frame,pose},o,d){
+ if(tag[3]===-11.75)return throatDepth(tag,o,d);
  const [part,plover]=tag,r2=o.lengthSq();
  if(part===0){
   const [x,y,growth]=frame,[ca,sa,ct,st]=pose;
@@ -263,6 +265,14 @@ export const beachBirdGLSL=/* glsl */`
    color*=.89+.11*smoothstep(.04,.19,fract(p.x*7.+p.y*.31+.03*fine));
   }else if(part==7.)color*=.67+.45*smoothstep(-.4,.36,p.y);
   else if(part==1.)color*=1.-.87*(1.-smoothstep(.076,.147,length((p.xy-vec2(-.42,.13))*vec2(.44,1.))));
+  if(part==10.&&data.y<0.){
+   // Fine barbs deflect the normal across each vane. Their direction
+   // follows the shaft as it turns. Filter them out at a distance.
+   vec2 uv=vec2(p.x-.27*abs(p.y),p.y+.39*p.z)*size.xy*vec2(360.,1290.);
+   float fine=1.-smoothstep(.45,2.,max(fwidth(uv.x),fwidth(uv.y)));
+   vec3 slope=vec3(0.,barbNoise(uv),barbNoise(uv+8.3));
+   normal=normalize(normal+axes*slope*(.22*fine));
+  }
   if((part>=4.&&part<=8.)||part==10.)color*=featherTint;
  }
 `;

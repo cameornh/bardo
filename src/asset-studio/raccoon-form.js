@@ -45,7 +45,10 @@ export function raccoonHead(a){
  const axes=basis(a.yaw+.88*(a.gazeYaw||0)*weight,rest+lower*(pitch-rest));
  const head=root.clone().addScaledVector(axes.x,L*neck);
  const face=local(head,axes,L);
- return {root,head,face,axes,eye:face(.14,.019),nose:face(snout,0)};
+ // Move around the curved mask, keeping the eyes seated at the
+ // same distance from the head pivot. Sight uses their midpoint.
+ const socket=side=>face(.113,.024,side*.107);
+ return {root,head,face,axes,socket,eye:socket(0),nose:face(snout,0)};
 }
 
 const charcoal=[.055,.041,.034],black=[.012,.009,.009],cream=[.76,.69,.56],silver=[.39,.35,.29];
@@ -64,7 +67,7 @@ export function raccoonParts(a,detail=true){
  const coat=[.28,.241,.192].map(v=>v*(.8+.38*(a.rank??.5)));
  add(at(-.045,.008),body,.37,.172,.152,coat);
  add(at(-.196,.022),body,.224,.187,.163,coat);
- const {root,head,face,axes}=raccoonHead(a);
+ const {root,head,face,axes,socket}=raccoonHead(a);
  link(root,head,.122,coat);
  add(head,axes,.141,.123,.148,silver);
  add(face(.111,-.014),axes,.094,.057,.066,cream);
@@ -75,12 +78,12 @@ export function raccoonParts(a,detail=true){
   add(face(-.026,.112,.095*s),axes,.031,.056,.045,charcoal,true);
   add(face(.021,-.045,.09*s),axes,.103,.058,.074,cream);
   const cheek=basis(Math.atan2(axes.x.z,axes.x.x)-s*.78,Math.asin(axes.x.y)+.17);
-  add(face(.084,.008,s*.094),cheek,.108,.051,.043,charcoal,true);
-  add(face(.072,.066,s*.079),cheek,.078,.018,.042,cream,true);
+  add(face(.082,.012,s*.097),cheek,.107,.051,.046,charcoal,true);
+  add(face(.068,.069,s*.091),cheek,.078,.018,.042,cream,true);
   // Resolve the two sight lines separately as the animal lowers its
   // muzzle. Keep the pupil on its own globe even for a nearby target.
-  const eye=face(.14,.019,s*.075);
-  const sight=axes.x.clone().addScaledVector(axes.z,s*.31).normalize();
+  const eye=socket(s);
+  const sight=axes.x.clone().addScaledVector(axes.z,s*.49).normalize();
   const target=a.attention;
   if(target&&a.gazeWeight){
    const ray=new V().copy(target).sub(eye).normalize();

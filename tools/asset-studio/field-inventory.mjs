@@ -183,8 +183,8 @@ const bedNotes={
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
-add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for a dark mask and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
-add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Look for black legs ending in yellow feet. In shallow water the bird folds its neck while watching for grass shrimp, then extends its bill toward a single shrimp. Deeper water can force it to leave the flat.');
+add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
+add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Look for a slim black bill and black legs ending in yellow feet. Fine plumes lengthen on the crown, chest and back in spring. Watch the S-shaped neck straighten as the bird strikes at a grass shrimp in shallow water. Deeper water can force it to leave the flat.');
 
 // Keep proposals in the human-readable ecology backlog. One row is a
 // batch with shared habitat and a first check. Give each candidate a card.

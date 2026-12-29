@@ -477,3 +477,7 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Delaware Wetland Plant Field Guide, saltmarsh bulrush](https://documents.dnrec.delaware.gov/Admin/DelawareWetlands/Documents/Delaware%20Wetland%20Plant%20Field%20Guide/DelawareWetlandPlantFieldGuideOnline.pdf#page=120) · Chat · Irregular flooding on salt and brackish banks. The modeled salinity window and spread are estimates.
 - [Animal Diversity Web, Procyon lotor](https://animaldiversity.org/accounts/Procyon_lotor/) · Chat · Night activity, body size, varied diet and consumption of bird eggs. The coastal range share and search rates are simulation parameters.
 - [National Park Service, mammals of Canaveral National Seashore](https://www.nps.gov/cana/learn/nature/mammals.htm) · Chat · A Florida example of individual raccoons taking eggs on the beach. The park reports sea turtle nesting. The simulated prey here are gull and tern broods.
+
+### Egret and raccoon poses
+
+- [Cornell Lab of Ornithology, Snowy Egret identification](https://www.allaboutbirds.org/guide/Snowy_Egret/id/) · Chat · Head, neck and back plumes, folded neck in flight and feet extending beyond the tail. The seasonal change in plume length is an estimate for the simulation.

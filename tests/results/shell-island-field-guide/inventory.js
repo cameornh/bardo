@@ -1554,7 +1554,7 @@ const inventory=[
   "id": "raccoon",
   "name": "Raccoon",
   "latin": "Procyon lotor",
-  "note": "Look for a dark mask and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away."
+  "note": "Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away."
  },
  {
   "status": "Beach",
@@ -1563,7 +1563,7 @@ const inventory=[
   "id": "snowy-egret",
   "name": "Snowy egret",
   "latin": "Egretta thula",
-  "note": "Look for black legs ending in yellow feet. In shallow water the bird folds its neck while watching for grass shrimp, then extends its bill toward a single shrimp. Deeper water can force it to leave the flat. A startled egret can take flight. Look for it on the bank after dark. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+  "note": "Look for a slim black bill and black legs ending in yellow feet. Fine plumes lengthen on the crown, chest and back in spring. Watch the S-shaped neck straighten as the bird strikes at a grass shrimp in shallow water. Deeper water can force it to leave the flat. A startled egret can take flight. Look for it on the bank after dark. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Planned",

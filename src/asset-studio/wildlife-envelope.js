@@ -15,6 +15,8 @@ import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {projection,spineRadius} from './shield-geometry.js';
 import {Vector3} from 'three';
+import {throatPoint,throatRadius,spans as neckSpans} from './wader-neck.js';
+import {waderTrunk} from './wader-form.js';
 import {liveBirdForms as shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
@@ -321,11 +323,20 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   fold=aperturePose(a,point);
   if(!fold.t)return out;
  }
- const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
- const torso=point(0,foot?.5*h:0,0);
- if(fold)torso.lerp(fold.target,1-fold.t);
- const radius=.5*(fold?.spread??1);
- out.push(oval(torso,forward,vertical,side,radius*l,radius*h,radius*w));
+ if(!mouth&&shorebirdForms[a.speciesId]?.longNeck){
+  const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
+  waderTrunk(p,(x,y,z)=>point(x*l,y*l,z*l),(_,type,start,end,height,width)=>{
+   const axis=end.clone().sub(start),length=axis.length();
+   axis.normalize();
+   out.push(oval(start.lerp(end,.5),axis,side.clone().cross(axis),side,length*.5,height*l,width*l));
+  });
+ }else{
+  const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
+  const torso=point(0,foot?.5*h:0,0);
+  if(fold)torso.lerp(fold.target,1-fold.t);
+  const radius=.5*(fold?.spread??1);
+  out.push(oval(torso,forward,vertical,side,radius*l,radius*h,radius*w));
+ }
  if(mouth)return out;
  if(a.armPose){
   const r=a.size;
@@ -353,15 +364,13 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   const {eye,tip,radius,neck}=billLandmarks(a);
   const head=new V(eye.x,eye.y,eye.z);
   if(neck){
-   const {start,d,side,offset}=neck;
-   let last=new V(...start);
-   for(let i=1;i<=10;i++){
-    const t=i/10;
-    const next=new V(...start.map((x,j)=>x+t*d[j]+side[j]*offset*t*(1-t)*(1-2*t)));
-    segment(out,last,next,l*(.054-.023*Math.min(1,t/.74)));
+   let last=new V(...neck.start);
+   for(let i=1;i<=neckSpans;i++){
+    const next=new V(...throatPoint(neck,i/neckSpans));
+    segment(out,last,next,l*throatRadius((i-.5)/neckSpans));
     last=next;
    }
-   segment(out,last,head,.055*l);
+   segment(out,last,head,.041*l);
   }else segment(out,center,head,.08*l);
   segment(out,head,new V(tip.x,tip.y,tip.z),radius);
  }

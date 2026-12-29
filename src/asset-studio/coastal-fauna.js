@@ -3529,8 +3529,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     drawBeachBird(a,out,pushEllipsoid,dens,dist,dimensions,sim.land?.climate?.dayOfYear,calls?.gape(a),sim.birdMaterials);
    }else{
     renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a),
-     sim.shapedBeachBirds?sim.birdMaterials??{feather:'bird-plumage'}:undefined);
-    joinBodySkin(out,firstLobe,a,true,true,dimensions);
+     sim.shapedBeachBirds?sim.birdMaterials??{feather:'bird-plumage'}:undefined,sim.land?.climate?.dayOfYear);
+    if(!shorebirdForms[a.speciesId].longNeck)joinBodySkin(out,firstLobe,a,true,true,dimensions);
    }
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
    // travel with the perch; camera-dependent ground LOD never enters the IK.

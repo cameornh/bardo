@@ -438,3 +438,13 @@ The [regional history builder](../../tools/asset-studio/build-coastal-history.mj
 | Year +4 | 0.00587 ± 0.01327 | 0.00762 ± 0.01103 | 0.674 |
 
 Both bird species continued to contribute egg and chick meals on all four coasts. This checks for a large initialization transient in the coupled stocks. Four weather histories give limited evidence about rare events.
+
+## Egret and raccoon poses
+
+The [snowy egret](../../tests/results/shell-island-field-guide/snowy-egret.webp) bends its neck between the breast and the nape. The model estimates length with 12 straight spans and adjusts the two bends together as the head turns, the bill reaches for prey or the wings open. The target arc is 55.2% of nominal length. The bill tip used to catch shrimp is the end of the upper mandible. Grabs and impacts use rounded spans along the neck and separate volumes for breast, crop and tail. Individual feather tips have no contact volume.
+
+The folded wing opens into overlapping vanes following the simulated shoulder, wrist and tip. The bird uses the shared feather, bill, scales and eye materials. Plumes follow their attachment points without separate flutter. Their length follows the existing annual cycle with an estimated peak on day 138. Changing view or reloading does not start a molt.
+
+The [raccoon](../../tests/results/shell-island-field-guide/raccoon.webp) has 0.214 body lengths between eye centres, up from 0.150. Each pupil tracks from its own socket. The midpoint supplies the sight origin. The tip of the muzzle still determines whether a nest is in reach.
+
+[Pose checks](../../tests/studio-wader-form.test.js) cover different sizes, gaze, bill contact, the space beneath the bill, leg joints during takeoff, summer and winter plumage and changes of detail. A separate local comparison traced 384 × 384 side rays each through a standing neck, a strike and a flight tuck on a 0.61 m bird. The CPU picker and WebGL2 surface on Intel UHD Graphics 630 through ANGLE Metal agreed on all 442,368 hit or miss decisions. Of 77,516 hits, the largest depth difference was 0.087 mm rounded up. The CPU still solves the pose. The two 816 × 612 guide captures use the live renderer with vertex wobble disabled.

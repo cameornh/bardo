@@ -1,6 +1,6 @@
 // Fractions of bill-to-tail length. Local axes run forward, up and across.
 // Share the resting landmarks with the editable specimens.
-import {billBed,birdAnatomy,faceFrame,featherGrowth,throat} from './shorebird-form.js';
+import {billBed,birdAnatomy,faceFrame,featherGrowth} from './shorebird-form.js';
 import {updateCurveSize} from './curve-stroke.js';
 
 export const beachBirds={
@@ -66,10 +66,9 @@ export function billLandmarks(a,probeDepth){
   const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
   const L=a.len*(a.sizeScale??1),c=Math.cos(a.yaw),s=Math.sin(a.yaw);
   const local=(f,y)=>[a.x+L*c*f,a.y+L*(y-(a.pitch||0)*f),a.z+L*s*f];
-  const {headPoint,tilt}=faceFrame(a,p,L,local,probeDepth??a.bipedRig?.neckPitch??0);
+  const {headPoint,tilt,tip,neck}=faceFrame(a,p,L,local,probeDepth??a.bipedRig?.neckPitch??0);
   const at=(f,h)=>{const [x,y,z]=headPoint(f,h,0);return {x,y,z};};
-  const neck=p.longNeck?throat(p,L,local,headPoint,probeDepth??a.bipedRig?.neckPitch??0):undefined;
-  return {neck,eye:at(.27*p.head,.14*p.head),tip:at(.9*p.head+1.04*p.bill,-.011+1.04*p.bill*tilt),
+  return {neck,eye:at(.27*p.head,.14*p.head),tip:tip?at(...tip):at(.9*p.head+1.04*p.bill,-.011+1.04*p.bill*tilt),
    radius:.12*p.head*L,length:p.bill*L};
  }
  const {p,head,lower,radius,bill,tilt,pitch,roll,az,adult}=beachBirdPose(a,undefined,probeDepth);

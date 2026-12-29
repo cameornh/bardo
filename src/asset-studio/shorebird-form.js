@@ -1,3 +1,6 @@
+import {drawWader} from './wader-form.js';
+import {waderFace} from './wader-neck.js';
+
 // Distances are fractions of bill-to-tail length. The same anatomical landmarks
 // drive the editable sculpt and the live, articulated covariance primitives.
 export const shorebirdForms = {
@@ -8,7 +11,7 @@ export const shorebirdForms = {
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 export const liveBirdForms={...shorebirdForms,
- 'snowy-egret':{slenderBill:true,longNeck:true,width:.094,keel:.099,head:.055,neck:.31,crown:.45,bill:.146,tail:.355,chord:.168,wrist:.54,sweep:.23}
+ 'snowy-egret':{slenderBill:true,longNeck:true,width:.094,keel:.099,head:.046,neck:.266,crown:.372,arc:.552,bill:.154,tail:.355,chord:.168,wrist:.54,sweep:.084}
 };
 const mix=(a,b,t)=>a+(b-a)*t;
 const ramp=(lo,hi,t)=>{const x=Math.max(0,Math.min(1,(t-lo)/(hi-lo)));return x*x*(3-2*x);};
@@ -65,26 +68,19 @@ export function faceFrame(a,p,L,point,probing){
  const neutral=p.crown+beg*.075-probing*neckStroke.down;
  const faceAt=p.neck+probing*neckStroke.forward;
  const floor=billBed(a,L);
- const target=p.longNeck?Math.max(floor,Math.min(a.y,a.strikeY??floor)):floor;
- const level=(target-a.y)/L+(p.longNeck?.011-1.04*p.bill*tilt:.014-p.bill*tilt)+(a.bipedRig?.motion?faceAt*(a.pitch||0):0);
+ if(p.longNeck){
+  const target=Math.max(floor,Math.min(a.y,a.strikeY??floor));
+  const tip=[billProfile(p).hinge+1.04*p.bill,-.011];
+  return waderFace(a,p,L,point,poseYaw,tilt,contact,neutral,faceAt,target,tip);
+ }
+ const level=(floor-a.y)/L+(.014-p.bill*tilt)+(a.bipedRig?.motion?faceAt*(a.pitch||0):0);
  const headLift=contact?mix(neutral,level,contact):neutral;
  const origin=point(faceAt,headLift,0);
  const headPoint=(f,y,s)=>[origin[0]+L*(hfx*f-hfz*s),origin[1]+L*y,origin[2]+L*(hfz*f+hfx*s)];
  return {beg,tilt,hfx,hfz,headPoint};
 }
 
-// Unfold the S of the throat as the bill reaches down. The collision
-// envelope samples the same curve, including at reduced visual detail.
-export function throat(p,L,point,headPoint,probing){
- const start=point(.115,.022,0),end=headPoint(-p.head*.26,-p.head*.13,0);
- const d=end.map((v,i)=>v-start[i]),length=Math.hypot(...d);
- const [x,y,z]=d,h=Math.hypot(x,z);
- const side=[x*y/h,-h,z*y/h].map(c=>c/length);
- const offset=.66*L*(1-ramp(.08,.72,probing));
- return {start,d,side,length,offset};
-}
-
-export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0,materials){
+export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0,materials,day){
  const cover=(start,id)=>{
   if(id)for(let i=start;i<out.length;i++)out[i].materialId=id;
  };
@@ -98,12 +94,17 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  const emerge=ramp(0,.88,a.hatchProgress??1);
  density*=emerge;
  if(density<.002)return;
- const back=p.longNeck?chalk:juv?tint(buff,tern?[.57,.55,.49]:[.38,.32,.27],p.body):oyster?[.13,.105,.089]:plover?[.52,.43,.32]:sander?[.63,.63,.60]:tern?[.69,.72,.74]:ash;
+ const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
+ if(p.longNeck){
+  const {headPoint,tip,neck}=faceFrame(a,p,L,point,probing);
+  return drawWader(a,p,L,point,headPoint,tip,neck,s=>shorebirdWing(a,p,s,L,dimensions),
+   out,ellipsoid,{density,full,mid,detail,gape,materials,day});
+ }
+ const back=juv?tint(buff,tern?[.57,.55,.49]:[.38,.32,.27],p.body):oyster?[.13,.105,.089]:plover?[.52,.43,.32]:sander?[.63,.63,.60]:tern?[.69,.72,.74]:ash;
  const belly=juv?tint([.79,.69,.50],tern?chalk:[.82,.80,.74],p.body):chalk;
  const hood=juv?0:(a.hood??1);
- const head=p.longNeck?chalk:juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
- const bill=p.longNeck?soot:juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):oyster?[.97,.19,.024]:tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
- const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
+ const head=juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
+ const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):oyster?[.97,.19,.024]:tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
  const vector=(f,y,s)=>[L*(fx*f-fz*s),L*(y-pitch*f+roll*s),L*(fz*f+fx*s)];
  function lobe(f,y,s,long,wide,high,color){
   ellipsoid(out,...point(f,y,s),...vector(long,0,0),...vector(0,0,wide),high/wide,...color,density,.078,0,.48);
@@ -114,13 +115,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  function face(f,y,s,long,wide,high,col,slope=0,rough=.48){
   ellipsoid(out,...headPoint(f,y,s),L*hfx*long,L*slope,L*hfz*long,-L*hfz*wide,0,L*hfx*wide,high/wide,...col,density,.068,0,rough);
  }
- if(p.longNeck){
-  const {start,d,side,length,offset}=throat(p,L,point,headPoint,probing);
-  const neck=ellipsoid(out,...start.map((x,i)=>x+.5*d[i]),...d.map(x=>.625*x),
-   ...side.map(x=>.1*L*x),.58,...belly,density,.06,0,.49);
-  if(neck)neck.relief=[offset/(.1*L),length/(.1*L),0,-11.75];
-  if(full)for(const s of [-1,1])face(-.078,.012,s*.012,.067,.008,.006,head,.020);
- }else span(out,...point(.115,.022,0),...headPoint(-p.head*.26,-p.head*.13,0),...vector(0,0,p.head*.83),1.05,...belly,density,.065,0,.49);
+ span(out,...point(.115,.022,0),...headPoint(-p.head*.26,-p.head*.13,0),...vector(0,0,p.head*.83),1.05,...belly,density,.065,0,.49);
  face(0,0,0,p.head*1.14,p.head*.88,p.head,head);
  if(tern||sander){
   const cap=juv?tint(umber,tern?soot:back,p.face):tern?soot:back;
@@ -135,7 +130,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  // including a chick's raised begging pose. Keep the resting silhouette.
  const upper=tilt+.105*gape,thickness=1-.32*gape;
  face(billBase+p.bill*.31,-.01+p.bill*.30*upper,0,p.bill*.46,base,height*thickness,bill,p.bill*.46*upper,.24);
- face(billBase+p.bill*.72,-.011+p.bill*.72*upper,0,p.bill*.32,tip,p.head*.105*thickness,bill,p.bill*.32*(upper-(tern||sander||p.longNeck?0:.17)),.24);
+ face(billBase+p.bill*.72,-.011+p.bill*.72*upper,0,p.bill*.32,tip,p.head*.105*thickness,bill,p.bill*.32*(upper-(tern||sander?0:.17)),.24);
  if(gape>0){
   const angle=Math.atan(tilt-beg*.60)-(sander?.31:juv?.53:.49)*gape;
   const dx=Math.cos(angle)*p.bill,dy=Math.sin(angle)*p.bill;
@@ -145,11 +140,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  }else if(beg>.08)face(billBase+p.bill*.41,-.018+p.bill*.40*(tilt-beg*.60),0,p.bill*.51,p.head*.14,p.head*.09,bill,p.bill*.51*(tilt-beg*.60),.25);
  cover(mandibles,materials?.bill);
  if(full)for(const s of [-1,1]){
-  if(p.longNeck){
-   const lore=out.length;
-   face(p.head*.61,.003,s*p.head*.71,p.head*.43,p.head*.16,p.head*.15,[.89,.57,.055],-.004);
-   cover(lore,materials?.bill);
-  }else if(!sander&&!tern&&!juv){
+  if(!sander&&!tern&&!juv){
    const brow=out.length;
    for(const edge of [-1,1])face(p.head*.27,p.head*(.13+edge*.19),s*p.head*.818,p.head*.17,p.head*.084,p.head*.047,chalk);
    cover(brow,materials?.feather);
@@ -184,14 +175,14 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
    const hand=wrist.map((x,i)=>mix(x,tip[i],.49));
    span(out,...sh,...wrist,...vector(p.chord,0,0),.18,...back,density,.065,0,.48);
    span(out,...wrist,...hand,...vector(p.chord*.83,0,0),.15,...back,density,.065,0,.48);
-   span(out,...hand,...tip,...vector(p.chord*.47,0,0),.15,...(tern||p.longNeck?back:soot),density,.065,0,.48);
+   span(out,...hand,...tip,...vector(p.chord*.47,0,0),.15,...(tern?back:soot),density,.065,0,.48);
    if(sander)span(out,...[sh[0]-fx*.055*L,sh[1]+.012*L,sh[2]-fz*.055*L],...hand,...vector(.039,0,0),.17,...chalk,density,.067,0,.49);
    if(detail>.002)primaries(out,a,density*detail,...wrist,...tip,fx,fz,L*p.chord);
   }else{
-   const tip=mix(.065,p.longNeck?.38:tern?.55:sander?.32:.49,p.wing);
+   const tip=mix(.065,tern?.55:sander?.32:.49,p.wing);
    const shoulder=point(.10,p.keel*.56,s*p.width*.61),wrist=point(-tip*.41,p.keel*.51,s*p.width*.83);
    span(out,...shoulder,...wrist,...vector(0,-.045,s*.040),.85,...back,density,.068,0,.48);
-   span(out,...wrist,...point(-tip,p.keel*.26,s*.021),...vector(0,-.029,s*.032),.64,...(p.longNeck?back:tint(back,tern?ash:soot,p.wing*.90)),density,.068,0,.48);
+   span(out,...wrist,...point(-tip,p.keel*.26,s*.021),...vector(0,-.029,s*.032),.64,...tint(back,tern?ash:soot,p.wing*.90),density,.068,0,.48);
    if(detail>.002)for(let i=0;i<4;i++){
     const k=i/3, q=mix(.03,-tip*.40,k), y=p.keel*(.92-k*.41),side=s*p.width*(.55+k*.40);
     span(out,...point(q,y,side),...point(q-.07-p.wing*.072,y-.012,side*.93),...vector(0,.012,s*.018),.48,
@@ -203,12 +194,12 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  cover(vanes,materials?.feather);
  if(mid&&!a.tucked&&(!a.airborne||rig?.motion)&&rig?.legs){
   const feet=out.length;
-  const legs=sander||tern||p.longNeck?soot:juv?[.235,.185,.14]:[.23,.083,.07];
+  const legs=sander||tern||juv?[.235,.185,.14]:[.23,.083,.07];
   for(const leg of rig.legs){
    const r=L*(sander?.012:.010);
    segment(out,leg.hipX,leg.hipY,leg.hipZ,leg.kneeX,leg.kneeY,leg.kneeZ,r,...legs,density,.07,0,.96,.33);
    segment(out,leg.kneeX,leg.kneeY,leg.kneeZ,leg.footX,leg.footY,leg.footZ,r*.79,...legs,density,.07,0,.96,.33);
-   if(full)foot(out,leg,Math.cos(leg.footYaw??a.yaw),Math.sin(leg.footYaw??a.yaw),L*(p.longNeck?.119:sander?.088:.094),p.longNeck?[.95,.59,.061]:legs,density,!sander&&!p.longNeck);
+   if(full)foot(out,leg,Math.cos(leg.footYaw??a.yaw),Math.sin(leg.footYaw??a.yaw),L*(sander?.088:.094),legs,density,!sander);
   }
   cover(feet,materials?.leg);
  }
@@ -246,6 +237,18 @@ export function shorebirdWing(a,p,s,L,dimensions){
  const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
  const spread=rig?.spread??(a.airborne?1:a.wingPractice||0);
  const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
+ if(p.longNeck){
+  // The span includes the body. Resolve the vertical excursion out of
+  // the available span and share the wrist with the contact envelope.
+  const sh=[.048,.043,s*p.width*.60],w=half*p.wrist;
+  const inner=w-Math.abs(sh[2]),hand=half-w;
+  const lift=Math.max(-.9,Math.min(.9,flap))*inner;
+  const rise=hand*Math.max(-.92,Math.min(.92,2*outer-flap));
+  const radius=Math.sqrt(inner*inner-lift*lift),reach=Math.sqrt(hand*hand-rise*rise);
+  const wrist=[mix(-.173,.092,spread),.043+lift*spread,sh[2]+s*radius*spread];
+  const tip=[mix(-.359,-p.sweep,spread),wrist[1]+rise*spread,wrist[2]+s*reach*spread];
+  return {sh,wrist,tip};
+ }
  const sh=[.05,.045,s*p.width*.72];
  const wrist=[mix(-.19,.12,spread),.05+flap*.47*half*spread,s*(p.width*.70+half*p.wrist*spread)];
  const tip=[mix(-.43,-p.sweep,spread),.045+outer*.81*half*spread,s*(p.width*.6+half*spread)];

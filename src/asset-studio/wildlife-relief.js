@@ -1,16 +1,11 @@
 // Surface relief inside a projected Gaussian. Coordinates are in units
 // of the covariance radii. The throat spans the whole chord in one
 // primitive, so its normal never resets at an articulation sample.
+import {throatGLSL,throatTolerance} from './wader-neck.js';
 export const reliefGLSL=/* glsl */`
+ ${throatGLSL}
  float wildlifeRelief(vec3 p,vec4 tag,float fine){
-  if(tag.w==-11.75){
-   float t=clamp(.5+.625*p.x,0.,1.);
-   float offset=tag.x*t*(1.-t)*(1.-2.*t);
-   float slope=tag.x*(1.-6.*t*(1.-t))/max(.0001,tag.y);
-   float y=(p.y-offset)*inversesqrt(1.+slope*slope);
-   float r=mix(.54,.307,smoothstep(.03,.74,t));
-   return length(vec3((p.x-1.6*t+.8)*tag.y*.625,y,p.z*.58))-r;
-  }
+  if(tag.w==-11.75)return throatField(p,tag);
   float a=atan(p.z,p.y)+tag.y;
   float angle=tag.x*(a+.42*p.x+.17*p.x*p.x);
   float rib=pow(.5+.5*cos(angle),2.);
@@ -28,7 +23,8 @@ export const reliefGLSL=/* glsl */`
   float radius=sqrt(max(0.,2.58-dot(o+mid*ray,o+mid*ray)));
   depth=mid+radius;
   float eps=clamp(.2*pixel,.001,.013);
-  float rate=tag.w==-11.75?.78/length(ray*vec3(.625*tag.y,1.,.58)):.49;
+  float rate=tag.w==-11.75?.88/length(ray*vec3(.625*tag.y,.16,.079)):.49;
+  if(tag.w==-11.75)eps=${throatTolerance};
   for(int i=0;i<58;i++){
    float dist=wildlifeRelief(o+ray*depth,tag,fine);
    if(dist<eps)break;

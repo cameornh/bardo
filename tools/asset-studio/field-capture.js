@@ -674,8 +674,8 @@ export async function openField(){
   const ray=id==='cownose-ray'||id==='atlantic-stingray';
   if(ray)dir.set(.85,1.58,1.3);
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
-  if(id==='raccoon')dir.set(.71,.32,1);
-  if(id==='snowy-egret')dir.set(1,.16,.42);
+  if(id==='raccoon')dir.set(1,.26,.69);
+  if(id==='snowy-egret')dir.set(-1,.105,.57);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);
   if(id==='snakes')dir.set(.86,1.4,-.78);
