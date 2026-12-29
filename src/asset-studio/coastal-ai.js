@@ -2,6 +2,7 @@ import {hasChelae,strikeRadius} from './crab-form.js';
 import {billLandmarks} from './beach-birds.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
+import {probeTarget} from './bottom-probe.js';
 import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
 import {shoreSketchById} from './sketch-fauna/residents.js';
@@ -1024,8 +1025,9 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
  const route=gulfPassages[predator.guild],bottom=route&&bottomFood(ecology,route);
+ if(route?.probing&&!probeTarget(predator,prey,route.probing,ctx)?.contact)return false;
  if(bottom&&Math.abs(predator.y-prey.y)>=.22)return false;
- if(prey.guild==='bayScallops'||(bottom&&prey.guild===bottom.prey)){
+ if(prey.guild==='bayScallops'||(bottom&&!route.probing&&prey.guild===bottom.prey)){
   const reach=predator.guild==='rays'?.36:predator.guild==='swimmingCrabs'?crabReach:predator.size??.46;
   const d2=(predator.x-prey.x)**2+(predator.z-prey.z)**2;
   if(d2>reach*reach*shellExposure(predator,prey,ecology,d2))return false;

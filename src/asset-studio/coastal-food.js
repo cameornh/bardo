@@ -774,7 +774,8 @@ const channels={racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',bait
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
- rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal'};
+ rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal',
+ 'atlantic-croaker':'croakerMeal'};
 const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
 const localChannels=[...Object.values(channels),...lossChannels,'squidCatch'];
 export const mealChannel=guild=>channels[guild]??'meal';

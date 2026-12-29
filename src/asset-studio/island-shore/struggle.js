@@ -1,3 +1,4 @@
+import {finStroke} from '../atlantic-croaker.js';
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
 import {holdSwimmer} from '../raft-motion.js';
@@ -22,6 +23,9 @@ function poseHeld(actor){
  else if(a.stride?.feet)carryStride(a);
  else if(a.walk){
   suspendWalker(a,dt,actor.land,actor.surface,actor.flow,undefined,actor.item.turn);
+ }else if(a.speciesId==='atlantic-croaker'){
+  const n=Math.max(1,Math.ceil(dt*120));
+  for(let i=0;i<n;i++)finStroke(a,dt/n,burst,0,0);
  }else if(a.fishSpine){
   const cycle=t%.62;
   solveFishSpine(a,dt,speed,3*Math.sin(beat),Math.max(0,.24-cycle),Math.sin(.5*beat)>0?1:-1,t);

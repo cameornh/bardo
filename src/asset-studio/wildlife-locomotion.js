@@ -16,7 +16,7 @@ const pace={
  'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
  'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
  'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
- 'marsh-conehead':.04,
+ 'seaside-grasshopper':.075,'marsh-conehead':.04,
  mice:.35,spiders:.055,snakes:.22
 };
 export const idOf=a=>a.kind??a.speciesId;

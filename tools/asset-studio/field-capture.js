@@ -5,6 +5,7 @@ import {capProfile} from '../../src/asset-studio/night-life/porcelain.js';
 import {posture} from '../../src/asset-studio/night-life/anatomy.js';
 import {swimBell} from '../../src/asset-studio/night-life/bell.js';
 import {nightCommunity} from '../../src/asset-studio/night-life/residents.js';
+import {hopperFrame} from '../../src/asset-studio/hopper-frame.js';
 import {stepStride,driveReptile,driveWalker} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {barnacle,seedEncrusters,stepEncrusters} from '../../src/asset-studio/ivory-barnacle.js';
@@ -125,6 +126,17 @@ export async function openField(){
  // Frame large benthic walkers by the bounds of the complete articulated
  // pose like the other large crabs. Keep the historic specimen RNG intact.
  const bottom=new CoastalFaunaSim(2187);
+ const coastal=new CoastalFaunaSim(2187);
+ coastal.ecology=g.ecology;
+ coastal.smallBedWildlife=coastal.habitatTravel=true;
+ for(let i=0;i<5;i++){
+  coastal.spawnSector(i,land,'gulf');
+  const survey=coastal.sectorRecords.get('gulf:'+i);
+  for(const key of ['grasshoppers','croakers'])for(const a of survey[key]??[]){
+   const id=a.kind??a.speciesId;
+   if(!animals.has(id))animals.set(id,{a,key});
+  }
+ }
  bottom.smallBedWildlife=true;
  bottom.spawnSector(0,land,'gulf');
  for(const a of bottom.agents)if(a.walk&&a.lifeStage==='adult')animals.set(a.speciesId,{a});
@@ -375,7 +387,7 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
+   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers'].includes(key);
    const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
@@ -402,6 +414,11 @@ export async function openField(){
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
+   if(key==='grasshoppers'){
+    const frame=hopperFrame(a);
+    a.y=bed+frame.base;a.stride=null;
+    for(let i=1;i<=12;i++)stepStride(a,1/60,{land:wildlife.land,seaLevel:sea.seaLevel,time:i/60},{heading:0,speed:0},frame);
+   }
    if(id==='mice'){
     a.state='resting';a.stride=null;
     notice(a,'seed','food',x+.12,y+.009,z-.067,.9,0,1.5);
@@ -635,6 +652,8 @@ export async function openField(){
   const ray=id==='cownose-ray'||id==='atlantic-stingray';
   if(ray)dir.set(.85,1.58,1.3);
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
+  if(id==='atlantic-croaker')dir.set(.29,.12,1);
   if(id==='snakes')dir.set(.86,1.4,-.78);
   if(id==='mice')dir.set(.78,.415,-1);
   if(development[id]?.aquatic)dir.set(1,1.41,-.26);

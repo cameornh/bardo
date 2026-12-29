@@ -33,7 +33,7 @@ import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
 import {startInsectAudit} from './coastal-insect-audit.js';
-import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
+import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
 // Couples:
@@ -121,7 +121,7 @@ export class CoastalEcologySim {
   if(this.origins)this.origins=null;
   this.ecoHours = 0;
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
-  this.insects=initialInsects(day);
+  this.insects=initialInsects(day,this.barrierWildlife&&'origins' in this);
   this.dunes=initialDunes(day);
   linkDuneFamilies(this);
   this.succession=initialSuccession();
@@ -234,7 +234,7 @@ export class CoastalEcologySim {
   }
   this.seabirdBudgets=startSeabirds(this,prior);
   this.hunterBudgets=startHunters(this);
-  this.migration=initialMigration(this.briefSquid);
+  this.migration=initialMigration(this.briefSquid,this.barrierWildlife&&'origins' in this);
   if('origins' in this)openPassages(this.migration);
   this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
@@ -1527,7 +1527,7 @@ export class CoastalEcologySim {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
   // Older saves have no local squid or historic squid imports.
-  this.migration={...initialMigration(this.briefSquid),...this.migration};
+  this.migration={...initialMigration(this.briefSquid,this.barrierWildlife&&'origins' in this),...this.migration};
   if('origins' in this)openPassages(this.migration);
   // Old saves lack elevations. Let already stranded tissue finish its
   // original decay clock while tracking all subsequent deposits.
@@ -1617,6 +1617,11 @@ export class CoastalEcologySim {
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
+  // On a legacy beach only the missing cohort receives a seasonal prior.
+  if(this.barrierWildlife&&this.origins&&!this.insects[seaside]){
+   this.insects[seaside]=initialInsects(this.season.day,true)[seaside];
+   this.insectBudgets[seaside]=startInsectBudgets(this)[seaside];
+  }
   if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
   for(const [kind,b] of Object.entries(this.insectBudgets)){
    if(!b.audit||!snapshot.duneBudgets||!snapshot.duneHunterBudgets)b.audit=startInsectAudit(this,kind,b);

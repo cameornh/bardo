@@ -43,6 +43,7 @@ export function residuals(e){
   racerunnerTransfers:preyTransferError(e,'racerunners',e.duneHunterBudgets.racerunners),
   beeTransfers:worst(nestResiduals(e,'bees')),spiderTransfers:worst(nestResiduals(e,'spiders')),
   seedStores:worst(seedCacheErrors(e)),mouseTransfers:worst(nestResiduals(e,'mice')),coachwhipTransfers:worst(nestResiduals(e,'snakes')),
+  ...(e.insects?.['seaside-grasshopper']?{grasshopperTransfers:insectTransferError(e,'seaside-grasshopper')}:{}),
   cricketTransfers:insectTransferError(e,'sand-field-cricket'),
   coneheadTransfers:insectTransferError(e,'marsh-conehead'),
   beetleTransfers:preyTransferError(e,'tigerBeetles',e.duneHunterBudgets.tigerBeetles),

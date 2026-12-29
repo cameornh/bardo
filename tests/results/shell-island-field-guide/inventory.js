@@ -1021,6 +1021,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
+  "id": "seaside-grasshopper",
+  "name": "Seaside grasshopper",
+  "latin": "Trimerotropis maritima",
+  "note": "Look for mottled wings and long folded hind legs on open dune sand. Nymphs hatch in spring, graze low on grass tufts and grow into summer adults. Eggs overwinter in the sand. Pushes off with its long hind legs when it has a foothold. It can push harder with a foothold. Struggling tires it and slows its retreat. Short wing pads distinguish a nymph from a long-winged adult."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
   "id": "sand-field-cricket",
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
@@ -1089,6 +1098,15 @@ const inventory=[
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
   "note": "Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Gulf visitors",
+  "id": "atlantic-croaker",
+  "name": "Atlantic croaker",
+  "latin": "Micropogonias undulatus",
+  "note": "Broken bronze stripes run diagonally across a silver flank. Watch for short barbels under the chin as a summer visitor tips down toward a clam worm or a burrowing sand amphipod. Deep sand can put a meal out of reach. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above."
  },
  {
   "status": "Beach",
@@ -2813,17 +2831,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Foredune",
   "id": null,
-  "name": "Seaside grasshopper",
-  "latin": "",
-  "note": "Check host plants, nectar access and seasonal peaks.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
   "name": "American bird grasshopper",
   "latin": "",
   "note": "Check host plants, nectar access and seasonal peaks.",
@@ -3298,17 +3305,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Gulf flounder",
-  "latin": "",
-  "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Atlantic croaker",
   "latin": "",
   "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
   "item": 20,

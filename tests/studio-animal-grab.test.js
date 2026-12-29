@@ -8,6 +8,7 @@ import {Vector3} from 'three';
 import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
+import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
 import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
@@ -66,6 +67,16 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  for(let i=2;i<6;i++){
   live.spawnSector(i,land,'gulf');
   for(const a of live.sectorRecords.get('gulf:'+i).raftAnimals)forms.set(a.speciesId,{a,group:'raftAnimals'});
+ }
+ // The foredune grazer and the bottom-feeding visitor require both
+ // live origins and barrier food stocks. Leave the older surveys intact.
+ const coastal=new CoastalFaunaSim(2187);
+ coastal.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
+ coastal.ecology.reset(land.seed,{...land.climate,dayOfYear:200});
+ coastal.spawnSector(0,land,'gulf');
+ for(const group of ['grasshoppers','croakers']){
+  const a=coastal.sectorRecords.get('gulf:0')[group][0];
+  forms.set(a.kind??a.speciesId,{a,group});
  }
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
@@ -137,6 +148,20 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    const {x,z}=a;
    for(let i=1;i<=60;i++)stepEscape(a,1/30,{land:world.land,time:i/30,seaLevel:-1});
    assert.ok(a.stride.contacts&&Math.hypot(a.x-x,a.z-z)>.02&&a.extension===0,id);
+   continue;
+  }
+  if(group==='grasshoppers'||group==='croakers'){
+   const jumping=group==='grasshoppers',start=a.x;
+   assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
+   if(jumping)assert.ok(a.stride.feet.every(f=>!f.plant));
+   const ctx={land:world.land,ecology:coastal.ecology,foodSector:'gulf:0',bioHours:0,windSpeed:2,
+    seaLevel:jumping?-1:5,stimuli:{player:null,senseThreat:()=>null}};
+   for(let i=1;i<=92;i++){
+    ctx.time=i/60;
+    if(jumping)stepGrasshoppers([a],1/60,ctx);
+    else stepGulfHunters([a],1/60,ctx);
+   }
+   assert.ok(a.x<start-.01,id+' escapes under its own power');
    continue;
   }
   if(group==='raftAnimals'){

@@ -20,6 +20,7 @@ import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
 import {earlyHermit} from './crab-form.js';
 import {firstHermit} from './hermit-form.js';
+import {fishPose} from './fish-form.js';
 import {jointExtent,spinePoint} from './wildlife-anatomy.js';
 
 // Each ellipsoid has three orthogonal unit axes and three half extents.
@@ -255,6 +256,24 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    for(const sign of [-1,1])chain([root(.076,.375,sign*.064),eye(sign)],.021);
   }
   for(const f of a.stride.feet)chain(footPath(a,f,shell?.039*a.footExtension:.109),shell?.016:.048);
+  return out;
+ }
+ if(a.stride?.hopper){
+  out.push(oval(center,forward,vertical,side,.49*l,.48*h,.47*w));
+  for(const f of a.stride.feet){
+   const knee=new V(f.kx,f.ky,f.kz);
+   segment(out,new V(f.hx,f.hy,f.hz),knee,l*(f.extensor?.052:.019));
+   segment(out,knee,new V(f.x,f.y,f.z),l*(f.extensor?.02:.012));
+  }
+  return out;
+ }
+ if(a.speciesId==='atlantic-croaker'){
+  const {at}=fishPose(a);
+  const axis=t=>new V().copy(at(t));
+  out.push(oval(axis(.353),forward,vertical,side,l*.349,.5*h,.5*w));
+  const joint=axis(.813);
+  segment(out,axis(.573),joint,w*.34);
+  segment(out,joint,axis(.973),w*.18);
   return out;
  }
  if(a.stride?.feet){

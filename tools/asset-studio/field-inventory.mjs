@@ -92,6 +92,7 @@ group('Beach','Animals','Foredune',[
  ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
  ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts racerunners on warm days and beach mice at dawn and dusk. When both are in view, the larger meal can be worth a longer chase. A nearby racerunner can still be the better catch. Summer meals help fund clutches in dry sand sheltered by roots.'],
+ ['seaside-grasshopper','Seaside grasshopper','Trimerotropis maritima','Look for mottled wings and long folded hind legs on open dune sand. Nymphs hatch in spring, graze low on grass tufts and grow into summer adults. Eggs overwinter in the sand.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[
@@ -105,6 +106,7 @@ group('Beach','Animals','Gulf visitors',[
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
  ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return.'],
+ ['atlantic-croaker','Atlantic croaker','Micropogonias undulatus','Broken bronze stripes run diagonally across a silver flank. Watch for short barbels under the chin as a summer visitor tips down toward a clam worm or a burrowing sand amphipod. Deep sand can put a meal out of reach.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','Gold spots and a dark first dorsal fin mark this fast swimmer. Finlets lead back to a deeply forked tail. Watch a school turn toward baitfish. When they are out of reach, a mackerel can turn on a nearby brief squid. How well the school feeds on the beach and offshore affects its next visit.'],
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','Seasonal schools dip toward the bottom to feed. Burrowing amphipods draw them over sand and exposed scallops attract them to shell beds. Rich feeding grounds can hold a school longer. When the water cools the rays leave, and the size of the next school depends on how many survive offshore.']
 ]);
@@ -202,10 +204,11 @@ const handling=[
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
+ [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],
  [['bees','mice','spiders','snakes'],'Flees or seeks cover. After a close call it responds to a hand from farther away.'],
- [['spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
+ [['atlantic-croaker','spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
@@ -270,6 +273,7 @@ for(const r of records){
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':
+   r.id==='seaside-grasshopper'?'Short wing pads distinguish a nymph from a long-winged adult.':
    r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':
    r.id==='bay-scallop'?'Reach the exposed shell above the seabed.':
    r.id==='cownose-ray'||r.id==='atlantic-stingray'?'The flat disc extends well to either side of the head.':

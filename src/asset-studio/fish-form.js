@@ -62,7 +62,14 @@ export const filefishProfile={
  lower:[-.122,-.153,-.16,-.166,-.191,-.225,-.198,-.165,-.124,-.076,-.041,-.042,.002],
  back:[.178,.139,.043],flank:[.56,.373,.105]
 };
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile];
+export const croakerProfile={
+ id:9,ratio:.52,eye:[.099,.017,.021],gill:.241,jaw:[.065,-.046],
+ upper:[-.065,.002,.052,.094,.134,.144,.136,.111,.083,.058,.04,.046,.002],
+ lower:[-.065,-.084,-.098,-.106,-.112,-.112,-.105,-.093,-.073,-.054,-.041,-.046,.002],
+ back:[.177,.128,.068],flank:[.625,.543,.445],fin:[.43,.242,.093],tail:[.103,1.004,.908,.976]
+};
+const drawingProfiles={...fishProfiles,'atlantic-croaker':croakerProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -103,11 +110,11 @@ function finPlan(p){
   const fork=notch<.92;
   span(side>0?'tail-up':'tail-dn',-side*.0015,side*height,
    [p.flat?.755:.768,fork?.815:.849,lead,tip],
-   [notch,fork?notch-.009:Math.min(1.035,notch+.011),fork?tip-.063:tip+.018,tip],p.id===1?[.108,.115,.103]:p.fin);
+   p.id===9?[notch,1.009,.999,tip]:[notch,fork?notch-.009:Math.min(1.035,notch+.011),fork?tip-.063:tip+.018,tip],p.id===1?[.108,.115,.103]:p.fin);
  }
  switch(p.id){
-  case 0:case 3:{
-   const drum=p.id===3, h=drum?.123:.101;
+  case 0:case 3:case 9:{
+   const h=p.id===9?.14:p.id===3?.123:.101;
    longitudinal('dorsal-fin',.3,.486,[.08,.087,.086,.079],[h,h+.158,h+.064,h-.008],sable);
    longitudinal('soft-dorsal',.465,.79,[.079,.052,.018,.033],[h-.006,h+.105,.111,.038],sable);
    longitudinal('anal-fin',.57,.744,[-.075,-.06,-.03,-.047],[-.078,-.147,-.188,-.045]);
@@ -161,10 +168,10 @@ function finPlan(p){
   return {...f,w,c,lo:f.root.map(norm),hi:f.edge.map(norm)};
  });
 }
-for(const profile of Object.values(fishProfiles))profile.fins=finPlan(profile);
+for(const profile of Object.values(drawingProfiles))profile.fins=finPlan(profile);
 
 function fishFrame(a,L){
- const p=fishProfiles[a.speciesId],yaw=a.bodyYaw??a.yaw,phase=a.fishSpine?.swimPhase??a.phase??0;
+ const p=drawingProfiles[a.speciesId],yaw=a.bodyYaw??a.yaw,phase=a.fishSpine?.swimPhase??a.phase??0;
  const x=Math.cos(yaw),z=Math.sin(yaw),bank=(a.roll||0)-(p.flat?Math.PI*.5:0);
  const up=[-z*Math.sin(bank),Math.cos(bank),x*Math.sin(bank)];
  const side=[-z*Math.cos(bank),-Math.sin(bank),x*Math.cos(bank)];
@@ -183,10 +190,10 @@ function fishFrame(a,L){
  return {at,p,phase,origin,up,side,aft,bend,wet};
 }
 
-// Centre of the visual baseline and the leading edge of the jaws. Apply
-// the same final nose-down rotation as pitchFishLobes, including flatfish.
-export function fishHead(a){
- const L=a.len*(a.sizeScale??1),{at,p}=fishFrame(a,L);
+// Apply the final nose-down rotation from pitchFishLobes to the same
+// bent centreline used to draw the fish, including flatfish.
+export function fishPose(a){
+ const L=(a.len??2*a.size)*(a.sizeScale??1),{at,p}=fishFrame(a,L);
  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
  const c=Math.cos(a.pitch||0),s=-Math.sin(a.pitch||0);
  const world=([x,y,z])=>{
@@ -194,8 +201,13 @@ export function fishHead(a){
   const shift=along*(c-1)-up*s;
   return {x:x+fx*shift,y:a.y+along*s+up*c,z:z+fz*shift};
  };
- const eye=world(at(p.eye[0],p.eye[1],p.flat?fishSection(p,p.eye[0])[1]*p.ratio:0));
- return {eye,lip:world(at(0,p.upper[0])),radius:.5*p.jaw[0]*L};
+ return {p,L,at:(u,h,w)=>world(at(u,h,w))};
+}
+
+export function fishHead(a){
+ const {at,p,L}=fishPose(a);
+ const eye=at(p.eye[0],p.eye[1],p.flat?fishSection(p,p.eye[0])[1]*p.ratio:0);
+ return {eye,lip:at(0,p.upper[0]),radius:.5*p.jaw[0]*L};
 }
 
 export function drawCoastalFish(out,a,L,density,dist,oval){
@@ -244,7 +256,8 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
   const [u,h,r]=p.eye, y=h+(p.flat?s*.029:0), [m,radius]=fishSection(p,u);
   const lateral=Math.sqrt(Math.max(0,radius**2-(y-m)**2))*p.ratio;
   make(at(u,y,(p.flat?1:s)*(lateral-(p.flat?.1:.21)*r)),scale(aft,-r*L),scale(up,r*.93*L),
-   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],[0,0,0,0],[0,0,0,0],'eye');
+   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],p.id===9?
+    [.24*Math.cos(a.gazeYaw??0)*(a.gazeWeight??0),.28*Math.sin(a.gazePitch??0)*(a.gazeWeight??0),0,0]:[0,0,0,0],[0,0,0,0],'eye');
  }
 }
 

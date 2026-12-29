@@ -97,6 +97,13 @@ export const fishGLSL=/* glsl */`
    color*=1.-.67*(1.-smoothstep(.001,.004,abs(mouth)))*(1.-smoothstep(.031,face.y,u));
    color*=1.-.51*exp(-abs(u-face.x+.14*uv.y)*380.)*(1.-smoothstep(.03,.049,abs(uv.y)));
    return color;
+  }else if(id==9){
+   // Broken brass chevrons on the upper flank, in scale coordinates.
+   float row=uv.y*138.+seed.y;
+   float slant=(u-.73*uv.y+.007*sin(row))*128.+seed.x;
+   float band=smoothstep(.19,.32,u)*(1.-smoothstep(.68,.805,u))*smoothstep(-.34,.27,y);
+   float dash=smoothstep(-.18,.64,cos(slant))*(.5+.5*sin(row+sin(slant*.5)));
+   color=mix(color,vec3(.25,.125,.036),band*dash*.82);
   }else if(id==7){
    color=mix(color,vec3(.852,.899,.906),.87*(1.-smoothstep(.01,.023,abs(uv.y+.007)))*smoothstep(.17,.22,u));
   }
@@ -178,7 +185,7 @@ export const fishGLSL=/* glsl */`
    depth=sqrt(d)-b;
    vec3 p=o+v*depth;
    normal=normalize(axes*(p/size));
-   float r=length(p.xy-(data.x==8.?lo.xy:vec2(0.)));
+   float r=length(p.xy-(data.x>=8.?lo.xy:vec2(0.)));
    if(data.x!=8.)pigment*=.82+.18*p.y;
    pigment=mix(pigment,vec3(.014,.012,.009),smoothstep(.774,.909,r));
    pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(.52,.6,r));

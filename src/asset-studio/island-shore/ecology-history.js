@@ -59,5 +59,9 @@ export function establishEcology(eco,seed,climate,wind,weather,history=visitShor
  });
  eco.step(arrival.solarHour,dawn,wind,weather,{dated:true});
  eco.setBoundary(eco.forcing(arrival,wind,0,weather));
+ // The last paid meal describes who can still graze at this instant.
+ // Carry it through the opening of the new ledger without billing it twice.
+ const meals=eco.insectBudgets;
  eco.rebaseAfterHistory();
+ for(const [kind,b] of Object.entries(meals))if(b.rations)eco.insectBudgets[kind].rations=b.rations;
 }

@@ -1,4 +1,4 @@
-import {gulfPassages,schoolShare,bottomFood} from './gulf-cohorts.js';
+import {gulfPassages,schoolShare,bottomFood,accessiblePrey} from './gulf-cohorts.js';
 export {passages,gulfPassages,schoolShare} from './gulf-cohorts.js';
 import {recordMeal,mealError} from './coastal-meal-audit.js';
 import {openShelf,advanceShelfStock,arrive,shelfError,tissueYield} from './island-shore/passage-shelf.js';
@@ -9,14 +9,15 @@ import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,P
 
 const routes=Object.entries(gulfPassages);
 const feedingCapacity=c=>Math.max(0,1.15*c.arrival-c.mass)/tissueYield;
-export function initialMigration(briefSquid=false){
- return Object.fromEntries(routes.filter(([id])=>briefSquid||id!=='brief-squid').map(([id])=>[id,{
+export function initialMigration(briefSquid=false,bedWildlife=false){
+ return Object.fromEntries(routes.filter(([id,r])=>r.probing?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
   arrival:0,mass:0,imports:0,exports:0,meals:0,waste:0,visits:0,age:0,stay:0,rest:0,credit:0
  }]));
 }
 
 export function openPassages(migration){
  for(const [id,c] of Object.entries(migration))if(!c.shelf)openShelf(id,c);
+ for(const [id,c] of Object.entries(migration))if(gulfPassages[id].probing)c.bed??={rows:{}};
  const squid=migration['brief-squid'];
  if(squid&&!squid.audit){
   squid.audit={rows:{},openingLoss:squid.predation??0,external:0,
@@ -29,6 +30,14 @@ export function passageError(eco){
  let error=0;
  for(const c of Object.values(m)){
   const meals=c.meals+(c.squidMeals??0);
+  if(c.bed){
+   let total=0;
+   for(const row of Object.values(c.bed.rows)){
+    total+=row.background+row.observed;
+    error=Math.max(error,mealError(row));
+   }
+   error=Math.max(error,Math.abs(c.meals-total));
+  }
   error=Math.max(error,shelfError(c),-c.mass,
    Math.abs(c.imports+meals-c.waste-c.mass-c.exports-(c.predation??0)),
    Math.abs(meals*(1-tissueYield)-c.waste));
@@ -127,8 +136,8 @@ function hourlyDemand(c,stock){
 // One saturating response to all encounters. Weight the part of the
 // bottom that is actually accessible before sharing the search time.
 function encounter(eco,r,other,key,shell,pods){
- const first=(1-other.effort)*Math.max(0,shell-.02)/r.typical*access(eco,r.prey,key);
- const second=other.effort*Math.max(0,pods-.02)/other.typical;
+ const first=(1-other.effort)*Math.max(0,shell-.02)/r.typical*access(eco,r.prey,key)*accessiblePrey(r,r);
+ const second=other.effort*Math.max(0,pods-.02)/other.typical*accessiblePrey(r,other);
  return {total:first+second,first,second};
 }
 function available(eco,r,other,key){
@@ -171,7 +180,7 @@ export function visitorMeal(eco,id,prey,request,sector,observed=true,preyStage){
     (other&&preyStage)||((other||c.shelf)&&!schoolShare(c,sector)))return 0;
  // Bound feeding even when many sectors are visited in one biological hour.
  const capacity=feedingCapacity(c);
- const pool=other?.prey===prey?eco.resources:eco.guilds;
+ const pool=Object.hasOwn(eco.resources,prey)?eco.resources:eco.guilds;
  let amount=Math.min(request,preyStage?localStock(eco,preyStage,sector)/PATCH_COUNT:pool[prey]-.02,capacity);
  if(!(amount>0))return 0;
  if(preyStage)amount=takeYoung(eco,preyStage,sector,amount);
@@ -200,7 +209,10 @@ function settleMeal(eco,id,prey,amount,sector,observed,distribution){
  eco.energyFlow.assimilated+=gain;
  const {recycled,overflow}=eco._distribute(amount,null,0,sector,gain,true);
  if(prey==='bayScallops')recordMeal(eco.molluskBudgets[prey].audit,id,observed,amount,gain,0,recycled,overflow);
- if(prey===gulfPassages[id].benthos?.prey){
+ if(c.bed){
+  eco.marineBudget.bedMeals+=amount;
+  recordMeal(c.bed,prey,observed,amount,gain,0,recycled,overflow);
+ }else if(prey===gulfPassages[id].benthos?.prey){
   eco.marineBudget.bedMeals+=amount;
   const audit=eco.molluskBudgets[gulfPassages[id].prey].audit;
   recordMeal(audit.benthos??={rows:{}},id,observed,amount,gain,0,recycled,overflow);

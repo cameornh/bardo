@@ -1,3 +1,4 @@
+import {croakerLane,croakerPace} from './atlantic-croaker.js';
 import {carryBell} from './night-life/bell.js';
 import {rebaseBird} from './shorebird-motion.js';
 import {articulatedStride,rebaseStride} from './ground-stride.js';
@@ -299,7 +300,9 @@ function compactSite(a,land,level){
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,recoil,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
   seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
-  confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,...site}=a;
+  confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,tuft,scan,...site}=a;
+ if(site.fishSpine?.driven)delete site.fishSpine;
+ if(stride?.hopper)site.hop=site.travel=0;
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
@@ -330,7 +333,13 @@ export function returnSites(sim,land,key,saved,group,level,seed){
   const {pocket,...a}=stay?old:slot;
   const id=idOf(a),rate=id==='cownose-ray'?.047:id==='spanish-mackerel'?.085:id==='brief-squid'?.041:0;
   let x=a.homeX,z=a.homeZ;
-  if(rate){
+  if(id==='atlantic-croaker'){
+   a.route=(a.route+seconds*croakerPace)%(2*Math.PI);
+   const lane=croakerLane(a,2);
+   if(level-land.height(lane.x,lane.z)>3*a.size){
+    x=lane.x;z=lane.z;
+   }
+  }else if(rate){
    if(id==='cownose-ray')a.rank??=a.route/(2*Math.PI);
    a.route=(a.route+seconds*rate)%(2*Math.PI);
    const u=(id==='brief-squid'?4.6:16)*Math.sin(a.route);
@@ -338,8 +347,8 @@ export function returnSites(sim,land,key,saved,group,level,seed){
    x+=u*ALONG_DIR_X+v*INLAND_DIR_X;z+=u*ALONG_DIR_Z+v*INLAND_DIR_Z;
   }
   const bed=land.height(x,z);
-  const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:0)):
-   .53*Math.max(0,level-bed);
+  const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:0)):
+   id==='atlantic-croaker'?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
   Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vz:0,surface:level,datum:level});
   placeReturn(sim,key,a,i,seconds,pocket,level,land);
   if(id==='cownose-ray'){

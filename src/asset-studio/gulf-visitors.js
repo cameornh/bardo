@@ -1,3 +1,5 @@
+import {swimCroaker,croakerPace} from './atlantic-croaker.js';
+import {pitchFishLobes} from './fish-swimming.js';
 import {drawBriefSquid,stepArms} from './brief-squid.js';
 import {drawCoastalFish} from './fish-form.js';
 import {fishLength,youngStage} from './coastal-fish-nursery.js';
@@ -354,6 +356,14 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
     lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
    }
+  }else if(v.speciesId==='atlantic-croaker'){
+   drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
+   if(close)for(const side of [-1,1])for(let j=0;j<4;j++){
+    const f=.784-.036*j,b=side*(.028+.009*j),y=-.16-.008*j;
+    span(out,...point(f,y,b),...point(f-.045,y-.04+.004*j,b*1.18),
+     r*.004,.616,.484,.316,fade,.03,1);
+   }
+   pitchFishLobes(out,first,v);
   }else if(v.speciesId===mackerel&&fishPixels!==null){
    drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
   }else if(v.speciesId===mackerel){
@@ -714,11 +724,13 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   if(!target&&!v.releaseAlarm&&(ctx.habitatTravel||v.presence<.001))continue;
   const squid=v.speciesId==='brief-squid';
   if(squid&&eco?.migration?.['brief-squid']?.shelf)v.schoolSize??=school.length;
-  v.route+=dt*(squid?.041:.085);
+  const croaker=v.speciesId==='atlantic-croaker';
+  v.route+=dt*(squid?.041:croaker?croakerPace:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
   const hunting=!ctx.paused && !escape && target && inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 &&
    ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
+  if(croaker){swimCroaker(v,dt,ctx,escape,hunting,consumePrey);continue;}
   let prey=hunting && ctx.fishNeighborhood?.closestBait(v,squid?1.15:3.2,squid?1.15*v.size:Infinity);
   // A nearby exposed squid is an alternative when the bait school is out of reach.
   if(hunting && !prey && !squid){

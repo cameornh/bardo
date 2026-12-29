@@ -78,6 +78,40 @@ function roots(ctx,cache,tx,tz){
  return cache.tiles.get(key);
 }
 
+// Grazers search for the base of a live crown. Use the same spatial
+// index as sight, with no need to test the whole overhanging canopy.
+export function nearestRoot(ctx,a,radius,species){
+ if(!ctx.plantSites||!ctx.plantAssets)return null;
+ const cache=stand(ctx);
+ let best=radius*radius,result=null;
+ const x0=a.x-radius,x1=a.x+radius,z0=a.z-radius,z1=a.z+radius;
+ const tile=x=>Math.floor(x/REED_TILE);
+ for(let tx=tile(x0);tx<=tile(x1);tx++)for(let tz=tile(z0);tz<=tile(z1);tz++){
+  const bins=roots(ctx,cache,tx,tz);
+  for(let i=cell(x0);i<=cell(x1);i++)for(let j=cell(z0);j<=cell(z1);j++){
+   const entries=bins.get(i+','+j);
+   if(!entries)continue;
+   for(const {p,shape,placed} of entries){
+    const d2=(p.x-a.x)**2+(p.z-a.z)**2;
+    if(d2>=best||!species.has(p.speciesId??ctx.plantAssets[p.variant].speciesId))continue;
+    const size=p.size*(placed?1:crownScale(ctx.ecology?.succession,shape.guild,p.x,p.z));
+    if(!(size>0))continue;
+    const live=ctx.marshStand?.active?.get(p.id),saved=ctx.marshStand?.parked?.get(p.id)?.saved;
+    if((live||saved)&&!shape.parts.some(part=>{
+     if(part.parent)return false;
+     const s=live?.records.find(r=>r.part.id===part.id)??saved?.get(part.id);
+     return !s?.jointBroken&&!s?.sawn;
+    }))continue;
+    const y=placed?p.y:ctx.land.height(p.x,p.z);
+    if(y<=ctx.seaLevel)continue;
+    best=d2;
+    result={id:p.id,x:p.x,z:p.z,y,size};
+   }
+  }
+ }
+ return result;
+}
+
 function candidates(ctx,eye,point){
  const cache=stand(ctx),found=new Set();
  const x0=Math.min(eye.x,point.x),x1=Math.max(eye.x,point.x);

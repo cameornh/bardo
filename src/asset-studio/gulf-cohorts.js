@@ -14,8 +14,18 @@ export function bottomFood(eco,route){
 }
 export const gulfPassages={
  ...passages,
- 'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25}
+ 'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25},
+ 'atlantic-croaker':{prey:'clamWorms',start:74,end:302,temp:16,stay:167,gap:54,size:.008,typical:.018,
+  probing:{length:.235,reach:.058,depth:.018},benthos:{prey:'sandAmphipods',typical:.038,effort:.39,depth:.007}}
 };
+
+// The feeding tube reaches a fraction of body length below the bed.
+// Unresolved prey depths have an exponential distribution. Visible prey
+// use their actual depth and the remaining reach from the moving jaw.
+export function accessiblePrey(route,food){
+ const p=route.probing;
+ return p?-Math.expm1(-p.length*p.reach/(food.depth??p.depth)):1;
+}
 
 // Shares are multiples of the average 48 m stretch, not extra animals.
 // Only resolved neighbours exchange. Coarsened shares return to the pool.
