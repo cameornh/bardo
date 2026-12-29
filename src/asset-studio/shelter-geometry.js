@@ -124,7 +124,7 @@ function surface(e,key){
 
 // The two contact ellipsoids already have physical radii. Convert to
 // the covariance units used by the same clearance tests as fallen wood.
-function shellCover(a){
+export function shellCover(a){
  const k=1/Math.sqrt(propRadiusSquared);
  const parts=[];
  for(const {center:c,x,y,z,l,h,w} of valves(a)){
@@ -254,7 +254,8 @@ export class Passage{
    Math.abs(p.x-b.x)<p.r&&Math.abs(p.z-b.z)<p.r&&Math.abs(p.shape.height(b.x,b.z)-b.y)<.001)):null;
  }
  floor(x,z){
-  let bed=floorBelow(this.geo.land,x,z,-Infinity);
+  let bed=this.geo.footingSurface?.floor?.(x,z)??floorBelow(this.geo.land,x,z,-Infinity);
+  if(this.geo.footingSurface)bed=Math.max(bed,this.geo.footingSurface.height(x,z));
   if(this.ledges)for(const p of this.ledges)bed=Math.max(bed,p.shape.height(x,z));
   return bed;
  }

@@ -5,6 +5,7 @@ import {filtrationCapacity} from './coastal-mollusks.js';
 import {easternOyster} from './coastal-bed-stocks.js';
 import {localStock} from './coastal-food.js';
 import {recruitDrill,forageDrill} from './oyster-drill.js';
+import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain,residenceHours} from './porcelain-crab.js';
 import {settlementSites} from './intertidal-settlement.js';
 
 const {min,max,exp}=Math;
@@ -95,16 +96,23 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
  const water=waterFood(eco,'gulf:'+index);
  const heights=tideHistory(land,years);
  const now=coastalDatum(gulfTideState(land.climate));
- const living=[],visitors=[];
+ const living=[],visitors=[],crabs=[];
  for(const b of sites){b.cohort=0;b.oyster=true;}
  // Process each tide across the entire patch so a mobile predator can
  // reach a neighbouring valve. Prehistory has its own external budgets.
- for(const level of heights){
+ for(const [step,level] of heights.entries()){
+  // Before the longest residence all earlier visitors have gone. The
+  // residual exposure to a Poisson arrival is itself exponential.
+  const recent=mobile&&4*(heights.length-step)<=residenceHours;
   let n=0;
   for(const b of sites){
    if(mobile){
     const incoming=recruitDrill(b,4,level,land);
     if(incoming)visitors.push(incoming);
+    if(recent){
+     const crab=porcelainArrival(b,4,level,land,null,water);
+     if(crab)crabs.push(crab);
+    }
    }
    if(!b.resident?.alive){
     if(b.y>=level||!larvalContact(b,4,water))continue;
@@ -121,6 +129,12 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
    if(a.alive)visitors[n++]=a;
   }
   visitors.length=n;
+  n=0;
+  for(const a of crabs){
+   nourishPorcelain(a,4,fanClearance(a,50,4,level,water));
+   if(a.alive)crabs[n++]=a;
+  }
+  crabs.length=n;
  }
  for(const b of sites){
   const a=b.resident?.alive?b.resident:null;
@@ -134,6 +148,18 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
    clearance(a,25,0,water,immersion(a,now));
    rec.encrusters.push(a);
   }
+ }
+ // Resolve foot contacts and reachable cover over the last seconds of
+ // the tide. Extinct cohorts never need an articulated body.
+ for(const a of crabs){
+  // Up to eight seconds of approach. Terminate a resting pose early.
+  for(let i=0;i<64;i++){
+   walkPorcelain(a,.125,{land,time:(i-63)*.125},now,living);
+   if(i>=4&&!a.coverGoal&&a.stride.contacts===6&&Math.hypot(a.vx,a.vy,a.vz)<1e-5)break;
+  }
+  a.nextProbe=0;
+  fanClearance(a,25,0,now,water);
+  rec.encrusters.push(a);
  }
  for(const a of visitors){
   forageDrill(a,living,0,25,now,land);

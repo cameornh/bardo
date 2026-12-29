@@ -9,7 +9,7 @@ import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,power,observeDanger,respondToCue} from './wildlife-defence.js';
 import {localStock,reserve} from './coastal-food.js';
 import {racerunnerExposed} from './coastal-dune-hunters.js';
-import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight,pursuitCost} from './coastal-dunes.js';
+import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights,huntingHeight,pursuitCost} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {REED_TILE} from './wetland.js';
@@ -20,6 +20,8 @@ const profiles={
  spiders:['Dune wolf spider','Arctosa sp.',5,.08,.027],
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
+// A new nectar site draws on the existing regional pioneer allowance.
+const heights={...flowerHeights,'beach-bean':.14};
 // Retain only low, dense plant bases within a mouse's usual run. The
 // entrance sits just outside the roots. No additional tile generation.
 function mouseRefuge(a,plants,sites,land){
@@ -41,13 +43,14 @@ function mouseRefuge(a,plants,sites,land){
  a.cover=plants.filter(p=>(p.x-a.x)**2+(p.z-a.z)**2<3.5**2);
 }
 
-export function seedDuneSites(land,atShore,mid,rng){
+export function seedDuneSites(land,atShore,mid,rng,plantSites){
  if(!land.environment)return [];
  const sites=[],flowers=[],plants=[];
  // Sample two deterministic vegetation tiles independently of rendered LOD.
  for(const offset of [-12,12]){
   const [x,z]=atShore(land,22+rng()*16,mid+offset);
-  for(const c of land.crowns?.(Math.floor(x/REED_TILE),Math.floor(z/REED_TILE))??[]){
+  const i=Math.floor(x/REED_TILE),j=Math.floor(z/REED_TILE);
+  for(const c of plantSites?.(i,j,land)??land.crowns?.(i,j)??[]){
    const spec=SPECIES_BY_ID.get(c.speciesId);
    if(spec&&spec.guild!=='wetland'&&c.y>(land.climate?.seaLevelOffset??0)+.28){
     const radius=Math.min(.32,.32*spec.minClearance*c.size)*(.55+.45*c.vitality);

@@ -24,7 +24,7 @@ export function reedFamily(library,regional=false){
  if(regional)for(const a of library.assets){
   if(a.ecology?.palmRole==='regional'&&!assets.includes(a))assets.push(a);
  }
- if(regional)for(const id of ['example-salt-marsh','example-dune-scrub'])for(const m of library.families.find(f=>f.id===id)?.members??[]){
+ if(regional)for(const id of ['example-salt-marsh','example-dune-scrub','example-strand'])for(const m of library.families.find(f=>f.id===id)?.members??[]){
   const a=library.assets.find(a=>a.id===m.assetId);
   if(a&&!assets.includes(a))assets.push(a);
  }

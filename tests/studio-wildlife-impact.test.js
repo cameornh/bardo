@@ -109,6 +109,8 @@ test('the shared collision shape receives an impulse across the resident, site a
  live.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife:true});
  live.ecology.reset(land.seed,land.climate);
  for(let i=0;i<6;i++)for(const band of ['gulf','bay'])live.spawnSector(i,land,band);
+ // The offshore visit can unload every reef in the live survey.
+ for(const rec of live.sectorRecords.values())for(const a of rec.encrusters??[])if(!a.cement)add(a);
  const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
  live.ensureSectorsAround(site.x,site.z,land);
  forEachAnimal(live,add);

@@ -6,6 +6,7 @@ export const nectarGuilds={
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
+ 'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
  'sea-oxeye':[93,261,335,'seed'], saltgrass:[116,225,308,'grain'],
  'perennial-glasswort':[145,275,340,'seed'], saltwort:[107,240,312,'capsule'],
@@ -91,7 +92,7 @@ export function seasonalMarks(species,part){
   // Grass spikelets ripen on the same stem. Pods and fruit hang from the former flower base.
   out.push({...common,id:'fruit-season-'+m.id,color:nutColors[form],
    axis:grass?m.axis:[m.axis[0]*.38,-.92,m.axis[2]*.38],
-   up:grass?m.up:[.64,.12,.75],length:grass?m.length:form==='cone'?.075:form==='fruit'?.052:form==='seed'?.030:.025,
+   up:grass?m.up:[.64,.12,.75],length:grass?m.length:plan[4]??(form==='cone'?.075:form==='fruit'?.052:form==='seed'?.030:.025),
    width:grass?m.width:form==='pod'?.18:form==='acorn'?.38:.57});
  }
  return out;

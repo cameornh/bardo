@@ -144,3 +144,28 @@ export function shelfContact(land,tile,x,z,ceiling,cuts){
  const [i,j]=tile.split(',').map(Number);
  return highest(surviving(reef(land,i,j),cuts?.[tile])??[],x,z,ceiling);
 }
+
+// A small walker's contact frame. Reuse the cut hulls across its feet
+// for one solver step. Resolve the much smoother sand locally at one
+// body length. Cast against the full terrain beyond two body lengths.
+export function reefFooting(land,a,base,cuts,reach){
+ const {x,z,len:d,tile}=a;
+ const [i,j]=tile?tile.split(',').map(Number):[];
+ const cells=tile?surviving(reef(land,i,j),cuts?.[tile]):null;
+ const surfaces=cells?.filter(({e})=>Math.abs(x-e.cx)<e.boundR+.18&&Math.abs(z-e.cz)<e.boundR+.18);
+ const u=(land.height(x+d,z)-base)/d,v=(land.height(x,z+d)-base)/d;
+ return {
+  floor(px,pz){
+   const dx=px-x,dz=pz-z;
+   return dx*dx+dz*dz<4*d*d?base+dx*u+dz*v:land.height(px,pz);
+  },
+  height(px,pz){
+   let top=-Infinity;
+   if(surfaces)for(const {roof} of surfaces){
+    const y=roof.height(px,pz);
+    if(y>top&&y<=a.y+reach)top=y;
+   }
+   return top;
+  }
+ };
+}

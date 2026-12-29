@@ -3,6 +3,7 @@ import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
+import {beachBean,recruitDrift} from './drift-seed.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -601,19 +602,21 @@ export class Wetland {
   const swaleOrg = smoothstep(-0.25, 0.25, moisture) * (1 - smoothstep(0.35, 0.75, sandMobility)) * smoothstep(32, 68, habitatD);
   const scrubOrg = smoothstep(0.95, 2.2, h) * (1 - smoothstep(0.15, 0.45, sandMobility)) * smoothstep(65, 115, habitatD);
   const organicMatter = clamp((0.62 * swaleOrg + 0.34 * scrubOrg) * (1 - 0.85 * rosemaryInhibition), 0, 1);
-  let duneCover = 1, pioneerCover = 1;
+  let duneCover = 1, pioneerCover = 1, strand=0, burial=0;
   if (this.coastProfile && d >= 0 && d < 70) {
    duneCover = smoothstep(18+extra,27+extra,d);
    const oldLine = strandTrace(along,d,extra,true);
+   strand=Math.max(oldLine,strandTrace(along,d,extra,false));
    pioneerCover = Math.max(duneCover, .025*smoothstep(15,24,d) + .27*oldLine);
   }
   if(this.barrierRunup && d>-40 && d<302){
    const f=barrierFacies(along,d,extra,this.coastProfile[3],this.barrierRunup);
+   burial=f.sheet;
    const cover=(1-f.cut)*(1-smoothstep(.035,.47,f.sheet));
    duneCover*=cover;pioneerCover*=cover;
   }
   return {
-   duneCover, pioneerCover, elevation: h, shoreDistance: d, slope, slopeX, slopeZ, waterTable, depthToWater,
+   duneCover, pioneerCover, strand, burial, elevation: h, shoreDistance: d, slope, slopeX, slopeZ, waterTable, depthToWater,
    moisture, salinity, windExposure, saltSpray, sandMobility,
    organicMatter, rosemaryInhibition, windDirX: this.windDirX, windDirZ: this.windDirZ
   };
@@ -661,9 +664,10 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,scrub;
+  let marsh,scrub,drift;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
+    if(a?.speciesId===beachBean.id){drift=variant;continue;}
     if(a?.speciesId===myrtleOak.id){scrub=variant;continue;}
     if(marshById.has(a?.speciesId)){
      (marsh??=new Map()).set(a.speciesId,variant);
@@ -919,6 +923,7 @@ export class Wetland {
   // The rooted margins belong to the established stands. Only the gaps
   // they leave are available to the next generation of dispersed seed.
   if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
+  if(drift!==undefined)recruitDrift(this,tx,tz,REED_TILE,out,drift,randomSequence(salt^0x612582d3));
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

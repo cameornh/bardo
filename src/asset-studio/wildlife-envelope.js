@@ -1,3 +1,4 @@
+import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
 import {drawSwimmer} from './raft-forms.js';
 import {drawEyedCrab} from './sketch-fauna/eyed-crab.js';
@@ -96,6 +97,7 @@ function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat=1){
 
 export function envelope(a,{l,w,h},land,mouth,surface=false){
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.speciesId===porcelainId)return porcelainParts(a);
  const center=new V(a.x,a.y,a.z);
  const yaw=a.bodyYaw??a.yaw??0;
  const forward=mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):

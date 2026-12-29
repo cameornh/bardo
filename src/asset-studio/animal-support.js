@@ -33,7 +33,7 @@ export function contactSpace(ctx,a,reach){
 // the bounding box of a branch. An overhead roof is not a floor.
 export function footing(space,x,z,ceiling){
  const {land,parts}=space;
- let y=floorBelow(land,x,z,ceiling),part;
+ let y=space.perch?.floor?.(x,z)??floorBelow(land,x,z,ceiling),part;
  for(const p of parts){
   if(Math.abs(p.x-x)>p.hx||Math.abs(p.z-z)>p.hz||p.y+p.hy<=y||p.y-p.hy>=ceiling)continue;
   if(!hits(p,x,ceiling,z,0,y-ceiling,0,0)||hits(p,x,ceiling,z,0,0,0,0))continue;

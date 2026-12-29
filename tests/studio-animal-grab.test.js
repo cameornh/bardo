@@ -90,10 +90,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  // Keep independent crawlers in the live hand survey even though
  // they share the same reef storage as the cemented residents.
  coastal.smallBedWildlife=coastal.habitatTravel=true;
- for(let i=1;i<=4&&!forms.has('atlantic-oyster-drill');i++){
+ const reefWalkers=['atlantic-oyster-drill','green-porcelain-crab'];
+ for(let i=1;i<=4&&reefWalkers.some(id=>!forms.has(id));i++){
   coastal.spawnSector(i,land,'gulf');
   for(const a of coastal.sectorRecords.get('gulf:'+i).encrusters){
-   if(a.alive&&a.speciesId==='atlantic-oyster-drill')forms.set(a.speciesId,{a,group:'encrusters'});
+   if(a.alive&&reefWalkers.includes(a.speciesId))forms.set(a.speciesId,{a,group:'encrusters'});
   }
  }
  // A rare offshore migrant can be well outside the short survey.

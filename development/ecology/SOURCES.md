@@ -481,3 +481,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 ### Egret and raccoon poses
 
 - [Cornell Lab of Ornithology, Snowy Egret identification](https://www.allaboutbirds.org/guide/Snowy_Egret/id/) · Chat · Head, neck and back plumes, folded neck in flight and feet extending beyond the tail. The seasonal change in plume length is an estimate for the simulation.
+
+### Open strand and reef crevices
+
+- [University of Florida IFAS, beach bean](https://ask.ifas.ufl.edu/publication/FP100) · Chat · Coastal ground cover, ocean dispersal, dry sand, salt spray and pink to purple summer and fall flowers. The establishment and loss rates are estimates.
+- [Smithsonian NEMESIS, Petrolisthes armatus](https://invasions.si.edu/nemesis/species_summary/98062) · Chat · Shallow hard substrate and oyster reefs, small carapace, enlarged claws, reduced last legs and suspension feeding. The residence window represents local turnover.
+- [Texas A&M, green porcelain crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Petrolisthes+armatus) · Chat · Colour, banding of the walking legs and shelter under rocks.

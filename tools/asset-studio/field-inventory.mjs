@@ -1,4 +1,5 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
+import {beachBean} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -35,6 +36,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
+add('Beach','Plants & algae','Open beach',beachBean.id,beachBean.name,beachBean.scientificName,beachBean.note);
 add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
@@ -150,6 +152,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Tiny filter feeders settle on submerged twigs, where young filefish feed. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
+ ['green-porcelain-crab','Green porcelain crab','Petrolisthes armatus','Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through.'],
  ['atlantic-oyster-drill','Atlantic oyster drill','Urosalpinx cinerea','Follow the ridges of a small pointed shell above a creeping foot. On a flooded reef, watch the snail reach onto the upper valve of a living oyster. A single meal can take several tides. Its feelers withdraw when disturbed. A released drill sinks until its foot has support.'],
  ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes on the upper valve.'],
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],

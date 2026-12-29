@@ -1,3 +1,4 @@
+import {porcelainId,drawPorcelain} from './porcelain-form.js';
 import {Vector3 as V} from 'three';
 
 const {sin,cos,min,max}=Math;
@@ -83,6 +84,12 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
+  if(a.speciesId===porcelainId){
+   const first=out.length;
+   drawPorcelain(a,width,out,oval);
+   record?.(a,first,out.length);
+   continue;
+  }
   if(a.speciesId==='atlantic-oyster-drill'){
    const first=out.length;
    drawDrill(a,width,out,oval,span);

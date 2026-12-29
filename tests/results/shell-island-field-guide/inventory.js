@@ -286,6 +286,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Open beach",
+  "id": "beach-bean",
+  "name": "Beach bean",
+  "latin": "Canavalia rosea",
+  "note": "Follow low runners across open sand near an old wrack line. Each leaf has three broad leaflets. Pink-purple flowers give way to pods. Buoyant seeds arrive from offshore, but deep burial and repeated flooding leave gaps."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
@@ -1330,6 +1339,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "green-porcelain-crab",
+  "name": "Green porcelain crab",
+  "latin": "Petrolisthes armatus",
+  "note": "Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "atlantic-oyster-drill",
   "name": "Atlantic oyster drill",
   "latin": "Urosalpinx cinerea",
@@ -1617,17 +1635,6 @@ const inventory=[
   "name": "Southern cattail",
   "latin": "",
   "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Beach bean",
-  "latin": "",
-  "note": "Salt spray, burial and wrack nutrients govern establishment.",
   "item": 18,
   "category": "Plants"
  },
@@ -2000,17 +2007,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Flatback mud crab",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Green porcelain crab",
   "latin": "",
   "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,

@@ -1,3 +1,4 @@
+import {porcelainFrame} from './porcelain-form.js';
 import {raccoonFrame} from './raccoon-form.js';
 import {hopperFrame} from './hopper-frame.js';
 import {clubFrame} from './sketch-fauna/eyed-crab.js';
@@ -59,7 +60,7 @@ function start(a,frame){
  }
  const feet=frame.feet.map(f=>({...(f.extensor?{extensor:true}:{}),...at(a,f.f,frame.sole-(frame.base??0),f.z),yaw:a.yaw,plant:true,swing:0,load:0,slip:0}));
  a.vx=a.vz=a.vy=0;
- return a.stride={...(frame.tailless?{hopper:true}:{}),...(frame.biped?{biped:frame.biped,rhythm:Number.isFinite(a.id)?a.id:Math.floor((a.phase??0)*31),lean:0,stoop:0,rollRate:0,pushSide:-1}:{}),...(frame.night||frame.walker?{night:frame.night,walker:frame.walker,other:frame.paired?makeChain(1):null}:{}),reptile:frame.reptile,length:frame.length,flex:0,tuck:0,x:a.x,y:a.y,z:a.z,mass:torsoMass,tail,feet,rate:0,pair:1,pitch:0,contacts:0};
+ return a.stride={...(frame.tailless&&!frame.walker?{hopper:true}:{}),...(frame.biped?{biped:frame.biped,rhythm:Number.isFinite(a.id)?a.id:Math.floor((a.phase??0)*31),lean:0,stoop:0,rollRate:0,pushSide:-1}:{}),...(frame.night||frame.walker?{night:frame.night,walker:frame.walker,other:frame.paired?makeChain(1):null}:{}),reptile:frame.reptile,length:frame.length,flex:0,tuck:0,x:a.x,y:a.y,z:a.z,mass:torsoMass,tail,feet,rate:0,pair:1,pitch:0,contacts:0};
 }
 
 const landmarks=['x','y','z','yaw','kx','ky','kz','hx','hy','hz'];
@@ -234,7 +235,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.stride?.walker==='reef'?porcelainFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -255,6 +256,7 @@ export function initPair(a,land){
 }
 
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
+ if(a.stride?.walker==='reef')return stepStride(a,dt,ctx,order,porcelainFrame(a));
  if(a.stride?.hopper)return stepStride(a,dt,ctx,order,hopperFrame(a));
  if(a.stride?.biped)return stepStride(a,dt,ctx,order,pairFrame(a));
  if(a.vault||a.clubbed||a.kind==='raccoon'){
@@ -322,6 +324,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
  s.time=head;
  const space=contactSpace(ctx,a,frame.biped?frame.length*1.32:frame.tailSpan+abs(frame.root)+.08+(frame.paired?frame.height:0));
  const base=frame.base??0;
+ if(ctx.footingSurface)space.perch=ctx.footingSurface;
  if(!frame.biped)space.water=localWater(ctx,a,frame);
  const external=hypot(a.x-s.x,a.y-s.y,a.z-s.z);
  if(a.carried||s.held||external>.06)carry(a,s);
@@ -352,7 +355,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
    a.yaw=turn(a.yaw+s.rate*h);
    const x=a.x+a.vx*h,z=a.z+a.vz*h;
    const ground=footing(space,x,z,a.y-base+frame.reach);
-   const wall=ground.y>a.y-base+frame.reach||(frame.minFreeboard!=null&&ground.y<=ctx.seaLevel+frame.minFreeboard)||
+   const wall=ground.y>a.y-base+frame.reach||ctx.blockedStep?.(x,z,ground.y)||(frame.minFreeboard!=null&&ground.y<=ctx.seaLevel+frame.minFreeboard)||
     space.parts.some(p=>p!==ground.part&&hits(p,a.x,a.y+(frame.centerHeight??0),a.z,x-a.x,0,z-a.z,frame.bodyRadius,true));
    if(!wall){
     a.phase=(a.phase??0)+hypot(x-a.x,z-a.z)*68;

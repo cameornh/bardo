@@ -81,17 +81,22 @@ export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketch
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
- const drill=key==='atlantic-oyster-drill';
- if(drill||key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'||key==='raccoon'){
+ const mobile=key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
+ if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:key==='raccoon'?rec.raccoons:rec.duneSites)??[]){
-   if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!drill&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
-   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'?.096:.024)):0);
+   if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
+   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }
   if(!subject)return null;
   const {x,y,z,yaw,size,len}=subject;
+  if(key==='green-porcelain-crab'){
+   const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
+   return {sample:true,subject,target:[x+.22*u,y,z+.22*v],
+    position:[x+3*u+1.3*v,y+4*len,z+3*v-1.3*u]};
+  }
   if(fixed){
    const d=Math.max(.077,len*5.4);
    return {sample:true,subject,target:[x,y+.12*len,z],

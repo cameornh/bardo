@@ -2159,7 +2159,8 @@ export class CoastalFaunaSim {
      seedRaccoons(land,worldAtShore,aMid,secKey,this.ecology.seed);
     for(const a of sector.raccoons)if(!a.stride)driveWalker(a,0,{land});
    }
-   sector.duneSites=roster('duneSites',()=>seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941))));
+   sector.duneSites=roster('duneSites',()=>seedDuneSites(land,worldAtShore,aMid,
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,941)),this.habitatTravel?this.marshCrowns:null));
    if(this.ecology?.insects?.['seaside-grasshopper']){
     sector.grasshoppers=roster('grasshoppers',()=>seedGrasshoppers(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1137))));
     sector.grasshoppers.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});

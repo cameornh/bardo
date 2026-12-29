@@ -2309,3 +2309,46 @@ export function growMyrtleOak(spec,seed){
  }
  return asset;
 }
+
+// Trailing stems with alternate trifoliate leaves and short, upright
+// pea-flower clusters. Each group of petals shares a single fruit site.
+export function growBeachBean(spec,seed){
+ const rng=randomSequence(seed),turn=rng()*TAU;
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:155,conform:1,canopyTint:[.18,.38,.11]}};
+ const crown=makeSegment('crown','Beach bean rootstock',new Vector3(0,-.028,0),UP,.12,.029,
+  'ground','vine-stem',180,3,1600);
+ asset.parts.push(crown.section);
+ for(let i=0;i<4;i++){
+  const yaw=turn+GOLDEN*i+centered(rng)*.33;
+  const length=.59+.47*rng(),axis=new Vector3(Math.cos(yaw),-.035+.053*rng(),Math.sin(yaw)).normalize();
+  const stalk=makeSegment('runner-'+i,'Beach bean runner',crown.tip,axis,length,.025,
+   'crown','vine-stem',81,4.6,2150);
+  const p=stalk.section,up=worldDirToLocal(stalk.dir,UP);
+  const az=Math.atan2(up.z,up.x);
+  asset.parts.push(p);
+  for(let j=0;j<7;j++){
+   const t=(j+.63)/7,s=j%2?1:-1;
+   const root=mountOnCapsule(p,t*length,az+s*.47);
+   const outer=axisVec(yaw+s*(1.36+.31*rng()),.83+.62*rng());
+   addRibbon(p,'petiole-'+j,root,worldDirToLocal(axis,outer),up,.126,.095,-.18,.26,'vine-stem');
+   for(const k of [-1,0,1]){
+    const v=outer.clone().applyAxisAngle(UP,.78*k);
+    const size=(.21+.044*rng())*(k?.82:1)*(1-.55*t**6);
+    addRibbon(p,'leaf-'+j+'-'+k,root,worldDirToLocal(axis,v),up,size,.47,
+     -.45+.12*rng(),.26,'succulent-leaf',1.62,.21,k*.23);
+    p.marks.at(-1).color=t>.87?'#89a541':rng()>.6?'#57843b':'#427637';
+   }
+   if(j!==2&&j!==5)continue;
+   const base=mountOnCapsule(p,t*length,az-.61*s);
+   const pole=axisVec(yaw-s*1.5,.39);
+   for(let k=0;k<5;k++){
+    const petal=pole.clone().addScaledVector(axisVec(yaw+k*GOLDEN,20),.26+.21*rng()).normalize();
+    addRibbon(p,'bloom-'+j+'-'+k,base,worldDirToLocal(axis,petal),up,
+     .135+.033*rng(),.33,.21,.26,'dune-bloom-rose',1.81,.22,.38*centered(rng));
+    p.marks.at(-1).color=['#c269a7','#d988ad','#af4e99','#c365aa','#e7a0c5'][k];
+   }
+  }
+ }
+ return asset;
+}

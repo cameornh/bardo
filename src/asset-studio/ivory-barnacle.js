@@ -4,6 +4,9 @@ import {gulfSector} from './wildlife-presence.js';
 import {floorBelow} from './wildlife-routes.js';
 import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
 import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
+import {carryStride} from './ground-stride.js';
+import {porcelainId} from './porcelain-form.js';
+import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain} from './porcelain-crab.js';
 import {waterFood,larvalContact,settleOyster,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
 
 const {min,max,abs,hypot,exp,sin,cos}=Math;
@@ -69,6 +72,7 @@ export function liftEncruster(a,x,y,z){
  a.alarm=1;
  if(a.cement&&bond(a,x,y,z))return;
  Object.assign(a,{x,y,z,falling:true,vy:0});
+ if(a.stride){carryStride(a);a.refuge=a.coverGoal=null;}
 }
 export function releaseEncruster(a,sim,sector){
  a.alarm=1;a.carried=false;
@@ -157,7 +161,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  const h=elapsedHours??dt*.08;
  const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
  const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;
- const requests=[],valves=[];
+ const requests=[],valves=[],crabs=[];
  let sum=0,waste=rec.biodeposits??0,total=0,water;
  const sites=new Map();
  for(const b of rec.bases??[]){
@@ -166,6 +170,14 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   if(b.openReef){
    const drill=recruitDrill(b,h,surface(b),land,cuts);
    if(drill)rec.encrusters.push(drill);
+   if(food){
+    const crab=porcelainArrival(b,h,surface(b),land,cuts,water??=waterFood(e,key));
+    if(crab){
+     const stock=filter(e,key,crab.massStock);
+     if(stock<crab.massStock)waste+=stock;
+     else rec.encrusters.push(crab);
+    }
+   }
   }
   if(b.broken||!b.empty||!food||b.y>=surface(b)||land.height(b.x,b.z)>=b.y)continue;
   if(b.oyster){
@@ -189,6 +201,10 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const base=a.cement&&sites.get(a.baseId);
   if(base?.broken){a.cement=false;a.falling=true;}
   const level=surface(a);
+  if(a.speciesId===porcelainId){
+   crabs.push({a,level});rec.encrusters[keep++]=a;
+   continue;
+  }
   if(a.speciesId===drillId){
    if(a.falling||cuts||land.height(a.x,a.z)>a.bedY)sink(a,dt,land,a.y<level,cuts);
    rec.encrusters[keep++]=a;
@@ -220,9 +236,21 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   rec.encrusters[keep++]=a;
  }
  rec.encrusters.length=keep;
+ let prey,deaths=0;
+ for(const entry of crabs){
+  const {a,level}=entry;
+  prey??=valves.map(v=>v.a);
+  water??=e?.foodPatches?waterFood(e,key):{algae:0,oxygen:0};
+  walkPorcelain(a,dt,ctx,level,prey,cuts);
+  entry.demand=fanClearance(a,dt,h,level,water);
+  total+=entry.demand;
+ }
  const ration=total>0?filter(e,key,total,'phytoplankton')/total:0;
  for(const {a,buried,demand} of valves)waste+=assimilate(a,h,ration*demand,buried);
- let prey,deaths=0;
+ for(const {a,demand} of crabs){
+  waste+=nourishPorcelain(a,h,ration*demand);
+  if(!a.alive)deaths++;
+ }
  for(const a of rec.encrusters)if(a.speciesId===drillId){
   prey??=valves.map(v=>v.a);
   waste+=forageDrill(a,prey,h,dt,surface(a),land,cuts);
