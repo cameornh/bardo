@@ -1,5 +1,6 @@
 import {sketchById,sketchDiets} from './sketch-fauna/residents.js';
-import {youngStage} from './coastal-fish-nursery.js';
+import {schoolTurnover,youngStage} from './coastal-fish-nursery.js';
+import {bedExposure,bottomEncounter} from './coastal-bed-life.js';
 import {barrierDiets} from './barrier-residents.js';
 import {shellProtection} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
@@ -15,7 +16,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies,fitsGape} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {crabMealMix,swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {crabMealMix,swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT,feedingResponse as response} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -79,7 +80,6 @@ diets['spanish-mackerel']={baitfish:1};
 diets['brief-squid']={baitfish:1};
 export const dietFor=(guild,id)=>sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
-const response=x=>x/(.82+x);
 const gnatTurnover=.0005;
 const flightTurnover={kelpFlies:.12,dragonlets:.32};
 const shoreTurnover={wrack:.44,benthicAlgae:.57};
@@ -174,7 +174,7 @@ function switchPrey(base,effort,eco,sector,R,N,halfStock=.08){
  return weights;
 }
 function aquaticTurnover(guild,key){
- if(guild==='baitfish')return .75;
+ if(guild==='baitfish')return schoolTurnover;
  if(guild==='surfFish')return .105;
  if(isHunter(guild))return hunterTurnover(guild);
  if(key==='plankton'||key==='phytoplankton')return .65;
@@ -363,9 +363,7 @@ function gnatRate(eco,mouths,activity,h,settle){
 }
 export const availability=stock=>response(edible(stock))/response(.98);
 
-export function bedExposure(grass){
- return 1/(1+.85*Math.max(0,grass-.15));
-}
+export {bedExposure};
 // Pinfish lose much of their advantage as soon as blades provide refuge.
 // Big Lagoon experiments, https://www.int-res.com/articles/meps_oa/m393p037.pdf
 export function shrimpCover(grass,guild){
@@ -378,7 +376,7 @@ export function shrimpExposure(stock,grass,guild){
 }
 export function swimmerExposure(stock,grass){
  const x=edible(stock);
- return x/(x+.025+.055*grass);
+ return bottomEncounter(x,.055*grass);
 }
 // Ghost crabs switch effort among strandline foods. Beetles are incidental
 // encounters. Keep 5% of strandline search time for scouting sparse patches.

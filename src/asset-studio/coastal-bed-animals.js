@@ -5,6 +5,7 @@ import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './ben
 import {stepAxial} from './axial-motion.js';
 import {swaleLarva,bedAnimals,bedById,bedPrey,bedPlots} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
+import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {bedPassable} from './coastal-bed-travel.js';
 import {advanceAlarm,power,respondToCue} from './wildlife-defence.js';
@@ -146,7 +147,8 @@ export function stepBedAnimal(a,dt,ctx){
    // Only an animal small enough for the leg bases to manipulate will fit.
    if(s.walker&&max(p.width,p.height)*(p.sizeScale??1)>.132*a.len*a.sizeScale)continue;
    if(spawning&&!underShield(a,eye,p))continue;
-   const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/preference;
+   const exposure=bedById.get(p.speciesId)?.meadow?bedExposure(ecology?.canopyAt?.(p.foodSector,p.bedY)??0):1;
+   const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/(preference*exposure);
    if(d<range&&(!a.worm||!obscured(land,eye,p.x,p.y,p.z))){prey=p;range=d;}
   }
   if(prey&&!spawning){

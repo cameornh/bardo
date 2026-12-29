@@ -1,3 +1,5 @@
+import {bedExposure,bladeArea,bottomEncounter} from './coastal-bed-life.js';
+
 // Habitat-scale nutrient pools support autonomous residents on 48 m food patches.
 // Mass is in the marine ledger's nutrient equivalents. Rates are provisional
 // ecological-hour rates, not estimates of wild abundance or turnover.
@@ -82,19 +84,30 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  const d=row[12]-.02,a=row[13]-.02,c=row[14]-.02,t=row[15]-.02,w=row[16]-.02;
  const active=h*temp*air;
  const eat=(stock,food,rate,half)=>Math.min(food,active*rate*stock*food/(half+food));
- const loss=x=>Math.min(x,h*x*(.004+.091*x+.021*(1-air)));
+ // Aerobic scope limits feeding well before resting demand goes unmet.
+ // Both costs follow the same temperature factor. The critical fraction
+ // is a model assumption in normalized oxygen units, shared across the bed.
+ const maintenance=.35*temp;
+ const deficit=Math.max(0,maintenance-air)/.35;
+ const loss=x=>Math.min(x,h*x*(.004*temp+.091*x+.021*deficit));
  const fix=Math.min(n,h*temp*.64*d*light/(.18+light)*n/(.4+n)/(1+3*d));
  const scour=Math.min(d,h*(.018+.075*lift+.045*d)*d);
  const filter=eat(a,p,.143,.25);
- const scrape=eat(c,coat,.094,.075);
+ // A mouth sweeps an area of blade. Use the same film per leaf area as
+ // light transmission, with only the film remaining after sloughing.
+ const area=bladeArea(leaves),exposure=bedExposure(row[11]);
+ const scrape=leaves>0?eat(c,coat,.094,.075*area):0;
  const collect=eat(t,s,.052,.35);
  const graze=eat(t,d-scour,.056,.16);
  const deadA=loss(a),deadC=loss(c),deadT=loss(t),deadW=loss(w);
- const hunt=eat(w,a-deadA,.079,.085);
+ // Search the surviving stock, before applying the predator's handling
+ // time. A failed probe does not consume prey or create an energy gain.
+ const found=x=>x*bottomEncounter(x);
+ const hunt=eat(w,found(a-deadA),.079,.085);
  const shrimp=row[17]-.02,clam=row[18]-.02,isopod=row[19]-.02;
  const sort=eat(shrimp,s-collect,.081,.37);
  const probe=eat(clam,s-collect-sort,.089,.29);
- const browse=eat(isopod,coat-scrape,.076,.083);
+ const browse=leaves>0?eat(isopod,coat-scrape,.076,.083*area):0;
  // Charge grazing against surviving blades and sifting against sediment
  // left by the other deposit feeders. Rejected material stays on the bed.
  const urchin=row[20]-.02,cucumber=row[21]-.02;
@@ -112,9 +125,9 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  // A single handling-time budget shared across the remaining prey.
  // Remove prior deaths and ribbon worm kills before computing availability.
  const crab=row[22]-.02,deadH=loss(crab);
- const worms=(clam-deadL)*diet.clamWorms,ceriths=(c-deadC)*diet.grassCeriths;
- const shrimpLeft=(shrimp-deadS)*diet.ghostShrimp,bugs=(isopod-deadI)*diet.grassIsopods;
- const pods=(a-deadA-hunt)*diet.sandAmphipods;
+ const worms=found(clam-deadL)*diet.clamWorms,ceriths=found(c-deadC)*diet.grassCeriths*exposure;
+ const shrimpLeft=found(shrimp-deadS)*diet.ghostShrimp,bugs=found(isopod-deadI)*diet.grassIsopods*exposure;
+ const pods=found(a-deadA-hunt)*diet.sandAmphipods;
  const supply=worms+ceriths+shrimpLeft+bugs+pods;
  const forage=eat(crab,supply,.081,.057);
  const taken=forage/(supply||1);

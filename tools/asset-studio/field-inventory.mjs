@@ -66,7 +66,7 @@ const fieldNotes={
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
-  s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
+  s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry.':fieldNotes[s.id]??s.group);
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
@@ -127,7 +127,7 @@ group('Beach','Animals','Water column',[
  ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton. Among floating weeds, swimming crabs and tiny filter feeders also catch it.']
 ]);
 group('Beach','Animals','Marsh & swale',[
- ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate. Segments at different depths can push water in opposite directions.']
+ ['swale-larvae','Swale insect larvae','','This red midge larva alternates its front and rear hooks to inch across a flooded swale. When oxygen runs low, new larvae can no longer settle on the bed. Lift it off the bed and watch the whole body undulate. Segments at different depths can push water in opposite directions.']
 ]);
 group('Aggregate','Other organisms','Water column',[
  ['marine-bacteria','Marine bacteria','','With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa.'],
@@ -164,16 +164,16 @@ group('Shore finds','Remains','Seagrass & seabed',[
 
 const bedNotes={
  bedDiatoms:'Light and dissolved nutrients feed this ochre film. Waves scour it and brittle stars collect some of the material.',
- sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them.',
- grassCeriths:'A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds.',
- brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film.',
- ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. As the head climbs, it can meet a different current from the tail. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. A crevice can shield a sand amphipod from a strike.',
- ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool.',
- clamWorms:'Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face.',
- grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
- variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
- seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',
- horseshoeCrabs:'Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. On a rising spring or fall tide, watch for several shells moving up the same stretch of sheltered sand. A pair pauses face-to-face for three seconds before the female buries eggs at different depths. If the crabs separate, they have to start the pause again. Other adults may gather nearby. As the tide ebbs, the adults head back toward deeper water. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. On the way to shore, a lone adult can pick up prey that passes beneath its shield.'
+ sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Look nearby for ribbon worms hunting the denser groups.',
+ grassCeriths:'A small grazer with a pointed, ribbed shell. It grazes the algal film on seagrass and moves only a few millimetres in several seconds. Dense blades help hide it from horseshoe crabs.',
+ brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Feeding slows as oxygen falls.',
+ ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. As the head climbs, it can meet a different current from the tail. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. It finds prey more often in dense patches of sand amphipods. A crevice can shield an amphipod from a strike.',
+ ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. It sorts organic particles from sand near its burrow. Watch for horseshoe crabs probing busy patches.',
+ clamWorms:'Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face. Worms feed in organic sediment, where horseshoe crabs can find them.',
+ grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Thicker grass helps hide it from probing horseshoe crabs.',
+ variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops living seagrass and returns scraps to the sediment. Where many graze together, look for a thinner canopy than in neighboring stretches of meadow.',
+ seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It sifts organic particles left by other feeders and returns the rest to the bottom. Low oxygen slows its feeding.',
+ horseshoeCrabs:'Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. On a rising spring or fall tide, watch for several shells moving up the same stretch of sheltered sand. A pair pauses face-to-face for three seconds before the female buries eggs at different depths. If the crabs separate, they have to start the pause again. Other adults may gather nearby. As the tide ebbs, the adults head back toward deeper water. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs probe for worms, snails and small crustaceans. Dense seagrass screens the grazers on the blades. On the way to shore, a lone adult can pick up prey that passes beneath its shield.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');

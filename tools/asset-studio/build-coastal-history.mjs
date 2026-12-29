@@ -31,7 +31,7 @@ export function pack(snapshot){
 
 // A checkpoint comparison can seek the weather without re-integrating
 // the previous years of biology. Always consume the same atmosphere stream.
-export function run(seed,visit,{state,from=-365*years,until=365}={}){
+export function run(seed,visit,{state,from=-365*years,until=365,airOffset=0}={}){
  const sky=new CoastalWeatherSim(seed^0x52bfb267);
  sky.setMode('auto');
  const e=new CoastalEcologySim(live);
@@ -54,7 +54,9 @@ export function run(seed,visit,{state,from=-365*years,until=365}={}){
    c.airTemperature=mean-2.2*Math.cos((h-2.5)*Math.PI/12);
    sky.advanceAtmosphere(30,c,null,240);
    if(d<from)continue;
-   const past={...c,airTemperature:sky.targetAirTemp,relativeHumidity:sky.targetRH,cloudCover:sky.cloudCover};
+   // Apply a sensitivity experiment only after sampling the atmosphere.
+   // Paired runs still receive the same storms, sunlight, wind and tides.
+   const past={...c,airTemperature:sky.targetAirTemp+airOffset,relativeHumidity:sky.targetRH,cloudCover:sky.cloudCover};
    e.step(2,past,{speed:sky.windSpeed,heading:sky.windHeading},sky,{dated:true});
   }
  }

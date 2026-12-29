@@ -762,7 +762,18 @@ function microField(view,draw,errors){
   const bloom=id==='phytoplankton',floc=id==='marine-bacteria'||id==='protozoa';
   if(floc)ecology.resources.microbes=high;
   const s=microLife.find(s=>s.id===(bloom?'zooplankton':floc?'marine-bacteria':id));
-  const vp=s.animal||s.swale&&fauna.sim.articulatedWorms?smallWildlifeView(fauna.sim,land,id,camera.position,fauna.groundContact)
+  // For a sand dweller, start the camera search in an opening. Never
+  // move the resident or hide the blades in front of the lens.
+  let origin=camera.position;
+  if(s.animal&&s.bed&&!s.meadow){
+   let best=Infinity;
+   for(const a of fauna.sim.agents){
+    if(a.speciesId!==id||a.alive===false||a.emerged===false)continue;
+    const cover=meadowSite(land,a.x,a.z,a.bedY).cover;
+    if(cover<best){origin=a;best=cover;}
+   }
+  }
+  const vp=s.animal||s.swale&&fauna.sim.articulatedWorms?smallWildlifeView(fauna.sim,land,id,origin,fauna.groundContact)
    :sampleView(s,land,ecology,views,view.activePhysics,view.sand,time,sea.seaLevel);
   if(!vp)throw Error('No occupied site for '+id);
   if(vp.subject?.worm){

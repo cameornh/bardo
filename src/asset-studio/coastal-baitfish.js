@@ -1,8 +1,8 @@
 import {recordMeal,mealError} from './coastal-meal-audit.js';
 // Regional nutrient equivalents. The .02 solver reserve is never a fish.
 // Rates are accelerated model parameters, shared by all streamed sectors.
-import {reserve} from './coastal-food.js';
-import {nurseryErrors,openNursery,progressNursery} from './coastal-fish-nursery.js';
+import {creditMeal,localStock,mealChannel,PATCH_COUNT,reserve} from './coastal-food.js';
+import {nurseryErrors,openNursery,pelagicStages,progressNursery,schoolRation,schoolTurnover} from './coastal-fish-nursery.js';
 export const baitFeedingCost=.18,baitYield=.67;
 export const baitMortality=stock=>.08*stock*stock;
 const floor=reserve('baitfish');
@@ -40,6 +40,27 @@ export function baitfishRates(N,f,feeding){
  return {yield:baitYield,feeding,respiration,mortality,waste,growth:feeding-respiration-mortality-waste};
 }
 
+// Schooling fish can intercept microscopic eggs in their own stretch.
+// Never treat the adult school as its own food, or remove a visible fry
+// on the strength of a patch average. The nursery handles unseen losses.
+export function pickEggs(eco,key,length,effort){
+ if(!key||!(effort>0)||!eco?.baitfishBudget?.young||!eco.baitfishBudget.eggs)return 0;
+ const [eggs,first,last]=pelagicStages,stock=k=>localStock(eco,k,key);
+ const school=stock('baitfish')-floor;
+ if(!(school>0))return 0;
+ const {egg}=schoolRation(length,stock(eggs),stock(first),stock(last),stock('plankton'),stock('marineOxygen'));
+ const hourly=school*schoolTurnover*egg;
+ if(!(hourly>0))return 0;
+ const channel=mealChannel('baitfish');
+ const pending=eco.foodPatches[eggs]?.cells[key]?.[channel];
+ const share=Math.min(effort,1-(pending?.paid??0)/hourly);
+ const bite=hourly*share/PATCH_COUNT;
+ if(!(bite>0))return 0;
+ const fraction=eco.transfer('baitfish','baitfish',bite,baitYield,eggs,key);
+ if(fraction>0)creditMeal(eco,eggs,key,bite*fraction,.25,channel);
+ return egg*fraction*(share/effort);
+}
+
 export function settleBaitfish(eco,h,f,q){
  const b=eco.baitfishBudget;
  for(const k of ['feeding','waste','respiration','mortality'])b[k]+=h*q[k];
@@ -51,7 +72,21 @@ export function settleBaitfish(eco,h,f,q){
  const spawn=day>=113 && day<=251 ? Math.min(stock*.003*dt,(h*q.feeding+(q.paid??0))*.04) : 0;
  let local,returns=h*(q.waste+q.mortality);
  if(b.young){
-  progressNursery(eco,h,f.waterTempFactor,spawn);
+  // Even a depleted patch cannot free up time already spent feeding in
+  // the midpoint step or by individual fish, including prepaid plankton.
+  const effort=h*schoolTurnover;
+  const remaining=stock*effort>0?Math.max(0,1-(h*q.feeding+(q.paid??0))/(stock*effort)):0;
+  const school={effort,remaining,yield:baitYield,cost:baitFeedingCost,eaten:0,returned:0};
+  progressNursery(eco,h,f.waterTempFactor,spawn,school);
+  const {eaten,returned}=school;
+  if(eaten){
+   const gain=eaten*baitYield,cost=eaten*baitFeedingCost;
+   const waste=eaten*(1-baitYield-baitFeedingCost),overflow=Math.max(0,waste-returned);
+   b.residentMeals+=eaten;
+   b.feeding+=eaten;b.respiration+=cost;b.waste+=waste;b.overflow+=overflow;
+   eco.marineBudget.biodeposits+=returned;
+   recordBaitMeal(eco,'baitfish',false,eaten,gain,cost,returned,overflow);
+  }
   local=eco.guilds.baitfish-floor;
  }else{
   // Preserve the original one-step hatch for historical beaches.

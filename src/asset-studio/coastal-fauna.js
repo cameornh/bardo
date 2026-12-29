@@ -33,7 +33,7 @@ import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {finishShields} from './shield-contact.js';
 import {recentTide,surveyFlats,tidalShore,visitTide} from './spawning-shore.js';
-import {bedPrey} from './coastal-bed-stocks.js';
+import {bedById,bedPrey} from './coastal-bed-stocks.js';
 import {backshoreExtension} from './coastal-morphology.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
@@ -1187,9 +1187,9 @@ export class CoastalFaunaSim {
   }
  }
 
- residentFactory(sectorIdx,band,getLand,seaLevel,habitatTiles,rng,crabSex) {
+ residentFactory(sectorIdx,band,getLand,seaLevel,habitatTiles,traits,crabSex) {
   const secKey=band+':'+sectorIdx;
-  return (spec,returning)=>{
+  return (spec,returning,rng=traits)=>{
    const land=getLand();
    if(spec.guild==='dragonlets')spec.homeAlong=alongFromWorld(spec.perchX,spec.perchZ);
    if(spec.guild==='sandGnats')spec.homeAlong=alongFromWorld(spec.cloudX,spec.cloudZ);
@@ -1432,6 +1432,17 @@ export class CoastalFaunaSim {
     sites.push(spec);
    }
    if(spec.bedAnimal&&spec.vacant)return;
+   // Meadows and swales occupy separate plots. Opening or losing one
+   // of those sites must not redraw the condition and orientation of
+   // unrelated residents on the flat. Later recruits use the saved cursor.
+   if(!returning&&spec.bedAnimal&&this.habitatTravel){
+    const habitatType=bedById.get(spec.speciesId);
+    if(habitatType?.meadow||habitatType?.swale){
+     let site=salt+spec.slot;
+     for(const c of spec.speciesId)site=Math.imul(site,31)+c.charCodeAt(0);
+     return create(spec,false,makeRng(sectorHash(this.seed,land.seed,sectorIdx,site)));
+    }
+   }
    return create(spec,returning);
   };
 

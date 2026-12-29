@@ -406,7 +406,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -1233,7 +1233,7 @@ const inventory=[
   "id": "swale-larvae",
   "name": "Swale insect larvae",
   "latin": "",
-  "note": "This red midge larva alternates its front and rear hooks to inch across a flooded swale. Lift it off the bed and watch the whole body undulate. Segments at different depths can push water in opposite directions. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "This red midge larva alternates its front and rear hooks to inch across a flooded swale. When oxygen runs low, new larvae can no longer settle on the bed. Lift it off the bed and watch the whole body undulate. Segments at different depths can push water in opposite directions. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Aggregate",
@@ -1418,7 +1418,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Look nearby for ribbon worms hunting the denser groups. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1427,7 +1427,7 @@ const inventory=[
   "id": "grass-cerith",
   "name": "Grass cerith",
   "latin": "Bittiolum varium",
-  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "A small grazer with a pointed, ribbed shell. It grazes the algal film on seagrass and moves only a few millimetres in several seconds. Dense blades help hide it from horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1436,7 +1436,7 @@ const inventory=[
   "id": "dwarf-brittle-star",
   "name": "Dwarf brittle star",
   "latin": "Amphipholis squamata",
-  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Feeding slows as oxygen falls. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1445,7 +1445,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. As the head climbs, it can meet a different current from the tail. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. A crevice can shield a sand amphipod from a strike. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. As the head climbs, it can meet a different current from the tail. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. It finds prey more often in dense patches of sand amphipods. A crevice can shield an amphipod from a strike. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1454,7 +1454,7 @@ const inventory=[
   "id": "ghost-shrimp",
   "name": "Burrowing ghost shrimp",
   "latin": "Callichirus major",
-  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. It sorts organic particles from sand near its burrow. Watch for horseshoe crabs probing busy patches. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1463,7 +1463,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face. Worms feed in organic sediment, where horseshoe crabs can find them. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1472,7 +1472,7 @@ const inventory=[
   "id": "grass-isopod",
   "name": "Grass flat isopod",
   "latin": "Idoteidae",
-  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Thicker grass helps hide it from probing horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1481,7 +1481,7 @@ const inventory=[
   "id": "variegated-urchin",
   "name": "Variegated sea urchin",
   "latin": "Lytechinus variegatus",
-  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops living seagrass and returns scraps to the sediment. Where many graze together, look for a thinner canopy than in neighboring stretches of meadow. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -1490,7 +1490,7 @@ const inventory=[
   "id": "florida-sea-cucumber",
   "name": "Florida sea cucumber",
   "latin": "Holothuria floridana",
-  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It sifts organic particles left by other feeders and returns the rest to the bottom. Low oxygen slows its feeding. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -1499,7 +1499,7 @@ const inventory=[
   "id": "horseshoe-crab",
   "name": "Atlantic horseshoe crab",
   "latin": "Limulus polyphemus",
-  "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. On a rising spring or fall tide, watch for several shells moving up the same stretch of sheltered sand. A pair pauses face-to-face for three seconds before the female buries eggs at different depths. If the crabs separate, they have to start the pause again. Other adults may gather nearby. As the tide ebbs, the adults head back toward deeper water. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. On the way to shore, a lone adult can pick up prey that passes beneath its shield. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. On a rising spring or fall tide, watch for several shells moving up the same stretch of sheltered sand. A pair pauses face-to-face for three seconds before the female buries eggs at different depths. If the crabs separate, they have to start the pause again. Other adults may gather nearby. As the tide ebbs, the adults head back toward deeper water. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs probe for worms, snails and small crustaceans. Dense seagrass screens the grazers on the blades. On the way to shore, a lone adult can pick up prey that passes beneath its shield. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Planned",

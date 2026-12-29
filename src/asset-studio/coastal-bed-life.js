@@ -4,7 +4,14 @@ import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 
 // Same reserves and optical depth as the ecological production calculation.
 // A patch's film is distributed over the surviving leaf area.
-export const bladeTransmission=(film,grass)=>Math.exp(-1.35*film/(.4+grass));
+export const bladeArea=grass=>.4+grass;
+export const bladeTransmission=(film,grass)=>Math.exp(-1.35*film/bladeArea(grass));
+export function bedExposure(grass){
+ return 1/(1+.85*Math.max(0,grass-.15));
+}
+// A fixed sweep of bottom often misses dispersed prey. Edible biomass
+// excludes the reserve. Additional cover increases the search area.
+export const bottomEncounter=(x,cover=0)=>x/(x+.025+cover);
 export function bladeCover(eco,key){
  if(!eco?.foodAt)return 0;
  const film=Math.max(0,eco.foodAt('epiphytes',key)-.02);

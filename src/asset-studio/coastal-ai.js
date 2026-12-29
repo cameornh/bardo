@@ -16,7 +16,7 @@ import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
-import {baitYield} from './coastal-baitfish.js';
+import {baitYield,pickEggs} from './coastal-baitfish.js';
 import {fishLength,youngStage,youngSupply} from './coastal-fish-nursery.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {filtrationCapacity,isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
@@ -2226,7 +2226,15 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
     const supply=ecology.foodAt(stage,key)>0?youngSupply(ecology,key,fishLength(a)):0;
     a.satiation=Math.min(1,a.satiation+dt*.032*supply);
     if(supply>0)a.stateLabel=stage==='baitfish.early'?'picking at tiny plankton':'chasing larger plankton';
-   }else grazeDiet(a,ctx,dt*.032,dt);
+   }else{
+    grazeDiet(a,ctx,dt*.032,dt);
+    if(!a.isPlaced&&a.satiation<1&&ecology?.baitfishBudget?.eggs){
+     const key=a.foodSector??a.sectorKey;
+     const mouths=Math.max(bedMouths.baitfish,ctx.bedCounts?.get(key)?.baitfish??0);
+     const supply=pickEggs(ecology,key,fishLength(a),grazingEffort(ctx,dt,mouths));
+     a.satiation=Math.min(1,a.satiation+dt*.032*supply);
+    }
+   }
   }
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.24, 0.95, dt, isPlaced);
   ax += av.avoidX * av.weight * 4.2;

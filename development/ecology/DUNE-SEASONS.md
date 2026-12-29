@@ -57,6 +57,20 @@ Relationships between populations can differ even where their means agree. For e
 
 The separate [checkpoint test](../../tools/asset-studio/dune-years.mjs) replays all 96 intervals under the original regional forcing. It found a lost meal between a gull raid and the next step's brood calculation. After preserving that information and [pending shell transfers](../../tests/studio-coastal-continuity.test.js), the largest absolute difference from any stored field was 2.90 × 10⁻¹¹ or less. That comparison tests continuity within the four histories. It cannot determine how representative those four histories are.
 
+## Air temperature and survival
+
+Starting at January in each of four mature regional histories, replay one year with the air temperature supplied to the food web shifted by −4 °C, unchanged or shifted by +4 °C. Sample weather before making the change, so each trio receives the same winds, rain, sunlight and tides. The unchanged run also checks the first 15 days against the saved populations.
+
+| Air temperature | Bee mean | Bee year end | New bees | Coachwhip mean | Coachwhip year end | New coachwhips |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| −4 °C | 0.343 | 0.305 | 0.514 | 0.449 | 0.395 | 0.0147 |
+| Unchanged | 0.405 | 0.336 | 0.783 | 0.512 | 0.536 | 0.0330 |
+| +4 °C | 0.437 | 0.325 | 0.942 | 0.586 | 0.698 | 0.0495 |
+
+Values average four regions in normalized adult equivalents. The means use daily samples. New animals are the total that emerged over the year. Both populations persisted and reproduced in all twelve trials. Cooling reduced annual coachwhip recruitment by 56%. Warming produced more bees through the year but slightly fewer by the following January. Comparing only the endpoint would miss that difference. The largest sampled budget discrepancy was below 4 × 10⁻¹⁰.
+
+This experiment varies one input for one year. It cannot establish persistence through repeated cold years or capture how a different climate would also change rain and storms.
+
 ## Reproduction
 
 Run from the project root. The chronological CPU runs use a 365-day year with a continuous lunar clock, two-hour atmosphere updates and quarter-hour ecology steps. The long experiments accept an optional regional seed to run separately. Checkpoint comparisons test the 24 successive 15-day intervals per seed with the original forcing. The recorded paired sensitivity run predates the correction that retains a gull's last meal across an opening checkpoint.
@@ -66,6 +80,7 @@ node --test tests/studio-dune-seasons.test.js tests/studio-coastal-continuity.te
 node tools/asset-studio/dune-years.mjs
 node tools/asset-studio/dune-years.mjs --mature
 node tools/asset-studio/dune-years.mjs --checkpoints
+node tools/asset-studio/dune-temperature.mjs
 node tools/asset-studio/established-coast.mjs
 ```
 

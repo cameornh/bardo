@@ -1,4 +1,4 @@
-import {advanceHabitat,changeFood,localStock,stageKeys} from './coastal-food.js';
+import {advanceHabitat,changeFood,feedingResponse,localStock,mealChannel,paidIntake,stageKeys} from './coastal-food.js';
 import {waterActivity} from './coastal-climate.js';
 
 // All four sizes share the same nutrient equivalent. The first three have
@@ -43,16 +43,55 @@ export function nurseryErrors(b){
 // An observed bite enters the existing predator audit under its prey species.
 // The young share is excluded from adult removals in baitfishBalance.
 export function takeYoung(eco,stage,key,amount,death=false){
- if(!key||!(amount>0)||(stage!==early&&stage!==late))return 0;
+ if(!key||!(amount>0)||!pelagicStages.includes(stage)||(death&&stage===eggs))return 0;
  const taken=-changeFood(eco,stage,key,-amount);
- eco.baitfishBudget.young[death?'observedDeaths':'caught']+=taken;
+ eco.baitfishBudget.young[death?'observedDeaths':stage===eggs?'eggPredation':'caught']+=taken;
  return taken;
+}
+
+const oxygenFactor=o=>clamp((o-.02)/.42);
+export const schoolTurnover=.75;
+// The projected width left for a prey centre goes to zero at the gape.
+// Use the model's body depth for fry. Assumptions are a 1 mm egg, a gape
+// of 4% of body length and infrequent overlap with drifting young. Plankton
+// has first use of handling time. All smaller fish share what remains.
+export function schoolRation(length,spawn,small,large,zoo,oxygen,remaining=1){
+ const gape=.04*length;
+ const access=depth=>gape>depth?1-depth/gape:0;
+ const egg=spawn*access(.001);
+ const first=small*access(.24*stages[0].length);
+ const last=large*access(.24*stages[1].length);
+ const prey=egg+first+last;
+ const free=1-feedingResponse(Math.max(0,zoo-.02));
+ const fraction=prey>0?Math.min(remaining,free*oxygenFactor(oxygen)*feedingResponse(.01*prey))/prey:0;
+ return {egg:egg*fraction,first:first*fraction,last:last*fraction};
+}
+
+function browse(row,key,share,eco,h,school){
+ // 64 mm is the midpoint of the 50–78 mm schools. Only the unobserved
+ // cohort is integrated here. An actual bite has already removed its eggs.
+ const ration=schoolRation(.064,row[0],row[1],row[2],row[5],row[6],school.remaining);
+ const capacity=Math.max(0,row[3]-.02)*school.effort;
+ const demand=Math.min(row[0],capacity*ration.egg);
+ const spawn=demand-paidIntake(eco,eggs,key,h,demand,mealChannel('baitfish'));
+ const first=Math.min(row[1],capacity*ration.first),last=Math.min(row[2],capacity*ration.last);
+ row[0]-=spawn;row[1]-=first;row[2]-=last;
+ const n=eco.baitfishBudget.young;
+ n.eggPredation+=share*spawn;
+ n.caught+=share*(first+last);
+ const meal=spawn+first+last;
+ if(!meal)return;
+ const gain=meal*school.yield,waste=meal*(1-school.yield-school.cost);
+ const returned=Math.min(waste,Math.max(0,5-row[7]));
+ row[3]+=gain;
+ row[7]+=returned;
+ school.eaten+=share*meal;
+ school.returned+=share*returned;
 }
 
 // Gape and increasing search volume shift feeding from the smallest plankton
 // toward larger copepods around 7 mm. Protists stand in for the smallest
 // prey class. Zooplankton includes nauplii. These are relative model rates.
-const oxygenFactor=o=>clamp((o-.02)/.42);
 function preyResponse(length,micro,zoo,oxygen){
  const fraction=.82/(1+(length/switchLength)**4);
  const air=oxygenFactor(oxygen);
@@ -125,13 +164,14 @@ function feed(row,h,temp,b,marine,share){
 
 // One pass over disjoint 48 m stretches and their pooled remainder. Adults
 // fund eggs where they live. Eggs cannot feed or hatch on the spawning step.
-export function progressNursery(eco,h,temp,spawn){
+export function progressNursery(eco,h,temp,spawn,school){
  const b=eco.baitfishBudget;
  if(!spawn&&!b.eggs&&!b.early&&!b.late)return;
  const fraction=spawn>0?clamp(spawn/(eco.guilds.baitfish-.02)):0;
  const ready=-Math.expm1(-h/24);
  advanceHabitat(eco,water,(row,key,share)=>{
   const laid=(row[3]-.02)*fraction;
+  if(school)browse(row,key,share,eco,h,school);
   const developed=row[0]*ready,hatched=developed*oxygenFactor(row[6]);
   const failed=developed-hatched;
   if(row[1]+row[2]>0)feed(row,h,temp,b,eco.marineBudget,share);
