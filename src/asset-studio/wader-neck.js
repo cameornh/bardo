@@ -1,7 +1,8 @@
 // The two bends share a cubic centreline in the vertical plane of the
 // shoulder-to-nape chord. Solve for its amplitude from the available neck
 // length. Distances in the profile are fractions of bill-to-tail length.
-const bend=t=>t*(1-t)*(1-2*t);
+export const bend=t=>t*(1-t)*(1-2*t);
+export const bendSlope=t=>1-6*t*(1-t);
 export const spans=12;
 const slopes=Array.from({length:spans/2},(_,i)=>spans*(bend((i+1)/spans)-bend(i/spans)));
 const shoulder=[.102,.003,0];
@@ -66,7 +67,7 @@ function distance(x,y,z,offset,chord){
   if(r<best){best=r;t=v;}
  }
  for(let i=0;i<3;i++){
-  const v=offset*(1-6*t*(1-t)),h=y-offset*bend(t);
+  const v=offset*bendSlope(t),h=y-offset*bend(t);
   const dt=((x-chord*t)*chord+h*v)/Math.max(.01,chord*chord+v*v-h*offset*(12*t-6));
   t=Math.max(0,Math.min(1,t+Math.max(-.07,Math.min(.07,dt))));
  }

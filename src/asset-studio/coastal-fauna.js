@@ -1,5 +1,6 @@
 import {birdMaterials,OrganismSurfaces} from './organism-materials.js';
 import {projectionGLSL} from './vertex-wobble.js';
+import {FeatherCoat,downLimit} from './feather-coat.js';
 import {sampleSpine} from './serpentine.js';
 import {startBell,primeBell,carryBell} from './night-life/bell.js';
 import {seedNight,seedSubtidal,seedWaterColumn,darkness} from './night-life/residents.js';
@@ -3921,6 +3922,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  core[i4+3]=trunk?.width ?? 0;
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
  if(e.mouse){core.set(e.mouse.tag,i4);axis.set(e.mouse.frame,i4);buffers.mate.set(e.mouse.pose,i4);}
+ if(e.featherRoot){
+  const p=e.featherRoot;
+  core[i4]=p.cx;core[i4+1]=p.cy;core[i4+2]=p.cz;core[i4+3]=-.25;
+ }
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
@@ -4049,15 +4054,18 @@ export class CoastalFaunaView {
   };
 
   const opaque = initInstanced(MAX_FAUNA_ELLIPSOIDS);
-  const soft = initInstanced(MAX_SOFT_FAUNA_ELLIPSOIDS);
+  // Reserve down separately so a close bird can't displace another animal.
+  if(view.islandShore)this.featherCoat=new FeatherCoat();
+  const softCapacity=MAX_SOFT_FAUNA_ELLIPSOIDS+(this.featherCoat?downLimit:0);
+  const soft = initInstanced(softCapacity);
   this.geometry = opaque.g;
   this.skinBuffers=opaque.bufs;this.softSkinBuffers=soft.bufs;
 
   this.softGeometry = soft.g;
   this.softForward = new T.Vector3();
-  this.softIndices = new Uint32Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
-  this.softOrder = new Uint32Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
-  this.softDepth = new Float64Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
+  this.softRows = [];
+  this.softOrder = new Uint32Array(softCapacity);
+  this.softDepth = new Float64Array(softCapacity);
   this.farFirst = (a,b) => this.softDepth[b] - this.softDepth[a];
 
   const g = opaque.g;
@@ -4096,6 +4104,12 @@ export class CoastalFaunaView {
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
    void main() {
     vec3 centerW = instCenter;
+    #ifdef THIN_TISSUE
+     // Down shares the skin's terrain displacement and grid shift. Keep
+     // subpixel separation between barbs even at coarse wobble settings.
+     bool down=instCore.w==-.25;
+     if(down)centerW=instCore.xyz;
+    #endif
     if (useWetlandSurface && instProps.w >= 0.) {
      float hBase = landHeight(centerW.xz);
      float groundSeat = 1.0 - smoothstep(0.32, 0.90, centerW.y - hBase);
@@ -4103,6 +4117,10 @@ export class CoastalFaunaView {
       centerW.y += wetlandSurfaceDelta(centerW.xz, hBase) * groundSeat;
      }
     }
+    #ifdef THIN_TISSUE
+     vec3 anchor=centerW;
+     if(down)centerW+=instCenter-instCore.xyz;
+    #endif
     float dist = length(cameraPosition - centerW);
     if (instProps.y <= 0.002 || dist > fadeDistance + 4.0) {
      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -4146,6 +4164,12 @@ export class CoastalFaunaView {
     vGaussian = position.xy * cutoff;
     vec2 off = vec2(a * vGaussian.x, b * vGaussian.x + minor * vGaussian.y);
     vec4 clip = rasterClip(projectionMatrix * v);
+    #ifdef THIN_TISSUE
+     if(down){
+      clip=projectionMatrix*v;
+      clip.xy+=rasterShift(projectionMatrix*(viewMatrix*vec4(anchor,1.)))*clip.w;
+     }
+    #endif
     clip.xy += off * 2.0 / viewport * clip.w;
     gl_Position = clip;
 
@@ -4421,7 +4445,7 @@ export class CoastalFaunaView {
     vec3 nRad = dot(rawRad, rawRad) > 1e-8 ? normalize(rawRad) : normalize(vFrontW);
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
-    bool feathered=vBrush.w>.8;
+    bool feathered=vBrush.w>.8||vCore.w==-.25;
     if(feathered||vBrush.w<=0.||paired||connected)nSurf=normalize(rimGradient+domeGradient*dome);
     if(vCore.w<=-1.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
@@ -4938,7 +4962,9 @@ export class CoastalFaunaView {
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
    focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange,!!outside):this.ellipsoids;
   let oCount = 0;
-  let sCount = 0;
+  const soft=this.softRows,coat=this.featherCoat;
+  soft.length=0;
+  coat?.begin();
   this.hasWalls=false;
   const forward = camera?.getWorldDirection?.(this.softForward);
   if(this.aggregateRows)this.aggregateRows.length=0;
@@ -4948,24 +4974,31 @@ export class CoastalFaunaView {
     e.depth=forward?forward.x*e.cx+forward.y*e.cy+forward.z*e.cz:0;
     this.aggregateRows.push(e);
    }else if (e.soft >= 0.42) {
-    if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
+    if (soft.length < MAX_SOFT_FAUNA_ELLIPSOIDS) {
      if(e.seaForm?.optics)this.hasWalls=true;
-     this.softIndices[sCount] = i;
-     this.softOrder[sCount] = sCount;
-     // Camera translation adds the same depth offset to every center.
-     if (forward) this.softDepth[sCount] = forward.x*e.cx + forward.y*e.cy + forward.z*e.cz;
-     sCount++;
+     soft.push(e);
     } else if(drawRows===this.ellipsoids)this.hover.owners[i]=undefined;
    } else if (oCount < MAX_FAUNA_ELLIPSOIDS) {
     uploadEllipsoidInstance(this.skinBuffers, oCount++, e);
+    if(e.down)coat?.collect(e,pos,focalPixels||600);
    } else if(drawRows===this.ellipsoids)this.hover.owners[i]=undefined;
   }
 
   // Three sorts meshes, but the translucent bodies share one instanced draw.
   // Reorder only the upload so picking still indexes the original animal ranges.
+  if(coat?.visible.length){
+   const count=coat.finish(this.uniforms.featherTint.value);
+   for(let i=0;i<count;i++)soft.push(coat.pool[i]);
+  }
+  const sCount=soft.length;
+  for(let i=0;i<sCount;i++){
+   const e=soft[i];
+   this.softOrder[i]=i;
+   if(forward)this.softDepth[i]=forward.x*e.cx+forward.y*e.cy+forward.z*e.cz;
+  }
   if (forward && sCount > 1) this.softOrder.subarray(0,sCount).sort(this.farFirst);
   for (let i = 0; i < sCount; i++) {
-   uploadEllipsoidInstance(this.softSkinBuffers, i, drawRows[this.softIndices[this.softOrder[i]]]);
+   uploadEllipsoidInstance(this.softSkinBuffers, i, soft[this.softOrder[i]]);
   }
   updateFaunaInstances(this.mesh, oCount);
   updateFaunaInstances(this.softMesh, sCount);

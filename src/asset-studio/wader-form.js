@@ -26,6 +26,14 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
  const rig=a.bipedRig,spread=rig?.spread??(a.airborne?1:0);
  const forward=[Math.cos(a.yaw),0,Math.sin(a.yaw)],side=[-forward[2],0,forward[0]];
  const normal=unit(sub(face(0,1,0),face(0,0,0)));
+ // Stable ordinals within each tract. Opening a bill or folding a
+ // wing must never reshuffle the down covering another part.
+ const tracts={};
+ function dress(row,name){
+  const ordinal=tracts[name]??0;
+  tracts[name]=ordinal+1;
+  row.down={L,ordinal,rank:a.rank??.5};
+ }
  function link(name,type,A,B,h,w,tint=white,material=feather,guide=up,opacity=1){
   const axis=sub(B,A),len=Math.hypot(...axis);
   if(len<1e-7||opacity<.002)return;
@@ -38,6 +46,7 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
   row.bird={name,tag:[type,-1,0,-9],frame:zero,pose:zero};
   row.materialId=material;
   row.proceduralPigment=type===10;
+  if(material===feather)dress(row,name);
   row.micro=true;
   return row;
  }
@@ -56,6 +65,7 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
  if(row){
   row.bird={name:'throat',tag:[offset/L,length/L,0,-11.75],frame:zero,pose:zero};
   row.materialId=feather;row.micro=true;
+  dress(row,'throat');
  }
  // A shallow crown and narrowing cheeks lead into the bare yellow lores.
  const r=p.head;
