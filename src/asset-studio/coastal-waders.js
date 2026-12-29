@@ -5,6 +5,8 @@ import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
 // of the oystercatchers use distant breeding grounds. The timing, turnover
 // and relative densities are model parameters, not survey counts.
 export const waders={
+ snowyEgrets:{diet:{seagrassShrimp:1},length:.61,flat:-.10,minDepth:.012,wade:.32,
+  winter:.58,summer:1,spring:57,autumn:254,search:.14,maintenance:.00019,crowding:.004},
  wilsonsPlovers:{diet:{fiddlerCrabs:.65,beachHoppers:.35},length:.18,flat:.07,
   winter:0,summer:1,spring:50,autumn:234,search:.12,maintenance:.0018,crowding:.016},
  oystercatchers:{diet:{coquinaClams:.70,bayScallops:.30},length:.42,flat:-.035,
@@ -31,8 +33,11 @@ export function localShare(k,day){
 // Within the survey tolerance of the preferred flat, integrate the fraction
 // reachable by a standing bird. Live birds additionally test the actual bed.
 export function flatAccess(p,tide){
- const edge=(tide?.effectiveDatumM??0)-.29*p.length;
- return saturate((p.flat+.16-edge)/.32);
+ const water=tide?.effectiveDatumM??0;
+ const edge=water-(p.wade??.29)*p.length;
+ if(p.minDepth==null)return saturate((p.flat+.16-edge)/.32);
+ const top=Math.min(p.flat+.16,water-p.minDepth);
+ return saturate((top-Math.max(p.flat-.16,edge))/.32);
 }
 function encounter(p,source,stock,key){
  if(key?.startsWith('gulf:')&&(source==='fiddlerCrabs'||source==='bayScallops'))return 0;
@@ -70,7 +75,7 @@ export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
    intake+=meal;
    const amount=meal*area;
    if(!amount)continue;
-   const prey=eco.molluskBudgets[source]??strandBudget(eco,source);
+   const prey=source==='seagrassShrimp'?eco.shrimpBudget:eco.molluskBudgets[source]??strandBudget(eco,source);
    const catches=source==='beachHoppers'?prey.background:prey.catches;
    catches[k]=(catches[k]??0)+amount;
    b.background[source]=(b.background[source]??0)+amount;
@@ -81,7 +86,7 @@ export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
    row[debrisPool]+=litter/area;row[nutrients]+=guano/area;
    b.litter+=litter;b.guano+=guano;b.overflow+=overflow;b.waste+=waste;
    eco.shoreBudget.mealWaste+=litter;
-   if(source==='bayScallops')recordMeal(prey.audit,k,false,amount,gain,0,guano+litter,overflow);
+   if(source==='bayScallops'||source==='seagrassShrimp')recordMeal(prey.audit,k,false,amount,gain,0,guano+litter,overflow);
    else recordSwashMeal(prey.audit,k,false,amount,gain,0,0,litter,guano,overflow);
   }
   row[0]+=yieldShare*intake-cost-loss;

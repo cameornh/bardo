@@ -1320,10 +1320,19 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "atlantic-oyster-drill",
+  "name": "Atlantic oyster drill",
+  "latin": "Urosalpinx cinerea",
+  "note": "Follow the ridges of a small pointed shell above a creeping foot. On a flooded reef, watch the snail reach onto the upper valve of a living oyster. A single meal can take several tides. Its feelers withdraw when disturbed. A released drill sinks until its foot has support."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "eastern-oyster",
   "name": "Eastern oyster",
   "latin": "Crassostrea virginica",
-  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips."
+  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes on the upper valve."
  },
  {
   "status": "Beach",
@@ -1527,6 +1536,15 @@ const inventory=[
   "name": "Atlantic horseshoe crab",
   "latin": "Limulus polyphemus",
   "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. On a rising spring or fall tide, watch for several shells moving up the same stretch of sheltered sand. A pair pauses face-to-face for three seconds before the female buries eggs at different depths. If the crabs separate, they have to start the pause again. Other adults may gather nearby. As the tide ebbs, the adults head back toward deeper water. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs probe for worms, snails and small crustaceans. Dense seagrass screens the grazers on the blades. On the way to shore, a lone adult can pick up prey that passes beneath its shield. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "snowy-egret",
+  "name": "Snowy egret",
+  "latin": "Egretta thula",
+  "note": "Look for black legs ending in yellow feet. In shallow water the bird folds its neck while watching for grass shrimp, then extends its bill toward a single shrimp. Deeper water can force it to leave the flat. A startled egret can take flight. Look for it on the bank after dark. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Planned",
@@ -1965,17 +1983,6 @@ const inventory=[
   "name": "Plumed worm",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Atlantic oyster drill",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3404,17 +3411,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Great blue heron",
-  "latin": "",
-  "note": "Match hunting depths and seasonal stopovers to exposed prey.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Snowy egret",
   "latin": "",
   "note": "Match hunting depths and seasonal stopovers to exposed prey.",
   "item": 21,

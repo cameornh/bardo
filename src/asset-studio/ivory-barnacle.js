@@ -3,6 +3,7 @@ import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
 import {floorBelow} from './wildlife-routes.js';
 import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
+import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
 import {waterFood,larvalContact,settleOyster,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
 
 const {min,max,abs,hypot,exp,sin,cos}=Math;
@@ -35,8 +36,9 @@ function recruit(b,amount,bases){
   state:'closed',stateLabel:'closed plates',plume:0,bedY:b.y,visibility:1};
 }
 
-export function seedEncrusters(land,index,worldAtShore,saved,ecology){
+export function seedEncrusters(land,index,worldAtShore,saved,ecology,mobile=false){
  if(saved?.bases){
+  if(mobile)for(const b of saved.bases)if(b.oyster)b.openReef=true;
   return {biodeposits:saved.biodeposits??0,bases:saved.bases,encrusters:saved.encrusters.map(a=>({...a,carried:false}))};
  }
  const bases=settlementSites(land,index,worldAtShore);
@@ -45,7 +47,7 @@ export function seedEncrusters(land,index,worldAtShore,saved,ecology){
   return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())),bases);
  });
  const rec={bases,encrusters};
- if(ecology?.barrierWildlife&&ecology.origins)seedOysters(rec,land,index,worldAtShore,ecology);
+ if(ecology?.barrierWildlife&&ecology.origins)seedOysters(rec,land,index,worldAtShore,ecology,5,mobile);
  return rec;
 }
 
@@ -107,11 +109,13 @@ function sink(a,dt,land,wet,cuts){
  if(a.carried)return;
  const base=floorBelow(land,a.x,a.z,a.y),h=.5*a.height;
  if(!a.falling&&base===a.lastBed&&!cuts)return;
- const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts);
+ // A crawling sole needs the landing face, which may be on a different reef.
+ const contact=a.speciesId===drillId?{nx:0,ny:1,nz:0,tile:null}:null;
+ const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts,contact);
  a.vy=max(wet?-.18:-7,(a.vy??0)-dt*(wet?3.8:9.81));
  a.y=max(floor+h,a.y+dt*a.vy);
  a.falling=a.y>floor+h;
- if(!a.falling){a.vy=0;a.lastBed=base;}
+ if(!a.falling){a.vy=0;a.lastBed=base;if(contact)Object.assign(a,contact);}
  a.bedY=floor;
 }
 
@@ -159,6 +163,10 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  for(const b of rec.bases??[]){
   sites.set(b.id,b);
   if(!b.broken&&undercut(land,b,cuts))b.broken=true;
+  if(b.openReef){
+   const drill=recruitDrill(b,h,surface(b),land,cuts);
+   if(drill)rec.encrusters.push(drill);
+  }
   if(b.broken||!b.empty||!food||b.y>=surface(b)||land.height(b.x,b.z)>=b.y)continue;
   if(b.oyster){
    if(!larvalContact(b,h,water??=waterFood(e,key)))continue;
@@ -181,6 +189,11 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const base=a.cement&&sites.get(a.baseId);
   if(base?.broken){a.cement=false;a.falling=true;}
   const level=surface(a);
+  if(a.speciesId===drillId){
+   if(a.falling||cuts||land.height(a.x,a.z)>a.bedY)sink(a,dt,land,a.y<level,cuts);
+   rec.encrusters[keep++]=a;
+   continue;
+  }
   if(!a.cement)sink(a,dt,land,a.y<level,cuts);
   const lip=a.y+.5*a.height*a.ny;
   const buried=land.height(a.x,a.z)>lip;
@@ -208,13 +221,16 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  }
  rec.encrusters.length=keep;
  const ration=total>0?filter(e,key,total,'phytoplankton')/total:0;
- let deaths=0;
- for(const {a,base,buried,demand} of valves){
-  waste+=assimilate(a,h,ration*demand,buried);
-  if(!a.alive){
-   if(base&&a.cement)base.empty=true;
-   deaths++;
-  }
+ for(const {a,buried,demand} of valves)waste+=assimilate(a,h,ration*demand,buried);
+ let prey,deaths=0;
+ for(const a of rec.encrusters)if(a.speciesId===drillId){
+  prey??=valves.map(v=>v.a);
+  waste+=forageDrill(a,prey,h,dt,surface(a),land,cuts);
+  if(!a.alive)deaths++;
+ }
+ for(const {a,base} of valves)if(!a.alive){
+  if(base&&a.cement)base.empty=true;
+  deaths++;
  }
  if(deaths)rec.encrusters=rec.encrusters.filter(a=>a.alive);
  const intake=sum>0?filter(e,key,sum):0;

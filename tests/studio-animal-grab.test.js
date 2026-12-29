@@ -78,8 +78,22 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
+ coastal.articulatedBirds=true;
+ coastal.spawnSector(0,land,'bay');
+ const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
+ assert.ok(wader);
+ forms.set(wader.speciesId,{a:wader});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
+ // Keep independent crawlers in the live hand survey even though
+ // they share the same reef storage as the cemented residents.
+ coastal.smallBedWildlife=coastal.habitatTravel=true;
+ for(let i=1;i<=4&&!forms.has('atlantic-oyster-drill');i++){
+  coastal.spawnSector(i,land,'gulf');
+  for(const a of coastal.sectorRecords.get('gulf:'+i).encrusters){
+   if(a.alive&&a.speciesId==='atlantic-oyster-drill')forms.set(a.speciesId,{a,group:'encrusters'});
+  }
+ }
  // A rare offshore migrant can be well outside the short survey.
  const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
  live.ensureSectorsAround(site.x,site.z,land);
@@ -148,6 +162,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    const {x,z}=a;
    for(let i=1;i<=60;i++)stepEscape(a,1/30,{land:world.land,time:i/30,seaLevel:-1});
    assert.ok(a.stride.contacts&&Math.hypot(a.x-x,a.z-z)>.02&&a.extension===0,id);
+   continue;
+  }
+  if(group==='encrusters'){
+   // This sole cannot push away until it reaches the bed. The cross-
+   // sector drop and return to feeding are covered in reef-and-flats.
+   assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
   if(group==='grasshoppers'||group==='croakers'){

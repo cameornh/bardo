@@ -11,6 +11,7 @@ import {feedingContact} from './sketch-fauna/posture.js';
 import {observeDanger,respondToCue,advanceAlarm,power} from './wildlife-defence.js';
 import {immersion,swimColumn,verticalRadius} from './island-shore/surface-swimming.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
+import {egret,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
 import {restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
@@ -895,6 +896,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(a.guild===egret.guild)return inWadingRange(a,p,ctx);
  if(a.guild==='swimmingCrabs' && (p.guild==='bayScallops'||p.guild==='seagrassShrimp') &&
     Math.abs(a.y-p.y)>strikeRadius(a,p,crabReach))return false;
  if(a.guild==='ghostCrabs' && (p.guild==='kelpFlies'||p.guild==='sandGnats')){
@@ -968,7 +970,10 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
- if(predator.bipedRig?.motion){
+ // Use the solved bill when available. The body-radius approximation
+ // cannot account for a neck unfolding beyond the torso.
+ const bill=predator.bipedRig?.motion;
+ if(bill){
   const requested=predator.bipedRig.intent;
   const pose=requested?{...predator,...requested}:predator;
   const {eye,tip,radius}=billLandmarks(pose);
@@ -982,7 +987,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.stride?.biped==='skipper'){
   const lip=feedingContact(predator,prey);
   if(!lip||obscured(ctx.land,lip,prey.x,prey.y,prey.z))return false;
- }else if(!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
+ }else if(!bill&&!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
  if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){
   if((predator.activity??1)<racerunnerActivityFloor || predator.state==='sheltered' ||
@@ -1038,7 +1043,9 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   const reach=predator.guild==='rays'?.36:.48;
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
  }
- if(prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
+ // A wader's view through vegetation limits detection before the strike.
+ // Its physical bill contact above already measures the reach of the neck.
+ if(!bill&&prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
   const reach=predator.guild==='pinfish'?.24:.32;
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*preyExposure(prey,ecology,predator.guild))return false;
  }
@@ -4192,6 +4199,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  }
  if(a.handMemory&&watchLanding(a,dt,ctx))return;
  if(shoreSketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
+ if(sp===egret.id){huntShallows(a,dt,ctx,isPlaced,consumePrey,preyExposure);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);
  const ecoC = ecology?.cycles;

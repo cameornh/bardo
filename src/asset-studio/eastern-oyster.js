@@ -4,6 +4,7 @@ import {lunarClockHours} from './coastal-astronomy.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
 import {easternOyster} from './coastal-bed-stocks.js';
 import {localStock} from './coastal-food.js';
+import {recruitDrill,forageDrill} from './oyster-drill.js';
 import {settlementSites} from './intertidal-settlement.js';
 
 const {min,max,exp}=Math;
@@ -88,24 +89,43 @@ function tideHistory(land,years){
  return heights;
 }
 
-export function seedOysters(rec,land,index,worldAtShore,eco,years=5){
+export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false){
  const sites=settlementSites(land,index,worldAtShore,4,rec.bases);
  if(!sites.length)return;
  const water=waterFood(eco,'gulf:'+index);
  const heights=tideHistory(land,years);
  const now=coastalDatum(gulfTideState(land.climate));
- for(const b of sites){
-  b.cohort=0;b.oyster=true;
-  let a;
-  for(const level of heights){
-   if(!a){
-    if(b.y>=level||!larvalContact(b,4,water))continue;
-    a=settleOyster(b);
+ const living=[],visitors=[];
+ for(const b of sites){b.cohort=0;b.oyster=true;}
+ // Process each tide across the entire patch so a mobile predator can
+ // reach a neighbouring valve. Prehistory has its own external budgets.
+ for(const level of heights){
+  let n=0;
+  for(const b of sites){
+   if(mobile){
+    const incoming=recruitDrill(b,4,level,land);
+    if(incoming)visitors.push(incoming);
    }
+   if(!b.resident?.alive){
+    if(b.y>=level||!larvalContact(b,4,water))continue;
+    b.resident=settleOyster(b);
+   }
+   const a=b.resident;
    const intake=clearance(a,50,4,water,immersion(a,level));
    assimilate(a,4,intake,false);
-   if(!a.alive)a=null;
+   if(a.alive)living[n++]=a;
   }
+  living.length=n;n=0;
+  for(const a of visitors){
+   forageDrill(a,living,4,50,level,land);
+   if(a.alive)visitors[n++]=a;
+  }
+  visitors.length=n;
+ }
+ for(const b of sites){
+  const a=b.resident?.alive?b.resident:null;
+  delete b.resident;
+  if(mobile){b.openReef=true;b.drillIn=0;}
   b.empty=!a;
   rec.bases.push(b);
   if(a){
@@ -114,5 +134,9 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5){
    clearance(a,25,0,water,immersion(a,now));
    rec.encrusters.push(a);
   }
+ }
+ for(const a of visitors){
+  forageDrill(a,living,0,25,now,land);
+  rec.encrusters.push(a);
  }
 }

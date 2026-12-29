@@ -150,7 +150,8 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Tiny filter feeders settle on submerged twigs, where young filefish feed. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips.'],
+ ['atlantic-oyster-drill','Atlantic oyster drill','Urosalpinx cinerea','Follow the ridges of a small pointed shell above a creeping foot. On a flooded reef, watch the snail reach onto the upper valve of a living oyster. A single meal can take several tides. Its feelers withdraw when disturbed. A released drill sinks until its foot has support.'],
+ ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes on the upper valve.'],
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
@@ -182,6 +183,8 @@ const bedNotes={
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
+add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Look for black legs ending in yellow feet. In shallow water the bird folds its neck while watching for grass shrimp, then extends its bill toward a single shrimp. Deeper water can force it to leave the flat.');
+
 // Keep proposals in the human-readable ecology backlog. One row is a
 // batch with shared habitat and a first check. Give each candidate a card.
 const backlog=readFileSync(new URL('../../development/ecology/DIVERSITY.md',import.meta.url),'utf8');
@@ -197,6 +200,7 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
+ [['snowy-egret'],'A startled egret can take flight. Look for it on the bank after dark.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],

@@ -18,6 +18,14 @@ export function valves(a){
  return [valve(tilt,-.92*half,.5,half,-1),valve(tilt+.143*a.openness,.92*.178,.497,.178,1)];
 }
 
+// Store the pit on the valve in the same flared coordinates used by
+// oysterField. One upper-valve channel per shell at this resolution.
+export function pitPosition(a,angle){
+ const x=.71*Math.cos(angle);
+ const y=.71*Math.sin(angle)*Math.max(.53,.867+.264*x)+.14*Math.sin(2.8*x+a.phase)+.07*a.rank*x;
+ return {x,y};
+}
+
 export function drawOyster(a,width,out,oval){
  const pair=valves(a);
  function lobe({center:p,x,z,l,h,w},color,rough){
@@ -28,7 +36,13 @@ export function drawOyster(a,width,out,oval){
  }
  for(const s of pair){
   const e=lobe(s,[.54,.46,.37],.63);
-  if(e&&width>5)e.valve=[a.rank,a.phase,s.side,-11.5];
+  if(e&&width>5){
+   // The integer encodes direction, the fractional part half the
+   // penetration fraction. Unworked valves retain their original sign.
+   const pit=s.side>0&&a.bore;
+   const tag=pit?2+Math.round(512*(1+pit.angle/Math.PI))+.5*Math.min(1,pit.depth/pit.thickness):s.side;
+   e.valve=[a.rank,a.phase,tag,-11.5];
+  }
  }
  if(width>5){
   const [cup,lid]=pair;
@@ -57,8 +71,14 @@ export const oysterGLSL=/* glsl */`
   float lamella=pow(.5+.5*sin(curl),4.);
   // Both inner faces meet in the same plane when closed. Only the
   // outer shell grows ridges, so fluting cannot open a gap at the hinge.
-  float z=tag.z*p.z;
+  float z=sign(tag.z)*p.z;
   float relief=.115*flute+.068*sin(3.*q.y+a)+fine*.14*lamella;
+  if(tag.z>=2.){
+   float theta=((floor(tag.z)-2.)/512.-1.)*3.14159265;
+   vec2 pit=.71*vec2(cos(theta),sin(theta));
+   float d=length((q-pit)*vec2(1.,.58));
+   relief-=fine*.60*fract(tag.z)*(1.-smoothstep(.009,.043,d));
+  }
   float shell=length(vec2(radial,.528*(z+.92-relief)))-.94;
   return vec4(max(shell,-z-.92),layer,curl,flute);
  }

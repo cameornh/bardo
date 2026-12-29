@@ -81,11 +81,12 @@ export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketch
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
- if(key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'){
+ const drill=key==='atlantic-oyster-drill';
+ if(drill||key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'){
   const fixed=key!=='snakes';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:rec.duneSites)??[]){
-   if(fixed?(a.speciesId!==key||!a.alive||!a.cement||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
+   if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!drill&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
    const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }

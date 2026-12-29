@@ -2,6 +2,7 @@ import {drawSwimmer} from './raft-forms.js';
 import {drawEyedCrab} from './sketch-fauna/eyed-crab.js';
 import {drawVault} from './lantern-form.js';
 import {nightShape} from './night-life/forms.js';
+import {drillPose} from './drill-form.js';
 import {valves} from './oyster-form.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
@@ -13,7 +14,7 @@ import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {projection,spineRadius} from './shield-geometry.js';
 import {Vector3} from 'three';
-import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
+import {liveBirdForms as shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
 import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
@@ -160,6 +161,14 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return out;
  }
  if(a.speciesId==='eastern-oyster')return valves(a);
+ if(a.speciesId==='atlantic-oyster-drill'){
+  const {whorls,flesh,canal,head,tip,tentacles}=drillPose(a);
+  out.push(...whorls,...flesh);
+  segment(out,whorls[0].center,canal,.069*l);
+  if(a.extension>0)segment(out,head,tip,.022*l);
+  for(const {root,end} of tentacles)segment(out,root,end,.012*l);
+  return out;
+ }
  if(a.baseId!=null){
   const frame=shellFrame(a),{pos,u,n,v,lean,r,shoulder}=frame;
   // Basal skirt and narrower, offset summit approximate the continuous
@@ -339,9 +348,19 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
  }
  if(a.bipedRig&&(beachBirds[a.speciesId]||a.bipedRig.motion)){
-  const {eye,tip,radius}=billLandmarks(a);
+  const {eye,tip,radius,neck}=billLandmarks(a);
   const head=new V(eye.x,eye.y,eye.z);
-  segment(out,center,head,.08*l);
+  if(neck){
+   const {start,d,side,offset}=neck;
+   let last=new V(...start);
+   for(let i=1;i<=10;i++){
+    const t=i/10;
+    const next=new V(...start.map((x,j)=>x+t*d[j]+side[j]*offset*t*(1-t)*(1-2*t)));
+    segment(out,last,next,l*(.054-.023*Math.min(1,t/.74)));
+    last=next;
+   }
+   segment(out,last,head,.055*l);
+  }else segment(out,center,head,.08*l);
   segment(out,head,new V(tip.x,tip.y,tip.z),radius);
  }
  if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);

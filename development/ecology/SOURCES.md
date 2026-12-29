@@ -463,3 +463,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Animal Diversity Web, Trimerotropis maritima](https://animaldiversity.org/accounts/Trimerotropis_maritima/) · Chat · Grass feeding, overwintering eggs, spring emergence and summer adults motivate the stage model. The calendar and choice among dune grasses are provisional for this coast.
 - [North Carolina Division of Marine Fisheries, Atlantic croaker](https://www.deq.nc.gov/about/divisions/marine-fisheries/public-information-and-education/species-profiles/atlantic-croaker) · Chat · The chin barbels, interrupted sloping stripes, lower mouth and seasonal movements inform the adult visitor.
 - [South Carolina Department of Natural Resources, Atlantic croaker](https://www.dnr.sc.gov/marine/species/atlanticcroaker.html) · Chat · Bottom feeding on worms and crustaceans motivates the two prey channels. Suction reach, burial distributions and the timing and size of visits are simulation assumptions. Offshore reproduction and estuarine juveniles remain unresolved.
+
+### Shallows and oyster beds
+
+- [Florida Fish and Wildlife Conservation Commission, Snowy egret](https://myfwc.com/wildlifehabitats/profiles/birds/waterbirds/snowy-egret/) · Chat · The bird’s proportions, black bill and legs, yellow lores and feet, and use of shallow foraging habitat.
+- [The Effects of Prey Availability on the Numerical Response of Wading Birds](https://irma.nps.gov/DataStore/Reference/Profile/2211903) · Chat · Vary prey density and water depth together. The pond treatments inform the depth controls, while the simulated wading limit scales with leg length.
+- [Smithsonian NEMESIS, Urosalpinx cinerea](https://invasions.si.edu/nemesis/species_summary/73264) · Chat · Atlantic range, ribbed spiral shell, salinity, direct development and prey size. The Georgia coast is the relevant analogue here.
+- [Chesapeake Bay Program, Atlantic oyster drill](https://www.chesapeakebay.net/discover/field-guide/entry/atlantic-oyster-drill) · Chat · Shell colours, oyster predation, other possible prey and egg capsules.

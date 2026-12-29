@@ -76,13 +76,19 @@ function drawFan(a,frame,width,out,span){
  }
 }
 
-export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster){
+export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster,drawDrill){
  for(const a of list){
   if(!a.alive)continue;
   const distance=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
+  if(a.speciesId==='atlantic-oyster-drill'){
+   const first=out.length;
+   drawDrill(a,width,out,oval,span);
+   record?.(a,first,out.length);
+   continue;
+  }
   if(a.speciesId==='eastern-oyster'){
    const first=out.length;
    drawOyster(a,width,out,oval);

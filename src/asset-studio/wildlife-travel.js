@@ -247,6 +247,10 @@ export function checkpointPose(a){
    outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}));
  }
  if(a.bipedRig?.motion){
+  if(a.bankX!=null){
+   const {strikeY,bankX,bankZ,flatSite,surveyLevel,surveyAt}=a;
+   Object.assign(pose,{strikeY,bankX,bankZ,flatSite,surveyLevel,surveyAt});
+  }
   const {bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}=a;
   Object.assign(pose,structuredClone({bipedRig,phase,attention,gazeYaw,gazePitch,gazeWeight,headYaw,pitch,roll,speed,bed}));
  }

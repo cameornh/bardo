@@ -123,12 +123,24 @@ export function undercut(land,b,cuts){
  return !p||Math.abs(b.y-p.y)>.001;
 }
 
-export function solidBelow(land,x,z,y,h,cuts){
+export function solidBelow(land,x,z,y,h,cuts,contact){
  if(!land.shoreDistance||land.coastVersion!==1)return h;
  const i=Math.floor(x/tileSize),j=Math.floor(z/tileSize);
  for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
   const cells=surviving(reef(land,u,v),cuts?.[u+','+v]);
-  if(cells?.length)h=Math.max(h,highest(cells,x,z,y)?.y??-Infinity);
+  if(!cells?.length)continue;
+  const p=highest(cells,x,z,y);
+  if(!p||p.y<=h)continue;
+  h=p.y;
+  if(contact)Object.assign(contact,{nx:p.nx,ny:p.ny,nz:p.nz,tile:u+','+v});
  }
  return h;
+}
+
+// Mobile grazers can walk off a surveyed face. Probe that tile first,
+// retaining its actual normal and the effects of cuts on the next step.
+export function shelfContact(land,tile,x,z,ceiling,cuts){
+ if(!tile||!land.shoreDistance||land.coastVersion!==1)return;
+ const [i,j]=tile.split(',').map(Number);
+ return highest(surviving(reef(land,i,j),cuts?.[tile])??[],x,z,ceiling);
 }

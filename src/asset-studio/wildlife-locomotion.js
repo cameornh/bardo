@@ -1,6 +1,6 @@
 import {bodyLength} from './wildlife-anatomy.js';
 import {aquaticSpecies} from './wildlife-metabolism.js';
-import {shorebirdForms} from './shorebird-form.js';
+import {liveBirdForms as shorebirdForms} from './shorebird-form.js';
 import {crabForms} from './crab-form.js';
 import {profile} from './shelter-traits.js';
 import {shoreSketchById} from './sketch-fauna/residents.js';
@@ -11,9 +11,9 @@ import {bedById} from './coastal-bed-stocks.js';
 const flies=new Set(['dragonlet','kelp-fly','sand-gnat','bees']);
 const swash=new Set(['mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
 const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
-const bottom=new Set(['southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
+const bottom=new Set(['atlantic-oyster-drill','southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
 const pace={
- 'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
+ 'atlantic-oyster-drill':.0004,'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
  'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
  'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
  'seaside-grasshopper':.075,'marsh-conehead':.04,
@@ -39,7 +39,7 @@ export function travelSpeed(a,mode){
 // Flight and swimming can be available together, as can walking and diving.
 const effectors={
  'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
- 'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'marsh-periwinkle':{withdraw:true},
+ 'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
  'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},
  'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
  'diamondback-terrapin':{amphibious:true},

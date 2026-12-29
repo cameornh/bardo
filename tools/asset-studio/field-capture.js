@@ -137,6 +137,17 @@ export async function openField(){
    if(!animals.has(id))animals.set(id,{a,key});
   }
  }
+ coastal.articulatedBirds=true;
+ coastal.spawnSector(0,land,'bay');
+ const egret=coastal.agents.find(a=>a.speciesId==='snowy-egret');
+ if(egret)animals.set(egret.speciesId,{a:egret});
+ let drill,reef,reefKey;
+ for(const [sector,r] of coastal.sectorRecords){
+  for(const a of r.encrusters??[])if(a.speciesId==='atlantic-oyster-drill'&&(!drill||a.state==='boring'&&drill.state!=='boring')){
+   drill=a;reef=r;reefKey=sector;
+  }
+ }
+ if(drill)animals.set(drill.speciesId,{a:drill});
  bottom.smallBedWildlife=true;
  bottom.spawnSector(0,land,'gulf');
  for(const a of bottom.agents)if(a.walk&&a.lifeStage==='adult')animals.set(a.speciesId,{a});
@@ -233,7 +244,7 @@ export async function openField(){
  // over the crest at their source trees hides the lower trunk.
  const woody=['sand-pine','sand-live-oak','rosemary'];
  for(const id of woody)hammock.set(id,hammock.get('saw-palmetto'));
- const patch=seedEncrusters(land,1,worldAtShore,null,g.ecology);
+ const patch=seedEncrusters(land,1,worldAtShore,null,g.ecology,true);
  for(let i=0;i<90;i++)stepEncrusters(patch,'gulf:1',1/60,{land,ecology:g.ecology,sea,seaLevel:sea.seaLevel,waterHeightAtFn:(s,l,x,z)=>s.height(x,z)});
  const colony=patch.encrusters.filter(a=>a.plume>.6).sort((a,b)=>b.len-a.len)[0]??patch.encrusters[0];
  animals.set(barnacle,{a:colony});
@@ -294,7 +305,7 @@ export async function openField(){
  function take(id,maskRank,exposure={}){
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
-  const wader=id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
+  const wader=id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
@@ -341,6 +352,12 @@ export async function openField(){
     const size=box.getSize(new Vector3());
     box.expandByScalar(pad*Math.max(size.x,size.y,size.z));
    }
+  }else if(id==='atlantic-oyster-drill'&&drill){
+   allowProps=true;
+   wildlife.sectorRecords.set(reefKey,reef);
+   const r=drill.len;
+   dir.set(Math.sin(drill.yaw)+.35*Math.cos(drill.yaw),.75,-Math.cos(drill.yaw)+.35*Math.sin(drill.yaw));
+   box.setFromCenterAndSize(new Vector3().copy(drill),new Vector3(1.46*r,.86*r,1.48*r));
   }else if(id==='eastern-oyster'&&oyster){
    allowProps=true;
    wildlife.sectorRecords.set('gulf:1',patch);
@@ -426,9 +443,9 @@ export async function openField(){
    }
    if(wader){
     a.yaw=1.38;
-    a.y=bed+(id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
+    a.y=bed+(id==='snowy-egret'?a.len*.34+.38*a.height:id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
-    if(id!=='american-oystercatcher'){
+    if(id!=='american-oystercatcher'&&id!=='snowy-egret'){
      notice(a,'shore','prey',x+.15,bed,z+.32,.8,0,1.5);
      for(let i=1;i<=15;i++)advanceGaze(a,1/60,i/60);
     }
@@ -652,6 +669,7 @@ export async function openField(){
   const ray=id==='cownose-ray'||id==='atlantic-stingray';
   if(ray)dir.set(.85,1.58,1.3);
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='snowy-egret')dir.set(1,.16,.42);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);
   if(id==='snakes')dir.set(.86,1.4,-.78);
@@ -721,7 +739,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=ray?height*1.1:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=ray?height*1.1:id==='atlantic-oyster-drill'?.097:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -736,7 +754,7 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=bask||wader||shellCase||foliage||ray||id==='eastern-oyster'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=bask||wader||shellCase||foliage||ray||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);

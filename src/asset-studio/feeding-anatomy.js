@@ -1,4 +1,4 @@
-import {birdAnatomy,shorebirdForms,billProfile,neckStroke} from './shorebird-form.js';
+import {birdAnatomy,liveBirdForms as shorebirdForms,billProfile,neckStroke} from './shorebird-form.js';
 import {clawPose,crabForms,cheliped,hasChelae} from './crab-form.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {body} from './shelter-traits.js';

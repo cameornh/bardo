@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 40 | 35 |
-| Invertebrates | 130–180 | 156 | 46 | 110 |
-| Vertebrates | 50–70 | 64 | 22 | 42 |
-| Total | 245–335 | 295 | 108 | 187 |
+| Invertebrates | 130–180 | 156 | 47 | 109 |
+| Vertebrates | 50–70 | 64 | 23 | 41 |
+| Total | 245–335 | 295 | 110 | 185 |
 
 Count a shared model once, even when it represents a guild. Exclude the 25 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+The [snowy egret and Atlantic oyster drill](FOOD-WEB-CHECKS.md#shallows-and-oyster-beds) hunt in the shallows and on oyster beds respectively.
 
 The [seaside grasshopper and Atlantic croaker](FOOD-WEB-CHECKS.md#grass-and-buried-prey) add a foredune grazer and a seasonal fish that feeds on the bottom.
 
@@ -22,7 +24,7 @@ The [floating weed visitors](TRANSFERS.md#sargassum-visitors) add one invertebra
 ## Order of work
 
 1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Individual raid meals now reach predator maintenance and offspring. The [baitfish checks](TRANSFERS.md#baitfish-nursery) follow young through plankton feeding, jellyfish predation and recruitment. Extend the checks to raccoons when they arrive.
-2. [Ivory barnacles](../../tests/studio-ivory-barnacle.test.js) now settle on exposed coquina and filter local plankton. [Eastern oysters](FOOD-WEB-CHECKS.md#eastern-oysters) now use vacant areas of the same rock. Tests cover settlement, filtration, low oxygen and shelter. Connect oyster drills and porcelain crabs to hard substrate. Competition for space, lasting shell deposits and species-specific larvae remain open.
+2. [Ivory barnacles](../../tests/studio-ivory-barnacle.test.js) now settle on exposed coquina and filter local plankton. [Eastern oysters](FOOD-WEB-CHECKS.md#eastern-oysters) now use vacant areas of the same rock. Tests cover settlement, filtration, low oxygen and shelter. [Atlantic oyster drills](FOOD-WEB-CHECKS.md#shallows-and-oyster-beds) bore into living valves. Connect porcelain crabs to hard substrate. Competition for space, lasting shell deposits and species-specific larvae remain open.
 3. Grow the vegetation and its consumers together. Myrtle oak spreads through several generations of nearby acorns on drained, stable ridges. The resulting [thickets](myrtle-oak-thicket.jpg) contribute leaf litter and leave wet hollows and active sand open. Sea oxeye, saltgrass, perennial glasswort and saltwort now occupy separate, overlapping marsh elevations. Follow with saltmarsh bulrush, beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
 
@@ -43,7 +45,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
-| 16 | Invertebrates | Shallows | Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
+| 16 | Invertebrates | Shallows | Flatback mud crab, Green porcelain crab, Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
 | 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Lightning whelk, Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
@@ -66,7 +68,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Striped mullet, Gulf menhaden, Bluefish | Compare buried prey, algal grazing, plankton filtration and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
-| 21 | Vertebrates | Shallows | Great blue heron, Snowy egret, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
+| 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |
 | 21 | Vertebrates | Marsh & swale | Blue-winged teal | Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges. |

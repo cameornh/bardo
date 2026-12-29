@@ -362,3 +362,37 @@ On seed 2187, day 205, the broad dry backshore placed most grass well inland of 
 | Croaker offshore | 0.022865 ± 0.003020 | 0.022821 ± 0.003026 |
 
 The adult–foredune correlation was 0.801 then 0.806, nymph–adult 0.608 then 0.640, and inshore–shelf −0.879 then −0.880. Grasshopper abundance was lower in the archived year. Averaging all 25 surveys per coast per year gave adult stocks of 0.0900 in year 6, 0.0436 in year 14, 0.0500 in year 16 and 0.0780 in year 20. The finite sample captures variation but cannot establish statistical invariance. No croakers were inshore on sampled days 1–61. They occupied 72.2% then 73.6% of samples from days 151–271. The maximum grasshopper transfer error was below 3.4 × 10⁻¹³. Replaying all 96 adjacent checkpoint intervals with [dune-years](../../tools/asset-studio/dune-years.mjs) gave a largest absolute difference below 3.1 × 10⁻¹¹.
+
+## Shallows and oyster beds
+
+[Species sources](SOURCES.md#shallows-and-oyster-beds) · [Feeding, handling and restore checks](../../tests/studio-reef-and-flats.test.js) · [Travel census](../../tests/studio-wildlife-travel.test.js)
+
+**Snowy egret (21).** A seasonal visitor divides its population between the island and distant feeding grounds. The hourly feeding budget integrates the accessible fraction of a flat within 16 cm of its preferred elevation. On the beach a bird searches the actual flat, rests on the bank after dark and can leave a flooded site. Water must be at least 12 mm deep and within standing reach (32% of length, about 19.5 cm for a 61 cm bird). Vegetation limits detection. The bird must plant a foot and bring its bill to the shrimp. A visible capture counts against the same local feeding allowance after restore.
+
+A 61 cm bird reached a shrimp in 11 cm of water. The same prey survived at 1 and 33 cm. Halving the bird’s size took the 11 cm flat out of reach. The checks also remove support and prey separately. The water window, search rate and seasonal shares are model parameters. Only grass shrimp are on this visitor’s menu so far. There is no local egret nest cycle.
+
+The [regional histories](../../tools/asset-studio/build-coastal-history.mjs) used 733, 3191, 842 and 4253. Sample every 15 days from day 0 through 330 after 15 prior years and repeat those phases over the next four years. The table gives mean ± population standard deviation in regional stock units, excluding the 0.02 local reserve.
+
+| Stock | Opening year, 92 samples | Following four years, 368 samples |
+| --- | ---: | ---: |
+| Egrets on the island | 0.06785 ± 0.02338 | 0.07621 ± 0.02540 |
+| Egrets away | 0.01649 ± 0.01811 | 0.01782 ± 0.01917 |
+| Grass shrimp | 0.06852 ± 0.02449 | 0.06875 ± 0.02254 |
+
+The correlations of local egret stock with distant stock and shrimp were −0.349 and 0.612 initially, then −0.501 and 0.677. Later mean local egret stock was about 12% higher. The comparison leaves room for interannual variability and drift. Absolute sampled stock balance errors stayed below 1.7 × 10⁻¹² for adults and 2.6 × 10⁻¹¹ for shrimp. Replaying all 96 intervals between adjacent archived checkpoints differed by less than 3.7 × 10⁻¹¹.
+
+**Atlantic oyster drill (16).** The model draws on the Atlantic side of the island’s references, including coastal Georgia. Immersed reef edges admit adults from neighbouring bottom habitat at a rate proportional to wet time, patch diameter and salinity. Their incoming tissue is counted separately. The foot creeps along connected support in the high-drag limit. Each snail searches within five lengths, turns, approaches and extends its feeding organ to a site on the upper valve. At full immersion the assumed rate for a 30 mm snail is 17 micrometres per ecological hour. A single hole records removed depth and bearing on each valve. Rotation carries it with the shell. A pause leaves the work in place. On penetration, tissue transfers once to the snail and sediment. The test doubles the thickness of the remaining target and checks that the meal takes longer. Egg capsules, hatchlings, other prey, shell mineral and lasting deposits remain open.
+
+For seeds 2187, 733, 842 and 3191, compare Gulf sectors −12 through 11 after five and twenty years ending at the same tide. Run the oyster and drill steps together at four-hour tidal midpoints with each sector’s present food supply as a fixed boundary. The 96 stretches had 539 candidate oyster sites in both runs. This samples local history without billing the live plankton supply for old meals.
+
+| Observation | Five years at load | Twenty-year comparison |
+| --- | ---: | ---: |
+| Living oysters | 462 | 439 |
+| Drills | 51 | 59 |
+| Oysters with unfinished holes | 64 | 77 |
+| Drills per stretch | 0.53 ± 1.18 | 0.61 ± 1.40 |
+| Shell length, mm | 29.34 ± 2.70 | 29.99 ± 2.57 |
+| Time since arrival, days | 24.74 ± 21.61 | 32.45 ± 21.75 |
+| Fraction of thickness bored, unfinished holes | 0.339 ± 0.312 | 0.446 ± 0.358 |
+
+Correlation between drill count and available sites was 0.773 then 0.827. Both histories contain clustered predators, interrupted meals and vacant sites. Residence time and bore depth differ appreciably. Four-hour sampling misses short wet intervals and these limited samples do not establish a stationary distribution. The live test advances another 1,300 ecological hours under sustained flooding and balances living tissue, plankton, sediment, pending deposits and incoming adults. Handling checks carry a snail across a sector boundary, save it while sinking and follow its recovery on the bottom.

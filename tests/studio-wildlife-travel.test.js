@@ -38,7 +38,11 @@ const census=list=>list.map(id).sort();
 test('active checkpoints are exact, away censuses discard poses and regenerate every mobile animal',()=>{
  const seen=new Set();
  for(const [along,day] of [[12],[492],[-468],[685,12]]){
-  const {sim,land,eco,load}=beach(day);
+  const {sim,land,eco,load:visit}=beach(day);
+  // Include the live bird rig and the reef census in this round trip.
+  // Older travel snapshots predate the reef survey.
+  sim.articulatedBirds=true;
+  const load=at=>visit(at).concat([...sim.sectorRecords.values()].flatMap(s=>s.encrusters??[]));
   const before=load(along);
   sim.restorePopulation(snapshot(sim),land,eco);
   const active=load(along);

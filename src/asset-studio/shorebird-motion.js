@@ -14,6 +14,7 @@ const bound=(x,r)=>min(r,max(-r,x));
 const build={
  'american-oystercatcher':[.43,.55,.002],
  'wilsons-plover':[.18,.063,.0015],
+ 'snowy-egret':[.61,.37,.002],
  'sanderling':[.19,.060,.0015],
  'royal-tern':[.46,.41,.008],
  'laughing-gull':[.39,.29,.009]
@@ -72,7 +73,7 @@ export function initBird(a,frame=frameOf(a)){
 }
 
 const bodyKeys=['x','y','z','yaw','vx','vy','vz','airborne','headYaw','pitch','roll','bedY','bed','speed'];
-const poseKeys=['x','y','z','yaw','pitch','roll','headYaw','gazePitch','gazeYaw','gazeWeight','phase'];
+const poseKeys=['x','y','z','yaw','pitch','roll','headYaw','gazePitch','gazeYaw','gazeWeight','phase','strikeY'];
 const limbKeys=['hipX','hipY','hipZ','kneeX','kneeY','kneeZ','footX','footY','footZ','footYaw'];
 const rigKeys=['wingFlap','wingOuterFlap','spread','neckPitch'];
 function copy(out,a,keys){for(const k of keys)out[k]=a[k];return out;}
@@ -96,13 +97,14 @@ export function finishBird(a,dt,ctx){
   pitch:a.pitch??0,roll:a.roll??0,vx:a.vx||0,vz:a.vz||0,vy:bound((a.y-p.y)/max(.001,dt),3.5)};
  copy(a,p,bodyKeys);
  rig.intent=null;
- if(p.quarry&&!fly&&!a.releaseAlarm){
+ if(p.order)Object.assign(order,p.order);
+ if(p.quarry&&!order.flight&&!a.releaseAlarm){
   const dx=p.quarry.x-a.x,dz=p.quarry.z-a.z;
   const {tip}=billLandmarks(a,.78);
   const gap=hypot(dx,dz)-hypot(tip.x-a.x,tip.z-a.z);
   order.heading=atan2(dz,dx);
   order.headYaw=0;
-  order.speed=bound(gap*6,1.7*a.len);
+  order.speed=bound(gap*6,p.order?.strideLimit??1.7*a.len);
   order.probing=abs(gap)<a.len*.22&&abs(turn(order.heading-a.yaw))<.39;
  }
  stepBird(a,dt,ctx,order);
