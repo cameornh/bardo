@@ -89,6 +89,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
+ // The unfixed adult has a valve motor but no travelling gait. Exercise
+ // its own contact, handling and release in studio-giant-clam.test.js.
+ for(const a of live.sectorRecords.get('gulf:1').shellBed)if(a.hinge&&a.alive)attached.add(a.speciesId);
  // Keep independent crawlers in the live hand survey even though
  // they share the same reef storage as the cemented residents.
  coastal.smallBedWildlife=coastal.habitatTravel=true;

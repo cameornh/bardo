@@ -42,7 +42,7 @@ test('active checkpoints are exact, away censuses discard poses and regenerate e
   // Include the live bird rig and the reef census in this round trip.
   // Older travel snapshots predate the reef survey.
   sim.articulatedBirds=true;
-  const load=at=>visit(at).concat([...sim.sectorRecords.values()].flatMap(s=>s.encrusters??[]));
+  const load=at=>visit(at).concat([...sim.sectorRecords.values()].flatMap(s=>[...s.encrusters??[],...s.shellBed??[]]));
   const before=load(along);
   sim.restorePopulation(snapshot(sim),land,eco);
   const active=load(along);

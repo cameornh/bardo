@@ -50,6 +50,7 @@ export function forEachAnimal(sim,visit){
  for(const a of sim.agents)visit(a,a.sectorKey);
  for(const [key,rec] of sim.sectorRecords){
   if(rec.raftAnimals)for(const a of rec.raftAnimals)visit(a,key);
+  if(rec.shellBed)for(const a of rec.shellBed)visit(a,key);
   // A cemented base is an exact site even in an archived census.
   if(rec.encrusters)for(const a of rec.encrusters)visit(a,key);
   for(const group of groups){

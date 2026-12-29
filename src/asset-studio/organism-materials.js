@@ -14,7 +14,12 @@ export const birdMaterials=Object.freeze({
  feather:'bird-plumage',bill:'keratin',eye:'fauna-eye-gloss',leg:'scaled-skin'
 });
 const wet={heatCapacity:3500,thermalConductivity:.5,porosity:.04,waterContent:.75};
+export const pearlProperties={density:2720,porosity:.003,roughness:.16,youngModulus:6e10,
+ tensileStrength:4e6,yieldStress:2.5e7,heatCapacity:820,thermalConductivity:2.2};
+export const mantleProperties={...wet,density:1050,roughness:.31,youngModulus:1.4e5,tensileStrength:8e4,yieldStress:4e4};
 const definitions=[
+ ['clam-mantle','Clam mantle','#317f9d',mantleProperties],
+ ['porcelain-pearl','Porcelain pearl','#fff4df',pearlProperties],
  ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
  ['midnight-hide','Midnight hide','#483579',{...wet,density:1160,roughness:.54,
   youngModulus:2e6,tensileStrength:1.2e6,yieldStress:8e5}],
@@ -86,6 +91,7 @@ export class SurfaceSample {
 export class OrganismSurfaces {
  constructor(){
   this.samples=new Map(definitions.map(p=>[p.id,new SurfaceSample(p)]));
+  this.samples.set('shell-calc',new SurfaceSample({id:'shell-calc',color:'#ebe5d8',roughness:.42}));
   const lining=this.samples.get('burgundy-lining');
   this.uniforms={
    liningTint:{value:lining.tint},liningFinish:{value:lining.finish},

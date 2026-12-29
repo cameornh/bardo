@@ -1,3 +1,4 @@
+import {shellContacts} from './clam-form.js';
 import {beePose} from './sweat-bee.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
@@ -97,6 +98,11 @@ function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat=1){
 }
 
 export function envelope(a,{l,w,h},land,mouth,surface=false){
+ if(a.shellBody){
+  const parts=[];
+  shellContacts(a,parts,ellipsoid);
+  return parts;
+ }
  if(a.kind==='raccoon')return raccoonParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
  const center=new V(a.x,a.y,a.z);

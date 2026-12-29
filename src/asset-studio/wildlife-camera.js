@@ -8,6 +8,7 @@ import {isSeabird} from './coastal-seabirds.js';
 import {subjectHeight} from './wildlife-follow.js';
 import {visitTubeWorms} from './coastal-bed-life.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
+import {giantClam} from './giant-clam.js';
 import {vaultKinds} from './lantern-hermit.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 
@@ -77,10 +78,21 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 
 // The survey spans both bespoke forms and imagined species sharing the
 // locomotion and demography of a native guild.
-export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightCommunity]);
+export const imaginedById=new Map([[giantClam.id,giantClam],...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightCommunity]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
+ if(key===giantClam.id){
+  let subject,best=Infinity;
+  for(const rec of sim.sectorRecords.values())for(const a of rec.shellBed??[]){
+   if(!a.hinge||a.carried||!a.alive)continue;
+   const d=Math.hypot(a.x-origin.x,a.z-origin.z);
+   if(d<best){subject=a;best=d;}
+  }
+  if(!subject)return null;
+  const {x,y,z,yaw,len}=subject,u=len*Math.cos(yaw),v=len*Math.sin(yaw);
+  return {sample:true,subject,target:[x,y+.02*len,z],position:[x+.47*u-1.12*v,y+1.18*len,z+.47*v+1.12*u]};
+ }
  const mobile=key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';

@@ -782,7 +782,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       vp=smallWildlifeView(sim,land,key,site,surface);
      }
     }
-    if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','snowy-egret','willet','diamondback-terrapin'].includes(key)){
+    if(!vp && ['giant-clam','coquina-clam','wilsons-plover','american-oystercatcher','snowy-egret','willet','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'||key==='snowy-egret'||key==='willet'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,sim.smallBedWildlife?(sim.land??land):land);
@@ -1498,7 +1498,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       },
       move:(p,v)=>{
        if(sea.held)sea.moveLift(p,physics.collideDrop??authoredWater.collideDrop);
-       garden?.props?.moveGrab?.(p);garden?.fauna?.moveGrab?.(p);
+       garden?.props?.moveGrab?.(p);garden?.fauna?.moveGrab?.(p,v);
        for(const {st} of garden?.props?.hand??[]){st.vx=v.x;st.vy=v.y;st.vz=v.z;}
       }};
     }

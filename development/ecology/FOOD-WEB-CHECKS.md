@@ -514,3 +514,20 @@ The [regional history](../../tools/asset-studio/build-coastal-history.mjs) integ
 | Wilson’s plovers | 0.09022 ± 0.08092 | 0.09002 ± 0.08039 |
 
 The same 92 samples [before willets](https://github.com/cameornh/bardo/tree/6cb19c1) averaged 0.72392 for fiddlers and 0.09422 for plovers. The additional feeding pressure reduced both means by about 4%. Across the new runs the correlation between willets and plovers was 0.51 in the first window and 0.46 in the second. Willet and fiddler stocks correlated at −0.09 and −0.27, so the small archive captures that relationship less closely. Largest absolute accounting residual across the samples was 1.01 × 10⁻⁷ or less. [Replaying all 96 checkpoint intervals](../../tools/asset-studio/dune-years.mjs) produced a maximum absolute difference of 4.34 × 10⁻¹⁰ or less.
+
+## Giant clams on the Gulf shelf
+
+This [imagined species](SOURCES.md#giant-clams-on-the-gulf-shelf) occupies stable, clear marine bottoms in the surveyed band 155–453 m out from the Gulf shore. Each 48 m stretch gets ten independently jittered sampling locations. Depth limits shallow settlement and attenuates the light available to the mantle. Steep slopes, fresh water and mobile sediment reduce occupancy. An independent random stream leaves other surveys intact.
+
+The adult population enters at mature size. Constant recruitment and loss before observation give exponentially distributed residence times (17 model years on average). Length tends to increase with residence. The first irritation arrives independently with a mean wait of 96 years. Time since irritation determines what share of a finite mineral inventory has become a pearl. Under this prior the chance of a pearl is 17 / (96 + 17), about 15%. Its mass comes out of the shell budget. These parameters describe an invented population. During a visit, mature sizes and mineral inventories are fixed. There is no simulated juvenile stage, feeding budget, mortality or replacement growth.
+
+Survey at noon on day 155, Gulf sectors −80 through 80. Sizes are means ± population standard deviation in metres.
+
+| Seed | Adults | Pearls | All shells | Shells with pearls | Pearl diameter |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2187 | 1,119 | 158 | 0.984 ± 0.107 | 1.074 ± 0.075 | 0.156 ± 0.035 |
+| 917 | 1,127 | 169 | 0.984 ± 0.107 | 1.061 ± 0.081 | 0.152 ± 0.038 |
+
+The initial daylight gape solves the damped hinge at rest. In the central nine sectors of each survey, ten cycles of a second of darkness followed by five seconds of midday light in still water retained all 25 pearls. At 15 decisions per second, final opening differed from the initial angle by less than 0.00012 radians and all centres returned within a micrometre. This checks mechanical settling at matching light. It cannot establish a long-run distribution for recruitment or persistent removal.
+
+[Numerical checks](../../tests/studio-giant-clam.test.js) cover an unoccupied saddle, a different pearl, altered terrain, water momentum, handling, impacts and travel through cache eviction and restore. The CPU integrates translation, weight, buoyancy, drag against a water column and bed friction. The valves share a single hinge angle. Contacts use a central tangent plane and 20 or 24 sections per valve with six spans per section. The GPU evaluates the fluted surface continuously. The whole shell stays upright. Away from loaded sectors, the model allows up to 12 seconds of settling in still water and relaxes the hinge under the returning light. It cannot reconstruct distant storm transport.

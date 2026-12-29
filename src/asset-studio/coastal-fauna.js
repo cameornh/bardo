@@ -5,6 +5,9 @@ import {startBell,primeBell,carryBell} from './night-life/bell.js';
 import {seedNight,seedSubtidal,seedWaterColumn,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
+import {surveyShellBed,stepShellBeds,resumeShellBed,rehomeShellBeds} from './giant-clam.js';
+import {clamGLSL} from './clam-surface.js';
+import {drawShellBed} from './clam-form.js';
 import {drawVault} from './lantern-form.js';
 import {articulatedStride,driveWalker,initPair} from './ground-stride.js';
 import {wallLightGLSL} from './night-life/wall-light.js';
@@ -306,6 +309,10 @@ function sectorHash(simSeed, landSeed, sIdx, salt) {
  return (h ^ (h >>> 16)) >>> 0;
 }
 
+export function shellBedAt(land,index,seed=land.seed){
+ return surveyShellBed(land,index,worldAtShore,makeRng(sectorHash(seed,land.seed,index,87553)));
+}
+
 export function vaultSite(land,index,seed=land.seed){
  return surveyVault(land,worldAtShore,(index+.5)*FAUNA_SECTOR_M,makeRng(sectorHash(seed,land.seed,index,81023)));
 }
@@ -539,6 +546,7 @@ export class CoastalFaunaSim {
   this.baitPods = [];
   this.land = null;
   this.placedLinks = [];
+  this.shellArchive = new Map();
   this.carcasses = [];
   this.hiddenRemains = [];
   this._recruitClock = 0;
@@ -793,7 +801,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   this.beforeWorldEdit?.('save');
-  return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,tidalFlats:[...this.tidalFlats],
+  return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,tidalFlats:[...this.tidalFlats],shellArchive:[...this.shellArchive],
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    gnatColonies:[...this.gnatColonies],
    flyColonies:[...this.flyColonies],
@@ -836,6 +844,7 @@ export class CoastalFaunaSim {
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
   this.tidalFlats=new Map(structuredClone(state.tidalFlats??[]));
+  this.shellArchive=new Map(structuredClone(state.shellArchive??[]));
   // Legacy saves also stored a full pose in each inactive sector. We do
   // not know when it left the active set, so start its travel clock now.
   for(const [key,entry] of state.archive){
@@ -1073,6 +1082,7 @@ export class CoastalFaunaSim {
   this.time = 0;
   this.nextId = 1;
   this.agents.length = 0;
+  this.shellArchive = new Map();
   this.carcasses.length = 0;
   this.hiddenRemains.length = 0;
   this._recruitClock = 0;
@@ -1119,14 +1129,14 @@ export class CoastalFaunaSim {
   this._lastStreamKey = '';
  }
 
- spawn(land,ecology=this.ecology) {
+ spawn(land,ecology=this.ecology,shelf=land) {
   // Both execution paths need the same reef survey before the first meal,
   // including when the fauna simulation runs independently of a view.
   bindReef(ecology,land);
   this.resetPopulation(land);
   if(this.smallBedWildlife)this.ecology=ecology;
   for (let s = -ACTIVE_SECTOR_RADIUS; s <= ACTIVE_SECTOR_RADIUS; s++) {
-   this.spawnSector(s, land, 'gulf');
+   this.spawnSector(s, land, 'gulf',shelf);
   }
  }
 
@@ -1167,6 +1177,7 @@ export class CoastalFaunaSim {
    moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
   if(this.ecology?.origins)rehomeSwimmers(this);
+  if(this.sketchWildlife&&this.habitatTravel)rehomeShellBeds(this);
   // Evict distant sectors cleanly while preserving all user-placed assets
   const keepEvictRad = ACTIVE_SECTOR_RADIUS + 1;
   let removedAny = false;
@@ -1350,7 +1361,7 @@ export class CoastalFaunaSim {
   return null;
  }
 
- spawnSector(sectorIdx, land = this.land, band = 'gulf') {
+ spawnSector(sectorIdx, land = this.land, band = 'gulf',shelf=land) {
   if (!land) return false;
   this.land=land;
   const secKey = `${band}:${sectorIdx}`;
@@ -1376,6 +1387,17 @@ export class CoastalFaunaSim {
   const finishSector=flats=>{
    if(this.habitatTravel&&this.smallBedWildlife){
     const old=this.archive.get(secKey);
+    if(this.sketchWildlife&&land.barrierRunup){
+     const saved=old?.shellBed?old:this.shellArchive.get(secKey);
+     const savedBed=saved?.shellBed;
+     if(savedBed||band==='gulf'){
+      const rec=this.sectorRecords.get(secKey);
+      rec.shellBed=savedBed?structuredClone(savedBed):shellBedAt(shelf,sectorIdx,this.seed);
+      this.shellArchive.delete(secKey);
+      for(const a of rec.shellBed)a.carried=false;
+      if(saved?.shellTime<this.time)resumeShellBed(rec,this.time-saved.shellTime,shelf);
+     }
+    }
     if(band==='gulf'||old?.encrusters?.length)Object.assign(this.sectorRecords.get(secKey),
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel));
    }
@@ -2780,6 +2802,10 @@ export class CoastalFaunaSim {
     };
    }
    if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology,ctx);
+   if(dt>0&&this.sketchWildlife&&this.habitatTravel){
+    stepShellBeds(this.sectorRecords.values(),dt,ctx);
+    rehomeShellBeds(this);
+   }
    const raftMeals=new Map();
    if(dt>0)for(const [key,sector] of this.sectorRecords){
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
@@ -3173,6 +3199,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
+  if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
@@ -3876,6 +3903,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.valve)core.set(e.valve,i4);
+ if(e.clam)core.set(e.clam,i4);
  if(e.relief)core.set(e.relief,i4);
  if(e.cowl)core.set(e.cowl,i4);
  if(e.seaForm){
@@ -4170,7 +4198,7 @@ export class CoastalFaunaView {
   `;
 
   const softDefines=view.islandShore?{ISLAND_FORMS:1,THIN_TISSUE:1}:{};
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+clamGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4330,6 +4358,7 @@ export class CoastalFaunaView {
       else if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
       else if(vCore.w == -11.25||vCore.w == -11.75)wildlifeSurface(vFlatN,ray,axes,vBrush.xyz,vCore,dome,formTint,formNormal);
+      else if(vCore.w == -11.125||vCore.w == -11.375)clamSurface(vFlatN,ray,axes,vCore,dome,formTint,formNormal);
       else if(vCore.w == -11.5)oysterSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
@@ -4718,7 +4747,9 @@ export class CoastalFaunaView {
 
  configure(land,ecology) {
   // The wetland is configured before it becomes the active garden.
-  this.sim.spawn(land,this.sim.habitatTravel?ecology:this.view?.garden?.ecology);
+  const shelf=this.view?.islandShore&&this.view.sand
+   ?resolveEffectiveLand(land,{sandTerrain:{base:this.view.sand,version:0}}):land;
+  this.sim.spawn(land,this.sim.habitatTravel?ecology:this.view?.garden?.ecology,shelf);
  }
 
  syncPlaced(library, land) {
@@ -5001,7 +5032,7 @@ export class CoastalFaunaView {
   }
   return this.hand.length;
  }
- moveGrab(point){
+ moveGrab(point,velocity){
   for(const item of this.hand??[]){
    const {animal,offset}=item;
    const pin=animal.spine?.body?.pin;
@@ -5012,6 +5043,9 @@ export class CoastalFaunaView {
    if(animal.baseId!=null){
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
+   }
+   if(animal.shellBody){
+    animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
    }
    if(animal.jet)carryBell(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
    animal.x=point.x+offset.x;animal.y=point.y+offset.y;animal.z=point.z+offset.z;
@@ -5032,6 +5066,11 @@ export class CoastalFaunaView {
   }
   for(const {animal,sector} of this.hand??[]){
    if(animal.spine?.body)delete animal.spine.body.pin;
+   if(animal.shellBody){
+    animal.carried=false;
+    if(animal.hinge)animal.alarm=1;
+    continue;
+   }
    if(animal.baseId!=null){releaseEncruster(animal,this.sim,sector);continue;}
    if(pickup&&animal.alive!==false){
     if(!animal.releaseAlarm)releaseWildAnimal(animal,this.view.camera?.position,undefined,this.sim.time);
@@ -5052,6 +5091,7 @@ export class CoastalFaunaView {
    }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }
+  if(this.hand?.some(item=>item.animal.shellBody))rehomeShellBeds(this.sim);
   if(this.sim.handSectors&&this.sim.ecology?.origins)rehomeSwimmers(this.sim);
   if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}
   this.hand=null;

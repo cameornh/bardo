@@ -1,6 +1,8 @@
 import {Vector3} from 'three';
 import {singingInsects} from './coastal-insects.js';
 import {beachBirdDepth} from './beach-bird-skin.js';
+import {envelope,rayDistance} from './wildlife-envelope.js';
+import {dimensions} from './wildlife-anatomy.js';
 import {carriesSurface} from './fauna-joins.js';
 
 // Match the opaque Gaussian's density cutoff and dome. Fine bristles and
@@ -53,6 +55,16 @@ export class WildlifeHover {
   for(let i=0;i<rows.length;i++){
    const owner=this.owners[i],e=rows[i];
    if(!owner||owner.alive===false||e.density<=.005)continue;
+   if(e.clam){
+    // Two covariances share the hollow volume. Resolve both materials
+    // once against the same posed sections used to reach into the gap.
+    if(e.materialId!==owner.materialId||ray.distanceSqToPoint(owner)>owner.len**2)continue;
+    for(const part of envelope(owner,dimensions(owner))){
+     const t=rayDistance(part,ray);
+     if(t>.001&&t<distance){animal=owner;surface=part;distance=t;}
+    }
+    continue;
+   }
    p.set(e.cx,e.cy,e.cz).sub(origin);
    const t=p.dot(d);
    const shaped=this.surfacePicking&&(e.bird||e.soft<.42&&!carriesSurface(e));

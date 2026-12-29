@@ -609,6 +609,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "giant-clam",
+  "name": "Giant clam",
+  "latin": "Imagined species",
+  "note": "Look for a ripple of blue, green or violet between two fluted valves on the outer Gulf shelf. A full-grown shell spans about a metre. In daylight the mantle spreads to collect light. Touch the shell and the valves draw together. A few cradle a giant pearl."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Open beach",
   "id": "lantern-hermit",
   "name": "Lantern hermit",
@@ -1468,6 +1477,18 @@ const inventory=[
   "note": "Look for small branching fronds among the flat ribbons of seagrass. Onshore drift brings in the Sargassum. Strong waves tear up the grass. Beach hoppers and crabs feed on the local mix, and the swash can carry part of it back out.",
   "sources": [
    "floating-sargassum"
+  ]
+ },
+ {
+  "status": "Shore finds",
+  "kind": "Remains",
+  "habitat": "Seagrass & seabed",
+  "id": "giant-pearl",
+  "name": "Giant pearl",
+  "latin": "",
+  "note": "An ivory sphere rests between the folds of a giant clam. Look down into the open shell. Lift the pearl separately and it sinks through the water when released.",
+  "sources": [
+   "giant-clam"
   ]
  },
  {

@@ -501,3 +501,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [University of Florida Gardening Solutions, pickerel weed](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/pickerel-weed/) · Chat · Broad leaves, upright habit and blue flower spikes above the leaves.
 - [Cornell Lab, Willet life history](https://www.allaboutbirds.org/guide/Willet/lifehistory) · Chat · Coastal marshes and flats, surface feeding and fiddler crabs as prey. The beach represents a visiting population and one feeding route.
 - [Cornell Lab, Willet identification](https://www.allaboutbirds.org/guide/Willet/id) · Chat · Proportions, straight bill, seasonal barring and the broad white wing stripe.
+
+### Giant clams on the Gulf shelf
+
+- [NOAA Fisheries, true giant clam](https://www.fisheries.noaa.gov/species/true-giant-clam/overview) · Chat · Adult scale, shallow clear water and Indo-Pacific range. The Shell Island relative is fictional.
+- [Neo and colleagues, The behaviour of giant clams](https://pmc.ncbi.nlm.nih.gov/articles/PMC4231208/) · Chat · Exposing the mantle in daylight, withdrawal and valve closure under disturbance. Response times in the simulation are illustrative.
+- [Marine Fisheries Review, giant clam biology](https://spo.nmfs.noaa.gov/sites/default/files/pdf-content/MFR/mfr422/mfr4222.pdf#page=2) · Chat · Large adults can rest under their own weight. The model omits attached juvenile stages.
+- [GIA, flame structure in pearls from tridacnid bivalves](https://www.gia.edu/gems-gemology/summer-2019-evidence-rotation-flame-structure-pearls-from-bivalves-tridacnidae) · Chat · Non-nacreous, porcelain-like pearls. The free spheres, conspicuous diameters and frequency here are artistic choices.

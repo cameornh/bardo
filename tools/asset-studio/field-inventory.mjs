@@ -16,6 +16,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
+import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
 import {lantern,vacant} from '../../src/asset-studio/lantern-hermit.js';
 import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
 import {REGIONAL_FAUNA} from '../../src/asset-studio/coastal-fauna.js';
@@ -73,6 +74,8 @@ for(const s of REGIONAL_FAUNA){
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
+add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
+ 'Look for a ripple of blue, green or violet between two fluted valves on the outer Gulf shelf. A full-grown shell spans about a metre. In daylight the mantle spreads to collect light. Touch the shell and the valves draw together. A few cradle a giant pearl.');
 add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
  'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
 add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note+' A deep enough patch of stable limestone or coquina can shelter a young colony.');
@@ -168,6 +171,7 @@ group('Shore finds','Remains','Open beach',[
  ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Look for small branching fronds among the flat ribbons of seagrass. Onshore drift brings in the Sargassum. Strong waves tear up the grass. Beach hoppers and crabs feed on the local mix, and the swash can carry part of it back out.',['floating-sargassum']]
 ]);
 group('Shore finds','Remains','Seagrass & seabed',[
+ [giantPearl.id,giantPearl.name,'','An ivory sphere rests between the folds of a giant clam. Look down into the open shell. Lift the pearl separately and it sinks through the water when released.',[giantClam.id]],
  ['ribbed-valve','Ribbed shell valve','','After a bay scallop dies, currents shift its detached valves into pockets of coarse shell gravel.',['bay-scallop']],
  ['pen-nacre','Exposed pen shell nacre','','A dead pen shell sheds its valves. Short rolls and abrasion expose the lustrous inner layer close to the parent bed.',['pen-shell']]
 ]);
