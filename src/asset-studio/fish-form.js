@@ -68,8 +68,14 @@ export const croakerProfile={
  lower:[-.065,-.084,-.098,-.106,-.112,-.112,-.105,-.093,-.073,-.054,-.041,-.046,.002],
  back:[.177,.128,.068],flank:[.625,.543,.445],fin:[.43,.242,.093],tail:[.103,1.004,.908,.976]
 };
-const drawingProfiles={...fishProfiles,'atlantic-croaker':croakerProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile];
+export const mulletProfile={
+ id:10,ratio:.74,eye:[.092,.022,.0185],gill:.205,jaw:[.053,-.024],
+ upper:[-.024,.026,.056,.078,.089,.094,.094,.088,.077,.062,.039,.044,.001],
+ lower:[-.024,-.047,-.067,-.083,-.094,-.097,-.092,-.078,-.063,-.050,-.038,-.042,.001],
+ back:[.063,.123,.112],flank:[.57,.634,.626],fin:[.237,.267,.224],tail:[.135,.889,.884,1]
+};
+const drawingProfiles={...fishProfiles,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -113,6 +119,11 @@ function finPlan(p){
    p.id===9?[notch,1.009,.999,tip]:[notch,fork?notch-.009:Math.min(1.035,notch+.011),fork?tip-.063:tip+.018,tip],p.id===1?[.108,.115,.103]:p.fin);
  }
  switch(p.id){
+  case 10:
+   longitudinal('dorsal-fin',.374,.50,[.086,.088,.083,.075],[.09,.258,.118,.081]);
+   longitudinal('soft-dorsal',.606,.75,[.071,.059,.042,.037],[.072,.205,.092,.048]);
+   longitudinal('anal-fin',.603,.748,[-.056,-.055,-.045,-.036],[-.067,-.174,-.108,-.043]);
+   break;
   case 0:case 3:case 9:{
    const h=p.id===9?.14:p.id===3?.123:.101;
    longitudinal('dorsal-fin',.3,.486,[.08,.087,.086,.079],[h,h+.158,h+.064,h-.008],sable);
@@ -256,7 +267,7 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
   const [u,h,r]=p.eye, y=h+(p.flat?s*.029:0), [m,radius]=fishSection(p,u);
   const lateral=Math.sqrt(Math.max(0,radius**2-(y-m)**2))*p.ratio;
   make(at(u,y,(p.flat?1:s)*(lateral-(p.flat?.1:.21)*r)),scale(aft,-r*L),scale(up,r*.93*L),
-   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],p.id===9?
+   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],p.id>=9?
     [.24*Math.cos(a.gazeYaw??0)*(a.gazeWeight??0),.28*Math.sin(a.gazePitch??0)*(a.gazeWeight??0),0,0]:[0,0,0,0],[0,0,0,0],'eye');
  }
 }

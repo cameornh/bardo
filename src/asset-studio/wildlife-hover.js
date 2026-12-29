@@ -17,6 +17,7 @@ const visitors={
  'sea-nettle':'Sea Nettle',
  'portuguese-man-o-war':'Portuguese Man o’ War',
  'cownose-ray':'Cownose Ray',
+ 'striped-mullet':'Striped Mullet',
  'atlantic-croaker':'Atlantic Croaker',
  'spanish-mackerel':'Spanish Mackerel',
  'brief-squid':'Atlantic Brief Squid'

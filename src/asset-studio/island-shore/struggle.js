@@ -1,4 +1,5 @@
-import {finStroke} from '../atlantic-croaker.js';
+import {beatWings} from '../sweat-bee.js';
+import {finStroke} from '../bottom-swimming.js';
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
 import {holdSwimmer} from '../raft-motion.js';
@@ -18,12 +19,13 @@ function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
  if(a.motor)return holdSwimmer(a,dt,burst);
+ if(a.buzz)return beatWings(a,dt,burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
  if(articulatedStride(a)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
  else if(a.stride?.feet)carryStride(a);
  else if(a.walk){
   suspendWalker(a,dt,actor.land,actor.surface,actor.flow,undefined,actor.item.turn);
- }else if(a.speciesId==='atlantic-croaker'){
+ }else if(a.fishSpine?.driven||a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'){
   const n=Math.max(1,Math.ceil(dt*120));
   for(let i=0;i<n;i++)finStroke(a,dt/n,burst,0,0);
  }else if(a.fishSpine){

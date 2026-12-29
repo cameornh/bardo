@@ -466,3 +466,32 @@ The [reef model](../../src/asset-studio/porcelain-crab.js) uses four-hour histor
 Gulf sectors −2, 1, 3, 4, 5 and 6 had 2, 9, 24, 15, 2 and 3 crabs respectively. Five- and eight-year oyster histories share the final crab arrival window, so both had the same ages (mean 482.5 hours, standard deviation 321.4 hours). The different valve histories sheltered 42 and 33 of those 55 crabs. The first count rose to 44 after three seconds of live stepping. A lifted shell, an oversized body and removal of footing each interrupt shelter. Picking up one animal, dropping it across a sector boundary, restoring it in free fall and revisiting the location preserved its identity.
 
 The CPU solves foot forces and buoyancy at 60 Hz or finer. Within two body lengths it samples sand as a local plane and retains the cut rock hulls. The passage check uses a folded body footprint and the two valve ellipsoids. Claw and antenna clearance is approximate. The field guide uses the live Gaussian renderer. In a separate WebGL 2 check on ANGLE Metal, three overhead grids of 320 × 320 rays tested the contact ellipsoids at different sizes, angles and fan openings. Of 307,200 rays, two differed from CPU picking at the silhouette. Both lay within one micrometre per axis of an edge. The largest depth difference among 41,210 common hits was 4.04 micrometres with one-micrometre depth encoding.
+
+## Foredune pollination and shallow grazing
+
+[Field observations behind the models](SOURCES.md#foredune-pollination-and-shallow-grazing) informed the appearance, habitats and diets. Sizes, rates, seasonal gates and encounter densities are simulation assumptions.
+
+The [sweat bee](../../tests/results/shell-island-field-guide/sweat-bee.webp) represents a 7–9 mm green ground nester. Leafcutters and sweat bees draw nectar and pollen from the same 48 m stretch. The two populations have separate meal records and brood stocks. Open sand limits new cells. In the first trial, surface moisture alone could eliminate a winter brood. Existing provisioned cells now survive a damp surface, while flooding and deep burial still remove brood. Feeding can fund young and affect fruit set. Provisioned larvae, pupae and adults move through the regional census. Only the adult foragers have individual bodies.
+
+[Flight](../../src/asset-studio/sweat-bee.js) uses wingbeat-averaged thrust, gravity, drag, wind and fatigue. The atmosphere supplies an external momentum boundary. The model resolves a landing on the local ground plane and feeding at the base of an authored flower mark. A broken parent stem, inactive flower or flooded crown rules out that visit. It uses the plant's rest shape and omits individual petal deflection. A sector survey samples the recent flight circuit without an extra meal.
+
+[Striped mullet](../../tests/results/shell-island-field-guide/striped-mullet.webp) arrive in loose schools from a finite offshore stock. Individuals span about 24–42 cm. The regional model allows visits from days 43–321 in water at least 14 °C, with gaps between visits. They share the [swimming model](../../src/asset-studio/bottom-swimming.js) with Atlantic croakers. A moving tail supplies thrust against water and pectoral control trims the approach. The CPU resolves fin dynamics at 120 Hz or finer. Water acts as a flow boundary. At a grazing stroke the pitched mouth must reach wet sediment within about 2% of body length. Diatoms and organic sediment share one search budget. Visible bites offset later regional demand. The model treats the lower food layer as a local mixture. Offshore reproduction and mortality act on the cohort, with no individual offshore tracks.
+
+### Generated coast and sustained operation
+
+The [regional generator](../../tools/asset-studio/build-coastal-history.mjs) ran on the CPU with automatic weather for seeds 733, 3191, 842 and 4253. All four histories ran for 20 years. The beach takes 25 joint observations per coast at 15-day intervals starting 30 days before the end of the 15-year warmup. Compare days 0 through 330 every 15 days in the sampled year with the same dates over the next four years. Values are regional stock units, expressed as mean ± population standard deviation.
+
+| Stock | Sampled year, 92 observations | Following years, 368 observations |
+| --- | ---: | ---: |
+| Sweat bees including brood | 0.01874 ± 0.00464 | 0.01957 ± 0.00466 |
+| Leafcutters including brood | 0.04224 ± 0.01078 | 0.04330 ± 0.01079 |
+| Nectar | 0.02225 ± 0.02057 | 0.02310 ± 0.02184 |
+| Inshore mullet | 0.13120 ± 0.08155 | 0.12812 ± 0.08248 |
+| Bottom diatoms | 0.26215 ± 0.05355 | 0.26050 ± 0.04990 |
+| Sediment food | 2.32675 ± 0.21707 | 2.32743 ± 0.22016 |
+
+Adult sweat bee stock and nectar correlated at −0.38 in both windows. Inshore mullet and diatoms correlated at 0.41 and 0.45. Mullet were present in 67 of 92 and 263 of 368 observations. Both bee populations persisted in every run. The older brood and adult stocks still vary across seasons and years. In particular, the correlation of adult sweat bees with provisioned cells moved from −0.17 to −0.47. Four coasts give a finite approximation to long-running conditions. An older beach with no ground census borrows the existing bee stage mix at the observed relative abundance on its first import. Surveys preserve saved animals and previously consumed food.
+
+The [contact and accounting checks](../../tests/studio-flowers-and-grazing.test.js) cover depletion, a dry mouth, cut flowers, bad weather, flooding, wind and current, storage, movement and camera independence. On seed 2187 at noon on day 159, five Gulf sectors held 11 foragers with an open flower in range and 31 individual mullet. The first three seconds paid for four flower visits and 0.00000673 units of bottom food. Day 155 was between schools. The [live hand checks](../../tests/studio-animal-grab.test.js) include both animals through pickup, restraint, carrying and escape. The largest sampled balance residual over the four long runs was below 1.13 × 10⁻⁷.
+
+The [checkpoint replay](../../tools/asset-studio/dune-years.mjs) (`node tools/asset-studio/dune-years.mjs --checkpoints`) advanced each saved state by 15 days and compared it with the next checkpoint. Across all 96 transitions on the four coasts, the largest absolute difference was 4.01 × 10⁻¹⁰.

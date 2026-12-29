@@ -9,6 +9,7 @@ import {Vector3} from 'three';
 import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
+import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
 import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
 import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
@@ -76,7 +77,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  coastal.ecology.reset(land.seed,{...land.climate,dayOfYear:200});
  coastal.habitatTravel=true;
  coastal.spawnSector(0,land,'gulf');
- for(const group of ['grasshoppers','croakers','raccoons']){
+ for(const group of ['grasshoppers','croakers','raccoons','mullet','sweatBees']){
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
@@ -119,6 +120,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  for(const [id,{a,group}] of forms){
   Object.assign(a,{x:p.x,y:p.y,z:p.z,bed:0,bedY:0,yaw:0,phase:.3,emerged:true,alive:true,present:true,
    visibility:1,presence:1,carried:false,burrowX:undefined,onPerch:false});
+  if(group==='sweatBees')beatWings(a,0,0);
   if(group==='raccoons'){
    a.stride=null;
    stepRaccoons([a],0,{land:world.land});
@@ -152,7 +154,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   }
   assert.ok(a.carried&&Math.abs(a.y-goal.y)<.1,id);
   if(!passive)assert.equal(a.fear,1,id);
-  if(a.fishSpine||a.bipedRig||a.crabRig||a.lizardSpine||a.rayRig)assert.ok(animated,id+' pose');
+  if(a.buzz||a.fishSpine||a.bipedRig||a.crabRig||a.lizardSpine||a.rayRig)assert.ok(animated,id+' pose');
   if(a.bipedRig&&!a.downy)assert.ok(a.airborne,id);
   if(group==='squid'||group==='mackerel')stepGulfHunters([a],.1,{});
   if(group==='visitors')stepVisitors([a],.1,{});
@@ -177,16 +179,17 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(group==='grasshoppers'||group==='croakers'||group==='raccoons'){
+  if(['grasshoppers','croakers','raccoons','sweatBees','mullet'].includes(group)){
    const jumping=group==='grasshoppers',start=a.x;
    assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
    if(group==='raccoons')assert.ok(animated&&a.stride.feet.every(f=>!f.plant));
    if(jumping)assert.ok(a.stride.feet.every(f=>!f.plant));
    const ctx={land:world.land,ecology:coastal.ecology,foodSector:'gulf:0',bioHours:0,windSpeed:2,
-    seaLevel:jumping||group==='raccoons'?-1:5,stimuli:{player:null,senseThreat:()=>null}};
+    seaLevel:jumping||group==='raccoons'||group==='sweatBees'?-1:5,stimuli:{player:null,senseThreat:()=>null}};
    for(let i=1;i<=92;i++){
     ctx.time=i/60;
     if(jumping)stepGrasshoppers([a],1/60,ctx);
+    else if(group==='sweatBees')stepSweatBees([a],1/60,ctx);
     else if(group==='raccoons')stepRaccoons([a],1/60,ctx);
     else stepGulfHunters([a],1/60,ctx);
    }

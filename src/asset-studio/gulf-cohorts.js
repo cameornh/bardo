@@ -15,6 +15,8 @@ export function bottomFood(eco,route){
 export const gulfPassages={
  ...passages,
  'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25},
+ 'striped-mullet':{prey:'bedDiatoms',start:43,end:321,temp:14,stay:340,gap:48,size:.019,typical:.25,
+  grazing:{reach:.021},benthos:{prey:'sedimentFood',typical:2,effort:.34}},
  'atlantic-croaker':{prey:'clamWorms',start:74,end:302,temp:16,stay:167,gap:54,size:.008,typical:.018,
   probing:{length:.235,reach:.058,depth:.018},benthos:{prey:'sandAmphipods',typical:.038,effort:.39,depth:.007}}
 };

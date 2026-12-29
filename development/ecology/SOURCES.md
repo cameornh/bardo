@@ -487,3 +487,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [University of Florida IFAS, beach bean](https://ask.ifas.ufl.edu/publication/FP100) · Chat · Coastal ground cover, ocean dispersal, dry sand, salt spray and pink to purple summer and fall flowers. The establishment and loss rates are estimates.
 - [Smithsonian NEMESIS, Petrolisthes armatus](https://invasions.si.edu/nemesis/species_summary/98062) · Chat · Shallow hard substrate and oyster reefs, small carapace, enlarged claws, reduced last legs and suspension feeding. The residence window represents local turnover.
 - [Texas A&M, green porcelain crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Petrolisthes+armatus) · Chat · Colour, banding of the walking legs and shelter under rocks.
+
+### Foredune pollination and shallow grazing
+
+- [University of Florida IFAS, sweat bees in Florida gardens](https://ffl-apps.ifas.ufl.edu/bees/bee/Details/1) · Chat · Metallic green forms and beach sunflower as a floral resource.
+- [University of Florida IFAS, sweat bees of Florida](https://ask.ifas.ufl.edu/publication/in897) · Chat · Ground nests, pollen transport and development in provisioned cells. The beach uses a representative green bee and a simplified seasonal brood.
+- [Florida Fish and Wildlife Conservation Commission, striped mullet](https://myfwc.com/wildlifehabitats/profiles/saltwater/mullet/striped-mullet/) · Chat · Coastal schools, small mouth, blunt head, silver sides and longitudinal markings.
+- [Texas Parks and Wildlife, striped mullet](https://tpwd.texas.gov/huntwild/wild/species/mullet/) · Chat · Organic debris and food from the bottom. Inshore grazing represents only part of the diet.

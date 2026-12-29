@@ -5,7 +5,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','croakers','raccoons'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','croakers','raccoons','mullet','sweatBees'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function passageSupply(eco,v,key){

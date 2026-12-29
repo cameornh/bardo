@@ -112,6 +112,35 @@ export function nearestRoot(ctx,a,radius,species){
  return result;
 }
 
+// Nectar is on a reproductive organ, often well off the root axis. Reuse
+// the authored rest frame and cut tree from sight. An insect can remember
+// the location between scans, but recheck the flower on contact.
+export function flowerPoint(ctx,p,day){
+ const asset=ctx.plantAssets?.[p.variant];
+ if(!asset)return null;
+ const season=plantWindow(p.speciesId,'bloom-');
+ if(!season||growthOnDay(season,day,p.x,p.z)<.25)return null;
+ const shape=plantScreen(asset);
+ const placed=ctx.placedPlants?.some(q=>q.id===p.id);
+ const size=p.size*(placed?1:crownScale(ctx.ecology?.succession,shape.guild,p.x,p.z));
+ const y=placed?p.y:ctx.land.height(p.x,p.z);
+ if(!(size>0&&y>ctx.seaLevel))return null;
+ const live=ctx.marshStand?.active?.get(p.id),saved=ctx.marshStand?.parked?.get(p.id)?.saved;
+ function attached(part){
+  const s=live?.records.find(r=>r.part.id===part.id)??saved?.get(part.id);
+  if(s?.sawn||s?.jointBroken)return false;
+  const parent=part.parent&&shape.parts.find(q=>q.id===part.parent);
+  return !parent||attached(parent);
+ }
+ for(const part of shape.parts){
+  const ray=part.segments.find(q=>q.season===season);
+  if(!ray||!attached(part))continue;
+  const q=new Vector3().copy(ray.a).applyMatrix4(crownTransform({...p,size,y}));
+  if(q.y>y)return {id:p.id,x:q.x,y:q.y,z:q.z,r:Math.max(.002,ray.r*size)};
+ }
+ return null;
+}
+
 function candidates(ctx,eye,point){
  const cache=stand(ctx),found=new Set();
  const x0=Math.min(eye.x,point.x),x1=Math.max(eye.x,point.x);

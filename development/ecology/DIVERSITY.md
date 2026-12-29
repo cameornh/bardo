@@ -9,13 +9,15 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 42 | 33 |
-| Invertebrates | 130–180 | 156 | 48 | 108 |
-| Vertebrates | 50–70 | 64 | 24 | 40 |
-| Total | 245–335 | 295 | 114 | 181 |
+| Invertebrates | 130–180 | 156 | 49 | 107 |
+| Vertebrates | 50–70 | 64 | 25 | 39 |
+| Total | 245–335 | 295 | 116 | 179 |
 
 Count a shared model once, even when it represents a guild. Exclude the 25 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
 The [snowy egret and Atlantic oyster drill](FOOD-WEB-CHECKS.md#shallows-and-oyster-beds) hunt in the shallows and on oyster beds respectively.
+
+The [sweat bee and striped mullet](FOOD-WEB-CHECKS.md#foredune-pollination-and-shallow-grazing) add a ground-nesting pollinator and a visitor that crops films and organic matter in the shallows.
 
 The [seaside grasshopper and Atlantic croaker](FOOD-WEB-CHECKS.md#grass-and-buried-prey) add a foredune grazer and a seasonal fish that feeds on the bottom.
 
@@ -55,7 +57,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
 | 19 | Invertebrates | Open beach | Rove beetle, Beach darkling beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
-| 19 | Invertebrates | Foredune | American sand wasp, Sweat bee, Southeastern blueberry bee, Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
+| 19 | Invertebrates | Foredune | American sand wasp, Southeastern blueberry bee, Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Common buckeye, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
 | 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
@@ -64,7 +66,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Green anole, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
-| 20 | Vertebrates | Shallows | Gulf flounder, Striped mullet, Gulf menhaden, Bluefish | Compare buried prey, algal grazing, plankton filtration and pursuit. |
+| 20 | Vertebrates | Shallows | Gulf flounder, Gulf menhaden, Bluefish | Compare buried prey, plankton filtration and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
 | 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |

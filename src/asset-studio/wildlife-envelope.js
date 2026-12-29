@@ -1,3 +1,4 @@
+import {beePose} from './sweat-bee.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
 import {drawSwimmer} from './raft-forms.js';
@@ -273,6 +274,15 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   for(const f of a.stride.feet)chain(footPath(a,f,shell?.039*a.footExtension:.109),shell?.016:.048);
   return out;
  }
+ if(a.buzz){
+  const {point,head,tip,legs}=beePose(a);
+  const link=(p,q,r)=>segment(out,new V(...p),new V(...q),l*r);
+  link(point(-.49,0),point(.2,0),.15);
+  link(head(.04,0),head(.184,0),.135);
+  link(head(.189,-.08),tip,.015);
+  for(const {root,knee,foot} of legs){link(root,knee,.023);link(knee,foot,.018);}
+  return out;
+ }
  if(a.stride?.hopper){
   out.push(oval(center,forward,vertical,side,.49*l,.48*h,.47*w));
   for(const f of a.stride.feet){
@@ -282,7 +292,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return out;
  }
- if(a.speciesId==='atlantic-croaker'){
+ if(a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'){
   const {at}=fishPose(a);
   const axis=t=>new V().copy(at(t));
   out.push(oval(axis(.353),forward,vertical,side,l*.349,.5*h,.5*w));

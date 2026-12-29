@@ -1004,6 +1004,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
+  "id": "sweat-bee",
+  "name": "Sweat bee",
+  "latin": "Agapostemon sp.",
+  "note": "Look for a flash of metallic green over an open dune flower. These small bees share nectar with leafcutters but raise their young in sandy ground. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
@@ -1117,6 +1126,15 @@ const inventory=[
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
   "note": "Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Gulf visitors",
+  "id": "striped-mullet",
+  "name": "Striped mullet",
+  "latin": "Mugil cephalus",
+  "note": "A blunt snout, two separate dorsal fins and fine lengthwise stripes distinguish this seasonal visitor. Watch a loose school tip down in the shallows to graze on bottom algae and organic particles. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look just above the bottom when the water is warm."
  },
  {
   "status": "Beach",
@@ -2776,17 +2794,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Foredune",
   "id": null,
-  "name": "Sweat bee",
-  "latin": "",
-  "note": "Track flowering windows, nesting substrate and prey provisioning.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
   "name": "Southeastern blueberry bee",
   "latin": "",
   "note": "Track flowering windows, nesting substrate and prey provisioning.",
@@ -3306,18 +3313,7 @@ const inventory=[
   "id": null,
   "name": "Gulf flounder",
   "latin": "",
-  "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Striped mullet",
-  "latin": "",
-  "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
+  "note": "Compare buried prey, plankton filtration and pursuit.",
   "item": 20,
   "category": "Vertebrates"
  },
@@ -3328,7 +3324,7 @@ const inventory=[
   "id": null,
   "name": "Gulf menhaden",
   "latin": "",
-  "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
+  "note": "Compare buried prey, plankton filtration and pursuit.",
   "item": 20,
   "category": "Vertebrates"
  },
@@ -3339,7 +3335,7 @@ const inventory=[
   "id": null,
   "name": "Bluefish",
   "latin": "",
-  "note": "Compare buried prey, algal grazing, plankton filtration and pursuit.",
+  "note": "Compare buried prey, plankton filtration and pursuit.",
   "item": 20,
   "category": "Vertebrates"
  },

@@ -10,14 +10,14 @@ import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,P
 const routes=Object.entries(gulfPassages);
 const feedingCapacity=c=>Math.max(0,1.15*c.arrival-c.mass)/tissueYield;
 export function initialMigration(briefSquid=false,bedWildlife=false){
- return Object.fromEntries(routes.filter(([id,r])=>r.probing?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
+ return Object.fromEntries(routes.filter(([id,r])=>r.probing||r.grazing?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
   arrival:0,mass:0,imports:0,exports:0,meals:0,waste:0,visits:0,age:0,stay:0,rest:0,credit:0
  }]));
 }
 
 export function openPassages(migration){
  for(const [id,c] of Object.entries(migration))if(!c.shelf)openShelf(id,c);
- for(const [id,c] of Object.entries(migration))if(gulfPassages[id].probing)c.bed??={rows:{}};
+ for(const [id,c] of Object.entries(migration))if(gulfPassages[id].probing||gulfPassages[id].grazing)c.bed??={rows:{}};
  const squid=migration['brief-squid'];
  if(squid&&!squid.audit){
   squid.audit={rows:{},openingLoss:squid.predation??0,external:0,
@@ -140,7 +140,7 @@ function encounter(eco,r,other,key,shell,pods){
  const second=other.effort*Math.max(0,pods-.02)/other.typical*accessiblePrey(r,other);
  return {total:first+second,first,second};
 }
-function available(eco,r,other,key){
+export function bottomEncounter(eco,r,other,key){
  return encounter(eco,r,other,key,localStock(eco,r.prey,key),localStock(eco,other.prey,key));
 }
 
@@ -153,7 +153,7 @@ export function visitorStrike(eco,id,prey,request,sector,preyStage){
  if(!c.mass||(r.prey!==prey&&other?.prey!==prey))return 0;
  if(other){
   if(preyStage)return 0;
-  const {total,first,second}=available(eco,r,other,sector);
+  const {total,first,second}=bottomEncounter(eco,r,other,sector);
   const effort=prey===r.prey?first:second;
   const rate=c.mass*.0025*schoolShare(c,sector)/(total+.35);
   const channel=mealChannel(id);
@@ -244,7 +244,7 @@ function forageBottom(eco,id,r,other,c,stock,h){
   }
  },keys=>{
   const density={};
-  for(const key of keys)density[key]=available(eco,r,other,key).total;
+  for(const key of keys)density[key]=bottomEncounter(eco,r,other,key).total;
   redistribute(c,eco.foodPatches[r.prey],r,stock,h,density);
  },['seagrassHealth']);
  for(let i=0;i<sources.length;i++){
@@ -368,7 +368,7 @@ export function advanceMigration(eco,h,{season,waterTempC}){
   if(!c)continue;
   if(c.shelf)advanceShelfStock(id,c.shelf,h);
   const other=bottomFood(eco,r);
-  const stock=other?available(eco,r,other,null).total:Math.max(0,eco.guilds[r.prey]-.02)/r.typical;
+  const stock=other?bottomEncounter(eco,r,other,null).total:Math.max(0,eco.guilds[r.prey]-.02)/r.typical;
   const warm=season.day>=r.start && season.day<=r.end;
   c.rest=Math.max(0,c.rest-h);
   if(!c.mass){

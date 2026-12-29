@@ -128,11 +128,13 @@ export async function openField(){
  const bottom=new CoastalFaunaSim(2187);
  const coastal=new CoastalFaunaSim(2187);
  coastal.ecology=g.ecology;
+ coastal.marshAssets=fauna.sim.marshAssets;
+ coastal.marshCrowns=fauna.sim.marshCrowns;
  coastal.smallBedWildlife=coastal.habitatTravel=true;
  for(let i=0;i<5;i++){
   coastal.spawnSector(i,land,'gulf');
   const survey=coastal.sectorRecords.get('gulf:'+i);
-  for(const key of ['grasshoppers','croakers','raccoons'])for(const a of survey[key]??[]){
+  for(const key of ['grasshoppers','croakers','raccoons','sweatBees','mullet'])for(const a of survey[key]??[]){
    const id=a.kind??a.speciesId;
    if(!animals.has(id))animals.set(id,{a,key});
   }
@@ -414,7 +416,7 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers'].includes(key);
+   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','mullet'].includes(key);
    const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
@@ -445,6 +447,10 @@ export async function openField(){
     a.y=bed+a.perch;a.stride=null;
     notice(a,'shore','movement',x+.55,bed+.13,z+.25,.8,0,2);
     for(let i=1;i<=36;i++)driveWalker(a,1/60,{land:wildlife.land,seaLevel:sea.seaLevel,time:i/60});
+   }
+   if(key==='sweatBees'){
+    a.y=bed+.204;
+    a.buzz={amplitude:Math.sqrt(9.81/21),phase:1.09,tilt:.02};
    }
    if(key==='grasshoppers'){
     const frame=hopperFrame(a);
@@ -686,6 +692,7 @@ export async function openField(){
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='raccoon')dir.set(1,.26,.69);
   if(id==='snowy-egret')dir.set(-1,.105,.57);
+  if(id==='sweat-bee')dir.set(.42,.55,-1);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);
   if(id==='snakes')dir.set(.86,1.4,-.78);
@@ -756,7 +763,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);

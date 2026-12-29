@@ -1,3 +1,4 @@
+import {mulletLane,mulletPace} from './striped-mullet.js';
 import {croakerLane,croakerPace} from './atlantic-croaker.js';
 import {carryBell} from './night-life/bell.js';
 import {rebaseBird} from './shorebird-motion.js';
@@ -306,6 +307,7 @@ function compactSite(a,land,level){
   seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
   confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,tuft,scan,...site}=a;
  if(site.fishSpine?.driven)delete site.fishSpine;
+ if(site.buzz){delete site.buzz;delete site.blossom;}
  if(stride?.hopper)site.hop=site.travel=0;
  // The distance still to walk between feeding grounds and refuge
  // needs an origin, even on an open beach. Discard pose and heading.
@@ -348,9 +350,10 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    if(!pocket)return a;
   }
   let x=a.homeX,z=a.homeZ;
-  if(id==='atlantic-croaker'){
-   a.route=(a.route+seconds*croakerPace)%(2*Math.PI);
-   const lane=croakerLane(a,2);
+  const search=id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
+  if(search){
+   a.route=(a.route+seconds*(search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
+   const lane=search(a,2);
    if(level-land.height(lane.x,lane.z)>3*a.size){
     x=lane.x;z=lane.z;
    }
@@ -363,7 +366,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   }
   const bed=land.height(x,z);
   const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:0)):
-   id==='atlantic-croaker'?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
+   search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
   Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vz:0,surface:level,datum:level});
   placeReturn(sim,key,a,i,seconds,pocket,level,land);
   if(id==='cownose-ray'){

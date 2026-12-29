@@ -63,6 +63,7 @@ function poolFor(eco,source){
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
   if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
   if(id==='mouseBurrow'||(source==='dune.mice' && eco.mouseBurrow))return eco.mouseBurrow;
+  if(id==='groundNest')return eco.groundNest;
   if(id==='beeNest'||(source==='dune.bees' && eco.beeNest))return eco.beeNest;
   if(id==='dune')return eco.dunes;
   return eco.flierBudgets?.[id]??eco.seabirdBudgets?.[id]??eco.insects[id]??eco.drifters[id];
@@ -775,7 +776,7 @@ const channels={raccoons:'raccoonMeal',racerunners:'racerunnerMeal',tigerBeetles
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal',
- 'atlantic-croaker':'croakerMeal'};
+ 'striped-mullet':'mulletMeal','atlantic-croaker':'croakerMeal'};
 const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
 const localChannels=[...Object.values(channels),...lossChannels,'squidCatch'];
 export const mealChannel=guild=>channels[guild]??'meal';

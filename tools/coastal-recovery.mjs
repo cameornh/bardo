@@ -41,6 +41,7 @@ export function residuals(e){
   gnatTransfers:preyTransferError(e,'sandGnats',e.flierBudgets.sandGnats),
   kelpFlyTransfers:preyTransferError(e,'kelpFlies',e.flierBudgets.kelpFlies),
   racerunnerTransfers:preyTransferError(e,'racerunners',e.duneHunterBudgets.racerunners),
+  ...(e.groundNest?{groundBeeTransfers:worst(nestResiduals(e,'sweatBees'))}:{}),
   beeTransfers:worst(nestResiduals(e,'bees')),spiderTransfers:worst(nestResiduals(e,'spiders')),
   seedStores:worst(seedCacheErrors(e)),mouseTransfers:worst(nestResiduals(e,'mice')),coachwhipTransfers:worst(nestResiduals(e,'snakes')),
   ...(e.insects?.['seaside-grasshopper']?{grasshopperTransfers:insectTransferError(e,'seaside-grasshopper')}:{}),

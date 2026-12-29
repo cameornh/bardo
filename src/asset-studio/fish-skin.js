@@ -97,6 +97,13 @@ export const fishGLSL=/* glsl */`
    color*=1.-.67*(1.-smoothstep(.001,.004,abs(mouth)))*(1.-smoothstep(.031,face.y,u));
    color*=1.-.51*exp(-abs(u-face.x+.14*uv.y)*380.)*(1.-smoothstep(.03,.049,abs(uv.y)));
    return color;
+  }else if(id==10){
+   // Fine longitudinal pigment follows the scale rows, narrowing toward
+   // the caudal peduncle. Filter it away below the pixel footprint.
+   float row=(uv.y-.008*sin(u*4.))*47./(1.-.55*smoothstep(.5,.84,u));
+   float lineWeight=(1.-smoothstep(.16,.52,fwidth(row)))*smoothstep(.2,.28,u);
+   float field=(1.-smoothstep(.64,1.,abs(y)))*(1.-smoothstep(.76,.865,u));
+   color*=1.-.34*lineWeight*field*smoothstep(.1,.96,cos(row*6.2831853+.31*grain));
   }else if(id==9){
    // Broken brass chevrons on the upper flank, in scale coordinates.
    float row=uv.y*138.+seed.y;

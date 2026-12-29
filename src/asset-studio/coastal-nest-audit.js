@@ -1,6 +1,7 @@
 // Relative tissue mass. Stage counts are adult equivalents and include no
 // free mass at emergence. Old saves start this finer audit at their census.
 export const duneFamilies={
+ sweatBees:['groundNest','provisions','pupae','nectar'],
  bees:['beeNest','provisions','pupae','nectar'],
  mice:['mouseBurrow','nursing','weaned','seeds'],
  spiders:['spiderBrood','eggs','spiderlings','bees'],

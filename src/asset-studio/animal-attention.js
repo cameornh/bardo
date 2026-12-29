@@ -34,7 +34,7 @@ register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab eyed-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
 register('planehead-filefish pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
-register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel atlantic-croaker','water',3.6,1.4,1.7);
+register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel atlantic-croaker striped-mullet','water',3.6,1.4,1.7);
 register('sargassum-crab blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
 register('green-porcelain-crab','water',.18,.075,.65);
 register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
@@ -46,7 +46,7 @@ const handlingProfiles=new Map([
  ['diamondback-terrapin',{medium:'shore',range:5,alarmRange:1.8,retention:2}],
  ['mice',{medium:'air',range:6,alarmRange:2.8,retention:1}],
  ['snakes',{medium:'air',range:6,alarmRange:2.8,retention:1}],
- ...['bees','spiders','marsh-conehead','sand-field-cricket','seaside-grasshopper'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
+ ...['bees','sweat-bee','spiders','marsh-conehead','sand-field-cricket','seaside-grasshopper'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
 ]);
 export const attentionProfile=id=>profiles.get(id)??handlingProfiles.get(id);
 // For a small seabed animal without a measured range, use a local
