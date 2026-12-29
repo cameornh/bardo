@@ -2,7 +2,7 @@ import {AIR_CAPACITY,clamp,ROOM,saturation} from './material-air.js';
 import {bondFraction} from './thermal-strength.js';
 import {boilingPoint,waterSaturationK} from './boiling.js';
 
-const WATER_LATENT=2.26e6;
+export const WATER_LATENT=2.26e6;
 // Enthalpy per kilogram of remaining substrate. The two plateaus absorb energy
 // before temperature can rise again. A non-aqueous vapour stays out of humidity.
 const vaporHeat=m=>WATER_LATENT*m.waterContent+(1-m.waterContent)*Math.max(180000,4*m.latentHeat);
@@ -78,6 +78,9 @@ export function ventLiquid(s,cell){
 }
 export const poreMass=s=>Math.max(.000001,s.area*.008*s.material.porosity*1000);
 const mobility=m=>m.permeability/(m.permeability+1e-12);
+// Condensate already exchanges with the gas on its side of a wall.
+// The other side and pore contacts can spend only the remaining water.
+const mobileWater=s=>Math.max(0,s.water-(s.condensateKg??0));
 // Kilograms that can leave the pores and form a free film. Saturated
 // retention is the same reservoir used by uptake, drying and condensation.
 export const retainedWater=s=>poreMass(s)*s.material.waterAffinity*(1-s.melt)*(1-.78*(s.treatment?.bleach??0));
@@ -109,7 +112,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
   else if(s.water||s.sparkJ||s.fuel>0){
    const local={water:0,heat:0},port=chamber.reactionSite(s);
    const boiling=waterSaturationK(chamber.pressure);
-   const steam=Math.min(s.water,Math.max(0,s.t-boiling)*cap/WATER_LATENT);
+   const steam=Math.min(mobileWater(s),Math.max(0,s.t-boiling)*cap/WATER_LATENT);
    s.water-=steam;heat(s,-steam*WATER_LATENT);
    local.water=steam;
    fire.react(s,local,dt,0,chamber.T,port);
@@ -130,7 +133,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
   const excess=mass*(s.h-enthalpyAt(m,filmK));
   const capacity=Math.max(0,excess)/WATER_LATENT;
   const film=s.stock?.film?.vaporize(capacity,WATER_LATENT)??0;
-  const pores=Math.min(s.water,Math.max(0,capacity-film));
+  const pores=Math.min(mobileWater(s),Math.max(0,capacity-film));
   const steam=pores+film;
   vaporized+=steam;
   s.water-=pores;cell.water+=steam;heat(s,-steam*WATER_LATENT);
@@ -141,12 +144,13 @@ export function react(s,air,cell,dt,windSpeed,fire){
  const target=retainedWater(s)*clamp(roomWet,0,1);
  const transfer=s.area*dt*(1+3*(s.treatment?.bleach??0))*(.00015+.003*mobility(m))*(1+.14*Math.sqrt(windSpeed));
  let uptake=0;
- if(roomWet>1||s.water<target){
-  uptake=Math.min(gas.water,Math.max(0,target-s.water)+Math.max(0,roomWet-1)*.008*s.area,
+ const free=mobileWater(s);
+ if(roomWet>1||free<target){
+  uptake=Math.min(gas.water,Math.max(0,target-free)+Math.max(0,roomWet-1)*.008*s.area,
    transfer*(Math.max(0,roomWet-1)+m.waterAffinity*mobility(m)*Math.max(0,roomWet-wet)));
  }else{
   const demand=transfer*Math.max(0,1-roomWet)*(1+Math.max(0,s.t-330)*.13);
-  uptake=-Math.min(s.water,Math.max(0,s.water-target),demand,(s.t-50)*cap/WATER_LATENT);
+  uptake=-Math.min(free,Math.max(0,free-target),demand,(s.t-50)*cap/WATER_LATENT);
  }
  s.water+=uptake;cell.water-=uptake;heat(s,uptake*WATER_LATENT);
  if(uptake<=0&&s.melt>0&&s.bulkWater>0&&roomWet<1&&!(s.boilK&&s.gas)){
@@ -202,9 +206,9 @@ export function exchangePair(a,b,area,dt){
  const resolved=a.pocket?.bath?.walls.some(w=>w.s===b)||b.pocket?.bath?.walls.some(w=>w.s===a);
  const q=resolved?0:(b.t-a.t)*c*(-Math.expm1(-dt*k*area/(length*c)));
  heat(a,q,dt);heat(b,-q,dt);
- const wa=a.water/poreMass(a),wb=b.water/poreMass(b);
+ const wa=mobileWater(a)/poreMass(a),wb=mobileWater(b)/poreMass(b);
  const [from,to]=wa>wb?[a,b]:[b,a];
- const amount=Math.min(from.water,Math.abs(wa-wb)*dt*area*.075*mobility(to.material)*to.material.waterAffinity);
+ const amount=Math.min(mobileWater(from),Math.abs(wa-wb)*dt*area*.075*mobility(to.material)*to.material.waterAffinity);
  from.water-=addWater(to,amount);
  for(const [source,sink] of [[a,b],[b,a]])if(!sink.boilK&&!sink.immersed&&source.melt>0&&source.bulkWater>0){
   const available=Math.max(0,.985-source.lost)*source.mass;

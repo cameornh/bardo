@@ -8,6 +8,7 @@ import {Deformable,DEFORM_STEP} from '../deformable.js';
 import {ImpactContacts} from './sound-contacts.js';
 import {ReedStand,MAX_WIND_REFERENCE_PARTS,instancedReed,stemGroups,reedContactFilter} from './reed-stand.js';
 import {MaterialWorld} from './material-world.js';
+import {pressureForces} from './chamber-load.js';
 import {PaintedHinges} from './painted-hinges.js';
 import {BearingLoad} from './bearing-load.js';
 import {beamSection,bindBuckledSection} from './structural-section.js';
@@ -292,7 +293,6 @@ export class StudioPhysics {
   this.stand?.step(dt);
   if(this.structures.length||this.sawnParts?.size)beforeFractureStep(this);
   const liquids=this.materialWorld?.liquids;
-  liquids?.pressureSolver.advance(this,liquids,dt);
   const pool=!this.sea&&(this.pondDensity||this.matter.beds.size)?(x,z)=>this.matter.liquidColumn(this,x,z):null;
   const bodyAir=this._bodyAir??={speed:0,heading:0,turbulence:0};
   const bodyGust=this.bodyGust??={};
@@ -371,6 +371,8 @@ export class StudioPhysics {
   if(this.beachHands)this.beachHands.step(advanceGrip,dt);
   else if(this.sphereGrip)advanceGrip(this,dt);
   if(this.chunks.size)stepChunks(this,dt);
+  // Body and terrain forces have both been reset for this rigid step.
+  liquids?.pressureSolver.advance(this,liquids,dt,pressureForces);
   if(this.pulses.length){this.pulses=this.pulses.filter(f=>f.until>this.time);for(const pulse of this.pulses){const fraction=Math.min(1,(pulse.until-this.time)/dt);this.applyForce({...pulse,force:pulse.force.clone().multiplyScalar(fraction)});}}if(this.drag)this.applyForce(this.drag);
   const loads=prepareLoads(links,this.world.gravity,this._loadRecords??=new Map());
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);

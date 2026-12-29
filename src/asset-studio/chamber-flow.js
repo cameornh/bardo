@@ -100,7 +100,7 @@ export class ChamberDomain{
    for(const k of strip){
     const point=g.grid.world(world.copy(centres[k]).setComponent(a,centre.getComponent(a)));
     const s=sites.reduce((u,v)=>u.position.distanceToSquared(point)<v.position.distanceToSquared(point)?u:v);
-    this.walls.push({k,s,area,face:f});
+    this.walls.push({k,s,area,face:f,point:this.liquid?null:point.clone()});
    }
   }
  }
