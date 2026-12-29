@@ -7,6 +7,7 @@ import {refreshFoodCellOrder} from './coastal-food.js';
 import {habitatInput,habitatPlanting,createHabitat} from './wildlife-habitat.js';
 import {surveyedDunes} from './island-shore/aeolian.js';
 import {standingStock} from './coastal-props.js';
+import {bindShelterSurvey} from './shelter-geometry.js';
 
 export class DecisionRunner{
  constructor(worker){
@@ -200,6 +201,7 @@ export class DecisionRunner{
   if(!work.length)return;
   const {seed,climate,material,props,coastVersion,barrierRunup}=this.definition;
   const habitat=createHabitat(seed,climate,material,props,coastVersion,barrierRunup);
+  bindShelterSurvey(habitat.land,this.shelterSurvey??={});
   habitat.duneSurvey=this.duneSurvey;
   habitat.formationSource=this.physics.sandTerrain?.base?.aeolian;
   habitat.ripples=this.recentRipples;

@@ -121,6 +121,31 @@ function surface(e,key){
  return {x,y,z,ax,az,bx,bz,r,key,shape,faces,kind:e.planes?'rock':'wood'};
 }
 
+// A worker restart or a local replay gets a new Wetland and a fresh
+// population. Only the compact, generated supports can cross that seam.
+// An individual worker/runner owns one bounded survey. Never retain a
+// physics tile, a claim, or a floor height measured for a previous mover.
+const surveys=new WeakMap();
+export function bindShelterSurvey(base,session){
+ const origin=base.depositionHabitat;
+ const key=JSON.stringify([base.seed,base.coastVersion,base.barrierRunup,
+  origin.climate,origin.sandMaterial,base.regionalPalms,base.varyPlantTraits]);
+ if(session.key!==key){
+  session.key=key;session.tiles=new Map();
+ }
+ surveys.set(base,{tiles:session.tiles,revision:base.barrierRevision});
+}
+function retain(tiles,id,rows){
+ if(tiles.size>=640)tiles.delete(tiles.keys().next().value);
+ tiles.set(id,rows);
+ return rows;
+}
+// Only the shape functions and fixed planes are shared. Passages can
+// write sample/shift on their own rows and hermits can take a house.
+function copySupport(p){
+ return p.house?{...p,house:structuredClone(p.house)}:{...p};
+}
+
 export class ShelterGeometry{
  constructor(){this.tiles=new Map();}
  bind(land,level,changes){
@@ -139,7 +164,11 @@ export class ShelterGeometry{
   const id=i+','+j;
   if(this.tiles.has(id))return this.tiles.get(id);
   // Retain only large physical lobes. Never load a render tile for a query.
-  const tile=cache?.get(id)??coastalPropsForTile(this.base,i,j,null,true,true,true);
+  const supplied=cache?.get(id),survey=surveys.get(this.base);
+  const saved=!supplied&&survey&&survey.revision===this.base.barrierRevision?survey.tiles:null;
+  const template=saved?.get(id);
+  if(template)return retain(this.tiles,id,template.map(copySupport));
+  const tile=supplied??coastalPropsForTile(this.base,i,j,null,true,true,true);
   const rows=[];
   for(const g of tile.groups)if(solid(g)){
    for(const e of shapes(tile,g)){
@@ -151,8 +180,8 @@ export class ShelterGeometry{
     }
    }
   }
-  if(this.tiles.size>=640)this.tiles.delete(this.tiles.keys().next().value);
-  this.tiles.set(id,rows);return rows;
+  if(saved)retain(saved,id,rows.map(copySupport));
+  return retain(this.tiles,id,rows);
  }
  nearby(x,z,range,cache,includeWhorls=false){
   const parts=[];

@@ -84,6 +84,41 @@ function crossing(s,h,b,elapsed,hit,land){
 }
 
 const cell=x=>Math.floor(x/2);
+const surveys=new WeakMap();
+
+// Between publications the worker owns wildlife movement. Every local
+// mutation (including recoil) first fences the worker and retires its
+// graph. Cache ONLY the swept roster for this revision. The sea, loose
+// objects, posed parts and bed groups still change on every water step.
+function targets(world,visit){
+ const {sim,dt,limited,x0,x1,z0,z1}=world;
+ const runner=world.props.view.activePhysics?.islandClock?.decisions;
+ const graph=sim.beforeWorldEdit&&runner?.root?.sim===sim&&runner.graph;
+ const prior=graph&&surveys.get(graph);
+ if(prior&&prior.tick===runner.receivedTicks&&prior.dt===dt&&
+    (prior.unbounded||limited&&x0>=prior.x0&&z0>=prior.z0&&x1<=prior.x1&&z1<=prior.z1)){
+  for(let i=0;i<prior.animals.length;i++)visit(prior.animals[i],prior.reach[i]);
+  world.reused=true;
+  return;
+ }
+ // Round coverage outward to full search cells. Use the exact box again
+ // in index() so the bin traversal and simultaneous-hit order stay fixed.
+ const frame=graph&&{tick:runner.receivedTicks,dt,unbounded:!limited,animals:[],reach:[],
+  x0:2*cell(x0),z0:2*cell(z0),x1:-2*cell(-x1),z1:-2*cell(-z1)};
+ forEachAnimal(sim.sectorRecords?sim:{agents:sim.agents,sectorRecords:[]},a=>{
+  if(a.carried||a.alive===false)return;
+  const reach=sweptReach(a,contactReach(a),dt);
+  if(frame){
+   if(limited&&outside(a,reach,frame))return;
+   frame.animals.push(a);frame.reach.push(reach);
+  }
+  visit(a,reach);
+ });
+ if(frame)surveys.set(graph,frame);
+}
+const sweptReach=(a,size,dt)=>size+dt*Math.max(Math.abs(a.vx??0),Math.abs(a.vz??0));
+const outside=(a,r,box)=>a.x+r<box.x0||a.x-r>box.x1||a.z+r<box.z0||a.z-r>box.z1;
+
 export function animalContacts(props,sea,dt,pores,bodies){
  const sim=props?.view?.garden?.fauna?.sim;
  if(sim?.agents)return new AnimalContacts(sim,props,sea,dt,pores,bodies);
@@ -91,7 +126,7 @@ export function animalContacts(props,sea,dt,pores,bodies){
 
 // One spatial index per shore step. Cache the solved geometry only for
 // nearby animals and translate it between substeps, never the render LOD.
-class AnimalContacts{
+export class AnimalContacts{
  constructor(sim,props,sea,dt,pores,bodies){
   // Cull distant sectors before allocating per-contact records. A rebound
   // or newly awakened neighbour leaving this box forces a full reindex.
@@ -109,12 +144,11 @@ class AnimalContacts{
   this.hit={normal:new Vector3()};this.serial=0;
  }
  index(){
-  const {sim,dt}=this;
+  this.reused=false;
   const bins=this.bins=new Map(),all=this.all=[];
-  const add=(a,size,record)=>{
+  const add=(a,reach,record)=>{
    if(this.moved?.has(record?.site??a))return;
-   const reach=size+dt*Math.max(Math.abs(a.vx??0),Math.abs(a.vz??0));
-   if(this.limited&&(a.x+reach<this.x0||a.x-reach>this.x1||a.z+reach<this.z0||a.z-reach>this.z1))return;
+   if(this.limited&&outside(a,reach,this))return;
    if(!Number.isFinite(a.x+a.y+a.z+reach))return;
    const b=record??{a};
    b.reach=reach;b.dx=b.dy=b.dz=0;
@@ -124,10 +158,8 @@ class AnimalContacts{
     if(bin)bin.push(b);else bins.set(k,[b]);
    }
   };
-  forEachAnimal(sim.sectorRecords?sim:{agents:sim.agents,sectorRecords:[]},a=>{
-   if(!a.carried&&a.alive!==false)add(a,contactReach(a));
-  });
-  bedBodies(this.props,this.props.view.activePhysics?.shore,add);
+  targets(this,add);
+  bedBodies(this.props,this.props.view.activePhysics?.shore,(a,size,b)=>add(a,sweptReach(a,size,this.dt),b));
  }
  find(s,dt,elapsed){
   const hit=this.hit,h=.5*(s.bearingHeight??s.thickness);

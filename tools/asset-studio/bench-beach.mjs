@@ -7,6 +7,7 @@
 // for bench-pile-survey. Keep this separate from playback measurements.
 // contactEdits records per-tick broad and narrow phase loads and a CPU
 // profile, independently of the deposit survey and playback measurements.
+// Set BEACH_SKIP_PROFILE=1 for just the contact and message timings.
 // shelfTravel measures publication delays on first and repeated visits
 // to the same coquina outcrop, without scooping or sampling a CPU profile.
 import assert from 'node:assert/strict';
@@ -31,6 +32,7 @@ console.table(report.map(({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pr
  ({mode,phase,fps,physics_rate,wildlife_total_ms_tick,pressure_search_ms_sim_s,sand_ms_sim_s})));
 
 async function capture(mode){
+ const profileShore=mode==='surveyEdits'||mode==='contactEdits'&&process.env.BEACH_SKIP_PROFILE!=='1';
  const target=new URL("/tests/studio-beach-edits.html?test=wetland&seed=2187&large",base);
  const api='http://127.0.0.1:'+port+'/json/';
  const tab=await (await fetch(api+'new?about:blank',{method:'PUT'})).json();
@@ -82,7 +84,7 @@ async function capture(mode){
    const p=await evaluate('({stage:window.stage,fault:window.fault,samples:window.samples?.length,meta:window.meta})');
    if(p.fault)throw Error(p.fault);
    if(before!==p.stage){before=p.stage;console.log(mode,p.stage);}
-   if((mode==='surveyEdits'||mode==='contactEdits')&&!started&&p.samples!=null&&p.stage==='Unedited'){
+   if(profileShore&&!started&&p.samples!=null&&p.stage==='Unedited'){
     await command('Profiler.enable');
     await command('Profiler.setSamplingInterval',{interval:500});
     await command('Profiler.start');
@@ -105,7 +107,7 @@ async function capture(mode){
      started=false;await evaluate("window.end=true");
    }
    if(p.stage==='done'){
-    if(mode==='surveyEdits'||mode==='contactEdits'){
+    if(profileShore){
      assert.ok(started);
      const {profile}=await command('Profiler.stop');
      await writeFile(join(output,'shore.cpuprofile'),JSON.stringify(profile));
@@ -147,6 +149,10 @@ async function capture(mode){
      assert.ok(all.samples.some(s=>s.published.length),'No wildlife publications');
      assert.ok(all.samples.every(s=>s.published.every(ms=>ms>=0)&&
       s.replays.every(r=>r.acknowledged>=0&&r.acknowledged<=r.ticks&&r.oldest>=0)),'Invalid wildlife timing');
+     assert.ok(all.samples.some(s=>s.calls.targetIndex),'No target surveys');
+     const delivered=all.samples.flatMap(s=>s.delivered);
+     assert.ok(delivered.length&&delivered.every(t=>t.begin>=t.sent-1&&t.end>=t.begin&&
+      t.posted>=t.end&&t.received>=t.posted-1&&t.applied>=t.received),'Invalid worker clock trace');
     }
     if(mode==='shelfTravel'){
      const [first,again]=all.samples.filter(s=>s.visit);
@@ -209,6 +215,24 @@ function rows(mode,run){
    values.contact_acknowledged_ticks=sum(replays,r=>r.acknowledged);
    values.contact_oldest_ms=replays.length?Math.max(...replays.map(r=>r.oldest)):null;
    values.contact_replay_ms_sim_s=sum(replays,r=>r.ms)/seconds;
+   values.target_indices=sum(samples,s=>s.calls.targetIndex??0);
+   values.reused_rosters=sum(samples,s=>s.reused??0);
+   values.target_index_ms_sim_s=cost('targetIndex');
+   values.support_visits=sum(samples,s=>s.calls.shelters??0);
+   values.support_ms_sim_s=cost('shelters');
+   const delivered=counters('delivered');
+   for(const [name,a,b] of [['queue','sent','begin'],['solve','begin','end'],['batch','end','posted'],
+    ['delivery','posted','received'],['apply','received','applied']]){
+    const delays=delivered.map(t=>t[b]-t[a]);
+    values[name+'_median_ms']=at(delays,.5);
+    values[name+'_p95_ms']=at(delays,.95);
+   }
+   // Join even obsolete replies by epoch and tick. An unobserved reply
+   // gives no evidence about whether the worker had finished.
+   const pending=replays.flatMap(r=>r.pending.map(t=>({...t,at:r.at})));
+   values.replay_observed=pending.filter(t=>t.end!=null).length;
+   values.replay_solved=pending.filter(t=>t.end<=t.at).length;
+   values.replay_posted=pending.filter(t=>t.posted<=t.at).length;
   }
   if(samples[0].swash){
    const steps=counters('swash'),times=steps.map(s=>s.ms);
@@ -228,7 +252,7 @@ function rows(mode,run){
   if(samples[0].contact)Object.assign(values,{
    // Inclusive stone time can contain a whole wildlife replay. The
    // diagnostic nests motion inside stones, so add both exclusive costs.
-   stone_self_ms_sim_s:sum(samples,s=>(s.cpu.stones??0)+(s.cpu.motion??0))/seconds,
+   stone_self_ms_sim_s:sum(samples,s=>(s.cpu.stones??0)+(s.cpu.motion??0)+(s.cpu.targetIndex??0))/seconds,
    replay_ms:ms('replay'),decision_start_ms:ms('decisionStart'),dune_solve_ms:ms('survey'),
    replays:sum(samples,s=>s.calls.replay??0),dune_solves:sum(samples,s=>s.calls.survey??0),
    wake_ms_sim_s:cost('wake'),wake_us_face:ms('wake')*1000/sum(samples,s=>s.contact.faces),
@@ -282,6 +306,8 @@ async function bench(mode){
   return import(u);
  }
  const {StudioView}=await asset('view'),{startStudioApp}=await asset('main');
+ const {AnimalContacts}=contacts?await asset('island-shore/loose-impact'):{};
+ const {ShelterGeometry}=contacts?await asset('shelter-geometry'):{};
  const {waterline}=await asset('island-shore/index'),{INLAND_DIR_X:ix,INLAND_DIR_Z:iz}=await asset('coastal-climate');
  const {physicalGrip}=await asset('physical-hand'),{grabBulkMaterials}=await asset('bulk-grip'),{heldMass}=await asset('sound-work');
  const {moveChunk,releaseChunk}=await asset('ground-interaction'),{dropBodies}=await asset('sphere-grip');
@@ -570,7 +596,24 @@ async function bench(mode){
   if(swash)traceSwash();
   bindPressure();
   const c=sim.islandClock,d=c.decisions,w=sim.stand.windRunner,sh=sim.shore;
+  const timings=new Map();
+  function ticket(epoch,tick){
+   const id=epoch+':'+tick;
+   if(!timings.has(id))timings.set(id,{epoch,tick});
+   return timings.get(id);
+  }
   if(contacts){
+   timed(ShelterGeometry.prototype,'tile','shelters');
+   const index=AnimalContacts.prototype.index;
+   AnimalContacts.prototype.index=function(){
+    run('targetIndex',index,this,[]);
+    if(cur&&this.reused)cur.reused++;
+   };
+   const post=d.worker.postMessage.bind(d.worker);
+   d.worker.postMessage=(msg,...rest)=>{
+    if(msg.ticks)msg.traceDecisionTimes=true;
+    return post(msg,...rest);
+   };
    const motion=sh.stones.motion;
    motion.observeContacts=t=>{if(cur)cur.contacts.push(t);};
    timed(motion,'advance','motion');
@@ -583,8 +626,9 @@ async function bench(mode){
     // These are positive worker replies. A busy main thread can still
     // have a newer, unread reply in its message queue.
     const acknowledged=ticks-this.waiting,oldest=ticks?t-this.pending[0].sent:0;
+    const pending=this.pending.map(p=>ticket(this.epoch,p.input.tick));
     const result=replay.call(this,reason);
-    cur.replays.push({reason,ticks,acknowledged,oldest,ms:now()-t});
+    cur.replays.push({reason,ticks,acknowledged,oldest,at:t,pending,ms:now()-t});
     return result;
    };
   }
@@ -613,11 +657,24 @@ async function bench(mode){
   if(d){
    const fn=d.receive;
    d.receive=function(msg){
+    if(msg.timing){
+     const {origin,ticks,posted}=msg.timing,offset=origin-performance.timeOrigin;
+     const received=now();
+     for(const [tick,begin,end] of ticks){
+      const t=ticket(msg.epoch,tick);
+      t.begin=begin+offset;t.end=end+offset;
+      if(msg.count){t.posted=posted+offset;t.received=received;}
+     }
+    }
     if(cur&&msg.count)cur.wild.push([msg.count,msg.solveMs,msg.packMs]);
     if(contacts&&cur&&msg.count&&msg.epoch===this.epoch&&this.flight){
      // One delay per accepted tick, even for a combined publication.
      const batch=this.pending.slice(0,msg.count),result=fn.apply(this,arguments);
-     for(const tick of batch)cur.published.push(this.publishedAt-tick.sent);
+     for(const tick of batch){
+      cur.published.push(this.publishedAt-tick.sent);
+      const t=ticket(msg.epoch,tick.input.tick);
+      if(t.posted!=null)cur.delivered.push({...t,sent:tick.sent,applied:this.publishedAt});
+     }
      return result;
     }
     return fn.apply(this,arguments);
@@ -638,7 +695,7 @@ async function bench(mode){
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
   if(trace||poolEdits)a.contact={faces:0,peak:0};
   if(poolEdits)a.pool={steps:0,cells:0,changed:0,donors:0};
-  if(contacts){a.contacts=[];a.published=[];a.replays=[];}
+  if(contacts){a.contacts=[];a.published=[];a.replays=[];a.delivered=[];a.reused=0;}
   if(surveyEdits)Object.assign(a.pool,{surveyed:0,pileCells:0,pileUpdates:0,pileMoves:0});
   if(swash){a.swash=[];a.bed={created:0,replaced:0,grains:0,exchange:p.exchange};}
   const t=now();last=t;cur=a;

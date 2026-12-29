@@ -2,6 +2,51 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Wildlife handoffs during contact
+
+December 29, 2026 · [Beach measurements](wildlife-handoff-2026-12-29.csv) · [Matched replay](../../tools/asset-studio/bench-wildlife-handoff.mjs) · [Collision and boundary checks](../../tests/studio-wildlife-handoff.test.js)
+
+**Why a possible hit stalls.** The shore moves loose objects at 24 Hz. The wildlife worker makes decisions at 8 Hz and can publish several together. A strike against the last visible pose needs a second check against the current pose. An interrupted worker batch therefore runs locally before the solver decides who actually takes the impulse. The next decision starts from a new snapshot. The [previous comparison](#loose-objects-during-shoreline-edits) could only tell when an acknowledgement had arrived. It left open whether a missing reply meant unfinished work.
+
+**What changed.** The shore keeps a list of potential targets and their reach over the water step while a published wildlife snapshot remains current. The lookup uses the worker graph, applied tick count, time interval and area covered by the previous search. It rounds coverage outward to two-metre cells and filters again against the exact bounds in the original order. Local control, release of worker ownership, replacement of the graph, a publication, changed step size or leaving the surveyed area forces fresh work. Each step still builds its own bins, checks current bed objects and resolves the posed geometry. An animal struck during this solve can receive another impulse beyond its starting cell.
+
+The worker and the local replay each keep up to 640 generated shelter tiles across restarts. Their boundaries include the seed, coast version, storm runup, formation climate, sand material and planting options. A change to runup during playback also bypasses the old survey. Only the support geometry survives. Each world gets private rows and shell records. Supplied tiles, edits, floor measurements, occupancy and displaced objects use the current world. These changes run on the CPU. Collision timing, the rules for replay, impulses and ecological step size are unchanged.
+
+**Identical inputs.** Run `node tools/asset-studio/bench-wildlife-handoff.mjs /path/to/control` with dependencies in both checkouts. The runner alternates execution order, queues one or two 125 ms decisions with replies withheld, and surveys three water steps per decision. It compares candidate counts and first crossings, resident positions, velocities, state, energy and refuges, simulation time, food patches and resources after each handoff. The first handoff warms both runs. Each row times ten more handoffs and 45 index builds. These are CPU timings on the Mac i9-8950HK in Node 22.22.2. They exclude snapshot preparation and browser message delivery.
+
+| Seed and search | Replay median, ms | Replay p95, ms | Mean index build, ms | Median index build, ms |
+| --- | ---: | ---: | ---: | ---: |
+| 2187 local | 356.6 → 178.3 | 623.6 → 368.1 | 0.973 → 0.287 | 0.884 → 0.017 |
+| 2187 local repeat | 372.7 → 253.5 | 658.0 → 453.6 | 1.231 → 0.355 | 1.042 → 0.018 |
+| 2191 local | 330.7 → 205.0 | 578.9 → 403.9 | 1.318 → 0.335 | 1.108 → 0.013 |
+| 2187 unbounded | 343.2 → 186.8 | 569.3 → 409.9 | 2.241 → 1.375 | 1.726 → 1.124 |
+
+All compared values matched b759e97 exactly for 1,341 residents and 16 decision ticks in each pair. The local searches saw 531 and 348 candidates including repeats. The `--all` search removes the spatial bound as for a rebound beyond the initial search area and saw 76,308 candidates. Use `--seed=2191` for the second beach. Each updated run reused 37 lists in 48 searches including warmup. Median replay fell 32–50%. With ten timed replays the p95 is the slowest sample. Separate collision tests compare hits, misses, a target moving clear on synchronization, a second throw after recoil and momentum at different sizes to a fresh search.
+
+**Live beach.** Seed 2187 at 200% LOD and 1632 × 918 on the same Mac with Chrome, ANGLE Metal and a Radeon Pro 560X. School, spine and hearing kernels reported validated WebGPU in the worker. Other decision logic, local replay and contact searches ran on the CPU. The two `pressureEdits` runs measure playback through 14 scoops and drops. The two `contactEdits` runs repeat those actions with per-tick tracing and `BEACH_SKIP_PROFILE=1` to avoid collecting a CPU profile. They ran independently. Neither matching seeds nor matching actions guarantee identical interruption times. The table sums simulated and elapsed time before taking their ratio. Settling is the first four simulated seconds after the last drop.
+
+| Scenario | Build | Overall | Settling | FPS | Frame p95, ms | Replay ms/s | Decision startup ms/s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Playback | b759e97 | 0.379× | 0.358× | 1.58 | 976.8 | 109.3 | 38.5 |
+| Playback | Updated | 0.415× | 0.332× | 1.60 | 924.3 | 44.5 | 18.2 |
+| Traced | b759e97 | 0.408× | 0.373× | 1.62 | 956.2 | 30.2 | 8.6 |
+| Traced | Updated | 0.426× | 0.372× | 1.68 | 944.7 | 32.0 | 9.5 |
+
+Times in ms/s are per simulated second. In the traced pair target indexing fell from 39.34 to 22.67 ms/s. The updated run reused a list in 707 of 969 builds. The control made 970 builds. Local shelter queries fell from 9.92 to 2.19 ms/s, though the updated run replayed four ticks compared with two in the control. Neither change removes the need to synchronize. In the playback pair the updated run had two interruptions totalling 555 ms during settling and the control had none. The traced pair had none during settling on either build. All four runs were slower than the earlier session near 0.55×. Compare within each pair. These measurements do not establish a sustained speedup.
+
+**When the worker finished.** `bench-beach.mjs` joins replies to the interrupted work using the worker epoch and decision tick. The clocks are aligned by their time origins. The queue spans submission to the start of a tick. Batching includes waiting for the next tick or timer and preparing the patch. Delivery runs from posting the patch to entering the receiver. Application ends when the patch is published to the main simulation. Ticks in a batch share its delivery and application times. Each entry below gives the median and p95 in milliseconds. Stage quantiles are independent.
+
+| Traced edits | Applied ticks | Queue | Solve | Batch | Delivery | Apply | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| b759e97 | 320 | 0.8 / 253.3 | 151.9 / 248.6 | 90.0 / 267.6 | 221.5 / 422.1 | 7.8 / 13.8 | 531.1 / 828.6 |
+| Updated | 318 | 2.4 / 251.6 | 146.9 / 210.7 | 88.0 / 247.8 | 233.1 / 426.9 | 7.7 / 13.3 | 508.8 / 804.6 |
+
+Both causes from the earlier investigation occurred in the control. During scoop 3 the worker finished 69 ms **after** the local replay began. During drop 8 it had already finished 208 ms earlier and posted its patch 118 ms before replay began. The main thread had yet to process that message and spent 465 ms repeating the work. The CSV counts early acknowledgements separately from later evidence found in replies for superseded epochs. Missing timing data means completion is unknown. In the updated trace all four replayed ticks were solved when replay began and three already had patches in transit. Only one had been acknowledged on the main thread.
+
+**Shelf travel.** Both visits reused the same destination. The first survey took 112.6 ms in the control and 112.3 ms in the update. Neither resurveyed on the second visit. In the control the first arrival incurred two handoffs, one finishing on the worker 22 ms into replay and one with no surviving timing reply. In the update the return to the beach incurred two handoffs (1,278 and 396 ms). The first of those interrupted two ticks. One had finished 47 ms earlier but the other was still running, so the combined patch had yet to be sent. The updated beach reused 311 of 393 target lists across the trip. The CPU speed limit dipped to 68% in the travel control. The other five runs reported 100% at each four-second sample. Treat the travel observations as evidence of interruption timing only. The early travel control predates the shelter timer and reuse counter.
+
+**Remaining work.** Test whether the main loop can service pending replies between existing physics slices before it advances into a new contact step. Check the same hit, escape, miss and second impact against the synchronous control. Never delay an impulse, advance an animal twice or use an obsolete patch. Measure end-to-end publication alongside the 125 ms decision budget and repeat playback on saved terrain and RTX.
+
 ## Loose objects during shoreline edits
 
 December 29, 2026 · [Playback windows](shore-contacts-2026-12-29.csv) · [Diagnostic windows](swash-trace-2026-12-29.csv) · [Numerical checks](../../tests/studio-swash-contacts.test.js)
