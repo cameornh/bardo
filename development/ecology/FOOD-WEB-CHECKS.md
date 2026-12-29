@@ -34,3 +34,26 @@ The 96 consecutive checkpoint replays agreed with the uninterrupted states to wi
 Schooling fish can intercept drifting anchovy eggs and the smallest fry in their own stretch. Plankton gets first use of feeding time. The remaining encounter rate depends on oxygen, local abundance and how much of the mouth width is clear after allowing for prey depth. Regional schools use 64 mm body length. An observed fish uses its own length and credits its actual egg meal against subsequent regional demand.
 
 The assumptions are a gape of 4% of length, 1 mm eggs, fry depth of 24% of length and an incidental encounter weight of 0.01. In the quarter-hour trial in `tests/studio-school-feeding.test.js`, the school takes 0.00000661 egg and 0.00000591 small fry units from equal 0.01 supplies, leaving 13 mm fry alone. Ingestion is split between growth, respiration and waste. Background losses apply to cohorts. They cannot select a visible fish for death. Controls vary size, oxygen, prey, hunger and the presence of a school. A restored meal must settle only once.
+
+## Dune light
+
+A stretch of dune can have open flowers and little nectar. The live succession model now shares light between three layers over 48 m. At unit green biomass the estimated optical depth per unit of rooted cover is 1.2 for scrub, 0.8 for the grass layer and 0.5 for low pioneers. Each layer receives what the layer above transmits. For optical depth `d`, the transmitted fraction is `exp(-d)`. Dividing intercepted light by `d` gives the average exposure of leaves in that layer. With no leaves all light passes. The [numerical tests](../../tests/studio-dune-light.test.js) sum all interceptions and the light reaching the ground, including at zero irradiance.
+
+The model uses that exposure as the effective sunlit share of a stand. Seedling establishment depends on light at the sand. Runner spread, grass displacement and grain filling depend on light in the grass layer. Woody expansion uses the upper layer. Flower production of nectar depends on daylight and the exposure of its own layer. Shade leaves the flowers accessible to insects. Only successful seedlings draw down seed stores. Nectar and grain draw from existing live tissue, and displaced vegetation returns to litter. Regional growth and nutrient uptake still use the original common budgets.
+
+This is a [stand estimate](SOURCES.md#dune-light-local-losses-and-fish-schools). It cannot resolve individual leaf shadows or species differences within a layer. It uses the same live biomass and cover during historical generation, travel and play. The [seasonal comparison](DUNE-SEASONS.md#local-loss-and-recruitment) records the sensitivity of pollinators to these estimates.
+
+## Predator passes
+
+[Run the comparison](../../tools/asset-studio/school-pass.mjs) with `node tools/asset-studio/school-pass.mjs`. The trial moves a predator at 1.8 m/s along a 1 in 10 slope. Each of the four regional seeds supplies a school of 12 baitfish. Only the predator follows a prescribed path. Each pass uses the same starting fish as its own quiet control. The CPU trial uses the live threat, neighbour and steering calculations for 12 seconds at 30 steps per second. The predator cannot take a meal in this trial.
+
+| Path relative to school origin | Tightest spacing | Widest spacing | Peak radius | Greatest move to shallower water | Late radius |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6 m offshore | 1.00 | 1.00 | 1.00 | 0 cm | 1.00 |
+| 95 cm offshore | 0.67 | 1.21 | 1.18 | 11.3 cm | 0.94 |
+| Through the origin | 0.60 | 1.75 | 1.57 | 3.6 cm | 0.83 |
+| 95 cm inshore | 0.60 | 1.34 | 1.14 | 0.1 cm | 0.91 |
+
+Spacing is mean nearest-neighbour distance in three dimensions. Radius is root mean square distance from the school centre. Both are ratios to the matching control. Compare each frame before taking extremes over the first six seconds, then average the four trials. Late radius compares means over the last two seconds. Depth is water column height at the fish positions. On a flat bottom the alarm still spreads but the depth advantage disappears.
+
+A central pass broke sensory contact between groups in two trials. All four central passes ended with one connected school and no fish still fleeing. Two quiet controls also separated briefly, so a split by itself is weak evidence. The [checks](../../tests/studio-school-pass.test.js) also compare spacing and recovery. There were no breaches. The current depth solver constrains the fish below the surface, so it cannot predict a breach rate.

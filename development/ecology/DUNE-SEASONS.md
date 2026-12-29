@@ -1,5 +1,7 @@
 # Bees and coachwhips across seasons
 
+The [local recovery trials](#local-loss-and-recruitment), arrival comparison and temperature trials below use the current [canopy model](FOOD-WEB-CHECKS.md#dune-light). The earlier depleted-coast and paired-start results, diet estimate and chart describe the model before canopy light competition.
+
 The old regional coast was running out of both species. With the same four depleted coasts and the same next year of weather, both stocks now grow in all four. A new coast draws the whole food web from a longer history. Loading an existing coast retains its own losses.
 
 ## What changed
@@ -47,13 +49,13 @@ The [arrival comparison](../generality/WORLD-HISTORY.md#2-succession-and-food-su
 
 | Day | Bees on load | Longer history | Coachwhips on load | Longer history |
 | ---: | ---: | ---: | ---: | ---: |
-| 31 | 0.290 | 0.290 | 0.502 | 0.503 |
-| 155 | 0.466 | 0.461 | 0.440 | 0.438 |
-| 295 | 0.455 | 0.436 | 0.567 | 0.550 |
+| 31 | 0.093 | 0.093 | 0.457 | 0.458 |
+| 155 | 0.134 | 0.132 | 0.397 | 0.396 |
+| 295 | 0.142 | 0.135 | 0.519 | 0.503 |
 
-Across all 12 arrivals, the bee mean and standard deviation were 0.404 ± 0.088 on load and 0.396 ± 0.084 with the longer history. The corresponding figures for snakes were 0.503 ± 0.058 and 0.497 ± 0.053. Autumn shows the largest differences in means.
+Across all 12 arrivals, the bee mean and standard deviation were 0.123 ± 0.026 on load and 0.120 ± 0.024 with the longer history. The corresponding figures for snakes were 0.458 ± 0.056 and 0.452 ± 0.051. Autumn shows the largest differences in means. The mean absolute discrepancies in pioneer, grass and scrub cover were 0.00107, 0.00154 and 0.00015 respectively.
 
-Relationships between populations can differ even where their means agree. For example, the day 155 correlation of coachwhips with racerunners was 0.21 on load and 0.03 with longer local history. Four observations per date give very uncertain correlations. These checks measure specific discrepancies and sensitivity to initial conditions. They cannot establish [invariance or ergodicity](../generality/WORLD-HISTORY.md#what-should-a-seed-guarantee).
+Relationships between populations can differ even where their means agree. For example, the day 155 correlation of coachwhips with racerunners was 0.19 on load and 0.02 with longer local history. Four observations per date give very uncertain correlations. These checks measure specific discrepancies and sensitivity to initial conditions. They cannot establish [invariance or ergodicity](../generality/WORLD-HISTORY.md#what-should-a-seed-guarantee).
 
 The separate [checkpoint test](../../tools/asset-studio/dune-years.mjs) replays all 96 intervals under the original regional forcing. It found a lost meal between a gull raid and the next step's brood calculation. After preserving that information and [pending shell transfers](../../tests/studio-coastal-continuity.test.js), the largest absolute difference from any stored field was 2.90 × 10⁻¹¹ or less. That comparison tests continuity within the four histories. It cannot determine how representative those four histories are.
 
@@ -63,13 +65,29 @@ Starting at January in each of four mature regional histories, replay one year w
 
 | Air temperature | Bee mean | Bee year end | New bees | Coachwhip mean | Coachwhip year end | New coachwhips |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| −4 °C | 0.343 | 0.305 | 0.514 | 0.449 | 0.395 | 0.0147 |
-| Unchanged | 0.405 | 0.336 | 0.783 | 0.512 | 0.536 | 0.0330 |
-| +4 °C | 0.437 | 0.325 | 0.942 | 0.586 | 0.698 | 0.0495 |
+| −4 °C | 0.102 | 0.089 | 0.146 | 0.408 | 0.357 | 0.0122 |
+| Unchanged | 0.123 | 0.107 | 0.230 | 0.467 | 0.488 | 0.0281 |
+| +4 °C | 0.136 | 0.109 | 0.283 | 0.538 | 0.646 | 0.0432 |
 
-Values average four regions in normalized adult equivalents. The means use daily samples. New animals are the total that emerged over the year. Both populations persisted and reproduced in all twelve trials. Cooling reduced annual coachwhip recruitment by 56%. Warming produced more bees through the year but slightly fewer by the following January. Comparing only the endpoint would miss that difference. The largest sampled budget discrepancy was below 4 × 10⁻¹⁰.
+Values average four regions in normalized adult equivalents. The means use daily samples. New animals are the total that emerged over the year. Both populations persisted and reproduced in all twelve trials. Cooling reduced annual coachwhip recruitment by 56%. Warming increased annual bee emergence by 23% but the following January stock by only 2%. The largest sampled budget discrepancy was below 4.2 × 10⁻¹⁰.
 
 This experiment varies one input for one year. It cannot establish persistence through repeated cold years or capture how a different climate would also change rain and storms.
+
+## Local loss and recruitment
+
+Four 15-year histories supplied the starting populations on day 121. For each coast, [five 90-day trials](../../tools/asset-studio/dune-recruitment.mjs) shared tides, weather and the same five resolved 48 m stretches. Removal exported tissue before opening the trial budgets. Food, plants and shelter remained in place. The centre stretch recorded adult movement across its boundaries and the young that matured there separately. Local emergence can include offspring of newcomers.
+
+| Loss | Bee adults after 90 days | Bee emergence | Coachwhip adults after 90 days | Coachwhip maturation |
+| --- | ---: | ---: | ---: | ---: |
+| None | 100% | 0.11466 | 100% | 0.00647 |
+| Adults only, centre | 72.1% | 0.07985 | 80.1% | 0.00648 |
+| All stages, centre | 50.4% | 0.02169 | 79.6% | 0 |
+| All stages, centre and both neighbours | 10.8% | 0.00286 | 40.0% | 0 |
+| All stages, whole region | 0% | 0 | 0% | 0 |
+
+Percentages average each centre's ratio to its own undisturbed adult stock at day 90. Emergence and maturation are cumulative local adult equivalents. Adults also feed, grow and die. After complete local loss, adult coachwhips returned from adjoining habitat before any new clutch could mature. Surviving nests made a larger difference to bees. No animals moved in from outside the region. The maximum budget, movement or maturation discrepancy across the 20 trials was below 5.3 × 10⁻¹¹.
+
+The light response needs field calibration. Under unchanged temperature, the annual mean bee stock fell from 0.405 in the previous revision to 0.123 with shading. Continuing the four histories to year 21 gave January means of 0.138 bees and 0.560 coachwhips, compared with 0.103 and 0.467 at year 15. Those dates share a season but differ in weather and tidal phase. The model represents fractional populations, so it cannot estimate the fate of a last individual.
 
 ## Reproduction
 
@@ -80,6 +98,7 @@ node --test tests/studio-dune-seasons.test.js tests/studio-coastal-continuity.te
 node tools/asset-studio/dune-years.mjs
 node tools/asset-studio/dune-years.mjs --mature
 node tools/asset-studio/dune-years.mjs --checkpoints
+node tools/asset-studio/dune-recruitment.mjs
 node tools/asset-studio/dune-temperature.mjs
 node tools/asset-studio/established-coast.mjs
 ```

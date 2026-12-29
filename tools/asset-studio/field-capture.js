@@ -217,6 +217,10 @@ export async function openField(){
   const vp=land.crownView(reeds.assets,zone==='scrub'?land.transectViewpoints().scrub.target:[x,0,z],id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
  }
+ // Use the same open patch of scrub for the woody specimens. Looking
+ // over the crest at their source trees hides the lower trunk.
+ const woody=['sand-pine','sand-live-oak','rosemary'];
+ for(const id of woody)hammock.set(id,hammock.get('saw-palmetto'));
  const patch=seedEncrusters(land,1,worldAtShore);
  for(let i=0;i<90;i++)stepEncrusters(patch,'gulf:1',1/60,{land,ecology:g.ecology,sea,seaLevel:sea.seaLevel,waterHeightAtFn:(s,l,x,z)=>s.height(x,z)});
  const colony=patch.encrusters.filter(a=>a.plume>.6).sort((a,b)=>b.len-a.len)[0]??patch.encrusters[0];
@@ -315,7 +319,14 @@ export async function openField(){
      box.expandByPoint(point.applyMatrix4(m).multiplyScalar(scale).add(base));
     }
    }
-   dir.y=id==='sea-oxeye'?1.05:box.max.y-base.y>1?.13:.58;
+   dir.y=id==='sea-oxeye'?1.05:woody.includes(id)?.42:box.max.y-base.y>1?.13:.58;
+   // Leave space for leaves and flowers that extend beyond the stem tips.
+   const marginByPlant={'beach-elder':.18,'sea-rocket':.075,'saltmeadow-cordgrass':.065,rosemary:.065};
+   const pad=marginByPlant[id];
+   if(pad){
+    const size=box.getSize(new Vector3());
+    box.expandByScalar(pad*Math.max(size.x,size.y,size.z));
+   }
   }else if(id===barnacle){
    allowProps=true;
    wildlife.sectorRecords.set('gulf:1',patch);
@@ -690,7 +701,8 @@ export async function openField(){
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
-  const foliage=!!reeds.placed[0]?.leafSite;
+  // A species can lack leaf ageing traits and still need a daylight exposure.
+  const foliage=plants.has(id);
   const daylight=bask||wader||shellCase||foliage||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;

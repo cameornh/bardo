@@ -1,6 +1,6 @@
 import {duneFamilies,openNestAudit,recordBrood,nestDisposal} from './coastal-nest-audit.js';
 import {insectMass,insectCatch} from './coastal-insects.js';
-import {initialCover,prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
+import {initialCover,prepareSuccession,growPatch,recordSuccession,canopyLight} from './coastal-succession.js';
 import {advanceHabitat,exchangeAdults,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,trackHabitat,reserve,PATCH_COUNT} from './coastal-food.js';
 import {nectarGuilds,plantWindow,growthOnDay} from './coastal-phenology.js';
 import {solarDeclination} from './coastal-climate.js';
@@ -349,7 +349,7 @@ function localFlowers(open,p){
  const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
  const blossoms=open.pioneer*pioneer+open.foredune*foredune;
  const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
- return {foredune,blossoms,exposure:blossoms?low/blossoms:0};
+ return {pioneer,foredune,blossoms,exposure:blossoms?low/blossoms:0};
 }
 function nectarDemand(row,effort){
  return effort*.58*row[bees]*row[nectar]/(row[nectar]+.075);
@@ -542,6 +542,10 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const activityIndex=f.duneActivity?.racerunners??0;
  const basking=island&&racerunnerForaging(f.airTemperature,f.sandTempC,activityIndex)?activityIndex:0;
  const beforeLoss=[],cache=budgets.seeds.cache;
+ // Optional sector census. Sample on either side of adult movement and
+ // brood development so an arriving adult never counts as a local birth.
+ const opening=eco.onDuneRecruitment?new Map():null;
+ const emerged=opening?[]:null;
  const delivery=-Math.expm1(-h/1.25);
  let drift;
  advanceHabitat(eco,island?islandSources:sources,(r,key,share)=>{
@@ -552,15 +556,19 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // Both seed beds experience the same moisture, burial and salt. Split
   // successful germination by origin before any feeding or ripening.
   const viable=r[seeds]+r[buriedSeed];
-  const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
-   Math.min(viable*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
+  const foliage=Math.max(0,r[cover]-.15);
+  const light=island?canopyLight(p,foliage):null;
+  const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,foliage,
+   Math.min(viable*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05),light);
   const storedSprouts=viable>0?sprouts*r[buriedSeed]/viable:0;
   r[buriedSeed]-=storedSprouts/mass[seeds];
   cache.sprouted+=storedSprouts*share;
   for(let i=0;i<families.length;i++){
    const b=budgets[families[i]];
    beforeLoss[i]=b.mortality+b.waste;
+   if(emerged)emerged[i]=b.nest.emerged;
   }
+  const settled=opening&&key!==null?families.map(name=>r[names.indexOf(name)]):null;
   let debris=dead+spoiled+developBees(r,p,budgets.bees,dt,warm,nestDisturbance,share,development,island);
   const foodSupply=mouseFood(day,f.airTemperature,r[seeds],r[adults]);
   debris+=developMice(r,p,budgets.mice,dt,dry,foodSupply,share);
@@ -597,10 +605,13 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   }
   const green=sat(r[cover]-.15);
   // Open flowers track the vegetation that actually occupies this patch.
-  const {foredune,blossoms,exposure}=localFlowers(open,p);
+  const {pioneer,foredune,blossoms,exposure}=localFlowers(open,p);
   const visitsPossible=flight*sat(blossoms);
-  allocate(nectar,dt*.0028*green*sun*blossoms/flowers.length*sat(1-r[nectar]));
-  allocate(fruit,dt*.0011*green*grain*foredune*sat(1-r[fruit]/1.6));
+  // Shade limits sugar production while flowers remain accessible. Grain
+  // fills over days from the same grass layer that supports runners.
+  const lit=light?open.pioneer*pioneer*light.pioneer+open.foredune*foredune*light.foredune:blossoms;
+  allocate(nectar,dt*.0028*green*sun*lit/flowers.length*sat(1-r[nectar]));
+  allocate(fruit,dt*.0011*green*grain*foredune*(light?.foredune??1)*sat(1-r[fruit]/1.6));
   // Bees concentrate on open flowers. Half the potential visits succeed
   // at an estimated 0.075 nectar stock, falling to zero at depletion.
   const visits=feed('bees',nectarDemand(r,dt*visitsPossible));
@@ -670,11 +681,16 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   for(let i=0;i<families.length;i++){
    const b=budgets[families[i]];
    nestDisposal(b.nest,b.mortality+b.waste-beforeLoss[i],fraction);
+   if(opening){
+    const net=settled?(settled[i]-opening.get(key)[i])*share:0;
+    eco.onDuneRecruitment(families[i],key,share,net,(b.nest.emerged-emerged[i])/b.nest.unit);
+   }
   }
  },(keys,columns)=>{
   drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);
   // Columns already exclude the protected fraction of each stock.
   const read=(i,k)=>columns[i].mean*(columns[i].f.cells[k]?.weight??columns[i].bg);
+  if(opening)for(const key of keys)opening.set(key,families.map(name=>read(names.indexOf(name),key)));
   // Most trips end in the same 48 m stretch. A small share of mice
   // carry grain over a shared boundary toward dry burrow sites. Once
   // buried, it no longer drifts with either the carrier or the wind.

@@ -7,6 +7,26 @@ export const initialCover={pioneer:.22,foredune:.46,scrub:.2};
 
 const sat=x=>Math.max(0,Math.min(1,x));
 const fraction=x=>-Math.expm1(-x);
+
+// Mixed crowns within a sector. Estimated projected leaf area per unit
+// rooted area at unit vigor, ordered from the tallest layer to the lowest.
+// Integrating through each layer gives its mean light per leaf, distinct
+// from the total light it intercepts. Empty layers pass all light through.
+export function canopyLight(p,green,incident=1){
+ const vigor=Math.max(0,green);
+ let light=incident;
+ function layer(cover,projection){
+  const depth=cover*projection*vigor;
+  if(!depth)return light;
+  const intercepted=light*fraction(depth);
+  light-=intercepted;
+  return intercepted/depth;
+ }
+ const scrub=layer(p.scrub,1.2);
+ const foredune=layer(p.foredune,.8);
+ const pioneer=layer(p.pioneer,.5);
+ return {scrub,foredune,pioneer,ground:light};
+}
 export function initialSuccession(){
  return {background:{...initialCover,burial:0},patches:{},cover:{...initialCover},days:0,revision:0,history:[]};
 }
@@ -58,7 +78,7 @@ function establishment(p,dt,f,salinity,wash){
 
 // Effective rates per day, calibrated for relative responses rather than a
 // particular storm. Burial integrates deposition and relaxes as shoots emerge.
-export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
+export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65,light){
  const wash=sat((f.overwashFlux-.35)*1.2),salt=sat((salinity-.18)*1.55);
  const load=Math.max(0,(f.sandPotential??0)-.45)*.31+wash+.6*(f.sandDisturbance??0);
  p.burial+=(load-p.burial)*fraction(dt*(load>p.burial ? .38 : .085));
@@ -82,7 +102,9 @@ export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
  const b=(.12+p.foredune+moderate*.45)*(1-.65*salt)*ridge;
  const c=(.04+p.scrub)*remaining*(1-salt)*(1-.72*moderate)*shelter;
  const germination=establishment(p,dt,f,salinity,wash);
- const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*germination*stable*open*(a+b+c)));
+ // Only established seedlings leave the viable pool. Use relative canopy
+ // transmission over the growth interval, so night doesn't reset growth.
+ const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*germination*stable*open*(a+b+c)*(light?.ground??1)));
  const area=sprouts/.12/Math.max(1e-9,a+b+c);
  p.pioneer+=area*a;p.foredune+=area*b;p.scrub+=area*c;
  // Sustained litter cover shelters advancing runners. Integrate over
@@ -90,12 +112,13 @@ export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
  const mulch=p.mulch??1;
  p.mulch=mulch+(.5+litter/(.65+litter)-mulch)*fraction(dt/7);
  const growth=growing*sat((green-dead)*2);
- p.foredune+=(open-sprouts/.12)*fraction(dt*.022*mulch*growth*p.foredune*(1+moderate)*(1-salt)*ridge);
+ const runners=growth*(light?.foredune??1);
+ p.foredune+=(open-sprouts/.12)*fraction(dt*.022*mulch*runners*p.foredune*(1+moderate)*(1-salt)*ridge);
  // Established canopies displace neighbours, returning the displaced
  // biomass to litter. Only occupied area can change hands.
- const grass=p.pioneer*fraction(dt*.004*growth*p.foredune*(1+moderate)*ridge);
+ const grass=p.pioneer*fraction(dt*.004*runners*p.foredune*(1+moderate)*ridge);
  p.pioneer-=grass;p.foredune+=grass;
- const shade=fraction(dt*.003*growth*p.scrub*(1-salt)*(1-.72*moderate)*shelter);
+ const shade=fraction(dt*.003*growth*(light?.scrub??1)*p.scrub*(1-salt)*(1-.72*moderate)*shelter);
  const woody=shade*(p.pioneer+p.foredune);
  p.pioneer*=1-shade;p.foredune*=1-shade;p.scrub+=woody;
  return {dead:dead+(green-dead)*sat(grass+woody),sprouts};

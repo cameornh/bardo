@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores. Where scrub shades the grass, runners spread more slowly and less grain fills."
  },
  {
   "status": "Beach",
@@ -24,7 +24,7 @@ const inventory=[
   "id": "bitter-panic",
   "name": "Bitter panicgrass",
   "latin": "Panicum amarum",
-  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases."
+  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots. Look for dry tips above green leaf bases. Look for faster spread across open sand than under dense scrub."
  },
  {
   "status": "Beach",
@@ -33,7 +33,7 @@ const inventory=[
   "id": "railroad-vine",
   "name": "Railroad vine",
   "latin": "Ipomoea pes-caprae",
-  "note": ""
+  "note": "Vines trail beneath the grasses. In dense stands the flowers can stay open while yielding less nectar."
  },
  {
   "status": "Beach",
@@ -42,7 +42,7 @@ const inventory=[
   "id": "beach-elder",
   "name": "Beach elder",
   "latin": "Iva imbricata",
-  "note": ""
+  "note": "Openings in the grass let more light reach new seedlings."
  },
  {
   "status": "Beach",
@@ -51,7 +51,7 @@ const inventory=[
   "id": "goldenaster",
   "name": "Godfrey's goldenaster",
   "latin": "Chrysopsis godfreyi",
-  "note": ""
+  "note": "In autumn, look for flowers among the grass heads. Scrub overhead limits the nectar available to bees."
  },
  {
   "status": "Beach",
@@ -60,7 +60,7 @@ const inventory=[
   "id": "prickly-pear",
   "name": "Coastal prickly pear",
   "latin": "Opuntia humifusa",
-  "note": "Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit."
+  "note": "Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit. Dense patches of scrub shade both grass and the seedlings below."
  },
  {
   "status": "Beach",
@@ -78,7 +78,7 @@ const inventory=[
   "id": "saw-palmetto",
   "name": "Saw palmetto",
   "latin": "Serenoa repens",
-  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales."
+  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Older fans can form a tan skirt below green spears. Look for gaps near flooded swales. Thick stands leave less light for dune grass and low flowers."
  },
  {
   "status": "Beach",
@@ -87,7 +87,7 @@ const inventory=[
   "id": "rosemary",
   "name": "Florida rosemary",
   "latin": "Ceratiola ericoides",
-  "note": ""
+  "note": "Look between thickets for well-lit sand where seedlings can take hold."
  },
  {
   "status": "Beach",
@@ -96,7 +96,7 @@ const inventory=[
   "id": "sand-live-oak",
   "name": "Sand live oak",
   "latin": "Quercus geminata",
-  "note": ""
+  "note": "Where scrub closes over the ridge, less light reaches the grass below."
  },
  {
   "status": "Beach",
@@ -114,7 +114,7 @@ const inventory=[
   "id": "sand-pine",
   "name": "Coastal sand pine",
   "latin": "Pinus clausa",
-  "note": "Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through."
+  "note": "Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through. Dense cover on the ridge slows the spread of grass below."
  },
  {
   "status": "Beach",
@@ -132,7 +132,7 @@ const inventory=[
   "id": "sea-rocket",
   "name": "Sea rocket",
   "latin": "Cakile constricta",
-  "note": ""
+  "note": "Open sand lets the low flowers gather more light and supply more nectar."
  },
  {
   "status": "Beach",
@@ -141,7 +141,7 @@ const inventory=[
   "id": "gulf-bluestem",
   "name": "Gulf bluestem",
   "latin": "Schizachyrium maritimum",
-  "note": ""
+  "note": "Where scrub casts shade, the grass spreads more slowly."
  },
  {
   "status": "Beach",
@@ -150,7 +150,7 @@ const inventory=[
   "id": "dune-sunflower",
   "name": "Beach dune sunflower",
   "latin": "Helianthus debilis",
-  "note": ""
+  "note": "Bees can still visit the flowers in shaded stands, but find less nectar there."
  },
  {
   "status": "Beach",
@@ -159,7 +159,7 @@ const inventory=[
   "id": "sea-purslane",
   "name": "Sea purslane",
   "latin": "Sesuvium portulacastrum",
-  "note": ""
+  "note": "Look for gaps in taller growth where light reaches the sand."
  },
  {
   "status": "Beach",
@@ -186,7 +186,7 @@ const inventory=[
   "id": "saltmeadow-cordgrass",
   "name": "Saltmeadow cordgrass",
   "latin": "Spartina patens",
-  "note": ""
+  "note": "The grass layer shades low flowers and young seedlings."
  },
  {
   "status": "Beach",
@@ -195,7 +195,7 @@ const inventory=[
   "id": "seashore-dropseed",
   "name": "Seashore dropseed",
   "latin": "Sporobolus virginicus",
-  "note": ""
+  "note": "The grass competes for light with taller scrub along the ridge."
  },
  {
   "status": "Beach",
@@ -213,7 +213,7 @@ const inventory=[
   "id": "broomsedge",
   "name": "Bushy broomsedge",
   "latin": "Andropogon glomeratus",
-  "note": ""
+  "note": "As grasses fill in, less light reaches seedlings on the sand below."
  },
  {
   "status": "Beach",
@@ -222,7 +222,7 @@ const inventory=[
   "id": "beach-pennywort",
   "name": "Beach pennywort",
   "latin": "Hydrocotyle bonariensis",
-  "note": ""
+  "note": "Gaps between grass clumps let more light reach the lowest layer."
  },
  {
   "status": "Beach",
@@ -231,7 +231,7 @@ const inventory=[
   "id": "gulf-lupine",
   "name": "Gulf Coast lupine",
   "latin": "Lupinus westianus",
-  "note": ""
+  "note": "Spring flowers contribute more nectar where the grass layer gets strong light."
  },
  {
   "status": "Beach",
@@ -406,7 +406,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -988,7 +988,7 @@ const inventory=[
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
-  "note": "Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight. Look for the small body just above the flower head."
+  "note": "Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells. After adults disappear, young can still emerge from surviving nests. Nearby bees can also move in to forage. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight. Look for the small body just above the flower head."
  },
  {
   "status": "Beach",
@@ -1015,7 +1015,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots. After a local loss, adults can move in from nearby dunes before the next clutch hatches. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",

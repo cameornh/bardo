@@ -215,7 +215,34 @@ const handling=[
  [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],
  [['diamondback-terrapin'],'Scrambles for cover on land or strokes away in water. A recent scare increases the distance at which it retreats.']
 ];
+// The dune food web resolves three layers over each 48 m stretch. Describe
+// the shared response without implying a shadow cast by a particular stem.
+const ecologyNotes={
+ 'sea-oats':'Where scrub shades the grass, runners spread more slowly and less grain fills.',
+ 'bitter-panic':'Look for faster spread across open sand than under dense scrub.',
+ 'railroad-vine':'Vines trail beneath the grasses. In dense stands the flowers can stay open while yielding less nectar.',
+ 'beach-elder':'Openings in the grass let more light reach new seedlings.',
+ goldenaster:'In autumn, look for flowers among the grass heads. Scrub overhead limits the nectar available to bees.',
+ 'prickly-pear':'Dense patches of scrub shade both grass and the seedlings below.',
+ 'saw-palmetto':'Thick stands leave less light for dune grass and low flowers.',
+ rosemary:'Look between thickets for well-lit sand where seedlings can take hold.',
+ 'sand-live-oak':'Where scrub closes over the ridge, less light reaches the grass below.',
+ 'sand-pine':'Dense cover on the ridge slows the spread of grass below.',
+ 'sea-rocket':'Open sand lets the low flowers gather more light and supply more nectar.',
+ 'gulf-bluestem':'Where scrub casts shade, the grass spreads more slowly.',
+ 'dune-sunflower':'Bees can still visit the flowers in shaded stands, but find less nectar there.',
+ 'sea-purslane':'Look for gaps in taller growth where light reaches the sand.',
+ 'saltmeadow-cordgrass':'The grass layer shades low flowers and young seedlings.',
+ 'seashore-dropseed':'The grass competes for light with taller scrub along the ridge.',
+ broomsedge:'As grasses fill in, less light reaches seedlings on the sand below.',
+ 'beach-pennywort':'Gaps between grass clumps let more light reach the lowest layer.',
+ 'gulf-lupine':'Spring flowers contribute more nectar where the grass layer gets strong light.',
+ bees:'After adults disappear, young can still emerge from surviving nests. Nearby bees can also move in to forage.',
+ snakes:'After a local loss, adults can move in from nearby dunes before the next clutch hatches.',
+ baitfish:'A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it.'
+};
 for(const r of records){
+ if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
  if(fishProfiles[r.id]||r.id==='planehead-filefish')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
