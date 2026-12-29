@@ -124,6 +124,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
+import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
 import {seedSweatBees,stepSweatBees,drawSweatBees} from './sweat-bee.js';
 import {seedMenhaden,surveyMenhaden} from './gulf-menhaden.js';
@@ -2202,6 +2203,13 @@ export class CoastalFaunaSim {
      plantAssets:this.marshAssets,placedPlants:this.marshPlaced,marshStand:this.marshStand,
      time:this.time,windSpeed:land.climate?.prevailingWindSpeed??0},!saved?.sweatBees||saved.awaySince!=null);
    }
+   if(this.ecology?.insects?.['beach-darkling-beetle']){
+    const along=alongWorld(land,0,0);
+    sector.darklings=roster('darklings',()=>seedDarklings(land,aStart+along,aEnd+along,wrackCenter,
+     makeRng(sectorHash(this.seed,land.seed,sectorIdx,1181))));
+    sector.darklings.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});
+    stepDarklings(sector.darklings,0,{land,ecology:this.ecology,seaLevel,bioHours:this.bioHours,time:this.time});
+   }
    if(this.ecology?.insects?.['seaside-grasshopper']){
     sector.grasshoppers=roster('grasshoppers',()=>seedGrasshoppers(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1137))));
     sector.grasshoppers.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});
@@ -2535,7 +2543,7 @@ export class CoastalFaunaSim {
     shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
     shelters.ecology=ecology;
    }
-   const insectCtx={physics,windX,windZ,placedPlants:this.marshPlaced,marshStand:this.marshStand,plantSites:this.marshCrowns,plantAssets:this.marshAssets,habitatTravel:this.habitatTravel,drivenSpines:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={sectors:this.sectorRecords,physics,windX,windZ,placedPlants:this.marshPlaced,marshStand:this.marshStand,plantSites:this.marshCrowns,plantAssets:this.marshAssets,habitatTravel:this.habitatTravel,drivenSpines:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
     if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
@@ -2564,6 +2572,10 @@ export class CoastalFaunaSim {
     insectCtx.foodSector=key;
     insectCtx.runners=ecology?.origins?this._buckets.dunePredators.get(key):null;
     if(sector.sweatBees)stepSweatBees(sector.sweatBees,dt,insectCtx);
+    if(sector.darklings){
+     stepDarklings(sector.darklings,dt,insectCtx);
+     for(const a of sector.darklings)if(a.present&&!a.carried&&a.y-a.bed<a.size)pushBucket('dunePrey',a.foodSector,a);
+    }
     if(sector.grasshoppers){
      stepGrasshoppers(sector.grasshoppers,dt,insectCtx);
      for(const a of sector.grasshoppers)if(a.present&&!a.carried&&!a.hop)pushBucket('dunePrey',key,a);
@@ -3226,6 +3238,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside);
+  if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
@@ -5154,7 +5167,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.sweatBees,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

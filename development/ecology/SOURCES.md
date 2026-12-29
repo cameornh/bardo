@@ -516,3 +516,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Virginia Institute of Marine Science, ribbed mussels](https://glados.vims.edu/ccrm/research/ecology/fauna/mussels/) · Chat · Clustering around stems, filtration and sediment deposits in the Atlantic congener. The attachment strengths and deposition rates are model choices.
 - [Louisiana Sea Grant, Gulf menhaden](https://www.seagrantfish.lsu.edu/biological/misc/gulfmenhaden.htm) · Chat · Nearshore schools, feeding near the surface, silver sides and dark spots behind the gill cover.
 - [Outdoor Alabama, Gulf menhaden](https://outdooralabama.com/other-species/gulf-menhaden) · Chat · Plankton straining, proportions, fin colors and the shoulder mark. The feeding coefficients and visit dates are simulation assumptions.
+
+### Groundcherry and beach darklings
+
+- [UF/IFAS, coastal groundcherry](https://ask.ifas.ufl.edu/publication/SG180) · Low dune habit, tuberous roots, runners and narrow leaves of *Physalis angustifolia*.
+- [UF/IFAS Escambia County, coastal groundcherry](https://blogs.ifas.ufl.edu/escambiaco/2022/10/05/weekly-what-is-it-coastal-groundcherry/) · Yellow flowers and the papery case around the berry.
+- [BugGuide, Phaleria testacea](https://www.bugguide.net/node/view/46851) · Adult size and coastal range.
+- [BugGuide, beach wrack darkling beetles](https://www.bugguide.net/node/view/444879) · A Florida and Georgia collector describes *P. testacea* sharing stranded seaweed with another species. The photographed animal is *P. picipes*.
+- [Short-term wrack removal study](https://pubmed.ncbi.nlm.nih.gov/27344395/) · *P. testacea* declined on Brazilian beaches after removal. This motivates the direction of the response. Local rates on Shell Island remain estimates.

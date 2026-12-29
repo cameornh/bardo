@@ -573,3 +573,28 @@ Two adjacent annual windows around the opening date gave the following results a
 Maximum absolute passage and marine balance errors were 2.50 × 10⁻¹² and 1.08 × 10⁻⁷. Replaying all 96 intervals of the rebuilt coastal history with `node tools/asset-studio/dune-years.mjs --checkpoints` reached the next stored state within 6.67 × 10⁻¹⁰. These checks address handoff and drift over the sampled years. They do not establish an invariant distribution.
 
 [Numerical tests](../../tests/studio-suspension-feeders.test.js) cover cold and depleted water, flow matching the fish, doubling swim speed, halving length, loss of stem support, handling, travel and restore. The CPU steps the animals and food balances. The existing GPU renderer projects and lights the resulting poses.
+
+## Groundcherry and beach darklings
+
+[Coastal groundcherry](../../tests/results/shell-island-field-guide/coastal-groundcherry.webp) and [beach darklings](../../tests/results/shell-island-field-guide/beach-darkling-beetle.webp) occupy different parts of the strand. The [reference notes](SOURCES.md#groundcherry-and-beach-darklings) cover their appearance and habitat. The rates below are simulation assumptions.
+
+### Dry gaps
+
+A seed can establish where pioneer cover supplies seeds and the bed permits rooting. The beach bean and groundcherry share losses to burial, flooding and mobile sand. Groundcherry has a narrower salt tolerance and loses open habitat as organic matter accumulates. A surveyed root owns up to four potential runners. Travel time and loss since the bud reached its destination determine which younger shoots survive. This resolves one generation within a tile under fixed site conditions. It does not follow individual seeds, runner damage or underground tissue between tiles. Nectar and seed budgets remain shared with other pioneers.
+
+The [numerical checks](../../tests/studio-dune-herbs-and-darklings.test.js) compare 10,000 widely separated gaps per seed supply with 40 years of alternating arrival and loss. Each number pair gives the direct survey followed by the continuous control.
+
+| Pioneer cover | Occupied gaps | Mean root age in years | Surviving shoots per founder |
+| --- | --- | --- | --- |
+| 0.16 | 22.90% / 23.53% | 2.65 / 2.72 | 1.240 / 1.246 |
+| 0.80 | 59.53% / 59.76% | 2.66 / 2.63 | 1.234 / 1.239 |
+
+The same test compares age spread and the joint age and shoot count. Deep burial, flooding, high salinity or no seed supply stop recruitment. In the June survey at seed 2187, the main thread and canopy worker agreed on 15 founders and seven younger shoots. All 22 offered a flower contact, with none open in January. Detached stems lose their flower contact through the existing plant attachment checks.
+
+### Damp wrack
+
+The regional model tracks eggs, a combined immature stage through pupation and adults. Both feeding stages consume the local mix of stranded seagrass and seaweed. Flooding interrupts feeding and adds losses. Adults redistribute between neighbouring stretches. Racerunners take adults and young, while tiger beetles take young. Removing all edible wrack on one stretch stopped feeding there while the neighbouring stretch continued to support it. After six simulated hours, adult abundance was 0.0823 and 0.0961 respectively in regional units. The test checks local catches, remaining wrack, predator receipts and recycled waste across restore.
+
+Only adults have independent visible bodies. Up to 12 potential encounters per 48 m of shore sample the same stranding events as the visible blades. Age and moisture favour damp cover. The six feet drive motion, the head tracks nearby food and feeding requires the mouth to reach the grounded end of the strand. The regional stock pays once per stretch. A beetle samples that ration at its current location, without eating it twice. Individual fragments do not have separate grazing histories. The [handling checks](../../tests/studio-animal-grab.test.js) include restraint, free feet during carrying and escape after release.
+
+The four CPU histories include 15 preceding years and a further year of observation. Adult abundance sampled every four days during that final year ranged from 0.011 to 0.353 across all four coasts. Annual means were 0.130, 0.131, 0.137 and 0.146 for weather seeds 733, 3191, 842 and 4253. Maximum sampled insect and wrack budget error was below 2.2 × 10⁻⁹. All 96 seasonal checkpoint transitions replayed with a maximum absolute difference below 3.4 × 10⁻¹⁰ in the compared variables. These are finite seasonal histories and normalized food stocks. Field densities and local development times remain uncalibrated.

@@ -305,6 +305,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Open beach",
+  "id": "coastal-groundcherry",
+  "name": "Coastal groundcherry",
+  "latin": "Physalis angustifolia",
+  "note": "Look for a low scatter of narrow leaves on the dry side of the strand. Underground runners send up new shoots across gaps in the dunes. Single yellow flowers give way to orange berries in papery lanterns."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
@@ -1031,6 +1040,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "beach-darkling-beetle",
+  "name": "Beach darkling beetle",
+  "latin": "Phaleria testacea",
+  "note": "Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line. Walks on alternating sets of three feet and runs from a disturbance. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Foredune",
   "id": "sweat-bee",
   "name": "Sweat bee",
@@ -1700,17 +1718,6 @@ const inventory=[
   "name": "Southern cattail",
   "latin": "",
   "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Coastal groundcherry",
-  "latin": "",
-  "note": "Salt spray, burial and wrack nutrients govern establishment.",
   "item": 18,
   "category": "Plants"
  },
@@ -2743,17 +2750,6 @@ const inventory=[
   "habitat": "Open beach",
   "id": null,
   "name": "Rove beetle",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Beach darkling beetle",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
   "item": 19,

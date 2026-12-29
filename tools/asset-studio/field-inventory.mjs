@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {beachBean} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -37,7 +37,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
-add('Beach','Plants & algae','Open beach',beachBean.id,beachBean.name,beachBean.scientificName,beachBean.note);
+for(const s of [beachBean,groundcherry])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
@@ -94,6 +94,7 @@ for(const s of nightCommunity.values()){
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
+add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
 group('Beach','Animals','Foredune',[
  ['sweat-bee','Sweat bee','Agapostemon sp.','Look for a flash of metallic green over an open dune flower. These small bees share nectar with leafcutters but raise their young in sandy ground. Floods and deep burial can destroy the brood.'],
  ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
@@ -224,6 +225,7 @@ const handling=[
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
+ [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],

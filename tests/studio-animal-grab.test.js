@@ -10,6 +10,7 @@ import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
+import {stepDarklings} from '../src/asset-studio/beach-darkling.js';
 import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
 import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
@@ -77,7 +78,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  coastal.ecology.reset(land.seed,{...land.climate,dayOfYear:200});
  coastal.habitatTravel=true;
  coastal.spawnSector(0,land,'gulf');
- for(const group of ['grasshoppers','croakers','raccoons','mullet','menhaden','sweatBees']){
+ for(const group of ['darklings','grasshoppers','croakers','raccoons','mullet','menhaden','sweatBees']){
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
@@ -186,16 +187,17 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(['grasshoppers','croakers','raccoons','sweatBees','mullet','menhaden'].includes(group)){
-   const jumping=group==='grasshoppers',start=a.x;
+  if(['darklings','grasshoppers','croakers','raccoons','sweatBees','mullet','menhaden'].includes(group)){
+   const jumping=group==='grasshoppers',beetle=group==='darklings',start=a.x;
    assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
    if(group==='raccoons')assert.ok(animated&&a.stride.feet.every(f=>!f.plant));
-   if(jumping)assert.ok(a.stride.feet.every(f=>!f.plant));
+   if(jumping||beetle)assert.ok(a.stride.feet.every(f=>!f.plant));
    const ctx={land:world.land,ecology:coastal.ecology,foodSector:'gulf:0',bioHours:0,windSpeed:2,
-    seaLevel:jumping||group==='raccoons'||group==='sweatBees'?-1:5,stimuli:{player:null,senseThreat:()=>null}};
+    seaLevel:jumping||beetle||group==='raccoons'||group==='sweatBees'?-1:5,stimuli:{player:null,senseThreat:()=>null}};
    for(let i=1;i<=92;i++){
     ctx.time=i/60;
-    if(jumping)stepGrasshoppers([a],1/60,ctx);
+    if(beetle)stepDarklings([a],1/60,ctx);
+    else if(jumping)stepGrasshoppers([a],1/60,ctx);
     else if(group==='sweatBees')stepSweatBees([a],1/60,ctx);
     else if(group==='raccoons')stepRaccoons([a],1/60,ctx);
     else stepGulfHunters([a],1/60,ctx);

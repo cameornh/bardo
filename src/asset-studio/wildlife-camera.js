@@ -105,6 +105,17 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
+ if(key==='beach-darkling-beetle'){
+  let subject,distance=Infinity;
+  for(const rec of sim.sectorRecords.values())for(const a of rec.darklings??[]){
+   if(!a.present||a.carried)continue;
+   const d=Math.hypot(a.x-origin.x,a.z-origin.z);
+   if(d<distance){subject=a;distance=d;}
+  }
+  if(!subject)return null;
+  const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
+  return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
+ }
  const mobile=key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';

@@ -4,7 +4,8 @@ import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.
 import {forecastMotion,commitMotion,startleDistance} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
-import {advanceHabitat,exchangeAdults,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
+import {changeWrack} from './wrack-stock.js';
+import {advanceHabitat,exchangeAdults,localStock,openingWrack,recycleStage,remainingLoss,reserve,stageKeys} from './coastal-food.js';
 import {insectMass,startInsectAudit} from './coastal-insect-audit.js';
 import {solarGeometry} from './coastal-climate.js';
 import {cricket,cone,insectSounds} from './insect-sound.js';
@@ -13,6 +14,7 @@ export {insectSignal,insectSounds} from './insect-sound.js';
 const sat=x=>Math.max(0,Math.min(1,x));
 const windowAt=(day,start,end,ramp)=>sat((day-start)/ramp)*sat((end-day)/ramp);
 const summer=day=>windowAt(day,171,310,19);
+export const darkling='beach-darkling-beetle';
 export const seaside='seaside-grasshopper';
 export const singingInsects=new WeakSet();
 
@@ -31,7 +33,7 @@ export function startInsectBudgets(eco){
 export function insectBalance(eco,kind){
  const b=eco.insectBudgets[kind];
  const sum=meals=>Object.values(meals).reduce((n,v)=>n+v,0);
- return tissue(eco.insects[kind])-b.opening-b.leaves-b.litter+b.respiration+b.waste+b.mortality+sum(b.observed)+sum(b.background);
+ return tissue(eco.insects[kind])-b.opening-b.leaves-b.litter-(b.wrack??0)+b.respiration+b.waste+b.mortality+sum(b.observed)+sum(b.background);
 }
 export function insectCatch(b,predator,amount,observed,stage){
  if(!predator){b.mortality+=amount;b.audit.deaths[stage]+=amount;return;}
@@ -47,7 +49,9 @@ export function initialInsects(day,foredune=false){
  return {
   [cricket]:{eggs:.58,nymphs:.48,adults:.28+.38*windowAt(day,60,335,50)},
   [cone]:{eggs:.88-.65*windowAt(day,95,270,55),nymphs:.68*windowAt(day,80,236,45),adults:.77*active},
-  ...(foredune?{[seaside]:{eggs:.8-.6*windowAt(day,90,254,60),
+  // The shared immature account ('nymphs') includes feeding larvae and
+  // development through pupation for beetles. Live starts inherit history.
+  ...(foredune?{[darkling]:{eggs:.36,nymphs:.26,adults:.08+.16*active},[seaside]:{eggs:.8-.6*windowAt(day,90,254,60),
    nymphs:.56*windowAt(day,76,255,42),adults:.43*windowAt(day,142,323,40)}}:{})
  };
 }
@@ -55,7 +59,7 @@ export function initialInsects(day,foredune=false){
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
  stageKeys(kind,['eggs','nymphs','adults'],0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
-cohorts.set(seaside,stageKeys(seaside,['eggs','nymphs','adults'],0,[]));
+for(const id of [seaside,darkling])cohorts.set(id,stageKeys(id,['eggs','nymphs','adults'],0,[]));
 
 // Rooted area partitions the mixed leaf stock. Ground feeders can reach
 // grass where the canopy meets open sand. A bare or woody bed has none.
@@ -74,11 +78,13 @@ export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
   if(!eco.insects[kind])continue;
-  const grass=kind===seaside;
-  const marsh=kind===cone,plants=marsh?'swaleFloraVigor':'duneFloraVigor';
+  const grass=kind===seaside,strand=kind===darkling;
+  const marsh=kind===cone,plants=strand?'wrack':marsh?'swaleFloraVigor':'duneFloraVigor';
+  const opening=strand?openingWrack(eco):null;
+  let consumed=0,weed=0;
   const habitat=marsh?sat(1.3-2.4*eco.cycles.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
   const senescence=grass?.012:marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
-  const leaf=marsh||grass?1:.62;
+  const leaf=marsh||grass||strand?1:.62;
   // A dormant egg bank and one warm-season generation on open sand.
   // These are regional windows, not dates of individual emergence.
   const winterLoss=grass?.21*(1-windowAt(day,56,333,24)):0;
@@ -99,13 +105,16 @@ export function advanceInsects(eco,hours,day,f){
   const rations=budget.rations={};
   advanceHabitat(eco,[plants,'detritusPool','racerunners','tigerBeetles',...stages],(row,key,share)=>{
    const [cover,litter,lizards,beetles,eggs,nymphs,adults]=row;
-   const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
+   const green=Math.max(0,cover-reserve(plants)),dead=Math.max(0,litter-.05);
+   // A stranded mat provides both shelter and food. Loose litter on
+   // land cannot replace it. Halve the effective search area for the
+   // denser mat relative to vegetation.
    const forage=grass?green*grassFraction(eco,key):green;
    const available=leaf*forage+(1-leaf)*dead;
    // Only mobile stages graze. Nymphs spend more of their intake on growth.
    const youngDemand=dt*.003*nymphs,adultDemand=dt*.0018*adults;
    const demand=youngDemand+adultDemand;
-   const feeding=Math.min(available,demand*sat(available*1.7)*habitat*dry);
+   const feeding=Math.min(available,demand*sat(available*(strand?3.4:1.7))*habitat*dry);
    const food=demand>0?feeding/demand:0;
    const leaves=available>0?feeding*leaf*forage/available:0;
    rations[key??'rest']={fraction:food,green:feeding>0?leaves/feeding:0,young:youngDemand>0,adult:adultDemand>0};
@@ -119,7 +128,13 @@ export function advanceInsects(eco,hours,day,f){
    const growth=Math.min(room-hatch,Math.max(0,youngSupply-maturation)*sat(1-nymphs));
    const laid=Math.min(adultDemand*food*.45*heat,E*dt*adults*food*heat*layRate*sat(1-eggs));
    const respiration=.2*feeding,waste=feeding-respiration-growth-maturation-laid;
-   budget.leaves+=leaves*share;
+   if(strand){
+    // Consume the local mix before advanceHabitat renormalizes its
+    // weights. The same bite reduces the total and both constituents.
+    const fraction=eco.foodPatches.wrack?.cells[key]?.weedShare??opening.pooled;
+    consumed+=leaves*share;
+    weed+=leaves*share*fraction;
+   }else budget.leaves+=leaves*share;
    budget.litter+=(feeding-leaves)*share;
    budget.growth+=(growth+maturation)*share;
    budget.laid+=laid*share;
@@ -190,9 +205,14 @@ export function advanceInsects(eco,hours,day,f){
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
   },(keys,[plants,litter,,,,,adults])=>{
-   exchangeAdults(keys,adults,movement,key=>sat(1.7*(leaf*(grass?grassFraction(eco,key):1)*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
+   exchangeAdults(keys,adults,movement,key=>sat((strand?3.4:1.7)*(leaf*(grass?grassFraction(eco,key):1)*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
      +(1-leaf)*litter.mean*(litter.f.cells[key]?.weight??litter.bg))));
   });
+  if(consumed>0){
+   changeWrack(eco.origins.rafts,opening.stock,-consumed,weed/consumed);
+   eco.shoreBudget.wrackMeals+=consumed;
+   budget.wrack=(budget.wrack??0)+consumed;
+  }
  }
 }
 

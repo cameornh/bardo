@@ -1,11 +1,12 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'sea-rocket':'pioneer','gulf-lupine':'foredune'
+ 'sea-rocket':'pioneer','gulf-lupine':'foredune','coastal-groundcherry':'pioneer'
 };
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
+ 'coastal-groundcherry':[72,217,332,'fruit'],
  'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
  pickerelweed:[88,266,326,'seed',.022],

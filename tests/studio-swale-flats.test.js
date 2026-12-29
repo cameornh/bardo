@@ -59,7 +59,7 @@ test('pickerelweed crowns spread on wet banks and survive streaming with their p
  const land=coast();
  land.regionalPalms=land.varyPlantTraits=true;
  const worker=Object.assign(Object.create(Wetland.prototype),structuredClone(canopyHabitat(land)));
- const old=assets.filter(a=>a!==pick),tiles=new Map(),shoots=[];
+ const old=assets.map(a=>a===pick?null:a),tiles=new Map(),shoots=[];
  const variants=assets.map(({id,speciesId,name,ecology})=>({id,speciesId,name,ecology:{palmRole:ecology.palmRole}}));
  for(let a=-76;a<76;a+=15)for(let d=42;d<=92;d+=15){
   const [tx,tz]=worldAtShore(land,d,a).map(x=>Math.floor(x/REED_TILE));

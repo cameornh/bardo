@@ -51,7 +51,9 @@ test('beach bean has supported trifoliate runners, seasonal flowers and pods in 
  const {land}=island();
  land.regionalPalms=land.varyPlantTraits=true;
  const worker=Object.assign(Object.create(Wetland.prototype),structuredClone(canopyHabitat(land)));
- const assets=reedFamily(lib,true),old=assets.filter(a=>a.speciesId!==id);
+ const assets=reedFamily(lib,true);
+ // Keep the indices of later plant assets identical across the two surveys.
+ const old=assets.map(a=>a.speciesId===id?null:a);
  const meta=assets.map(({id,speciesId,ecology})=>({id,speciesId,ecology:{palmRole:ecology.palmRole}}));
  const view=land.crownView(assets,land.transectViewpoints().beach.target,id);
  assert.ok(view?.position.every(Number.isFinite));

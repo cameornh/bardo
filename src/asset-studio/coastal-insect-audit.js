@@ -42,7 +42,7 @@ export function insectTransferError(eco,kind){
   nymphs:opening.nymphs+delta('hatched')+delta('growth')-delta('molted'),
   adults:opening.adults+delta('molted')
  };
- let error=Math.abs(b.leaves+b.litter-b.growth-b.laid-b.respiration-b.waste);
+ let error=Math.abs(b.leaves+b.litter+(b.wrack??0)-b.growth-b.laid-b.respiration-b.waste);
  for(const path of paths)for(const hunter of hunters){
   const row=caught[path][hunter];
   for(const stage of ['nymphs','adults']){

@@ -4,6 +4,11 @@ import {backshoreExtension,strandCenter} from './coastal-morphology.js';
 import {randomSequence} from './family.js';
 import {ALONG_DIR_X as ax, ALONG_DIR_Z as az, INLAND_DIR_X as ix, INLAND_DIR_Z as iz} from './coastal-climate.js';
 
+const rootOffset=.45;
+export function wrackEdge(x,z,form,yaw,size){
+ const d=litter[form].length*size*rootOffset;
+ return {x:x-d*Math.cos(yaw),z:z-d*Math.sin(yaw),r:.5*litter[form].width*size};
+}
 const litter = {
  grass: {id:'reed-husk', label:'Loose dune grass', length:.36, width:.011, color:[.48,.38,.21]},
  leaf: {id:'oak-leaf', label:'Curled leaf litter', length:.10, width:.023, color:[.30,.19,.094]},
@@ -17,10 +22,10 @@ export const litterLabels = Object.fromEntries(Object.values(litter).map(spec =>
 
 const sourceForms = new Map([
  ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush'].map(id=>[id,'grass']),
- ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean'].map(id=>[id,'leaf']),
+ ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','coastal-groundcherry'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);
-const leafMaterials = {'beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf'};
+const leafMaterials = {'beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','coastal-groundcherry':'elder-leaf'};
 
 // Each stroke has a lifted middle and ends sampled on the local bed. Long
 // ribbons curve in plan, and fallen leaves turn up at one end.
@@ -43,7 +48,7 @@ function fragment(sink, x, z, form, yaw, size, age, rng, source) {
   }
  };
  const dx=Math.cos(yaw),dz=Math.sin(yaw);
- const bx=x-dx*len*.45,bz=z-dz*len*.45;
+ const bx=x-dx*len*rootOffset,bz=z-dz*len*rootOffset;
  if(form==='frond'||form==='needle'){
   const n=form==='frond'?7:3,fan=form==='frond'?1.8:.40;
   let sx=bx,sz=bz,sy=sink.height(sx,sz)+.001,fanLength=len;
@@ -138,6 +143,18 @@ export function wrackBanks(land,x0,z0,tileSize,sea,wrackCenter,sink){
 export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) {
  const ox=land.x??0,oz=land.z??0;
  const a0=ax*(x0+ox)+az*(z0+oz),aMin=a0+az*tileSize,aMax=a0+ax*tileSize;
+ visitWrack(land,aMin,aMax,bay,sea,wrackCenter,(along,x,z,form,angle,size,age,pieceSeed,row)=>{
+  if(x<x0||x>=x0+tileSize||z<z0||z>=z0+tileSize)return;
+  const h=land.height(x,z);
+  if(h<sea+.025||h>sea+1.45)return;
+  fragment(sink,x,z,form,angle,size,age,randomSequence(pieceSeed),row>0?'storm line':'strandline');
+ });
+}
+
+// Prop tiles and the animal survey sample the same individual landings.
+// Keep the caller's spatial bounds separate from the landing sequence.
+export function visitWrack(land,aMin,aMax,bay,sea,wrackCenter,visit){
+ const ox=land.x??0,oz=land.z??0;
  // Independent, overlapping throws of wrack leave clean stretches between them.
  // Sample the identical event on either side of a tile edge, with one owner per strand.
  const intervals=bay?[8]:land.coastProfile?[8,15,22]:[8,15];
@@ -162,10 +179,7 @@ export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) 
     const form=!bay&&r()<.48?'weed':'grassWrack';
     const angle=Math.atan2(az,ax)+(r()<.5?Math.PI:0)+turn*u+(r()+r()-1)*1.15;
     const size=.60+1.04*r(),pieceSeed=Math.floor(r()*4294967296);
-    if(x<x0||x>=x0+tileSize||z<z0||z>=z0+tileSize)continue;
-    const h=land.height(x,z);
-    if(h<sea+.025||h>sea+1.45)continue;
-    fragment(sink,x,z,form,angle,size,age,randomSequence(pieceSeed),row>0?'storm line':'strandline');
+    visit(along,x,z,form,angle,size,age,pieceSeed,row);
    }
   }
  }

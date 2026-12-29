@@ -112,7 +112,11 @@ export function installCoastalMaterials(library,live=false) {
   ['algal-crust','Encrusting algae','benthic-algae'],
   ['ribbed-valve','Ribbed shell valve','shell-calc'],
   ['shell-grit','Broken shell gravel','shell-calc'],
-  ['panic-blade','Bitter panicgrass blade','glaucous-blade',BITTER_PANIC_COLOR]
+  ['panic-blade','Bitter panicgrass blade','glaucous-blade',BITTER_PANIC_COLOR],
+  ...live?[
+   ['herb-stem','Green herb stem','vine-stem','#84a343'],
+   ['berry-pulp','Berry pulp','cactus-fruit','#ee8722']
+  ]:[]
  ]) {
   const [, ,color,opts]=defs.find(([key])=>key===parent);
   defs.push([id,name,tint??color,opts]);
@@ -2374,6 +2378,57 @@ export function growBeachBean(spec,seed){
      .135+.033*rng(),.33,.21,.26,'dune-bloom-rose',1.81,.22,.38*centered(rng));
     p.marks.at(-1).color=['#c269a7','#d988ad','#af4e99','#c365aa','#e7a0c5'][k];
    }
+  }
+ }
+ return asset;
+}
+
+// Low spreading shoots. Each axil bears a single flower, then an inflated
+// five-part calyx around the berry. Both stages share the same attachment.
+export function growGroundcherry(spec,seed){
+ const rng=randomSequence(seed),turn=rng()*TAU;
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:92,naturalScale:.31,
+   conform:.85,canopyTint:[.25,.39,.10]}};
+ const root=makeSegment('root','Thickened root',new Vector3(0,-.134,0),UP,.16,.044,
+  'ground','vine-stem',175,3,1540);
+ asset.parts.push(root.section);
+ for(let i=0;i<4;i++){
+  const yaw=turn+i*1.57+centered(rng)*.37;
+  const L=.68+.34*rng(),dir=axisVec(yaw,.46+i*.52);
+  const stem=makeSegment('shoot-'+i,'Groundcherry shoot',root.tip,dir,L,.025,'root','herb-stem',66,3,1190);
+  const p=stem.section,local=v=>worldDirToLocal(dir,v),up=local(UP);
+  asset.parts.push(p);
+  for(let j=0;j<9;j++){
+   const t=(j+1)/9,side=(j%2?1:-1),a=yaw+side*(1.62-.77*t+.17*rng());
+   const leaf=local(axisVec(a,1.5+2*rng()));
+   const node=mountOnCapsule(p,t*L,Math.atan2(leaf.z,leaf.x));
+   addRibbon(p,'leaf-'+j,node,leaf,up,(.38+.132*rng())*(1-.48*t**5),
+    .122+.026*rng(),-.52+.36*rng(),.43,'elder-leaf',1.18,.57,centered(rng)*.24);
+   p.marks.at(-1).color=t>.84?'#98ad47':rng()<.56?'#638535':'#46702e';
+   if(j!==3&&j!==6)continue;
+   const outward=new Vector3(Math.cos(a),0,Math.sin(a));
+   const across=new Vector3(-Math.sin(a),0,Math.cos(a));
+   const axis=outward.clone().addScaledVector(UP,.47).normalize();
+   const hanger=outward.clone().addScaledVector(UP,-1.35).normalize();
+   const petalUp=across.clone().cross(axis).normalize();
+   const huskUp=across.clone().cross(hanger).normalize();
+   for(let k=0;k<5;k++){
+    const angle=k*TAU/5;
+    const radial=v=>v.clone().multiplyScalar(Math.cos(angle)).addScaledVector(across,Math.sin(angle));
+    const petal=radial(petalUp);
+    addRibbon(p,'bloom-'+j+'-'+k,node,local(axis.clone().addScaledVector(petal,.59)),local(petal),
+     .112,.43,.24,.26,'dune-bloom-gold',1.56,.14);
+    p.marks.at(-1).color=k%2?'#ffd838':'#fbc637';
+    const wall=radial(huskUp);
+    addRibbon(p,'fruit-husk-'+j+'-'+k,node,local(hanger.clone().addScaledVector(wall,.53)),local(wall),
+     .136,.25,-.94,.18,'reed-husk',1.05,.78);
+    p.marks.at(-1).color=k%2?'#cdaa4a':'#b59b45';
+   }
+   addDab(p,'bloom-center-'+j,node,local(axis),up,.104,.24,0,.12,'dune-bloom-gold');
+   p.marks.at(-1).color='#bc7620';
+   addDab(p,'fruit-berry-'+j,node,local(hanger),up,.104,.48,0,.14,'berry-pulp');
+   p.marks.at(-1).color='#ee8722';
   }
  }
  return asset;

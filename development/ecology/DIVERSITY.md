@@ -8,10 +8,10 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 43 | 32 |
-| Invertebrates | 130–180 | 156 | 50 | 106 |
+| Plants and algae | 65–85 | 75 | 44 | 31 |
+| Invertebrates | 130–180 | 156 | 51 | 105 |
 | Vertebrates | 50–70 | 64 | 27 | 37 |
-| Total | 245–335 | 295 | 120 | 175 |
+| Total | 245–335 | 295 | 122 | 173 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
@@ -31,7 +31,7 @@ The [floating weed visitors](TRANSFERS.md#sargassum-visitors) add one invertebra
 
 1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Individual raid meals now reach predator maintenance and offspring. The [baitfish checks](TRANSFERS.md#baitfish-nursery) follow young through plankton feeding, jellyfish predation and recruitment. [Raccoons](FOOD-WEB-CHECKS.md#brackish-banks-and-night-raids) now take exposed eggs and small chicks at night. Count each meal as an export to the woodland visitor and track its use through digestion.
 2. [Ivory barnacles](../../tests/studio-ivory-barnacle.test.js) now settle on exposed coquina and filter local plankton. [Eastern oysters](FOOD-WEB-CHECKS.md#eastern-oysters) now use vacant areas of the same rock. Tests cover settlement, filtration, low oxygen and shelter. [Atlantic oyster drills](FOOD-WEB-CHECKS.md#shallows-and-oyster-beds) bore into living valves. [Green porcelain crabs](FOOD-WEB-CHECKS.md#open-strand-and-reef-crevices) can take cover under a lip if the floor leaves a clear path. Competition for space, lasting shell deposits and species-specific larvae remain open.
-3. Grow the vegetation and its consumers together. Myrtle oak spreads through several generations of nearby acorns on drained, stable ridges. The resulting [thickets](myrtle-oak-thicket.jpg) contribute leaf litter and leave wet hollows and active sand open. Sea oxeye, saltgrass, perennial glasswort, saltwort and [saltmarsh bulrush](FOOD-WEB-CHECKS.md#brackish-banks-and-night-raids) now sort across the marsh by salinity and flooding. [Beach bean](FOOD-WEB-CHECKS.md#open-strand-and-reef-crevices) adds seasonal flowers to open strandlines. Follow with coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
+3. Grow the vegetation and its consumers together. Myrtle oak spreads through several generations of nearby acorns on drained, stable ridges. The resulting [thickets](myrtle-oak-thicket.jpg) contribute leaf litter and leave wet hollows and active sand open. Sea oxeye, saltgrass, perennial glasswort, saltwort and [saltmarsh bulrush](FOOD-WEB-CHECKS.md#brackish-banks-and-night-raids) now sort across the marsh by salinity and flooding. [Beach bean](FOOD-WEB-CHECKS.md#open-strand-and-reef-crevices) adds seasonal flowers to open strandlines. [Coastal groundcherry and beach darklings](FOOD-WEB-CHECKS.md#groundcherry-and-beach-darklings) use different parts of the strand. Look for the flowers in dry gaps and the beetles along damp wrack. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
 
 Each candidate needs a range and habitat check, a visible form, an origin, a resource or habitat interaction, a loss or departure path, save and load checks and an in-scene guide image. Give every new animal an independent identity, habitat-appropriate movement, hand contact, resistance, release and recovery. Test relocation across food patches and saves. Active saves preserve the animal. Include each new animal in the [travel tests](../../tests/studio-wildlife-travel.test.js) and resample open habitat from the census when the region returns. Where an animal can be confined, test whether the return point is reachable in the time away. Local stocks can fund settlement and feeding. Reserve aggregate-only treatment for microscopic life. Exercise aged worlds, local depletion and recovery away from spawn. Measure the busy beach at 200% LOD before expanding always-active populations.
@@ -43,7 +43,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
 | 18 | Plants | Marsh & swale | Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
-| 18 | Plants | Open beach | Coastal groundcherry, Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
+| 18 | Plants | Open beach | Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Seaside goldenrod, Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
@@ -60,7 +60,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
-| 19 | Invertebrates | Open beach | Rove beetle, Beach darkling beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
+| 19 | Invertebrates | Open beach | Rove beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | American sand wasp, Southeastern blueberry bee, Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Common buckeye, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |

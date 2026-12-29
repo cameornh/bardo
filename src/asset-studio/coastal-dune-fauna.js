@@ -21,7 +21,7 @@ const profiles={
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
 // A new nectar site draws on the existing regional pioneer allowance.
-const heights={...flowerHeights,'beach-bean':.14};
+const heights={...flowerHeights,'beach-bean':.14,'coastal-groundcherry':.15};
 // Retain only low, dense plant bases within a mouse's usual run. The
 // entrance sits just outside the roots. No additional tile generation.
 function mouseRefuge(a,plants,sites,land){

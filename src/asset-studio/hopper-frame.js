@@ -22,3 +22,17 @@ export function hopperFrame(a){
  if(frames.size<32)frames.set(L,frame);
  return frame;
 }
+
+// Short paired legs carry the domed wing cases. As on the larger hopper,
+// opposing tripods alternate, but all six limbs supply ordinary traction.
+export function beetleFrame(a){
+ const L=a.size*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(const i of [-1,0,1]){
+  feet.push({hip:(.18*i+.045)*L,up:-.065*L,hipZ:.147*L*side,f:.328*i*L,z:(.49-.064*i*i)*L*side,
+   l1:.25*L,l2:.27*L,pole:.54*i-.18,outward:side*.41,pair:i?side:-side,side});
+ }
+ return {walker:'beetle',tailless:true,feet,length:L,span:.45*L,root:0,tailSpan:0,
+  massFraction:0,base:.234*L,reach:.31*L,bodyRadius:.25*L,inertia:.174*L*L,
+  stride:.20*L,clearance:.088*L,stepTime:.032,solverHz:180,maxTurn:10,sole:.016*L,
+  contactTolerance:.26*L,turnResponse:22,variableCadence:true};
+}

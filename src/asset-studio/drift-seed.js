@@ -4,17 +4,36 @@ export const beachBean={
  id:'beach-bean',name:'Beach bean',scientificName:'Canavalia rosea',
  note:'Follow low runners across open sand near an old wrack line. Each leaf has three broad leaflets. Pink-purple flowers give way to pods. Buoyant seeds arrive from offshore, but deep burial and repeated flooding leave gaps.'
 };
+export const groundcherry={
+ id:'coastal-groundcherry',name:'Coastal groundcherry',scientificName:'Physalis angustifolia',
+ note:'Look for a low scatter of narrow leaves on the dry side of the strand. Underground runners send up new shoots across gaps in the dunes. Single yellow flowers give way to orange berries in papery lanterns.'
+};
 const ramp=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-export function driftRates(e,datum){
+function strandSite(e,datum){
  const dry=ramp((e.elevation-datum-.22)/.43)*ramp((.66-e.moisture)/.29);
  const salt=ramp((.71-e.salinity)/.29)*ramp((1.22-e.saltSpray)/.57);
  const stable=ramp((.56-e.slope)/.36)*ramp((1.42-e.sandMobility)/.73);
  const nutrients=Math.min(1,e.organicMatter+e.strand);
  const uncovered=ramp((.14-e.burial)/.12);
  const fit=dry*salt*stable*uncovered*(1-e.rosemaryInhibition)*(.48+.52*nutrients);
- const arrival=1.8*e.strand*fit;
  const loss=.38+.95*(1-stable)+1.6*(1-dry)+1.25*(1-uncovered);
- return {arrival,loss,fit};
+ return {loss,fit};
+}
+export function driftRates(e,datum){
+ const {loss,fit}=strandSite(e,datum);
+ return {arrival:1.8*e.strand*fit,loss,fit};
+}
+
+// A perennial can reclaim a blowout from the landward seed rain. Rooted
+// plants share the flood, sand transport, spray and burial filters above.
+export function perennialRates(e,datum){
+ const site=strandSite(e,datum);
+ const light=ramp((.55-e.organicMatter)/.39);
+ const fit=site.fit*light*ramp((.54-e.salinity)/.23);
+ return {arrival:1.15*e.pioneerCover*fit,loss:site.loss,fit};
+}
+function ageAtSurvey(u,loss){
+ return -Math.log1p(-u)/loss;
 }
 
 // Limiting occupancy for switching between a bare gap and an established
@@ -30,10 +49,44 @@ export function recruitDrift(land,tx,tz,tile,out,variant,rand){
   if(!e.strand)continue;
   const {arrival,loss,fit}=driftRates(e,datum);
   if(u>=arrival/(arrival+loss)||out.some(p=>(p.x-x)**2+(p.z-z)**2<.86**2))continue;
-  const years=-Math.log1p(-life)/loss;
+  const years=ageAtSurvey(life,loss);
   out.push({id:'stand/'+tx+'/'+tz+'/drift-'+i,speciesId:beachBean.id,variant,x,z,
    origin:'stranded seed',years,terrainY:e.elevation,y:e.elevation,slopeX:e.slopeX,slopeZ:e.slopeZ,
    size:(.55+.63*fit)*(.36-.64*Math.expm1(-3.4*years)),vitality:fit,yaw,
    subVariant:i%2,leanX:0,leanZ:0,hueShift:(fit-.5)*.14});
+ }
+}
+
+// Sample one generation of underground lateral growth in the same survey.
+// A bud has to reach the new site before it can lose its own shoot. Draw
+// the four potential buds in a fixed order even when a neighbour blocks one.
+export function recruitStolons(land,tx,tz,tile,out,variant,rand){
+ const mid=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
+ if(mid<0||mid>105)return;
+ const datum=land.climate.seaLevelOffset??0;
+ const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<.32**2);
+ function shoot(id,x,z,e,years,fit,yaw,parent){
+  const size=(.25+.12*fit)*(.23-.77*Math.expm1(-3*years));
+  out.push({id,speciesId:groundcherry.id,variant,x,z,y:e.elevation,terrainY:e.elevation,
+   slopeX:e.slopeX,slopeZ:e.slopeZ,years,yaw,size,vitality:fit,leanX:0,leanZ:0,
+   origin:parent?'stolon':'seed rain',parent,subVariant:0,hueShift:(fit-.5)*.12});
+ }
+ for(let i=0;i<20;i++){
+  const x=(tx+rand())*tile,z=(tz+rand())*tile,u=rand(),life=rand(),yaw=rand()*6.283185;
+  const e=land.environment(x,z);
+  if(!e.pioneerCover||!gap(x,z))continue;
+  const {arrival,loss,fit}=perennialRates(e,datum);
+  if(u>=arrival/(arrival+loss))continue;
+  const years=ageAtSurvey(life,loss),id='stand/'+tx+'/'+tz+'/perennial-'+i;
+  shoot(id,x,z,e,years,fit,yaw);
+  for(let j=0;j<4;j++){
+   const a=yaw+j*2.4+.34*rand(),d=.35+.48*rand(),survival=rand();
+   const age=years-d/(.42+.86*fit);
+   const px=x+d*Math.cos(a),pz=z+d*Math.sin(a);
+   if(age<=0||Math.floor(px/tile)!==tx||Math.floor(pz/tile)!==tz||!gap(px,pz))continue;
+   const bed=land.environment(px,pz),q=perennialRates(bed,datum);
+   if(!bed.pioneerCover||survival>=Math.sqrt(q.fit)*Math.exp(-q.loss*age))continue;
+   shoot(id+'-'+j,px,pz,bed,age,q.fit,a,id);
+  }
  }
 }

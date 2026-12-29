@@ -1,4 +1,5 @@
 import {shellContacts} from './clam-form.js';
+import {darklingPose} from './beach-darkling.js';
 import {beePose} from './sweat-bee.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
@@ -289,12 +290,17 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   for(const {root,knee,foot} of legs){link(root,knee,.023);link(knee,foot,.018);}
   return out;
  }
- if(a.stride?.hopper){
-  out.push(oval(center,forward,vertical,side,.49*l,.48*h,.47*w));
+ if(a.stride?.hopper||a.stride?.walker==='beetle'){
+  const beetle=a.stride.walker==='beetle';
+  if(beetle){
+   const {point,head}=darklingPose(a,l);
+   out.push(oval(new V(...point(-.08,0)),forward,vertical,side,.407*l,.48*h,.5*w));
+   segment(out,new V(...head(.013,0)),new V(...head(.175,0)),l*.139);
+  }else out.push(oval(center,forward,vertical,side,.49*l,.48*h,.47*w));
   for(const f of a.stride.feet){
    const knee=new V(f.kx,f.ky,f.kz);
-   segment(out,new V(f.hx,f.hy,f.hz),knee,l*(f.extensor?.052:.019));
-   segment(out,knee,new V(f.x,f.y,f.z),l*(f.extensor?.02:.012));
+   segment(out,new V(f.hx,f.hy,f.hz),knee,l*(f.extensor?.052:beetle?.036:.019));
+   segment(out,knee,new V(f.x,f.y,f.z),l*(f.extensor?.02:beetle?.022:.012));
   }
   return out;
  }
