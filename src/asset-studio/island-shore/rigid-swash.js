@@ -25,12 +25,18 @@ export function makeBody(g,travel,speed,tile,rolled=travel,rollingSpeed=speed){
  const radius=.45*l,rollRadius=.5*Math.sqrt(l*h);
  const spin=grainRoll(g.grain,rollingSpeed);
  const dx=ux*travel,dz=uz*travel,angle=grainRoll(g.grain,rolled);
- const mass=grainMass(l,h,rho);
+ // A loose body can originate in the water column. Its release pose
+ // applies once, when tracked, and never replaces an existing body.
+ const release=g.release;
+ const mass=release?g.mass:grainMass(l,h,rho);
  return {...g.grain,tile,radius,rollRadius,invMass:1/mass,
   birthX:g.x,birthZ:g.z,x:g.x,z:g.z,dx,dz,px:g.x+dx,pz:g.z+dz,travel,speed:Math.abs(speed),
   vx:speed*ux,vz:speed*uz,vy:0,lift:0,wx:uz*spin,wy:0,wz:-ux*spin,
   angle,rotation:new Quaternion().setFromAxisAngle(axis.set(uz,0,-ux),angle),
-  revision:0,held:false,wet:0,indexX:g.x,indexZ:g.z};
+  revision:0,held:false,wet:0,indexX:g.x,indexZ:g.z,
+  ...(release&&{lift:Math.max(0,release.y-g.baseH),floor:g.baseH,
+   vx:release.vx,vy:release.vy,vz:release.vz,wy:release.wy,
+   speed:Math.hypot(release.vx,release.vz)})};
 }
 
 // Sample the same columns as the finite-volume water. A moving object can

@@ -97,8 +97,8 @@ group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
 for(const s of raftSpecies)add('Beach','Animals',s.paddles?'Gulf surface':'Gulf surface & seabed',s.id,s.name,s.scientific,s.paddles?
- 'This bright orange crab has a smooth shell just 14–23 mm wide and a long spine on each side. Watch it hook its legs onto a twig and hold its claws open to catch drifting plankton. Flattened rear legs paddle it back into cover when the twig slips away.':
- 'Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore.');
+ 'Young crabs arrive on floating weed with bright orange shells 14–23 mm wide. Watch the hooked feet grip a twig while the claws catch passing plankton. With enough food, oxygen and space, the crab slips out of its old shell and expands. The pale empty shell sinks. The crab rests its claws until the new shell hardens. Flattened rear legs paddle it back into cover.':
+ 'Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore.');
 group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],

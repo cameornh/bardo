@@ -1,5 +1,5 @@
 import {localFrame,wavePose} from './raft-motion.js';
-import {clawTip} from './raft-feeding.js';
+import {carapace,clawTip,orange as shellColor,swimmerLimbs} from './raft-limbs.js';
 import {drawFilefish} from './filefish-form.js';
 
 const {cos,sin}=Math;
@@ -18,20 +18,20 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true,contact=false){
  };
  const link=(p,q,r,color,flat=1)=>segment(out,...point(...p),...point(...q),r*L,...color,1,.06,1,flat);
  const gaze=(a.gazeYaw||0)*(a.gazeWeight||0),look=(a.gazePitch||0)*(a.gazeWeight||0);
- const orange=[.97,.095+.18*a.tint,.008],rust=[.62,.037,.002],apricot=[1,.31,.023];
- shell(0,0,0,.285,.155,.436,orange);
+ const orange=shellColor(a.tint),rust=[.62,.037,.002],apricot=[1,.31,.023];
+ shell(0,0,0,...carapace,orange);
  shell(.055,-.051,0,.238,.114,.398,apricot);
  for(const side of [-1,1]){
   const leg=(x,y,z)=>[x,y,z*side];
-  link(leg(.007,.01,.32),leg(-.033,.012,.51),.042,orange,.72);
+  const {spine,arm:[shoulder,elbow,wrist],paddle:[base,joint,end]}=swimmerLimbs(side,m);
+  link(...spine,.042,orange,.72);
   if(detail){
    for(let i=1;i<8;i++){
     const b=i*.19;
     link(leg(.23*cos(b),.027,.38*sin(b)),leg(.291*cos(b),.024,.462*sin(b)),.021,apricot);
    }
   }
-  const elbow=leg(.17,.018,.57),wrist=leg(.41,.013,.49);
-  link(leg(.1,0,.24),elbow,.061,rust);
+  link(shoulder,elbow,.061,rust);
   link(elbow,wrist,.056,orange);
   shell(.46,.024,side*.447,.153,.086,.095,orange,.29);
   for(const h of [-1,1]){
@@ -42,10 +42,7 @@ export function drawSwimmer(a,out,ellipsoid,segment,detail=true,contact=false){
   link(leg(.18,0,.15),[bx,by,bz],.045,apricot);
   shell(bx,by,bz,.048,.048,.048,eye,.38);
   // The hind pair has flattened distal paddles.
-  const sweep=m.paddle??0;
-  const joint=leg(-.33,.018+.14*m.stroke,.5);
-  const end=leg(-.53+.17*sweep,.02-.12*m.stroke,.58-.16*sweep);
-  link(leg(-.12,0,.22),joint,.042,rust);
+  link(base,joint,.042,rust);
   link(joint,end,.045,orange);
   shell(end[0]-.071,end[1],end[2],.159,.034,.09,apricot,.24,.46*m.stroke);
  }

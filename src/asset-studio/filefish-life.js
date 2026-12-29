@@ -1,6 +1,6 @@
 import {randomSequence} from './family.js';
-import {PATCH_COUNT,localStock,changeFood,reserve} from './coastal-food.js';
-import {admit,biomass,capacity,visitorAccount} from './raft-feeding.js';
+import {PATCH_COUNT} from './coastal-food.js';
+import {admit,biomass,capacity,visitorAccount,deposit,survival,oxygenAccess,thermal,reserveFraction} from './raft-feeding.js';
 import {obscured} from './animal-attention.js';
 
 export const planehead={id:'planehead-filefish',name:'Planehead filefish',scientific:'Stephanolepis hispida',
@@ -21,8 +21,6 @@ export function depthRatio(L){
  return hatchDepth+(1-hatchDepth)*t*t*(3-2*t);
 }
 const hatchLength=eggDiameter/Math.cbrt(planehead.width*planehead.height*hatchDepth*(1+yolk));
-const oxygen=(eco,key)=>max(0,localStock(eco,'marineOxygen',key)-reserve('marineOxygen'));
-const thermal=eco=>1.45**(((eco.waterTempC??25)-25)/10);
 const warm=eco=>max(0,min(1,((eco.waterTempC??25)-20)/6))*min(1,2*(eco.season?.summerPeak??1));
 const lengthAt=(limit,h)=>limit-(limit-hatchLength)*exp(-K*h);
 
@@ -136,34 +134,15 @@ export function priorReproduction(a,rec,ctx){
  incubate(rec.filefishEggs.at(-1),ctx,cycles/rate);
 }
 
-function deposit(eco,b,key,amount){
- const kept=changeFood(eco,'sedimentFood',key,amount);
- eco.marineBudget.biodeposits+=kept;
- b.waste+=kept;b.overflow+=amount-kept;
-}
-
 // Debit food before changing dimensions. The cohort curve is an upper
 // bound, never a source of free tissue. Eggs grow from the same surplus.
 export function ageFilefish(a,rec,ctx,neighbours){
  const h=ctx.elapsedHours,eco=ctx.ecology,f=a.file;
  if(!f||!(h>0)||!a.alive||!a.nutrition)return;
  const b=admit(a,eco),mass=biomass(a),cap=capacity(a),store=a.nutrition;
- const wet=a.y<(ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel)&&a.y>=a.bedY;
- const air=wet?min(1,oxygen(eco,a.foodSector)/.18):0;
  a.age+=h;
- const deficit=max(0,1-store.fill/.12);
- f.stress=max(0,f.stress+h*((1-air)/3+deficit/48-air*min(.05,store.fill*.12)));
- if((f.stress>=1||a.age>=f.lifespan)&&!a.carried){
-  a.alive=false;
-  a.deathCause=f.stress>=1?(air<.5?'asphyxia':'starvation'):'senescence';
-  const food=cap*store.fill,total=food+mass+f.roe;
-  b.stored-=food;b.tissue-=mass+f.roe;
-  if(ctx.leaveFish){
-   b.carrion+=total;
-   ctx.leaveFish(a,total);
-  }else deposit(eco,b,a.foodSector,total);
-  return;
- }
+ const air=survival(a,ctx,f,b);
+ if(!a.alive)return;
  const warmHours=h*thermal(eco)*air;
  const desired=(f.limit-a.len)*-expm1(-K*warmHours);
  const gain=grow(a,desired,cap*(store.fill-.2),mass);
@@ -184,7 +163,7 @@ export function ageFilefish(a,rec,ctx,neighbours){
 function incubate(eggs,ctx,h){
  const eco=ctx.ecology;
  const level=ctx.sea?.height?.(eggs.x,eggs.z)??ctx.seaLevel;
- const supply=level>ctx.land.height(eggs.x,eggs.z)?min(1,oxygen(eco,eggs.sector)/.18):0;
+ const supply=level>ctx.land.height(eggs.x,eggs.z)?oxygenAccess(eco,eggs.sector):0;
  eggs.development+=h*thermal(eco)*supply/48;
  eggs.loss+=h*((1-supply)/4+.005);
 }
@@ -206,7 +185,7 @@ export function advanceEggs(rec,ctx,birth){
   let count=0;
   for(let n=step();n<=viable;n+=step()){
    const a=birth(eggs,n,hatchLength,randomSequence(eggs.seed^Math.imul(n,230821)));
-   a.nutrition={fill:yolk/.08,counted:true};
+   a.nutrition={fill:yolk/reserveFraction,counted:true};
    a.file.counted=true;
    b.tissue+=biomass(a);b.stored+=capacity(a)*a.nutrition.fill;
    count++;

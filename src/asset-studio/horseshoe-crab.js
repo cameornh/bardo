@@ -1,5 +1,6 @@
 import {helmet,drawFringe} from './shield-fringe.js';
 import {crabCast} from './crab-cast.js';
+import {castMass,castDensity,castThickness} from './crab-development.js';
 import {looseGrain} from './shore-bedload.js';
 import {createWalker,horseshoe,tailPose} from './benthic-walker.js';
 import {abdomen,rear as posterior,projection} from './shield-geometry.js';
@@ -171,9 +172,9 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
 export function appendExuvia(tile,land,cast,append){
  const {x,z,len,serial}=cast,baseH=land.height(x,z);
  const span=cast.width??len,d=span*.25,sx=(land.height(x+d,z)-baseH)/d,sz=(land.height(x,z+d)-baseH)/d;
- const grain=looseGrain(span,.011*len,1.16,{nx:-sx,ny:1,nz:-sz},land.shoreDistance(x,z)>135);
+ const grain=looseGrain(span,castThickness(len),castDensity,{nx:-sx,ny:1,nz:-sz},land.shoreDistance(x,z)>135);
  const g={x,z,baseH,id:tile.groups.length,indices:[],itemIndices:[tile.items.length],fixed:false,
-  mass:1000*(cast.width?.72:.19)*span*len*grain.thickness*grain.relativeDensity,r:cast.width?span*1.22:len*.73,grain,exuvia:cast,
+  mass:castMass(cast),r:cast.width?span*1.22:len*.73,grain,exuvia:cast,
   stoneId:(cast.speciesId??'exuvia')+':'+x+','+z+':'+serial};
  const rows=[];
  if(cast.width)crabCast(cast,baseH,rows);
@@ -195,6 +196,7 @@ export function appendExuvia(tile,land,cast,append){
   if(bend)tile.ellipsoids.at(-1).shellBend=[bend[0],bend[1],.5*(bend[2]+bend[3]),.5];
  }
  const rise=-bottom-.006*len;
+ if(cast.release)g.release={...cast.release,y:cast.release.y-rise};
  for(const i of g.indices)tile.ellipsoids[i].cy+=rise;
  [g.indices[0],g.indices[first]]=[g.indices[first],g.indices[0]];
  tile.groups.push(g);

@@ -27,6 +27,12 @@ export const hermitGrowth=a=>a.speciesId==='bead-hermit'?twoMolts:openGrowth;
 export const scale=(p,i)=>p.first!=null?p.first*p.ratio**i:p.ratio**(i-p.steps);
 export const hours=(p,i)=>24*p.days*p.ratio**i;
 
+// Both the living animal's expenditure and the loose shell must use
+// the same thin-wall area, thickness and density (metres and kg).
+export const castDensity=1.16;
+export const castThickness=len=>.011*len;
+export const castMass=({len,width})=>1000*(width?.72:.19)*(width??len)*len*castThickness(len)*castDensity;
+
 export function setCrabStage(a,progress){
  const p=crabMolts[a.speciesId];
  if(!p)return;

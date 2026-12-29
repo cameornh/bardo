@@ -373,3 +373,12 @@ Chat, Sargassum visitors and the full planehead filefish life cycle. See the [co
 - [Age and growth in the Canary Islands](https://doi.org/10.1016/j.fishres.2003.07.002) gives sex-specific asymptotic lengths and a growth coefficient of 0.40 per year. The [growth model](../../src/asset-studio/filefish-life.js) uses these as a reference under ample food.
 - [Reproductive biology in the Canary Islands](https://doi.org/10.1007/s10228-014-0435-6) reports median maturity lengths of 13.9 cm for females and 14.9 cm for males, mean oocyte diameter of 0.47 mm and a long warm spawning season. The local temperature response, clutch cost, development time and fraction retained are estimates.
 - [Mancera Rodríguez, Canary Islands study, summary](https://accedacris.ulpgc.es/bitstream/10553/19989/4/0201889_00000_0000.pdf#page=13) describes changes in prey with size. The [feeding model](TRANSFERS.md#planehead-filefish) uses available coastal stocks as proxies. These studies do not establish Gulf rates.
+
+## 2026-12-29
+
+### Growth under floating weed
+
+Chat, Shell Island ecology backlog. See the [swimming crab trials](TRANSFERS.md#sargassum-swimming-crab-growth).
+
+- [Fisheries and Oceans Canada, Portunus sayi, p. 158](https://publications.gc.ca/collections/collection_2007/dfo-mpo/Fs97-4-2359E.pdf#page=163) reports carapace widths up to 61 mm in males and 64 mm in females. Those observations guide the scale of the adult. Gulf arrival sizes, individual size limits and the transition to adulthood are estimates.
+- [Ariyama, laboratory growth of Portunus trituberculatus](https://doi.org/10.2331/suisan.58.1799) found frequent molts in young swimming crabs and fewer in larger animals. The related species motivates the direction of the size effect. The interval, expansion and hardening rates in Shell Island remain provisional.

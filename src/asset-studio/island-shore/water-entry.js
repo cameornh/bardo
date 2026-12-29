@@ -24,6 +24,17 @@ export function faceNormal(s,e,parts){
 }
 
 function displaced(f){return f*f*(3-2*f);} // fraction of an ellipsoid
+const edgeDrag=ratio=>.035+1.05*ratio;
+const faceDrag=(ratio,k=1)=>k*1.85*(1-ratio*ratio);
+
+// Fully immersed, broad face horizontal. Balance the submerged weight
+// with the continuous limit of the same two pressure terms used below.
+export function broadsideSpeed(length,thickness,mass,relativeDensity){
+ const ratio=Math.min(1,thickness/length),area=Math.PI*.75*length*length/4;
+ const weight=mass*9.81*(1-1/relativeDensity);
+ return Math.sign(weight)*Math.sqrt(Math.abs(weight)/(.5*1025*area*(edgeDrag(ratio)+faceDrag(ratio))));
+}
+
 export function waterPressure(s,depth,flow,dt,cell){
  if(!s.face)faceNormal(s);
  const n=normal.copy(s.face);
@@ -42,8 +53,8 @@ export function waterPressure(s,depth,flow,dt,cell){
  // in the fluid frame so neither can add energy or reverse slip.
  const ratio=Math.min(1,h/L);
  const k=.5*1025*dt*speed*area*s.invMass*(Math.PI*.75*L*L/4);
- const edge=1/(1+k*(.035+1.05*ratio));
- const face=1/(1+k*1.85*(1-ratio*ratio));
+ const edge=1/(1+k*edgeDrag(ratio));
+ const face=1/(1+faceDrag(ratio,k));
  const loss=vn*(1-face);
  const vx=flow.x+edge*(x-n.x*loss);
  const vy=(flow.y||0)+edge*(y-n.y*loss);

@@ -2,6 +2,7 @@ import {crabMolts} from './crab-development.js';
 import {clubFrame} from './sketch-fauna/eyed-crab.js';
 import {clawPose,crabForms} from './crab-form.js';
 import {createCrabRig} from './coastal-kinematics.js';
+import {carapace,clawTip,swimmerLimbs} from './raft-limbs.js';
 
 const {sin,cos,hypot,PI}=Math;
 // Fit thin strips over a lifted dorsal plate. The empty limb sheaths
@@ -21,12 +22,39 @@ export function crabCast(c,bed,rows){
   patch([(x+u)/2,0,(z+v)/2],[(u-x)*.59,0,(v-z)*.59],
    [(z-v)*r/d,0,(u-x)*r/d],r*.6,.82);
  }
- for(let i=0;i<11;i++){
+ if(c.legs){
+  // A single domed plate, lifted along its rear edge, above the
+  // collapsed underside. Use the living ellipsoid's normal gradients.
+  const [rx,ry,rz]=carapace,tilt=.31;
+  patch(turn(.055*w,0,0),turn(.238*w,0,0),turn(0,0,.398*w),.014*w,.91);
+  patch(turn(0,.69*ry*w,0),turn(rx*w*cos(tilt),-rx*w*sin(tilt),0),
+   turn(0,0,rz*w),.02*w,1);
+  const cap=rows.at(-1);
+  [cap.nx,cap.ny,cap.nz]=turn(sin(tilt),cos(tilt),0);
+  cap.bend=[ry/rx,ry/rz,0,0];
+ }else for(let i=0;i<11;i++){
   const t=PI*((i+.5)/11-.5);
   patch(turn(0,h*(.1+.52*cos(t)),w*.49*sin(t)),turn(l*(.31+.19*cos(t)),-h*.115,0),
    turn(0,-h*.118*sin(t),w*.111*cos(t)),w*.017,.94+.09*cos(t*3));
  }
- if(crabMolts[c.speciesId]?.clubbed){
+ if(c.legs){
+  function span([x,,z],[u,,v],r,scale=w){
+   const p=turn(x*scale,0,z*scale),q=turn(u*scale,0,v*scale);
+   tube(p[0],p[2],q[0],q[2],r*w);
+  }
+  for(const [hip,knee,toe] of c.legs){
+   span(hip,knee,.038,1);span(knee,toe,.026,1);
+  }
+  for(const side of [-1,1]){
+   const {spine,arm:[a,b,d],paddle:[e,f,g]}=swimmerLimbs(side,c);
+   span(...spine,.042);
+   span(a,b,.061);span(b,d,.056);
+   span(d,[.53,0,.43*side],.09);
+   span([.53,0,.43*side],clawTip(side,0),.031);
+   span(e,f,.042);span(f,g,.045);
+   patch(turn((g[0]-.071)*w,0,g[2]*w),turn(.159*w,0,0),turn(0,0,.09*w),.012*w,.88);
+  }
+ }else if(crabMolts[c.speciesId]?.clubbed){
   const frame=clubFrame(c);
   for(const leg of frame.feet){
    const [x,,z]=turn(leg.hip,0,leg.hipZ),[u,,v]=turn(leg.f,0,leg.z);

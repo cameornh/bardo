@@ -5,13 +5,11 @@ import {FAUNA_SECTOR_M as span,localStock,reserve} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {floatingCover,gripPoint,parcelVelocity} from './raft-habitat.js';
 import {startMotor,stepSwimmer,plantFeet,wavePose} from './raft-motion.js';
-import {incomingNutrition,requestMeal,settleMeals,departure} from './raft-feeding.js';
+import {incomingNutrition,requestMeal,settleMeals,departure,oxygenAccess,exposedStress} from './raft-feeding.js';
+import {ecologyHoursPerSecond} from './coastal-origins.js';
 import {ageFilefish,developFilefish,advanceEggs,planehead,pelagicLength,priorReproduction,year} from './filefish-life.js';
-export const raftSpecies=[
- planehead,
- {id:'sargassum-crab',name:'Sargassum swimming crab',scientific:'Portunus sayi',
-  min:.014,max:.023,length:.58,height:.32,pace:4.2,paddles:true}
-];
+import {swimmer,incomingShell,ageSwimmerCrab} from './raft-molt.js';
+export const raftSpecies=[planehead,swimmer];
 // The coast axes are stored to six decimal places. Invert their scale
 // when reconstructing a world position to avoid drift on repeat visits.
 const axisSquared=ALONG_DIR_X**2+ALONG_DIR_Z**2;
@@ -23,6 +21,8 @@ const {cos,sin}=Math;
 // independent chance of carrying a juvenile. Weight the possible sites
 // by intercepted frond area. An empty volume has nothing to recruit from.
 const edge=88,strip=8;
+// Limit the steady-flow reconstruction to the drift field's 96 h history.
+const passageHours=(across,speed)=>Math.min(96,ecologyHoursPerSecond*Math.max(0,across+edge)/speed);
 function survey(ctx,i){
  const [x,z]=ctx.worldAtShoreFn(ctx.land,-edge/2,(i+.5)*span);
  const sites=[];
@@ -45,7 +45,7 @@ function enterWater(a,ctx){
  startMotor(a);
 }
 
-function immigrant(species,random,id,p,ctx){
+function immigrant(species,random,id,p,ctx,opening){
  const yaw=6.28*random(),phase=6.28*random(),paddles=!!species.paddles;
  const size=paddles?species.min+random()*(species.max-species.min):pelagicLength(random(),phase,ctx.ecology);
  const len=size*(species.length??1),width=size*(species.width??1),height=size*species.height;
@@ -67,7 +67,18 @@ function immigrant(species,random,id,p,ctx){
  if(a.level-a.bedY<a.height*2)return;
  a.y=Math.max(a.bedY+a.height*.5,Math.min(a.level-a.height*.44,a.y));
  enterWater(a,ctx);
- incomingNutrition(a,ctx.ecology);
+ const balance=incomingNutrition(a,ctx.ecology);
+ // On first survey condition the upstream sample on surviving the trip
+ // so far. Live entrants face this exposure in ordinary decision steps.
+ const speed=ctx.ecology.origins.rafts.transport?.inland;
+ const travel=opening&&speed>0?passageHours(p.across,speed):0;
+ let stress=0;
+ if(travel&&balance){
+  stress=exposedStress(0,travel,oxygenAccess(ctx.ecology,a.foodSector),a.nutrition.fill);
+  if(stress>=1)return;
+ }
+ if(paddles)incomingShell(a,ctx.ecology,balance,ctx,travel);
+ if(stress)(a.file??a.shellCycle).stress=stress;
  if(paddles)plantFeet(a,0,[p],ctx.sea,a.bedY);
  return a;
 }
@@ -94,7 +105,7 @@ function replenish(rec,ctx){
     const mean=.17*Math.PI*p.r*p.r*Math.min(1.5,p.supply);
     for(let draw=-Math.log(1-random());draw<mean;draw-=Math.log(1-random())){
      const id='gulf/'+i+'/'+j+'/'+sp.id+'/'+serial++;
-     const a=immigrant(sp,random,id,p,ctx);
+     const a=immigrant(sp,random,id,p,ctx,rec.crossing==null);
      if(a)rec.raftAnimals.push(a);
     }
    }
@@ -175,6 +186,10 @@ export function rememberSwimmers(rec,land,ecology,away){
   const {id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory}=a;
   const row={id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory};
   if(a.nutrition)row.nutrition={...a.nutrition};
+  if(a.shellCycle){
+   const {stage,lifeStage,yaw,softHours,shellCycle}=a;
+   Object.assign(row,{stage,lifeStage,yaw,softHours,shellCycle:{...shellCycle}});
+  }
   if(a.file){
    const {age,sex,stage,lifeStage,dive,yaw,file}=a;
    Object.assign(row,{age,sex,stage,lifeStage,dive,yaw,file:{...file}});
@@ -203,7 +218,7 @@ export function driftCensus(archive,eco,ctx){
  for(const [key,record] of archive){
   let saved=record;
   if(ctx&&saved.raftCensus&&eco.ecoHours-saved.surveyHour>=.5&&
-    (saved.shelfCrossing!=null||saved.filefishEggs?.length||saved.raftCensus.some(a=>a.file))){
+    (saved.shelfCrossing!=null||saved.filefishEggs?.length||saved.raftCensus.length)){
    saved=advanceSurvey(saved,ctx);
    archive.set(key,saved);
   }
@@ -248,7 +263,8 @@ function restoreSurvey(rec,ctx,saved){
    a.commonName=planehead.name;
    developFilefish(a);
   }
-  incomingNutrition(a,ctx.ecology);
+  const balance=incomingNutrition(a,ctx.ecology);
+  if(a.paddles)incomingShell(a,ctx.ecology,balance);
  }
 }
 
@@ -261,8 +277,8 @@ export function openRaftHabitat(rec,ctx,saved){
 }
 
 // Away from the active water solver, keep a census in the moving parcel
-// or at the last bed station. Sample beak access at its resting pose, not
-// an invented twig contact. No pose, camera or local stroke is replayed.
+// or at the last bed station. Sample beak and claw access at rest in
+// that parcel. No twig contacts, thrust or local strokes are replayed.
 function advanceSurvey(saved,ctx){
  const rec={sectorIdx:saved.sectorIdx,seagrass:saved.seagrass};
  restoreSurvey(rec,ctx,saved);
@@ -272,10 +288,13 @@ function advanceSurvey(saved,ctx){
   time+=elapsedHours;
   const step={...ctx,elapsedHours};
   const meals=new Map(),fish=rec.raftAnimals.filter(a=>a.file);
+  const present=rec.raftAnimals.length;
   hatch(rec,step);
-  for(const a of fish){
+  for(let i=0;i<present;i++){
+   const a=rec.raftAnimals[i];
    a.foodSector='gulf:'+index(a);
-   ageFilefish(a,rec,step,fish);
+   if(a.paddles)ageSwimmerCrab(a,step);
+   else ageFilefish(a,rec,step,fish);
    if(a.alive)requestMeal(meals,a,null,step);
   }
   settleMeals(meals,eco);
@@ -327,7 +346,8 @@ export function swimPatch(rec,ctx,dt,batch){
   }
   a.foodSector='gulf:'+index(a);
   if(dt>0){
-   ageFilefish(a,rec,ctx,neighbours);
+   if(a.paddles)ageSwimmerCrab(a,ctx);
+   else ageFilefish(a,rec,ctx,neighbours);
    if(!a.alive)list.splice(i,1);
    else requestMeal(meals,a,site,ctx);
   }

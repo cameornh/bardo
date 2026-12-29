@@ -35,7 +35,7 @@ function losses(b){
 
 export function visitorBudget(stored=0,{tissue=0,eggs=0}={}){
  return {opening:stored+tissue+eggs,imports:0,meals:0,stored,tissue,eggs,
-  departures:0,respiration:0,air:0,waste:0,overflow:0,carrion:0};
+  departures:0,respiration:0,air:0,waste:0,overflow:0,carrion:0,casts:0};
 }
 
 // Keep the living stocks, weathered finds and drifting rafts across
@@ -180,7 +180,7 @@ export function originError(s){
  let err=Math.abs(r.opening+r.growth+r.incoming-r.exported-r.landed-r.approach-r.offshore);
  if(r.wrackBudget)err=Math.max(err,Math.abs(wrackError(r)));
  for(const b of Object.values(r.visitors??{})){
-  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored-(b.tissue??0)-(b.eggs??0)-(b.carrion??0)));
+  err=Math.max(err,Math.abs(b.opening+b.imports+b.meals-b.departures-b.respiration-b.air-b.waste-b.overflow-b.stored-(b.tissue??0)-(b.eggs??0)-(b.carrion??0)-(b.casts??0)));
  }
  for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
  for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));

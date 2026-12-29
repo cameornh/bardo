@@ -6,12 +6,13 @@ import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 import {frondStems} from './shore-sources.js';
 import {parcelVelocity} from './raft-habitat.js';
+import {clawTip} from './raft-limbs.js';
+export {clawTip};
 
 const {cos,sin,hypot,min,max,expm1}=Math;
 // Same two mandible centres and distal pincer edges as the rendered spans.
 // All dimensions are fractions of length or carapace width.
 export const upperLip=[.504,-.124,0],lowerLip=[.50,-.137,0];
-export const clawTip=(side,h)=>[.717,.035+.027*h,.278*side];
 const prey=(eco,key,source)=>Math.max(0,(localStock(eco,source,key)??0)-reserve(source));
 function bottomFood(eco,key){
  const foods=['sandAmphipods','grassCeriths','variegatedUrchins','bedWorms'];
@@ -110,7 +111,9 @@ export function sweptFraction(a,ctx){
 // fraction is available for metabolism. Recalculate capacity after every
 // transfer to growing tissue. Rates use ecological hours.
 export const biomass=a=>animalMass(a)/PATCH_COUNT;
-export const capacity=a=>.08*biomass(a);
+export const reserveFraction=.08;
+export const capacity=a=>reserveFraction*biomass(a);
+export const thermal=eco=>1.45**(((eco.waterTempC??25)-25)/10);
 const efficiency=.58;
 const maintenance=(a,drive)=>.064*(1+drive)*(.06/max(.005,a.len))**.19;
 const encounter=(a,n,access)=>access*available(n,a.paddles ? .29 : a.file?.settled||a.len<.046 ? .08 : .004)*.9;
@@ -126,14 +129,16 @@ export function incomingNutrition(a,eco){
  const key=a.foodSector;
  const access=a.paddles?capture(.024*random()):a.file?.settled ? .31+.53*random() : .02+.39*random();
  const rate=aerobic(eco,key)*encounter(a,prey(eco,key,food(a,eco,key)),access);
- a.nutrition={fill:rate/(rate+maintenance(a,random()*.5)),counted:false};
+ const loss=maintenance(a,random()*.5);
+ a.nutrition={fill:rate/(rate+loss),counted:false};
+ return {rate,loss};
 }
 
 export function visitorAccount(eco,id){
  const accounts=eco.origins.rafts.visitors??={};
  const b=accounts[id]??=visitorBudget();
  // The original visitor ledger only held food reserves.
- b.tissue??=0;b.eggs??=0;b.carrion??=0;
+ b.tissue??=0;b.eggs??=0;b.carrion??=0;b.casts??=0;
  return b;
 }
 
@@ -145,11 +150,18 @@ export function admit(a,eco){
   b.stored+=amount;
   store.counted=true;
  }
- if(a.file&&!a.file.counted){
-  const tissue=biomass(a)+a.file.roe;
+ const life=a.file??a.shellCycle;
+ if(life&&!life.counted){
+  const tissue=biomass(a)+(life.roe??0);
+  // A loose casing from before the first survey was already detached.
+  // Reconcile it with opening mass on the same tick as its owner's entry.
+  if(life.priorCast){
+   b.opening+=life.priorCast;b.casts+=life.priorCast;
+   delete life.priorCast;
+  }
   b.imports+=tissue;
   b.tissue+=tissue;
-  a.file.counted=true;
+  life.counted=true;
  }
  return b;
 }
@@ -161,15 +173,52 @@ export function departure(a,eco){
  const amount=capacity(a)*a.nutrition.fill;
  b.departures+=amount;
  b.stored-=amount;
- if(a.file?.counted){
-  const tissue=biomass(a)+a.file.roe;
+ const life=a.file??a.shellCycle;
+ if(life?.counted){
+  const tissue=biomass(a)+(life.roe??0);
   b.departures+=tissue;
   b.tissue-=tissue;
  }
 }
 
+export function deposit(eco,b,key,amount){
+ const kept=changeFood(eco,'sedimentFood',key,amount);
+ eco.marineBudget.biodeposits+=kept;
+ b.waste+=kept;b.overflow+=amount-kept;
+}
+
+// Spent reserves and low oxygen compound. A well-fed visitor in
+// oxygenated water can recover. Apply this to the prior passage too.
+export const oxygenAccess=(eco,key)=>min(1,prey(eco,key,'marineOxygen')/.18);
+export function exposedStress(prior,h,air,fill){
+ const deficit=max(0,1-fill/.12);
+ return max(0,prior+h*((1-air)/3+deficit/48-air*min(.05,fill*.12)));
+}
+
+// A visitor's whole body, including developing eggs or a new shell,
+// leaves the living account once. Isolated budget runs have no bodies
+// to carry the remains and close the transfer in sediment instead.
+export function survival(a,ctx,life,b){
+ const h=ctx.elapsedHours,eco=ctx.ecology;
+ const wet=a.y<(ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel)&&a.y>=a.bedY;
+ const air=wet?oxygenAccess(eco,a.foodSector):0;
+ const fill=a.nutrition.fill;
+ life.stress=exposedStress(life.stress,h,air,fill);
+ if((life.stress>=1||(life.lifespan!=null&&a.age>=life.lifespan))&&!a.carried){
+  a.alive=false;
+  a.deathCause=life.stress>=1?(air<.5?'asphyxia':'starvation'):'senescence';
+  const food=capacity(a)*fill,tissue=biomass(a)+(life.roe??0);
+  b.stored-=food;b.tissue-=tissue;
+  if(ctx.leaveVisitor){
+   b.carrion+=food+tissue;
+   ctx.leaveVisitor(a,food+tissue);
+  }else deposit(eco,b,a.foodSector,food+tissue);
+ }
+ return air;
+}
+
 function feedingAccess(a,source,site,ctx){
- if(a.carried||a.releaseAlarm||a.state==='escaping')return 0;
+ if(a.carried||a.releaseAlarm||a.state==='escaping'||a.softHours>0)return 0;
  if(a.paddles)return sweptFraction(a,ctx);
  if(source==='raftFilm')return Number(!!feedingSite(a,site,ctx)?.contact);
  const lip=mouth(a);
@@ -188,7 +237,7 @@ export function requestMeal(meals,a,site,ctx){
  const key=a.foodSector,source=food(a,eco,key);
  const b=admit(a,eco),cap=capacity(a),store=a.nutrition;
  const level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
- const temp=1.45**(((eco.waterTempC??25)-25)/10);
+ const temp=thermal(eco);
  const used=store.fill*-expm1(-h*temp*maintenance(a,a.motor.drive));
  store.fill-=used;
  if(a.y>=level||a.y<floorBelow(ctx.land,a.x,a.z,a.y)){

@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-29",
+  "command": "BARDO_COASTAL_ENDURANCE=1 node --test tests/studio-raft-passage.test.js",
+  "backend": "Node 22.22.2, local CPU",
+  "boundary": {
+    "frontageM": 48,
+    "offshoreM": 88,
+    "bedDepthM": 5,
+    "bulkInlandMs": 0.22,
+    "driftHours": 96,
+    "windMs": [
+      0,
+      6.8,
+      12
+    ],
+    "levelSurface": true,
+    "arrivalsPerM2PerSpecies": 0.17
+  },
+  "design": {
+    "opening": {
+      "firstSeed": 100,
+      "lastSeed": 163
+    },
+    "paired": {
+      "seeds": [
+        1,
+        6,
+        2187,
+        734
+      ],
+      "stepSeconds": 0.125,
+      "durationSeconds": 450,
+      "ecologicalHours": 36,
+      "foodResetSeconds": 0.75
+    }
+  },
+  "units": {
+    "largest": "Mean largest connected group, crowns",
+    "grouped": "Fraction of crowns touching another",
+    "submerged": "Fraction of crowns with top deeper than 1 cm",
+    "depth": "Mean crown top depth, m positive down",
+    "area": "Sum of supply-weighted projected areas, m²",
+    "crabs": "Total live crabs",
+    "shells": "Cumulative observed molts including opening casts",
+    "perArea": "Crabs per m²",
+    "fishPerArea": "Filefish per m²",
+    "cover": "Fraction of crabs with nearby cover",
+    "width": "Carapace width in mm, mean and population SD",
+    "fill": "Reserve fraction, mean and population SD",
+    "phase": "Fraction of growth cost invested, mean and population SD",
+    "inshorePhaseDifference": "Mean phase inshore minus offshore",
+    "remaining": "Initial visitors present at last sample"
+  },
+  "openings": [
+    {
+      "windMs": 0,
+      "crabsPerSector": [11.796875, 3.1631654],
+      "largest": 2.078125,
+      "grouped": 0.0595958,
+      "submerged": 0,
+      "depth": -0.0048388,
+      "area": 4243.7184835,
+      "crabs": 755,
+      "shells": 36,
+      "perArea": 0.17791,
+      "fishPerArea": 0.1788526,
+      "cover": 1,
+      "width": [18.6180306, 2.6486088],
+      "fill": [0.6668736, 0.0697853],
+      "phase": [0.4932082, 0.2952283],
+      "inshorePhaseDifference": 0.0116979
+    },
+    {
+      "windMs": 6.8,
+      "crabsPerSector": [10.953125, 3.1396143],
+      "largest": 7.703125,
+      "grouped": 0.6997874,
+      "submerged": 0.1013918,
+      "depth": 0.0097229,
+      "area": 4142.0369388,
+      "crabs": 701,
+      "shells": 36,
+      "perArea": 0.1692404,
+      "fishPerArea": 0.1733447,
+      "cover": 1,
+      "width": [18.7745323, 2.6521652],
+      "fill": [0.6664818, 0.0703453],
+      "phase": [0.4949061, 0.2947323],
+      "inshorePhaseDifference": -0.0147347
+    },
+    {
+      "windMs": 12,
+      "crabsPerSector": [11.171875, 3.2574659],
+      "largest": 5.4375,
+      "grouped": 0.3047435,
+      "submerged": 0.207938,
+      "depth": 0.0351254,
+      "area": 4152.1327398,
+      "crabs": 715,
+      "shells": 24,
+      "perArea": 0.1722007,
+      "fishPerArea": 0.1724415,
+      "cover": 1,
+      "width": [18.6828238, 2.5989872],
+      "fill": [0.6677347, 0.0710668],
+      "phase": [0.50298, 0.2922809],
+      "inshorePhaseDifference": 0.0125607
+    }
+  ],
+  "matched": [
+    {
+      "windMs": 0,
+      "remaining": 0,
+      "opening": {
+        "largest": 2.25,
+        "grouped": 0.0522273,
+        "submerged": 0,
+        "depth": -0.0047396,
+        "area": 236.3803347,
+        "crabs": 35,
+        "shells": 2,
+        "perArea": 0.1480665,
+        "fishPerArea": 0.1819102,
+        "cover": 1,
+        "width": [18.2675632, 2.6159367],
+        "fill": [0.6670996, 0.0577989],
+        "phase": [0.5409346, 0.3102946],
+        "inshorePhaseDifference": 0.0428023
+      },
+      "passage": {
+        "largest": 2.25,
+        "grouped": 0.0402477,
+        "submerged": 0,
+        "depth": -0.0047572,
+        "area": 236.1159913,
+        "crabs": 42,
+        "shells": 10,
+        "perArea": 0.1778787,
+        "fishPerArea": 0.1482322,
+        "cover": 1,
+        "width": [18.2084906, 2.6472138],
+        "fill": [0.6633022, 0.0528087],
+        "phase": [0.4716887, 0.2820918],
+        "inshorePhaseDifference": 0.1238056
+      }
+    },
+    {
+      "windMs": 6.8,
+      "remaining": 0,
+      "opening": {
+        "largest": 6.75,
+        "grouped": 0.7156398,
+        "submerged": 0.1200632,
+        "depth": 0.0132828,
+        "area": 230.3184835,
+        "crabs": 25,
+        "shells": 1,
+        "perArea": 0.1085453,
+        "fishPerArea": 0.1736726,
+        "cover": 1,
+        "width": [17.6710844, 2.5067267],
+        "fill": [0.6611003, 0.0563101],
+        "phase": [0.5470067, 0.3325986],
+        "inshorePhaseDifference": 0.0582088
+      },
+      "passage": {
+        "largest": 7.25,
+        "grouped": 0.7822581,
+        "submerged": 0.1612903,
+        "depth": 0.0274646,
+        "area": 229.9943,
+        "crabs": 40,
+        "shells": 7,
+        "perArea": 0.1739174,
+        "fishPerArea": 0.1826132,
+        "cover": 1,
+        "width": [18.1727436, 2.7077499],
+        "fill": [0.6227789, 0.0388117],
+        "phase": [0.4225039, 0.2720767],
+        "inshorePhaseDifference": 0.0947995
+      }
+    },
+    {
+      "windMs": 12,
+      "remaining": 0,
+      "opening": {
+        "largest": 5.75,
+        "grouped": 0.2404288,
+        "submerged": 0.2006126,
+        "depth": 0.0314564,
+        "area": 244.068371,
+        "crabs": 30,
+        "shells": 2,
+        "perArea": 0.1229164,
+        "fishPerArea": 0.1720829,
+        "cover": 1,
+        "width": [17.8648375, 2.6211765],
+        "fill": [0.6637787, 0.0602967],
+        "phase": [0.5185485, 0.3097552],
+        "inshorePhaseDifference": -0.040947
+      },
+      "passage": {
+        "largest": 4.25,
+        "grouped": 0.287218,
+        "submerged": 0.2105263,
+        "depth": 0.0313138,
+        "area": 238.1679622,
+        "crabs": 29,
+        "shells": 5,
+        "perArea": 0.1217628,
+        "fishPerArea": 0.1595513,
+        "cover": 1,
+        "width": [17.9442529, 2.9140856],
+        "fill": [0.6482782, 0.0312307],
+        "phase": [0.4655876, 0.3028093],
+        "inshorePhaseDifference": 0.0254598
+      }
+    }
+  ]
+}
