@@ -397,3 +397,10 @@ Chat, Shell Island ecology backlog. See the [swimming crab trials](TRANSFERS.md#
 
 - [Fisheries and Oceans Canada, Portunus sayi, p. 158](https://publications.gc.ca/collections/collection_2007/dfo-mpo/Fs97-4-2359E.pdf#page=163) reports carapace widths up to 61 mm in males and 64 mm in females. Those observations guide the scale of the adult. Gulf arrival sizes, individual size limits and the transition to adulthood are estimates.
 - [Ariyama, laboratory growth of Portunus trituberculatus](https://doi.org/10.2331/suisan.58.1799) found frequent molts in young swimming crabs and fewer in larger animals. The related species motivates the direction of the size effect. The interval, expansion and hardening rates in Shell Island remain provisional.
+
+### Planehead filefish under floating weed
+
+Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANSFERS.md#filefish-under-floating-weed).
+
+- [Bortone and colleagues, 1977](https://aquila.usm.edu/goms/vol1/iss2/2/) sampled northeastern Gulf Sargassum. The [federal synthesis, section 4.10.2](https://espis.boem.gov/final%20reports/2957.pdf#page=151) reports a May–August mean standard length of 20.8 mm and a range of 5–59 mm. This mean constrains the combined rate of loss from the offshore association.
+- [Wells and Rooker, 2004, figure 3 and table 4](https://www.tamug.edu/rooker/pdf/DavePaperBMS2004.pdf) report 4,621 planeheads in the northwestern Gulf, mean standard length 21.9 mm, range 7.8–71.8 mm and 75% under 25 mm. July had the smallest mean. The offshore and inshore means differ at the scale of those sampling zones. Neither survey establishes the survival of a particular brood or the share of hatchlings retained in a 48 m stretch.

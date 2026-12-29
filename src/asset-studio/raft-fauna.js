@@ -3,11 +3,12 @@ import {randomSequence} from './family.js';
 import {frondScreen,frondStems,visitRafts} from './shore-sources.js';
 import {FAUNA_SECTOR_M as span,localStock,reserve} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
-import {floatingCover,gripPoint,parcelVelocity} from './raft-habitat.js';
+import {floatingCover,gripPoint,parcelVelocity,stirredFraction} from './raft-habitat.js';
+import {circulation,driftVelocity} from './pelagic-drift.js';
 import {startMotor,stepSwimmer,plantFeet,wavePose} from './raft-motion.js';
 import {incomingNutrition,requestMeal,settleMeals,departure,oxygenAccess,exposedStress} from './raft-feeding.js';
 import {ecologyHoursPerSecond} from './coastal-origins.js';
-import {ageFilefish,developFilefish,advanceEggs,planehead,pelagicLength,priorReproduction,year} from './filefish-life.js';
+import {ageFilefish,developFilefish,advanceEggs,planehead,pelagicLength,filefishPassage,priorReproduction,year} from './filefish-life.js';
 import {swimmer,inletInstar,nurseryInstar,incomingShell,newShell,ageSwimmerCrab} from './raft-molt.js';
 import {driftLarvae,firstWidth,pairCrabs,priorBrood} from './raft-brood.js';
 export const raftSpecies=[planehead,swimmer];
@@ -22,6 +23,7 @@ const {cos,sin}=Math;
 // independent chance of carrying a visitor. Weight the possible sites
 // by intercepted frond area. An empty volume has nothing to recruit from.
 const edge=88,strip=8;
+const outsideNursery=across=>across>=-2||across< -edge-strip;
 // Limit the steady-flow reconstruction to the drift field's 96 h history.
 const passageHours=(across,speed)=>Math.min(96,ecologyHoursPerSecond*Math.max(0,across+edge)/speed);
 function survey(ctx,i){
@@ -48,12 +50,17 @@ function enterWater(a,ctx){
 
 function immigrant(species,random,id,p,ctx,rec){
  const yaw=6.28*random(),phase=6.28*random(),paddles=!!species.paddles;
+ const speed=ctx.ecology.origins.rafts.transport?.inland;
+ const travel=rec.crossing==null&&speed>0?passageHours(p.across,speed):0;
  const instar=paddles&&inletInstar(random(),phase,ctx.ecology);
- const size=paddles?instar.width:pelagicLength(random(),phase,ctx.ecology);
+ const size=paddles?instar.width:pelagicLength(random(),phase,ctx.ecology,travel);
  const len=size*(species.length??1),width=size*(species.width??1),height=size*species.height;
  const a=body(species,{id,len,width,height,phase,pace:size*species.pace,
   stamina:.86+.14*random(),tint:random()},yaw);
  if(!paddles)developFilefish(a);
+ const balance=incomingNutrition(a,ctx.ecology);
+ const fishHistory=!paddles&&ctx.ecology.barrierWildlife;
+ if(fishHistory&&balance&&travel&&!filefishPassage(a,ctx.ecology,travel))return;
  // Conditional on an established visitor, sample a reachable station
  // on a twig or below the blade canopy, including its immersion.
  if(paddles){
@@ -62,20 +69,17 @@ function immigrant(species,random,id,p,ctx,rec){
   a.x=toe.x;a.z=toe.z;a.y=toe.y+.31*width;
  }else{
   const r=p.r*(.46+.25*cos(.73*ctx.time+phase)),b=phase+.64*ctx.time;
-  a.x=p.x+r*cos(b);a.z=p.z+r*sin(b);a.y=p.y-p.h-len*(1.35+.53*sin(b));
+  a.x=p.x+r*cos(b);a.z=p.z+r*sin(b);a.y=p.y-p.h-a.len*(1.35+.53*sin(b));
  }
  a.level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
  a.bedY=ctx.land.height(a.x,a.z);
  if(a.level-a.bedY<a.height*2)return;
  a.y=Math.max(a.bedY+a.height*.5,Math.min(a.level-a.height*.44,a.y));
  enterWater(a,ctx);
- const balance=incomingNutrition(a,ctx.ecology);
  // On first survey condition the upstream sample on surviving the trip
  // so far. Live entrants face this exposure in ordinary decision steps.
- const speed=ctx.ecology.origins.rafts.transport?.inland;
- const travel=rec.crossing==null&&speed>0?passageHours(p.across,speed):0;
  let stress=0;
- if(travel&&balance){
+ if(!fishHistory&&travel&&balance){
   stress=exposedStress(0,travel,oxygenAccess(ctx.ecology,a.foodSector),a.nutrition.fill);
   if(stress>=1)return;
  }
@@ -200,7 +204,7 @@ function hatch(rec,ctx,meals){
  const r=ctx.ecology.origins.rafts;
  driftLarvae(rec,ctx,meals,q=>{
   const across=ctx.land.shoreDistance(q.x,q.z)+(r.inland-q.inland);
-  if(across>=-2||across< -edge-strip)return;
+  if(outsideNursery(across))return;
   const u=along(q)+(r.along-q.along);
   const [x,z]=ctx.worldAtShoreFn(ctx.land,across,u);
   return {x,z,key:'gulf:'+Math.floor(u/span),bed:ctx.land.height(x,z),
@@ -224,6 +228,9 @@ export function rememberSwimmers(rec,land,ecology,away){
  const state={crossing,shelfCrossing:rec.shelfCrossing,filefishEggs:rec.filefishEggs,crabLarvae:rec.crabLarvae};
  if(!away||!r)return {...state,raftAnimals};
  const saved={...state,raftCensus:[],surveyHour:ecology.ecoHours,sectorIdx:rec.sectorIdx};
+ if(ecology.barrierWildlife&&r.field){
+  saved.parcel={time:r.field.time,drift:r.field.drift,along:r.along,inland:r.inland};
+ }
  if(rec.shelfCrossing!=null)saved.seagrass=rec.seagrass;
  for(const a of raftAnimals){
   const {id,speciesId,phase,len,width,height,pace,stamina,tint,handMemory}=a;
@@ -245,16 +252,44 @@ export function rememberSwimmers(rec,land,ecology,away){
    row.u=along(a)-r.along;
    row.v=land.shoreDistance(a.x,a.z)-r.inland;
    row.depth=a.level-a.y;
+   if(saved.parcel)row.stirred=stirredFraction(a,a.level);
   }
   saved.raftCensus.push(row);
  }
  return saved;
 }
 
-// The bulk current moves even when no local joint poses are being solved.
-// Close each passage on the drift clock. Copy on departure so a restored
-// sector never edits the checkpoint it was read from.
-const crossed=(row,r)=>!row.pocket&&row.v+r.inland>=-2;
+// Archive positions relative to the moving water. A free swimmer also
+// feels local convergence and shear at its last depth. Interpolate the
+// recorded bulk displacement and wave phase over the survey interval.
+// This does not advance the shared field or give the swimmer thrust.
+const crossed=(row,r)=>!row.pocket&&outsideNursery(row.v+r.inland);
+function surveyRows(saved,r){
+ const rows=saved?.raftCensus??[],start=saved?.parcel;
+ if(!start||!r.transport||r.field.time<=start.time||!rows.some(a=>!a.pocket))return rows;
+ const seconds=r.field.time-start.time;
+ const next=rows.map(a=>a.pocket?a:{...a});
+ const steps=Math.ceil(seconds),dt=seconds/steps;
+ const du=(r.along-start.along)/steps,dv=(r.inland-start.inland)/steps;
+ const flow={};
+ for(let i=0;i<steps;i++){
+  const t=(i+.5)/steps;
+  const current=circulation({time:start.time+t*seconds,phase:r.field.phase,
+   drift:start.drift+t*(r.field.drift-start.drift)},r.transport);
+  for(const row of next){
+   if(row.pocket||row.exited)continue;
+   const f=row.stirred;
+   driftVelocity(flow,current,row.u,row.v,row.depth);
+   row.u+=f*dt*flow.u-(1-f)*du;
+   row.v+=f*dt*flow.v-(1-f)*dv;
+   if(outsideNursery(row.v+start.inland+(i+1)*dv))row.exited=true;
+  }
+ }
+ return next;
+}
+
+// Clearing a visitor's counted flags must never edit a saved checkpoint.
+const departRow=(row,eco)=>departure(structuredClone(row),eco);
 export function driftCensus(archive,eco,ctx){
  const r=eco?.origins?.rafts;
  if(!r)return;
@@ -267,9 +302,15 @@ export function driftCensus(archive,eco,ctx){
   }
   const list=saved.raftCensus;
   if(!list?.some(row=>crossed(row,r)))continue;
+  // A bulk crossing alone can be a false positive in a return current.
+  // Resolve the interval before retiring any of its passengers.
+  if(ctx&&saved.parcel?.time<r.field?.time){
+   archive.set(key,advanceSurvey(saved,ctx));
+   continue;
+  }
   const keep=[];
   for(const row of list){
-   if(crossed(row,r))departure(row,eco);
+   if(crossed(row,r))departRow(row,eco);
    else keep.push(row);
   }
   archive.set(key,{...saved,raftCensus:keep});
@@ -284,9 +325,9 @@ function restoreSurvey(rec,ctx,saved){
  if(!r?.field)return;
  rec.raftAnimals=structuredClone(saved?.raftAnimals??[]);
  rec.crossing=saved?.crossing;
- for(const row of saved?.raftCensus??[]){
-  if(crossed(row,r)){departure(row,ctx.ecology);continue;}
-  const {pocket,u,v,depth,...traits}=row;
+ for(const row of surveyRows(saved,r)){
+  if(row.exited||crossed(row,r)){departRow(row,ctx.ecology);continue;}
+  const {pocket,u,v,depth,stirred,...traits}=row;
   const species=raftSpecies.find(sp=>sp.id===row.speciesId);
   const a=body(species,structuredClone(traits),row.yaw??ctx.time+row.phase);
   if(pocket)[a.x,a.y,a.z]=pocket;
@@ -384,7 +425,7 @@ export function swimPatch(rec,ctx,dt,batch){
   // or stranded animal remains a physical body outside the water.
   const d=ctx.land.shoreDistance(a.x,a.z);
   if(!a.carried&&!a.confined&&!a.releaseAlarm&&
-     (d>=-2||d< -edge-strip)&&a.level>a.bedY+a.height&&a.y<=a.level){
+     outsideNursery(d)&&a.level>a.bedY+a.height&&a.y<=a.level){
    departure(a,ctx.ecology);
    a.alive=false;
    list.splice(i,1);

@@ -1042,7 +1042,7 @@ const inventory=[
   "id": "planehead-filefish",
   "name": "Planehead filefish",
   "latin": "Stephanolepis hispida",
-  "note": "Look for the sloping snout, rippling fins and a spine above the eye. Larvae take microscopic prey. Young fish nip tiny animals from floating Sargassum. Watch them veer away when they spot a hunting fish through a gap in the weed. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore. The tail flexes in your grip. On release the fish dives away before resuming its search for food. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "Look for the sloping snout, rippling fins and a spine above the eye. Young of different sizes shelter under floating Sargassum. The smallest are more common in summer. As their mouths grow, they start nipping tiny animals from submerged twigs while still catching plankton. Watch them veer away when they spot a hunting fish through a gap in the weed. In oxygen-poor water, fewer survive the drift toward shore. As they grow, they move down to browse the seabed. Well-fed adults can spawn in pairs in warm water. A few hatchlings stay near shore. The tail flexes in your grip. On release the fish dives away before resuming its search for food. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -1052,7 +1052,7 @@ const inventory=[
   "id": "sargassum-crab",
   "name": "Sargassum swimming crab",
   "latin": "Portunus sayi",
-  "note": "Look for orange crabs of several sizes among the blades. Hooked feet grip a twig while the claws catch plankton. After a molt the pale empty shell sinks and the crab rests its claws until the new shell hardens. Flattened paddles help it escape a hunting red drum. Adults face each other briefly. Look under the female for a clutch that darkens as the eggs develop. The larvae drift and feed before tiny crabs about 2 mm wide begin swimming on their own. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
+  "note": "Look for orange crabs of several sizes among the blades. Hooked feet grip a twig while the claws catch plankton. After a molt the pale empty shell sinks and the crab rests its claws until the new shell hardens. Flattened paddles help it escape a hunting red drum. Adults face each other briefly. Look under the female for a clutch that darkens as the eggs develop. The larvae drift and feed before tiny crabs about 2 mm wide begin swimming on their own. A change in current can carry them back out to sea. After release it swims away from the hand before seeking cover again. Immersion gives it purchase. A long struggle leaves less strength for the next swim. You can catch a paddle or claw beyond the edge of its shell."
  },
  {
   "status": "Beach",

@@ -1,10 +1,12 @@
 import {randomSequence} from './family.js';
+import {seasonalRegime} from './coastal-climate.js';
 import {PATCH_COUNT} from './coastal-food.js';
-import {admit,biomass,capacity,visitorAccount,deposit,survival,oxygenAccess,thermal,reserveFraction} from './raft-feeding.js';
+import {admit,biomass,capacity,visitorAccount,deposit,survival,oxygenAccess,thermal,reserveFraction,
+ exposedStress,upstreamMeal} from './raft-feeding.js';
 import {obscured} from './animal-attention.js';
 
 export const planehead={id:'planehead-filefish',name:'Planehead filefish',scientific:'Stephanolepis hispida',
- // Resident juvenile inlet class. Smaller pelagic young also arrive during recruitment.
+ // Size limits for the earlier, single-class drift experiment.
  min:.046,max:.074,width:.155,height:.465,pace:2.45};
 
 const {log,exp,expm1,min,max,sqrt,hypot}=Math;
@@ -21,17 +23,65 @@ export function depthRatio(L){
  return hatchDepth+(1-hatchDepth)*t*t*(3-2*t);
 }
 const hatchLength=eggDiameter/Math.cbrt(planehead.width*planehead.height*hatchDepth*(1+yolk));
-const warm=eco=>max(0,min(1,((eco.waterTempC??25)-20)/6))*min(1,2*(eco.season?.summerPeak??1));
+const spawning=(water,peak)=>max(0,min(1,(water-20)/6))*min(1,2*peak);
+const warm=eco=>spawning(eco.waterTempC??25,eco.season?.summerPeak??1);
 const lengthAt=(limit,h)=>limit-(limit-hatchLength)*exp(-K*h);
+const ageAt=(limit,L)=>-Math.log1p((hatchLength-L)/(limit-hatchLength))/K;
 
-// Earlier cohorts can reach the same weed. Weight the small, plankton-
-// feeding fraction by the offshore spawning season. The regional source
-// is open, so local clutch losses cannot shut off immigration.
-export function pelagicLength(sample,phase,eco){
- const pulse=eco.barrierWildlife ? .42*warm(eco) : 0;
- const earlier=randomSequence((phase*1e8)^0x731dc)()<pulse;
- const lo=earlier ? .006 : planehead.min,hi=earlier?planehead.min:planehead.max;
- return lo+sample*(hi-lo);
+function traits(phase){
+ const rng=randomSequence((phase*1e8)^0x127ac1);
+ const female=rng()<.5,limit=(female ? .257 : .274)*(.95+.1*rng());
+ const mature=(female ? .139 : .149)+.026*(rng()-.5);
+ const settle=.076+.029*rng();
+ return {female,limit,mature,settle,rank:rng()};
+}
+
+// The Gulf samples measure snout to caudal base. In the straight rig
+// these are +.504 and -.335 body lengths. See ecology/TRANSFERS.md.
+export const standardLength=L=>L*(.504+.335);
+// Effective disappearance includes dispersal out of the surface habitat.
+// Assume a 30 mm swimmer finds cover once per 40 days in the open Gulf.
+// Swimming speed and the width it can search both scale with length.
+const residence=32; // days
+const contactsPerDay=L=>(L/.03)**2/40;
+const spawningYear=new Map();
+function offshoreSupply(hatchDay){
+ const day=((Math.floor(hatchDay)-1)%365+365)%365+1;
+ if(!spawningYear.has(day)){
+  const {waterTempC,summerPeak}=seasonalRegime(day);
+  // A year-round regional background plus a seasonal coastal source.
+  spawningYear.set(day,.25+.75*spawning(waterTempC,summerPeak));
+ }
+ return spawningYear.get(day);
+}
+
+// Condition on encountering a survivor under weed. In the well-fed,
+// 25 C upstream limit the age density is past supply times survival
+// times the chance of having encountered at least one suitable patch.
+export function pelagicLength(sample,phase,eco,travel=0){
+ if(!eco.barrierWildlife)return planehead.min+sample*(planehead.max-planehead.min);
+ const {limit,settle}=traits(phase);
+ const first=ageAt(limit,.006)/24,last=ageAt(limit,settle)/24;
+ const day=(eco.season?.day??155)-travel/24;
+ // One-day midpoint quadrature, including partial first and last days.
+ // Store the conditional mass by hatch date so each fish keeps its
+ // rank across changes in season, growth and length of passage.
+ const start=day-last,end=day-first,base=Math.floor(start);
+ const weights=new Float64Array(Math.ceil(end)-base);
+ let total=0,contacts=0;
+ for(let i=weights.length-1;i>=0;i--){
+  const lo=max(start,base+i),hi=min(end,base+i+1);
+  const age=day-(lo+hi)/2;
+  const sweep=(hi-lo)*contactsPerDay(lengthAt(limit,24*age));
+  const cover=-expm1(-contacts-.5*sweep);
+  contacts+=sweep;
+  weights[i]=(hi-lo)*offshoreSupply(base+i)*exp(-age/residence)*cover;
+  total+=weights[i];
+ }
+ let target=sample*total,i=0;
+ while(i<weights.length-1&&target>weights[i])target-=weights[i++];
+ const lo=max(start,base+i),hi=min(end,base+i+1);
+ return lengthAt(limit,24*(day-lo-(hi-lo)*target/weights[i]));
 }
 
 function classify(a){
@@ -44,17 +94,14 @@ function classify(a){
 // Sample the remaining hazard conditional on having reached the inlet alive.
 export function developFilefish(a,history=0,settler=false){
  if(a.file)return;
- const rng=randomSequence((a.phase*1e8)^0x127ac1);
- a.sex=rng()<.5?'F':'M';
- const female=a.sex==='F',limit=(female ? .257 : .274)*(.95+.1*rng());
- const mature=(female ? .139 : .149)+.026*(rng()-.5);
- const settle=.076+.029*rng();
+ const {female,limit,mature,settle,rank}=traits(a.phase);
+ a.sex=female?'F':'M';
  if(settler)resize(a,max(a.len,settle));
  a.height=a.len*planehead.height*depthRatio(a.len);
- const age=-Math.log1p((hatchLength-a.len)/(limit-hatchLength))/K;
+ const age=ageAt(limit,a.len);
  // Finite support at six years permits exact lookback of surviving entrants.
  const span=2.65*year,tail=exp(-((6*year)**2-age*age)/span**2);
- const lifespan=sqrt(age*age-span**2*log(1-rng()*(1-tail)));
+ const lifespan=sqrt(age*age-span**2*log(1-rank*(1-tail)));
  a.age=age+history;
  a.file={limit,mature,settle,lifespan,roe:0,stress:0,broods:0,counted:false};
  if(history>0)resize(a,lengthAt(limit,a.age));
@@ -66,7 +113,9 @@ function resize(a,length){
  a.len=length;a.width*=scale;a.height=length*planehead.height*depthRatio(length);a.pace*=scale;
 }
 
-function grow(a,desired,available,mass){
+function grow(a,warmHours){
+ const mass=biomass(a),available=capacity(a)*(a.nutrition.fill-.2);
+ const desired=(a.file.limit-a.len)*-expm1(-K*warmHours);
  if(!(available>0&&desired>0))return 0;
  const maxVolume=a.len**3*depthRatio(a.len)*(1+available/mass);
  let length=min(a.len+desired,Math.cbrt(maxVolume/depthRatio(a.len)));
@@ -84,6 +133,24 @@ function grow(a,desired,available,mass){
  resize(a,length);
  classify(a);
  return biomass(a)-mass;
+}
+
+// Reconstruct the portion of the inlet journey before first survey.
+// All entrants are younger than maturity here. The inlet supplies food
+// and oxygen at their current levels over at most 96 ecological hours.
+export function filefishPassage(a,eco,travel){
+ const air=oxygenAccess(eco,a.foodSector),f=a.file;
+ for(let left=travel;left>0;left-=.5){
+  const h=min(.5,left);
+  a.age+=h;
+  f.stress=exposedStress(f.stress,h,air,a.nutrition.fill);
+  if(f.stress>=1||a.age>=f.lifespan)return false;
+  const energy=capacity(a)*a.nutrition.fill;
+  const gain=grow(a,h*thermal(eco)*air);
+  a.nutrition.fill=(energy-gain)/capacity(a);
+  upstreamMeal(a,eco,h);
+ }
+ return true;
 }
 
 const clutch=a=>Math.floor(.006*biomass(a)/eggMass);
@@ -139,13 +206,12 @@ export function priorReproduction(a,rec,ctx){
 export function ageFilefish(a,rec,ctx,neighbours){
  const h=ctx.elapsedHours,eco=ctx.ecology,f=a.file;
  if(!f||!(h>0)||!a.alive||!a.nutrition)return;
- const b=admit(a,eco),mass=biomass(a),cap=capacity(a),store=a.nutrition;
+ const b=admit(a,eco),cap=capacity(a),store=a.nutrition;
  a.age+=h;
  const air=survival(a,ctx,f,b);
  if(!a.alive)return;
  const warmHours=h*thermal(eco)*air;
- const desired=(f.limit-a.len)*-expm1(-K*warmHours);
- const gain=grow(a,desired,cap*(store.fill-.2),mass);
+ const gain=grow(a,warmHours);
  let left=cap*store.fill-gain;
  if(a.sex==='F'&&a.stage==='adult'){
   const target=clutch(a)*eggMass;

@@ -18,10 +18,22 @@ function bottomFood(eco,key){
  const foods=['sandAmphipods','grassCeriths','variegatedUrchins','bedWorms'];
  return foods.reduce((a,b)=>prey(eco,key,b)>prey(eco,key,a)?b:a);
 }
-function food(a,eco,key){
- if(a.paddles)return 'plankton';
- if(a.file?.settled)return bottomFood(eco,key);
- return a.stage==='larva'?'protozoa':a.len<.046?'plankton':'raftFilm';
+// Use the same gape as for a bed bite. Within each estimated interval
+// of prey widths the growing beak can handle an increasing fraction.
+// This transfers foraging effort, never adding another meal interval.
+const gape=a=>.04*a.len;
+const handles=(a,lo,hi)=>min(1,max(0,(gape(a)-lo)/(hi-lo)));
+const twigShare=(a,eco)=>eco.barrierWildlife?handles(a,.0014,.00228):Number(a.len>=.046);
+function diet(a,eco,key){
+ if(a.paddles)return [{source:'plankton',effort:1}];
+ if(a.file?.settled)return [{source:bottomFood(eco,key),effort:1}];
+ const plankton=eco.barrierWildlife?handles(a,.00036,.00068):Number(a.stage!=='larva');
+ const twig=twigShare(a,eco);
+ const parts=[];
+ if(plankton<1)parts.push({source:'protozoa',effort:1-plankton});
+ if(plankton>twig)parts.push({source:'plankton',effort:plankton-twig});
+ if(twig>0)parts.push({source:'raftFilm',effort:twig});
+ return parts;
 }
 const available=(n,half)=>n/(n+half);
 
@@ -41,7 +53,7 @@ function clear(a,p,ctx,r){
 // submerged portion of the axis, then measure to the near surface. A
 // drawing LOD may omit this branch but cannot change the contact.
 export function feedingSite(a,p,ctx,flow,dt=0){
- if(!p||a.paddles||!a.nutrition||a.carried||a.len<.046||a.file?.settled)return;
+ if(!p||a.paddles||!a.nutrition||a.carried||a.file?.settled||!twigShare(a,ctx.ecology))return;
  const lip=mouth(a),L=a.len;
  // The frond has already advected to the end of this decision interval.
  // Aim relative to the water carrying the swimmer over the same interval.
@@ -83,7 +95,7 @@ export function feedingSite(a,p,ctx,flow,dt=0){
  const value=available(prey(ctx.ecology,a.foodSector,'raftFilm'),.004);
  const hunger=1-a.nutrition.fill;
  // Compare the return at the beak with the effort of leaving shelter.
- const seek=hunger*value>.10+.06*gap/L;
+ const seek=hunger*value*twigShare(a,ctx.ecology)>.10+.06*gap/L;
  return {target:chosen,angle,seek,x:x-reach*cos(angle),y:chosen.y+a.y-lip.y,z:z-reach*sin(angle)};
 }
 
@@ -116,22 +128,39 @@ export const capacity=a=>reserveFraction*biomass(a);
 export const thermal=eco=>1.45**(((eco.waterTempC??25)-25)/10);
 const efficiency=.58;
 const maintenance=(a,drive)=>.064*(1+drive)*(.06/max(.005,a.len))**.19;
-const encounter=(a,n,access)=>access*available(n,a.paddles ? .29 : a.file?.settled||a.len<.046 ? .08 : .004)*.9;
+const encounter=(a,source,n,access)=>access*available(n,a.paddles ? .29 : source==='raftFilm' ? .004 : .08)*.9;
 const aerobic=(eco,key)=>available(prey(eco,key,'marineOxygen'),.16);
 
 // Sample the upstream balance between intake and maintenance. The open
 // Gulf supplies a range of through-flows and submerged feeding time.
 // Use the pooled water at the inlet, not the gains of a local competitor.
 // Reuse the individual's seed without advancing the recruitment stream.
-export function incomingNutrition(a,eco){
- if(a.nutrition||eco?.resources?.raftFilm==null)return;
+function inletRation(a,eco){
  const random=randomSequence(a.phase*1e8);
  const key=a.foodSector;
  const access=a.paddles?capture(.024*random()):a.file?.settled ? .31+.53*random() : .02+.39*random();
- const rate=aerobic(eco,key)*encounter(a,prey(eco,key,food(a,eco,key)),access);
- const loss=maintenance(a,random()*.5);
+ const drive=random()*.5;
+ let rate=0;
+ for(const {source,effort} of diet(a,eco,key)){
+  const suspended=!a.paddles&&eco.barrierWildlife&&(source==='plankton'||source==='protozoa');
+  rate+=effort*encounter(a,source,prey(eco,key,source),suspended?capture(a.pace*drive):access);
+ }
+ return {rate:rate*aerobic(eco,key),loss:maintenance(a,drive)};
+}
+export function incomingNutrition(a,eco){
+ if(a.nutrition||eco?.resources?.raftFilm==null)return;
+ const {rate,loss}=inletRation(a,eco);
  a.nutrition={fill:rate/(rate+loss),counted:false};
  return {rate,loss};
+}
+
+// Constant upstream conditions. Charge maintenance before feeding, in
+// the same order as a live meal. Only surviving mass crosses the inlet.
+export function upstreamMeal(a,eco,h){
+ const {rate,loss}=inletRation(a,eco);
+ const hours=h*thermal(eco);
+ const left=a.nutrition.fill*Math.exp(-hours*loss);
+ a.nutrition.fill=left+(1-left)*-expm1(-hours*rate);
 }
 
 export function visitorAccount(eco,id){
@@ -234,7 +263,7 @@ function feedingAccess(a,source,site,ctx){
  if(source==='protozoa'||source==='plankton')return capture(a.pace*a.motor.drive);
  // The active beak must reach within one gape of the substrate.
  const gap=lip.y-floorBelow(ctx.land,lip.x,lip.z,lip.y);
- return Number(gap>=0&&gap<.04*a.len);
+ return Number(gap>=0&&gap<gape(a));
 }
 
 // Gather demand at the solved pose. Even animals in different home
@@ -242,7 +271,7 @@ function feedingAccess(a,source,site,ctx){
 export function requestMeal(meals,a,site,ctx){
  const h=ctx.elapsedHours,eco=ctx.ecology;
  if(!a.nutrition||!(h>0)||!a.alive)return;
- const key=a.foodSector,source=food(a,eco,key);
+ const key=a.foodSector;
  const b=admit(a,eco),cap=capacity(a),store=a.nutrition;
  const level=ctx.sea?.height?.(a.x,a.z)??ctx.seaLevel;
  const temp=thermal(eco);
@@ -253,18 +282,26 @@ export function requestMeal(meals,a,site,ctx){
   b.stored-=cap*used;
   return;
  }
- const access=feedingAccess(a,source,site,ctx);
- const {group,share}=ration(meals,eco,key,source,b);
- share.spent+=cap*used;
- group.spent+=cap*used;
- if(access>0){
-  const rate=temp*aerobic(eco,key)*encounter(a,group.stock,access);
-  const gain=(1-store.fill)*-expm1(-rate*h);
-  if(gain>0){
-   share.request+=cap*gain/efficiency;
-   group.request+=cap*gain/efficiency;
-   group.shares.push({a,gain});
-  }
+ const portions=diet(a,eco,key);
+ let total=0;
+ for(const part of portions){
+  const {source,effort}=part;
+  const access=feedingAccess(a,source,site,ctx);
+  const {group,share}=ration(meals,eco,key,source,b);
+  share.spent+=effort*cap*used;
+  group.spent+=effort*cap*used;
+  part.rate=effort*encounter(a,source,group.stock,access);
+  part.group=group;part.share=share;
+  total+=part.rate;
+ }
+ if(!(total>0))return;
+ const intake=(1-store.fill)*-expm1(-temp*aerobic(eco,key)*total*h);
+ for(const {group,share,rate} of portions){
+  const gain=intake*(rate/total);
+  if(!(gain>0))continue;
+  share.request+=cap*gain/efficiency;
+  group.request+=cap*gain/efficiency;
+  group.shares.push({a,gain});
  }
 }
 
