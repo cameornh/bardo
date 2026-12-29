@@ -513,7 +513,9 @@ export class CoastalEcologySim {
   const wrackMineralization = microbeRate * f.litterActivity * Math.max(0,C.detritusPool-.05);
   const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
   const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
-  const duneUptake = 0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
+  // Living coasts settle nutrient uptake and new tissue together on each
+  // rooting bed, after mineralization, guano, leaching and redistribution.
+  const duneUptake = this.origins?0:0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
   const swaleUptake = 0.30 * (0.55 * R.benthicAlgae + 0.45 * C.swaleFloraVigor) * h2(C.swaleNutrients, 0.75);
 
   // 3. Freshwater lens recharge vs overwash salinity intrusion
@@ -548,7 +550,9 @@ export class CoastalEcologySim {
   const sandFlux = f.sandPotential * sandMobMult + 0.45 * f.sandDisturbance;
   const burialStim = 0.07 * Math.exp(-0.5 * ((sandFlux - 1.05) / 0.72) ** 2) - 0.14 * Math.max(0, sandFlux - 2.35);
   const seasonGrowth = 0.80 + 0.24 * f.season.springFlush + 0.18 * f.season.summerPeak - 0.20 * f.season.winterDormancy;
-  const duneGrowth = 0.34 * seasonGrowth * h2(C.duneNutrients, 0.65) * clamp(0.45 + 0.65 * C.freshwaterLens, 0.35, 1.25) + burialStim;
+  const hydration=clamp(0.45 + 0.65 * C.freshwaterLens, 0.35, 1.25);
+  const duneGrowth = this.origins?Math.min(0,burialStim):
+   0.34 * seasonGrowth * h2(C.duneNutrients, 0.65) * hydration + burialStim;
   const duneLoss = 0.10 + 0.16 * Math.max(0, C.soilSalinity - 0.25) + 0.18 * (1 - f.canopyIntact) + 0.14 * C.duneFloraVigor;
   const swaleGrowth = 0.32 * seasonGrowth * h2(C.swaleNutrients, 0.65) * clamp(0.35 + 0.75 * C.freshwaterLens, 0.3, 1.3);
   const swaleLoss = 0.11 + 0.22 * Math.max(0, C.swaleSalinity - 0.32) + 0.14 * C.swaleFloraVigor;
@@ -662,7 +666,10 @@ export class CoastalEcologySim {
     swaleNetO2,
     sandFlux,
     seagrassShear,
-    ...('origins' in this?{frondLight:f.marineLight>0?Math.max(0,photosynthesis-.52*.35*benthicMod):0}:{})
+    // At half mineral availability, reproduce the burial stimulus used
+    // by the regional growth curve. Negative burial is already a loss.
+    ...('origins' in this?{frondLight:f.marineLight>0?Math.max(0,photosynthesis-.52*.35*benthicMod):0,
+     rootCapacity:.34*seasonGrowth*hydration+2*Math.max(0,burialStim)}:{})
    }
   };
  }
@@ -811,9 +818,8 @@ export class CoastalEcologySim {
    // Live cycles supply the end of the elapsed interval. Manual playback
    // holds the chosen hour. Legacy callers supply midpoint weather.
    const end=duneClock.endHour??(f2.solarHour+duration/2);
-   if(duneClock.fixed)advanceDunes(this,h,f2,f2.solarHour,0);
-   else if(dated)advanceDunes(this,h,f2,f2.solarHour);
-   else advanceDunes(this,h,f2,end-remaining+h/2);
+   const duneHour=duneClock.fixed||dated?f2.solarHour:end-remaining+h/2;
+   advanceDunes(this,h,f2,duneHour,duneClock.fixed?0:h,q);
    advanceDrifters(this,h,f2);
    advanceMigration(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);

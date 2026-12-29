@@ -8,23 +8,44 @@ export const initialCover={pioneer:.22,foredune:.46,scrub:.2};
 const sat=x=>Math.max(0,Math.min(1,x));
 const fraction=x=>-Math.expm1(-x);
 
+// Normalized soil and tissue stocks have different units. A unit of
+// growth charges this many soil units, including when tissue space binds.
+export const duneMineralsPerGrowth=.8;
+
+// One accessible mineral pool per 48 m stretch. Root surface per unit
+// cover is relative to shallow runners. The extra half-saturation term
+// represents depletion around overlapping roots. No demand is processed
+// before its neighbours, even if the soil or the space for tissue runs out.
+export function rootUptake(p,vigor,minerals,capacity,room){
+ const pioneer=vigor*p.pioneer,foredune=vigor*1.35*p.foredune,scrub=vigor*1.1*p.scrub;
+ const roots=pioneer+foredune+scrub;
+ const supply=minerals/(minerals+.40+.40*roots);
+ // Reference bed has 0.9 units of active root surface per unit vigor.
+ const rate=roots>0?Math.min(capacity*supply/.9,minerals/roots,room*duneMineralsPerGrowth/roots):0;
+ return {pioneer:rate*pioneer,foredune:rate*foredune,scrub:rate*scrub,
+  total:rate*roots,growth:rate*roots/duneMineralsPerGrowth};
+}
+
 // Mixed crowns within a sector. Estimated projected leaf area per unit
 // rooted area at unit vigor, ordered from the tallest layer to the lowest.
 // Integrating through each layer gives its mean light per leaf, distinct
 // from the total light it intercepts. Empty layers pass all light through.
-export function canopyLight(p,green,incident=1){
- const vigor=Math.max(0,green);
+export function canopyLight(p,green,incident=1,uptake){
+ // Existing tissue is mixed at stretch resolution. New growth intercepts
+ // light on its own layer before joining that pool next interval.
+ const vigor=Math.max(0,green-(uptake?.growth??0));
+ const area=uptake?(p.scrub+p.foredune+p.pioneer)/duneMineralsPerGrowth:0;
  let light=incident;
- function layer(cover,projection){
-  const depth=cover*projection*vigor;
+ function layer(cover,projection,gain=0){
+  const depth=uptake?(cover*vigor+area*gain)*projection:cover*projection*vigor;
   if(!depth)return light;
   const intercepted=light*fraction(depth);
   light-=intercepted;
   return intercepted/depth;
  }
- const scrub=layer(p.scrub,1.2);
- const foredune=layer(p.foredune,.8);
- const pioneer=layer(p.pioneer,.5);
+ const scrub=layer(p.scrub,1.2,uptake?.scrub);
+ const foredune=layer(p.foredune,.8,uptake?.foredune);
+ const pioneer=layer(p.pioneer,.5,uptake?.pioneer);
  return {scrub,foredune,pioneer,ground:light};
 }
 export function initialSuccession(){

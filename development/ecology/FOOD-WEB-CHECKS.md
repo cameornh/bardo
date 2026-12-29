@@ -39,7 +39,7 @@ The assumptions are a gape of 4% of length, 1 mm eggs, fry depth of 24% of lengt
 
 A stretch of dune can have open flowers and little nectar. The live succession model now shares light between three layers over 48 m. At unit green biomass the estimated optical depth per unit of rooted cover is 1.2 for scrub, 0.8 for the grass layer and 0.5 for low pioneers. Each layer receives what the layer above transmits. For optical depth `d`, the transmitted fraction is `exp(-d)`. Dividing intercepted light by `d` gives the average exposure of leaves in that layer. With no leaves all light passes. The [numerical tests](../../tests/studio-dune-light.test.js) sum all interceptions and the light reaching the ground, including at zero irradiance.
 
-The model uses that exposure as the effective sunlit share of a stand. Seedling establishment depends on light at the sand. Runner spread, grass displacement and grain filling depend on light in the grass layer. Woody expansion uses the upper layer. Flower production of nectar depends on daylight and the exposure of its own layer. Shade leaves the flowers accessible to insects. Only successful seedlings draw down seed stores. Nectar and grain draw from existing live tissue, and displaced vegetation returns to litter. Regional growth and nutrient uptake still use the original common budgets.
+The model uses that exposure as the effective sunlit share of a stand. Seedling establishment depends on light at the sand. Runner spread, grass displacement and grain filling depend on light in the grass layer. Woody expansion uses the upper layer. Flower production of nectar depends on daylight and the exposure of its own layer. Shade leaves the flowers accessible to insects. Only successful seedlings draw down seed stores. Nectar and grain draw from existing live tissue, and displaced vegetation returns to litter. This comparison predates the [local competition for minerals](#dune-roots).
 
 This is a [stand estimate](SOURCES.md#dune-light-local-losses-and-fish-schools). It cannot resolve individual leaf shadows or species differences within a layer. It uses the same live biomass and cover during historical generation, travel and play. The [seasonal comparison](DUNE-SEASONS.md#local-loss-and-recruitment) records the sensitivity of pollinators to these estimates.
 
@@ -129,7 +129,7 @@ Run `node tools/asset-studio/nest-sites.mjs` on day 136, seven stretches each on
 | With plants | Laughing gull | 19 | 1 | 1 | 1 | 33.6 ± 12.2% | 54.8 m |
 | With plants | Royal tern | 28 | 23 | 27 | 0 | 1.6 ± 3.6% | 32.2 m |
 
-Terns usually found the open ground described in the [Gulf references](SOURCES.md#nest-placement-and-seed-survival). Gulls used more low vegetation, though only one plot exceeded the preferred half cover. Available vegetation, probe resolution and the limited search all constrain this comparison. This tests one territory per breeding species per stretch. It does not estimate colony density or the probability of a nest surviving.
+Terns usually found the open ground described in the [Gulf references](SOURCES.md#nest-placement-and-seed-survival). Gulls used more low vegetation, though only one plot exceeded the preferred half cover. Available vegetation, probe resolution and the limited search all constrain this comparison. This earlier survey tests one territory per breeding species per stretch. The [later comparison](#neighbouring-nests) lets neighbours search together.
 
 Repeat `node tools/asset-studio/nest-visibility.mjs` with those 47 scrapes and canopy samples every 15 days. Over 1,296 clutch days, 15,536 approaches were dry. A ghost crab saw the clutch 14,103 times with terrain alone, 10,342 with plants and 10,319 with plants and weather. The corresponding gull counts were 14,877, 10,210 and 10,185. Nest counts, placement and the regional canopy changed since the original comparison. Compare columns within a run to isolate screening.
 
@@ -279,3 +279,64 @@ Start seed 2187 on day 170. Add 0.02 units of marine nutrients each hour for fou
 | 192 | −0.00369 | −0.02043 | +0.00041 | +0.00046 | −0.00117 |
 
 The extra film persisted as living grass fell behind its neighbor. Urchin stock lagged the loss of blades. A reload at hour 76 preserved the differences to within 10⁻⁹. Isolated movement checks hold growth and losses at zero. Adding only film retains the two film grazers and leaves urchin movement unchanged. Spreading the same film over more grass reverses that response. Without blades, none of these grazers can feed.
+
+## Neighbouring nests
+
+A second pair can find a gap near an established nest. The [survey](../../src/asset-studio/shorebird-sites.js) starts from the [existing habitat search](#nest-placement). A 48 m stretch supplies at most one pair per species. They keep their original census and food accounts wherever they nest. The two resident gulls keep their independent 42% chances of prospecting, now drawn from a repeatable stream so the next stretch can reconstruct the same decision. Both members of a breeding pair share one clutch.
+
+To limit the search on a long shore, give each stretch a seeded priority. Stretches that see the same highest priority in their immediate neighbourhood search together, in priority order. This partitions the coast into groups of one to three stretches. A pair can check its own beach and investigate an immediate neighbour’s occupied area within the group. For each earlier nest of the same species it tries twelve gaps at different bearings out to two defended widths beyond contact. The same tests for dry ground, grade, landing space and cover apply throughout. A near neighbour at distance d multiplies the habitat weight by 1 + 8 exp(−d / (2D)), using the nearest conspecific and defended distance D. No visitor guarantees settlement.
+
+| Assumed distance | Laughing gull | Royal tern |
+| --- | ---: | ---: |
+| Radius occupied by a seated adult | 23 cm | 14 cm |
+| Defended distance to a visible conspecific | 1.25 m | 32 cm |
+
+The footprints cannot overlap, even between species. A stem blocking the line between two sitting adults at 16 cm lets them nest inside the defended distance. At the outside of a search area the model leaves half that distance clear. A saved nest reserves space even if its owner comes later in the reconstructed search. It attracts neighbours only after its turn. [Checks](../../tests/studio-colony-spacing.test.js) remove the screening stems, inundate the entire beach, reverse the loading order, preserve two adult identities and revisit an archived stretch after the available space changes.
+
+Run `node tools/asset-studio/colony-spacing.mjs`. On calendar day 136, survey 24 stretches on each of four shores, with 36 primary plots per stretch. Count dense low cover where more than half the 16 probes in a one-metre radius intersect growth under 1 m tall and clear the taller layer. Compare the same applicants on identical geometry, first withholding prospective neighbours and then including them. Distances are from the inner 20 stretches per shore to the nearest surveyed pair of the same species. The remaining stretches provide a buffer.
+
+Of 3,456 primary plots, 50 had dense low cover. Of the 3,138 usable by gulls, just 34 had that cover, spread across 29 of the 96 stretches. Gulls used gaps in vegetation much more often than terns did. In the table, sparse means under 25% total cover. The cover and site counts include all stretches. The last four columns use the interior sample and count each focal pair once, so two mutual neighbours both count.
+
+| Bird and search | Nests | Mean low cover | Dense | Sparse | Under 1 m | Under 3 m | Minimum (m) | Nearest, mean ± SD (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gull, independent | 55 | 41.8% | 8 | 4 | 0/44 | 0/44 | 14.27 | 51.21 ± 30.81 |
+| Gull, shared | 55 | 40.9% | 10 | 6 | 3/44 | 17/44 | 0.72 | 39.67 ± 40.77 |
+| Tern, independent | 96 | 2.6% | 0 | 94 | 0/80 | 0/80 | 6.34 | 40.87 ± 11.02 |
+| Tern, shared | 96 | 1.9% | 0 | 95 | 44/80 | 44/80 | 0.32 | 24.18 ± 28.70 |
+
+The [field observations](SOURCES.md#neighbouring-nests-and-dune-roots) inform the ordering of distances and the effect of a screen. The small groups represent a few neighbours on a long beach. The model cannot reproduce a rookery of thousands or estimate population density from the spacing of these scrapes. It surveys established territories at arrival and preserves them through later seasons.
+
+## Dune roots
+
+Previously, the regional growth equation could supply foliage without a rooted patch, and the nutrient equation could remove minerals independently of that growth. In the live beach, each 48 m bed now takes up minerals after guano, decay, leaching and redistribution. The calculation uses the same local stocks as seed, litter and feeding. There are 128 stretches in the regional budget. Up to 64 have distinct balances and the rest share the remainder. The CPU updates them alongside the existing succession step. No camera input enters the calculation.
+
+The [shared calculation](../../src/asset-studio/coastal-succession.js) estimates active root surface from vigor times cover, weighted by 1 for low plants, 1.35 for the grass layer and 1.1 for scrub. Write R for their sum and N for minerals above the 0.08 reserve. The available fraction N / (N + 0.4 + 0.4R) decreases as neighbouring roots draw from the same soil. Seasonal activity, the freshwater lens and moderate burial set the uptake capacity. Positive burial contributes at twice its former rate before limitation, giving the earlier stimulus at half availability. Deep burial can still destroy tissue. The reference root surface is 0.9 per unit vigor, roughly 0.15 low cover and 0.55 grass cover with little scrub.
+
+At every step each group receives the same fraction of its demand when soil or space for tissue limits total production. No group takes first pick. Growth costs 0.8 normalized soil units per unit of the existing vigor index. This conversion links two simulation indices whose scales were originally set independently. The optical area of each layer includes its own share of new growth. Older tissue remains mixed within the stretch, so the model carries the resulting cover and stock differences forward without retaining separate mineral reserves for each species. Existing stems can still spread into gaps, and a seedling pays for its initial growth from the seed.
+
+The [numerical controls](../../tests/studio-root-competition.test.js) vary root cover, mineral availability, production capacity and space. In a mixed patch with 20% cover in each group, unit vigor, 0.6 accessible minerals and 0.1 capacity, low plants take up 0.01045 compared with 0.01235 alone. A depleted bed gains no new tissue from the soil. Adding 0.6 local units to one stretch increases growth there while the next stretch retains its balance. Restoring mid-experiment gives the same debit. The combined change in soil, vegetation and litter closes within 10⁻¹¹ in this isolated test. The full weather step charges the soil once.
+
+In a closed dune experiment the soil and weather step is absent. There is no external production in that case. Giving the food web a second source of growth based on warmth alone broke five [conservation checks](../../tests/studio-dune-seasons.test.js). They now cover that boundary independently of the coupled test.
+
+### Dune cover over twenty years
+
+Use the [regional generator](../../tools/asset-studio/build-coastal-history.mjs) on seeds 733, 3191, 842 and 4253 with automatic weather and 15-minute ecology steps. Continue each coast uninterrupted through year 20. After 15 years compare days 0 through 330 every 15 days with the same dates over the next four years. Values are means ± population standard deviations. Cover is a fraction of the stretch. Soil and vigor include the reserves. Uptake is the amount in the final 15 minutes before each sample. Animal stocks are normalized adult units.
+
+| Quantity | Starting year, 92 observations | Following four years, 368 observations |
+| --- | ---: | ---: |
+| Pioneer cover | 0.13014 ± 0.00672 | 0.13722 ± 0.00732 |
+| Foredune grass cover | 0.57318 ± 0.02337 | 0.57667 ± 0.01781 |
+| Scrub cover | 0.00103 ± 0.00022 | 0.00072 ± 0.00012 |
+| Soil minerals | 0.75675 ± 0.13822 | 0.77001 ± 0.13467 |
+| Vigor | 0.75971 ± 0.17848 | 0.77195 ± 0.16953 |
+| Pioneer uptake | 0.006397 ± 0.002179 | 0.006907 ± 0.002249 |
+| Grass uptake | 0.038363 ± 0.013832 | 0.039398 ± 0.013314 |
+| Scrub uptake | 0.000056 ± 0.000024 | 0.000040 ± 0.000015 |
+| Leafcutter bees | 0.04382 ± 0.01118 | 0.04522 ± 0.01128 |
+| Coachwhips | 0.58924 ± 0.06305 | 0.63411 ± 0.06188 |
+
+The correlation between soil and vigor went from 0.650 to 0.641. Soil and grass uptake went from 0.766 to 0.753. Grass cover and uptake went from 0.439 to 0.465. The weaker relationship between pioneer cover and uptake changed sign, from −0.074 to 0.068. Each observation is taken at midnight, so these uptake measurements describe one time of day.
+
+Two earlier trials showed how strongly the result depends on the production law. Applying the mineral limit again to spread from stored tissue pushed pioneer cover below 1% on all four coasts by year nine. Removing that second penalty while using equal numerical units for soil and vigor and a reference root surface of 0.8 still left bees declining from 0.00141 to 0.00071 in the matched samples. The current conversion and root coefficients are estimates. No bee or vegetation stock is reset during the run.
+
+The largest sampled [food web imbalance](../../tools/coastal-recovery.mjs) was 1.09 × 10⁻⁷. Run `node tools/asset-studio/dune-years.mjs --checkpoints` to replay each interval between the 100 archived states. All 96 comparisons agreed within 3.72 × 10⁻¹¹. That verifies continuity at the saved dates. The older woody stands still thin out, with mean scrub cover falling from 0.103% in the starting year to 0.064% in the final year. Pioneer cover and coachwhip stock also trend upward. Four coasts and five matched years leave long-term equilibrium unproven.

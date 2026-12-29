@@ -1,6 +1,6 @@
 import {duneFamilies,openNestAudit,recordBrood,nestDisposal} from './coastal-nest-audit.js';
 import {insectMass,insectCatch} from './coastal-insects.js';
-import {initialCover,prepareSuccession,seedDrift,growPatch,recordSuccession,canopyLight} from './coastal-succession.js';
+import {initialCover,prepareSuccession,seedDrift,growPatch,recordSuccession,canopyLight,rootUptake} from './coastal-succession.js';
 import {linkSeedLots,seedColumns,sumLots,carryGrain,releaseDormancy,settleSprouts,decayRate} from './dune-seed-bank.js';
 import {advanceHabitat,exchangeAdults,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,trackHabitat,reserve,PATCH_COUNT} from './coastal-food.js';
 import {nectarGuilds,plantWindow,growthOnDay} from './coastal-phenology.js';
@@ -51,6 +51,9 @@ const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provision
 const mealSources=[...sources,'racerunners'],lizards=sources.length;
 const islandSources=[...mealSources];
 const lots=seedColumns(islandSources);
+const soil=islandSources.length;
+const rootedSources=[...islandSources,'duneNutrients'];
+const soilReserve=reserve('duneNutrients');
 const mixed={fruit:[fruit],loose:[seeds],buried:[buriedSeed],carried:[carriedSeed]};
 const lizardReserve=reserve('racerunners');
 const availableLizards=r=>Math.max(0,(r[lizards]??0)-lizardReserve);
@@ -558,7 +561,7 @@ function recordLizardMeal(eco,observed,eaten,gain,waste,returned){
   eaten*feedingCost.snakes,0,returned,0,waste-returned);
 }
 
-export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),duration=h){
+export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),duration=h,flux){
  const activity=duneActivity(hour,f.airTemperature,duration);
  const dt=h/24,day=f.season.day,open=flowering(day),grain=growthOnDay(oats,day);
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
@@ -566,6 +569,9 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets,dry=dryGround(f.tide);
  const island=!!eco.origins;
+ // The isolated food web is closed to mineral transfers. The regional
+ // soil and weather step supplies the capacity for primary production.
+ const uptake=island&&flux?.rootCapacity!=null?{pioneer:0,foredune:0,scrub:0}:null;
  // Tide risk applies only to the flooded fraction of potential nest sites.
  const nestDisturbance=island?sat(f.overwashFlux*(1-dry)+eco.externalState.sandDisturbance):disturbance;
  // Short days arrest the provisioned larva before pupation. The band of
@@ -581,7 +587,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const delivery=-Math.expm1(-h/1.25);
  const bank=island?lots:mixed;
  let drift;
- advanceHabitat(eco,island?islandSources:sources,(r,key,share)=>{
+ advanceHabitat(eco,uptake?rootedSources:island?islandSources:sources,(r,key,share)=>{
   const p=key===null?state.background:state.patches[key];
   for(let i=0;i<bank.loose.length;i++){
    const k=bank.loose[i];
@@ -592,8 +598,17 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // Both seed beds experience the same moisture, burial and salt. Split
   // successful germination by origin before any feeding or ripening.
   const viable=r[seeds]+r[buriedSeed];
+  // Mineral inputs and leaching have settled. Only established roots can
+  // draw from this bed. A seedling still pays for itself from its seed.
+  const roots=uptake&&rootUptake(p,r[cover],Math.max(0,r[soil]-soilReserve),
+   h*flux.rootCapacity,Math.max(0,1.85-r[cover]));
+  if(roots){
+   r[soil]-=roots.total;
+   r[cover]+=roots.growth;
+   for(const layer in uptake)uptake[layer]+=roots[layer]*share;
+  }
   const foliage=Math.max(0,r[cover]-.15);
-  const light=island?canopyLight(p,foliage):null;
+  const light=island?canopyLight(p,foliage,1,roots):null;
   const room=Math.max(0,1.85-r[cover]);
   const ready=island?{room,foredune:(r[lots.loose[1]]+r[lots.buried[1]])*mass[seeds],
    pioneer:(r[lots.loose[2]]+r[lots.buried[2]])*mass[seeds]}:null;
@@ -794,5 +809,11 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   });
  });
  ageSnakeMeals(eco.foodPatches[sources[mice]],h);
+ if(uptake){
+  // Layer amounts cover this interval. Keep the combined diagnostic
+  // in the same hourly units as the other regional fluxes.
+  flux.rootUptake=uptake;
+  flux.duneUptake=h>0?(uptake.pioneer+uptake.foredune+uptake.scrub)/h:0;
+ }
  recordSuccession(state,dt);
 }

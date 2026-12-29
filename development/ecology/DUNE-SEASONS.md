@@ -1,5 +1,7 @@
 # Bees and coachwhips across seasons
 
+For the latest comparison across the four coasts, see [dune roots](FOOD-WEB-CHECKS.md#dune-roots). It follows bee and coachwhip stocks through five matching seasons after the first 15 years.
+
 The [local recovery trials](#local-loss-and-recruitment), arrival comparison and temperature trials below use the [canopy model](FOOD-WEB-CHECKS.md#dune-light) before the [seed bank changes](FOOD-WEB-CHECKS.md#seed-survival). The earlier depleted-coast and paired-start results, diet estimate and chart describe the model before canopy light competition.
 
 The old regional coast was running out of both species. With the same four depleted coasts and the same next year of weather, both stocks now grow in all four. A new coast draws the whole food web from a longer history. Loading an existing coast retains its own losses.

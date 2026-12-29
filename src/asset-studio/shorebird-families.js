@@ -3,8 +3,10 @@
 // Bout lengths are simulation timings. See development/ecology/SOURCES.md.
 // Egg dimensions are full length and breadth in metres.
 export const shoreCare={
- laughingGulls:{egg:[.053,.036],shift:4,leave:3,young:35,food:'regurgitate',plot:{lowCover:.65,spread:.2}},
- royalTerns:{egg:[.065,.044],shift:3,leave:2.5,flight:31,young:120,food:'fish',plot:{lowCover:0,spread:.12}},
+ laughingGulls:{egg:[.053,.036],shift:4,leave:3,young:35,food:'regurgitate',
+  plot:{lowCover:.65,spread:.2,radius:.23,defence:1.25}},
+ royalTerns:{egg:[.065,.044],shift:3,leave:2.5,flight:31,young:120,food:'fish',
+  plot:{lowCover:0,spread:.12,radius:.14,defence:.32}},
  wilsonsPlovers:{egg:[.035,.025],nightMale:true,leave:.25,young:22,food:'self'},
  oystercatchers:{egg:[.057,.040],shift:5,leave:.5,flight:35,young:62,food:'shellfish'}
 };

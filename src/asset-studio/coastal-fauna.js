@@ -123,7 +123,7 @@ import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {syncArchivedBroods,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
 import {seedPairs,rotateCare,linkResidents} from './shorebird-families.js';
-import {nestSurvey} from './shorebird-sites.js';
+import {nestSurvey,surveyColony} from './shorebird-sites.js';
 import {attendClutch} from './coastal-nest-care.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
@@ -327,6 +327,21 @@ export function findVault(sim,land,id,origin){
 function stratifiedCount(sectorIdx, rate, phaseOffset = 0) {
  const s0 = sectorIdx + 2 + phaseOffset;
  return Math.max(0, Math.floor((s0 + 1) * rate + 1e-6) - Math.floor(s0 * rate + 1e-6));
+}
+
+// Replay the same prospective residents in neighbouring stretches without
+// constructing the other animals, or depending on which shore opened first.
+const gulfSalt=101;
+export function nestingCensus(sim,land,index){
+ const stream=(offset,i=index)=>makeRng(sectorHash(sim.seed,land.seed,i,gulfSalt+offset));
+ const applicants=i=>{
+  const count=(id,phase)=>stratifiedCount(i,SP_META_MAP.get(id).perSector,phase);
+  const draw=stream(46025,i);
+  let laughingGulls=false;
+  for(let n=count('laughing-gull',.3);n>0;n--)if(draw()<.42)laughingGulls=true;
+  return {laughingGulls,royalTerns:count('royal-tern',.4)>0};
+ };
+ return {stream,applicants};
 }
 
 // Seed swarms at the damp bank instead of the deepest point of the basin.
@@ -1334,7 +1349,7 @@ export class CoastalFaunaSim {
   this.loadedSectors.add(secKey);
 
   const seaLevel = land.climate?.seaLevelOffset ?? 0;
-  const salt = band === 'bay' ? 911 : 101;
+  const salt = band === 'bay' ? 911 : gulfSalt;
   const rng = makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt));
   // Sparse patrols often have one candidate. Stagger their stock thresholds
   // across sectors without consuming the stream used for positions and sizes.
@@ -1554,8 +1569,9 @@ export class CoastalFaunaSim {
   const bermRoost = findSectorBermRoost(land, aMid, 4.5, 10.5, seaLevel);
   const nestRoost = findSectorBermRoost(land, aMid + lerp(-6, 6, rng()), 11.5, 19.5, seaLevel);
   const ternRoost = findSectorBermRoost(land, aMid + lerp(-8, 8, rng()), 2.2, 6.2, seaLevel);
-  const nest=this.speciesCare&&nestSurvey(this,secKey,land,aMid,worldAtShore,
-   offset=>makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+offset)));
+  const survey=this.speciesCare&&nestingCensus(this,land,sectorIdx);
+  const colony=survey&&this.ecology?.origins&&surveyColony(this,land,sectorIdx,worldAtShore,survey);
+  const nest=survey&&!colony&&nestSurvey(this,secKey,land,aMid,worldAtShore,survey.stream);
 
   const gnatClouds = [];
   for (let c = 0; c < 3; c++) {
@@ -1903,7 +1919,8 @@ export class CoastalFaunaSim {
    const [x, z] = worldAtShore(land, d, along);
    const supH = groundSupportHeight(land, x, z, 0.08);
    const len = lerp(0.32, 0.38, rng());
-   const hasNest = rng() < 0.42;
+   const attempt=rng()<.42; // preserve the remaining resident trait draws
+   const hasNest=colony?colony.laughingGulls.hasNest:attempt;
    const [waterRestX,waterRestZ]=worldAtShore(land,-9-5*(i%3),along);
    const nx = nestRoost.x + lerp(-2.2, 2.2, rng()), nz = nestRoost.z + lerp(-2.2, 2.2, rng());
    pushAgent({
@@ -1912,7 +1929,7 @@ export class CoastalFaunaSim {
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
     homeAlong: along, waterRestX: !hasNest && (sectorIdx+i)%2===0 ? waterRestX : undefined, waterRestZ, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
-    ...(hasNest&&nest?nest('laughingGulls',46021):null),
+    ...(colony?colony.laughingGulls:hasNest&&nest?nest('laughingGulls',46021):null),
     roostX: bermRoost.x + lerp(-1.8, 1.8, rng()), roostZ: bermRoost.z + lerp(-1.8, 1.8, rng()),
     airborne: startAir, tucked: false, state: startAir ? 'soaring' : 'loafing', stateLabel: startAir ? 'soaring coastal updrafts' : 'loafing windward on berm',
    });
@@ -1932,7 +1949,7 @@ export class CoastalFaunaSim {
     color: [0.68, 0.72, 0.76], accent: [0.96, 0.96, 0.94],
     x, y: Math.max(supH, seaLevel) + lerp(3.6, 5.2, rng()), z, bedY: supH,
     homeAlong: along, podObj: baitPods[i % baitPods.length],
-    ...(nest?nest('royalTerns',46023):{hasNest:true,nestX:nestRoost.x+1.7,nestZ:nestRoost.z+.8}),
+    ...(colony?colony.royalTerns:nest?nest('royalTerns',46023):{hasNest:true,nestX:nestRoost.x+1.7,nestZ:nestRoost.z+.8}),
     roostX: ternRoost.x + lerp(-1.1, 1.1, rng()), roostZ: ternRoost.z + lerp(-1.1, 1.1, rng()),
     airborne: true, divePhase: 'patrol', diveCooldown: i * 2.2,
     state: 'patrolling', stateLabel: 'scanning nearshore for baitfish',
