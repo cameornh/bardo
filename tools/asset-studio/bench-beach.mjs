@@ -3,6 +3,8 @@
 // node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/beach school long
 // Omit the scenario names to run the entire suite. No existing tabs are used.
 // pressureEdits repeats poolEdits with nested pressure, wake and snapshot timers.
+// surveyEdits adds a CPU profile and records the changing supported sand
+// for bench-pile-survey. Keep this separate from playback measurements.
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -14,7 +16,7 @@ const base='http://127.0.0.1:'+server;
 await mkdir(output,{recursive:true});
 const report=[];
 for(const mode of modes.length?modes:suite){
- assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits','poolEdits','pressureEdits'].includes(mode),'Unknown scenario '+mode);
+ assert.ok(suite.includes(mode)||vessels.includes(mode)||['opticsTrace','opticsMixed','opticsSwash','swashEdits','poolEdits','pressureEdits','surveyEdits'].includes(mode),'Unknown scenario '+mode);
  const data=await capture(mode);
  report.push(...rows(mode,data));
 }
@@ -76,6 +78,12 @@ async function capture(mode){
    const p=await evaluate('({stage:window.stage,fault:window.fault,samples:window.samples?.length,meta:window.meta})');
    if(p.fault)throw Error(p.fault);
    if(before!==p.stage){before=p.stage;console.log(mode,p.stage);}
+   if(mode==='surveyEdits'&&!started&&p.samples!=null&&p.stage==='Unedited'){
+    await command('Profiler.enable');
+    await command('Profiler.setSamplingInterval',{interval:500});
+    await command('Profiler.start');
+    started=true;
+   }
    if(!started && p.stage==='profiling'){
      console.log('worker scope',Object.keys(worker));started=true;
      for(const sid of Object.values(worker)){
@@ -93,6 +101,21 @@ async function capture(mode){
      started=false;await evaluate("window.end=true");
    }
    if(p.stage==='done'){
+    if(mode==='surveyEdits'){
+     assert.ok(started);
+     const {profile}=await command('Profiler.stop');
+     await writeFile(join(output,'shore.cpuprofile'),JSON.stringify(profile));
+     assert.ok(await evaluate('window.pileTrace.some(p=>p.sites.length)'),'Missing supported sand');
+     // Keep the inspector from materializing millions of property handles.
+     const n=await evaluate('window.pileTrace.length'),chunks=[];
+     for(let i=0;i<n;i+=16){
+      const json=await evaluate(`JSON.stringify(window.pileTrace.slice(${i},${i+16}))`);
+      chunks.push(json.slice(1,-1));
+     }
+     await writeFile(join(output,'piles.json'),'['+chunks.join(',')+']');
+     const {data}=await command('Page.captureScreenshot',{format:'jpeg',quality:85});
+     await writeFile(join(output,'shore.jpg'),Buffer.from(data,'base64'));
+    }
     const all=await evaluate('({meta:window.meta,samples:window.samples})');
     await writeFile(join(output,mode+'.json'),JSON.stringify(all));
     assert.equal(all.meta.glError,0);
@@ -103,12 +126,12 @@ async function capture(mode){
     if(all.samples[0].contact)assert.ok(all.samples.some(s=>s.contact.faces>0),'No transported wake samples');
     if(all.samples[0].swash){
      assert.ok(all.samples.every(s=>s.swash.length&&s.calls.filmStep===s.swash.length&&s.incl.filmSurvey>0),'Incomplete film trace');
-     if(mode==='swashEdits'||mode==='poolEdits'||mode==='pressureEdits'){
+     if(mode==='swashEdits'||mode==='poolEdits'||mode==='pressureEdits'||mode==='surveyEdits'){
       assert.ok(all.samples.some(s=>s.bed.grains>0),'Missing active grains');
       assert.ok(all.samples.some(s=>s.bed.replaced>0),'Missing terrain changes');
      }
     }
-    if(mode==='poolEdits'||mode==='pressureEdits'){
+    if(mode==='poolEdits'||mode==='pressureEdits'||mode==='surveyEdits'){
      assert.ok(all.samples.some(s=>s.pool.donors>0),'Missing wake transport');
      assert.ok(all.samples.every(s=>s.pool.steps===s.calls.pools&&s.pool.cells>0),'Incomplete pool trace');
     }
@@ -184,7 +207,10 @@ function rows(mode,run){
    });
    // Earlier builds ran these stages inline. Leave unavailable timings blank.
    const stages=['forceColumns','exchangeFaces','settleColumns'];
-   if(mode==='pressureEdits'){
+   if(mode==='surveyEdits'){
+    for(const k of ['surveyed','pileCells','pileUpdates','pileMoves'])values[k]=total(k);
+   }
+   if(mode==='pressureEdits'||mode==='surveyEdits'){
     stages.push('pressure_solve','pressure_apply','pressure_sweep','packPool','packWake');
     // Measure the rest of each step by subtraction. Timing individual
     // velocity samples or faces would dominate the work being measured.
@@ -205,7 +231,7 @@ function rows(mode,run){
 }
 
 async function bench(mode){
- const pressureEdits=mode==='pressureEdits',poolEdits=mode==='poolEdits'||pressureEdits;
+ const surveyEdits=mode==='surveyEdits',pressureEdits=mode==='pressureEdits'||surveyEdits,poolEdits=mode==='poolEdits'||pressureEdits;
  const swash=mode==='opticsSwash'||mode==='swashEdits'||poolEdits;
  if(swash)mode=mode==='opticsSwash'?'opticsMixed':'long';
  const paths=performance.getEntriesByType('resource').map(e=>e.name);
@@ -369,6 +395,44 @@ async function bench(mode){
   timed(pressure,'discover','discover');
   timed(liquids,'connect','liquid');
  }
+ // Capture the active stations inside the pile envelope and their
+ // underlying floor. Count horizontal intersections independently of
+ // vertical gaps. Include repeated surveys of an unchanged pile.
+ const {CELL:cell,key:address}=surveyEdits?await asset('island-shore/pools'):{};
+ function tracePiles(){
+  const trace=window.pileTrace=[],pad=.44*cell;
+  let last,prior=[];
+  const covered=new Set();
+  return (counts,cells)=>{
+   const field=sim.sandTerrain.shoreBed;
+   const changed=field!==last;
+   if(changed){
+    last=field;counts.pileUpdates++;
+    covered.clear();
+    const geometry=[];
+    for(const island of field?.islands??[])for(const {position:{x,y,z},radius:r} of island.packets){
+     geometry.push(x,y,z,r);
+     const reach=r+pad;
+     for(let i=Math.ceil((x-reach)/cell);i*cell<=x+reach;i++)
+      for(let j=Math.ceil((z-reach)/cell);j*cell<=z+reach;j++){
+       const dx=Math.max(0,Math.abs(i*cell-x)-pad),dz=Math.max(0,Math.abs(j*cell-z)-pad);
+       if(r*r-dx*dx-dz*dz>0)covered.add(address(i,j));
+      }
+    }
+    if(prior.length!==geometry.length||geometry.some((v,i)=>v!==prior[i]))counts.pileMoves++;
+    prior=geometry;
+   }
+   counts.surveyed+=cells.size;
+   for(const k of covered)if(cells.has(k))counts.pileCells++;
+   if(!field?.islands.length)return;
+   const b=field.bounds,sites=[];
+   for(const {x,z} of cells.values()){
+    if(x<b.x0-pad||x>b.x1+pad||z<b.z0-pad||z>b.z1+pad)continue;
+    sites.push(x,z,sim.matter.groundHeight(sim,x,z));
+   }
+   trace.push({field:changed?field:undefined,sites});
+  };
+ }
  // Count the main thread's terrain solves and the work nested inside
  // impacts. Install only in diagnostic tabs, never in the worker.
  function traceContact(){
@@ -386,11 +450,13 @@ async function bench(mode){
   }
   // Bind the field that actually received impulses, including late creation.
   const pools=p.advance;
+  const coverage=surveyEdits&&tracePiles();
   let field;
   p.advance=function(...args){
    if(poolEdits&&cur){
     cur.pool.steps++;cur.pool.cells+=this.cells.size;
     if(args[1])cur.pool.changed++;
+    if(args[1]&&coverage)coverage(cur.pool,this.cells);
    }
    if(this.wake&&field!==this.wake){
     field=this.wake;
@@ -506,6 +572,7 @@ async function bench(mode){
   const a={name,lod:+field('lod').value,start:snapshot(),cpu:{},calls:{},incl:{},frames:[],wild:[],wind:[],budgets:[],gpu:[],passes:[]};
   if(trace||poolEdits)a.contact={faces:0,peak:0};
   if(poolEdits)a.pool={steps:0,cells:0,changed:0,donors:0};
+  if(surveyEdits)Object.assign(a.pool,{surveyed:0,pileCells:0,pileUpdates:0,pileMoves:0});
   if(swash){a.swash=[];a.bed={created:0,replaced:0,grains:0,exchange:p.exchange};}
   const t=now();last=t;cur=a;
   if(act)run('grip',act,null,[]);

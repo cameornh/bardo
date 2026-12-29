@@ -265,7 +265,8 @@ export class WindSea {
    const i=Math.floor(gx),j=Math.floor(gz);
    taps[k++]=wrap(i)+N*wrap(j);taps[k++]=gx-i;taps[k++]=gz-j;
   }
-  return {x,z,basins:null,pan:null,...this.coastalAttenuation(x,z),taps,offset};
+  const {waveFactor,tideFactor}=this.coastalAttenuation(x,z);
+  return {x,z,basins:null,pan:null,waveFactor,tideFactor,taps,offset};
  }
  surveyWaves(point){
   const {taps}=point;

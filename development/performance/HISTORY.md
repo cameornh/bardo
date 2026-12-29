@@ -2,6 +2,42 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Sparse shoreline surveys
+
+December 29, 2026 · [Playback windows](shore-surveys-2026-12-29.csv) · [Checks](../../tests/studio-shore-sampling.test.js) · [Pile replay](../../tools/asset-studio/bench-pile-survey.mjs)
+
+**What changed.** The 12.5 cm water grid and the 40 cm film survey share the same vertical intersection test. Each versioned deposit now projects its grains onto the stations within reach. The water footprint extends 0.44 cell widths from the centre. The film uses point samples. Both keep the sorted, nonempty spans and walk them from the current floor, so changes in support beneath a bridge still matter. Replacing the deposit or changing its version discards the projection. Moving queries and unversioned deposits keep direct intersection tests. Compressed ground indexes occupied strips and still reads live node depths in triangular basis order.
+
+A bilinear water sample can see columns within one cell along each axis. At the current pitch each column can therefore reach at most one distinct film station. The survey marks all copies of that station at page boundaries for the current tick. A finer pitch with overlapping supports, or a snapshot missing coordinates, uses the full query. Selection, spectral interpolation, wetting history, resolution, solver steps and the 60 FPS ceiling are unchanged. The CPU prepares the inputs and WebGL 2 advances the film.
+
+**Where time went.** Run `node tools/asset-studio/bench-beach.mjs 5207 9482 /tmp/shore surveyEdits` in the [local setup](#what-ran). The diagnostic uses a fresh fourteen-dig beach and a 500 µs CPU sampling interval. Inspect `shore.cpuprofile` separately from playback. In the control at `0fa484b`, 2,184 of 5,387 samples under `Pools.forceColumns` included the wave driver (40.5%) and 1,790 included the bed survey (33.2%). Under the optical fill, 15,297 of 21,430 included the water height (71.4%). These are inclusive call-tree estimates. Inlining can charge work to the caller.
+
+Excluding transport, 5,044 samples landed in wake preparation. Projecting the two layer velocities took 1,223 and sampling the background and local flow took 832. Strain and eddy viscosity took about 136 combined, counting the arithmetic at lines 290–296 of the control's `wake.js` and the two stress functions. Transport took another 5,108. Reusing the face's current depth limits and precomputing the two full-window phases gave inconsistent gains in the reversal test. Both experiments were removed. The original two wake buffers and clipping are intact.
+
+**Moving deposits.** Across 4,153,809 column visits on bed refreshes, 77,416 (1.86%) overlapped a supported grain horizontally. Of 317 changes of deposit snapshot, 304 changed the ordered grain geometry, including arrivals and removals. A separate diagnostic found 1.94% and 294 of 307. Horizontal overlap can still leave a vertical gap. The diagnostic also records the underlying ground and active stations inside the broad envelope. It adds work and is excluded from the live timing table.
+
+Run `node tools/asset-studio/bench-pile-survey.mjs /tmp/shore/piles.json /path/to/control` against a checkout of `0fa484b` with dependencies. The replay prescribes the captured floor and grain motion, without stepping the animals or the rest of the water grid. After four warm-ups, twelve passes alternate the order of the builds. All 560,967 elevations across 753 surveys agreed exactly. Grains raised the floor on 32,021 visits. Median time for the complete deposit query replay fell from 112.98 to 51.10 ms (54.8%).
+
+**Matched controls.** These timings use Node 22.22.2 on the i9-8950HK. Supply the control checkout as the last argument to each command. Execution order alternates within a pair.
+
+- `node tools/asset-studio/bench-swash-survey.mjs` checks 1,984,279 forcing nodes including shared and interpolated edges and a separate case with 49,643 shelf columns. In three pairs, median survey time went from 9.27 to 7.69, 8.75 to 7.71 and 8.64 to 7.60 ms. The five-shelf medians changed by less than 3% in either direction. Shelf p95 varied widely.
+- `node tools/asset-studio/bench-pool-exchange.mjs --bed-replay` keeps the fourteen supported piles in prescribed positions. Median water step time changed from 8.79 to 8.61, 8.94 to 8.79 and 8.49 to 8.46 ms. The p95 rose in all three, by 0.10–0.79 ms. Each pair matched all 800,800 column records and 38,351 wake records. Removing the flag runs the original changing-bed control.
+- `node tools/asset-studio/bench-pool-exchange.mjs --tank=8` uses 5,005 closed columns. Three contacts load the upper, middle and bottom layers every seventh step. Their horizontal direction reverses halfway through the 160 steps. Repeat with `--tank=3` and add `--still` for the quiet control. Both loaded tanks matched all 3,701 wake records. Maximum water imbalance was below 4 × 10⁻¹² m³. The quiet 8 m control had no wake and zero residual.
+- `node tools/asset-studio/bench-shore-kernels.mjs --wake-cycle` checks 415,238 transported records across repeated reversals. The [long wake tests](../../tests/studio-wake-street.test.js) also exercise rotation and the finer timestep.
+
+**Live beach.** Each `pressureEdits` run used the same [setup](#what-ran) at seed 2187, 200% LOD, 1632 × 918 on the Radeon Pro 560X. The table follows run order. Each rate divides simulated seconds by wall seconds over the six measured windows. The settling window starts immediately after the last release. All four reported a maximum WebGL 2 film error of 1.2 × 10⁻⁶ and zero scene GL errors. The CPU speed limit reported by `pmset -g therm` stayed at 100% throughout.
+
+| Build | Overall | Settling | FPS | Frame p95, ms | Survey µs/page | Survey ms/s simulated | Bed and waves µs/column |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0fa484b | 0.551× | 0.469× | 2.14 | 713.5 | 79.82 | 355.3 | 0.820 |
+| Updated | 0.522× | 0.417× | 2.16 | 714.4 | 72.84 | 321.2 | 0.856 |
+| Updated | 0.534× | 0.411× | 2.09 | 679.9 | 70.98 | 315.4 | 0.835 |
+| 0fa484b | 0.546× | 0.499× | 2.06 | 659.0 | 81.37 | 360.9 | 0.879 |
+
+Across both pairs, survey time per active page fell 10.8% and the complete film update fell from 378 to 342 ms per simulated second. Bed and wave forcing stayed close at 0.849 versus 0.846 µs/column. **Full playback fell from 0.548× to 0.528×.** The first four simulated seconds after release fell from 0.484× to 0.414×. During that window stones and timber took 188 and 209 ms per simulated second in the controls and 277 and 412 ms in the updated runs. The wildlife tick including publication averaged 137 versus 145 ms overall. The live runs vary in worker timing, contacts and active water columns. They do not isolate the cause of the slowdown.
+
+**Loose object check.** Run `node tools/asset-studio/bench-pool-exchange.mjs --rolling /path/to/control`. Place 779 stones of five thicknesses on the edited grid. The same waves, wetting and fourteen edits drove both checkouts. All 124,640 stone states matched in position, support, velocity, orientation, spin and travel. 745 stones ended more than 12.5 cm from their starts. Median motion cost fell from 5.22 to 4.21, 7.06 to 5.69 and 6.68 to 5.69 ms. The control excludes wildlife, loose timber, gel deposits, grab constraints and mixed rigid bodies. The next comparison should count active contacts, paired bodies and contact substeps in the live settling window and replay the same mixed load before changing the contact law.
+
 ## Water flow around edited sand
 
 December 29, 2026 · [Live windows](shore-bed-2026-12-29.csv) · [Matching grid and contact checks](../../tests/studio-shore-stations.test.js) · [Edited bed replay](../../tools/asset-studio/bench-shore-bed.mjs)

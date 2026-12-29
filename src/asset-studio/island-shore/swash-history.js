@@ -1,6 +1,6 @@
 import {scoopProfile} from '../ocean.js';
 import {crestOverlaps} from '../breaking-wave.js';
-import {solidBed} from './structure.js';
+import {BedGrid} from './structure.js';
 import {HZ,METRES,M,N,STRIDE,key,descriptor} from './film-grid.js';
 import {CELL} from './hydraulic-grid.js';
 
@@ -10,6 +10,24 @@ import {CELL} from './hydraulic-grid.js';
 const FOAM_TICKS=Math.ceil(Math.log(1/255)/Math.log(.943));
 const PORE_TICKS=Math.ceil(Math.log(1/255)/Math.log(.997));
 const pitch=METRES/(M-1);
+
+// A hydraulic column contributes within one CELL of its centre. Mark
+// only the survey nodes in that square, including both copies of a shared
+// edge. The marks live for one film tick, so runoff, retreat and restore
+// cannot leave stale references to the water. Fall back to the full
+// lookup for snapshots without coordinates.
+function markSupport(columns,c){
+ const u=Math.round(c.x/pitch),v=Math.round(c.z/pitch);
+ if(Math.abs(u*pitch-c.x)>CELL||Math.abs(v*pitch-c.z)>CELL)return;
+ const span=M-1;
+ for(let j=Math.ceil(v/span)-1;j<=Math.floor(v/span);j++)
+  for(let i=Math.ceil(u/span)-1;i<=Math.floor(u/span);i++){
+   const id=key(i,j);
+   let mask=columns.get(id);
+   if(!mask)columns.set(id,mask=new Uint8Array(M*M));
+   mask[u-i*span+(v-j*span)*M]=1;
+  }
+}
 
 // Dispersive waves have a smooth background. Resolve closer samples at
 // finite water, impulses and obstructions. Both sides of any finer face
@@ -62,7 +80,8 @@ export class SwashHistory{
  reset(){
   this.pages=new Map();
   this.survey=new Map();
-  this.columns=new Set();
+  this.columns=new Map();
+  this.deposits=new BedGrid(pitch);
   this.tick=undefined;
   this.waves=new WaveHistory();
  }
@@ -102,15 +121,12 @@ export class SwashHistory{
   // the columns. Closed intervals include both owners of an edge sample.
   const columns=this.columns;
   columns.clear();
-  this.unlocated=false;
+  // With a finer pitch a single column could reach multiple nodes.
+  this.unlocated=pitch<=2*CELL;
   // All components of the wet set contribute, never just the last cursor.
   if(sea.pools?.cells.size)for(const c of sea.pools.cells.values()){
    if(!Number.isFinite(c.x)||!Number.isFinite(c.z))this.unlocated=true;
-   else{
-    const x1=Math.floor((c.x+CELL)/METRES),z1=Math.floor((c.z+CELL)/METRES);
-    for(let j=Math.ceil((c.z-CELL)/METRES)-1;j<=z1;j++)
-     for(let i=Math.ceil((c.x-CELL)/METRES)-1;i<=x1;i++)columns.add(key(i,j));
-   }
+   if(!this.unlocated)markSupport(columns,c);
    // Natural shelves already carry water, motion and impact foam in
    // their own columns. Request ambient film normally and reserve the
    // persistent fine stencil for an actual edit or transported tracer.
@@ -153,7 +169,7 @@ export class SwashHistory{
  }
  fill(f,k,page,sea,sand,st,tick,batch){
   const d=descriptor(k);
-  batch.empty=!this.unlocated&&!this.columns.has(key(page.x,page.z));
+  const mask=this.columns.get(key(page.x,page.z));
   if(!page.heights||page.revision!==this.land.barrierRevision)
    page.heights=new Float32Array(M*M).fill(NaN);
   const base=page.heights;
@@ -232,7 +248,8 @@ export class SwashHistory{
     }else drift[b]=sand?.driftHeight(x,z)??0;
    }
    const ground=base[b]+drift[b]+(st?.version?st.offset(x,z):0);
-   const bed=solidBed(st,x,z,ground);
+   const bed=this.deposits.sample(st,x,z,ground);
+   batch.empty=!this.unlocated&&!mask?.[b];
    f[a]=bed;f[a+1]=page.points?sea.surveyHeight(page.points[b]??=sea.survey(x,z,page.taps,b),rings,batch):sea.height(x,z);
    f[a+2]=f[a+3]=0;
    if(page.old<0)this.waves.seed(sea,tick,x,z,bed,f,a);

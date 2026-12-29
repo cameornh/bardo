@@ -2,7 +2,7 @@ import {initPores,strength,takeWater,wetMass} from './grain-bridges.js';
 import {SandBearing} from './sand-bearing.js';
 import {BedPores} from './bed-pores.js';
 import {Pools,CELL,key} from './pools.js';
-import {weatherGrains,supportLoads,solidBed} from './structure.js';
+import {weatherGrains,supportLoads,solidBed,BedGrid} from './structure.js';
 import {releasedSculpt} from './handling-memory.js';
 import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
@@ -42,6 +42,7 @@ export class ShoreCoupling{
   this.grainStrength=strength;
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
+  const deposits=new BedGrid(CELL,CELL*.44);
   let barrier,relief,epoch=0;
   const surveyBed=(x,z,station)=>{
    // A local dig or moving grain changes the support, independently
@@ -79,7 +80,7 @@ export class ShoreCoupling{
    const cut=cuts?.surveyOffset?cuts.surveyOffset(x,z):cuts?.offset(x,z);
    let bed=column.height+st.offset(x,z)+(cut||0);
    if(sim.matter.beds?.size)for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
-   return solidBed(st,x,z,bed,CELL*.44,station);
+   return deposits.sample(st,x,z,bed);
   };
   this.pools=new Pools(this.sea,(x,z)=>surveyBed(x,z),sim.groundMaterial);
   this.pools.surveyBed=surveyBed;

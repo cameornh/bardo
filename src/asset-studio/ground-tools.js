@@ -6,6 +6,7 @@ import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
 export const CELL=SAND_METRES/SAND_SIDE,MAX_CUTS=64;
 const rim=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 export const footprint=(u,v)=>Math.max(0,1-Math.max(Math.abs(u),Math.abs(v),Math.abs(u+v)));
+const depression=(n,u,v)=>(n.depth+n.elastic+(n.bearing||0)+(n.compaction||0))*footprint(u,v);
 export function groundWedge(x,z,depth,height){
  const top=new Vector3(x,height(x,z),z);
  const ring=rim.map(([i,j])=>new Vector3(i*CELL,height(x+i*CELL,z+j*CELL)-top.y,j*CELL));
@@ -16,24 +17,41 @@ export class GroundCuts{
  constructor(){this.nodes=new Map();this.version=0;}
  // A survey can cover thousands of points around just a few compressed
  // nodes. Outside the support of their triangular basis the offset is
- // exactly zero. Rebuild the bounds once per changed set of cuts.
+ // exactly zero. Index the occupied strips alongside their bounds so
+ // surveying the gaps doesn't build four string keys per station.
  surveyOffset(x,z){
   if(!this.nodes.size)return 0;
   let b=this.#bounds;
-  if(!b||b.version!==this.version||b.nodes!==this.nodes){
-   b=this.#bounds={version:this.version,nodes:this.nodes,x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity};
-   for(const {i,j} of this.nodes.values()){
+  if(!b||b.version!==this.version||b.nodes!==this.nodes||b.size!==this.nodes.size){
+   b=this.#bounds={version:this.version,nodes:this.nodes,size:this.nodes.size,strips:new Map(),
+    x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity};
+   for(const n of this.nodes.values()){
+    const {i,j}=n;
+    let strip=b.strips.get(i);
+    if(!strip)b.strips.set(i,strip=new Map());
+    strip.set(j,n);
     b.x0=Math.min(b.x0,(i-1)*CELL);b.x1=Math.max(b.x1,(i+1)*CELL);
     b.z0=Math.min(b.z0,(j-1)*CELL);b.z1=Math.max(b.z1,(j+1)*CELL);
    }
   }
-  return x<b.x0||x>b.x1||z<b.z0||z>b.z1?0:this.offset(x,z);
+  if(x<b.x0||x>b.x1||z<b.z0||z>b.z1)return 0;
+  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v);
+  let depth=0;
+  for(let a=i;a<=i+1;a++){
+   const strip=b.strips.get(a);
+   if(!strip)continue;
+   for(let k=j;k<=j+1;k++){
+    const n=strip.get(k);
+    if(n)depth+=depression(n,u-a,v-k);
+   }
+  }
+  return -depth;
  }
  offset(x,z){
   if(!this.nodes.size)return 0;
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v);let depth=0;
   for(let a=i;a<=i+1;a++)for(let b=j;b<=j+1;b++){
-   const n=this.nodes.get(a+','+b);if(n)depth+=(n.depth+n.elastic+(n.bearing||0)+(n.compaction||0))*footprint(u-a,v-b);
+   const n=this.nodes.get(a+','+b);if(n)depth+=depression(n,u-a,v-b);
   }
   return -depth;
  }
