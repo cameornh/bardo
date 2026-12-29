@@ -2,6 +2,29 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## Preparing sound during play
+
+December 29, 2026. The [moving listener probe](../../tools/asset-studio/bench-acoustics.mjs) now accepts `node tools/asset-studio/bench-acoustics.mjs VITE_PORT CHROME_DEBUG_PORT [stelae] --replay`. Use a separate muted Chrome profile. The probe checks the muted start, runs physics and enables sound. The listener visits 32 positions around an ellipse with horizontal radii of 2 m and 1 m with 0.6 m of vertical travel, one position per acoustic survey. It restores the camera after each mix update. In that tab only, six fixed beach calls replace random bird call selection. They cover two laughing gull voices and ordinary and alarm phrases for royal tern and sanderling. The offshore run has no forced calls. The rest of the simulation and the audio clock keep running.
+
+**Measured cost.** Seed 2187, headless Chrome 159 at 1120 × 720 on an Intel Mac, Node 22.22.2. Milliseconds of main thread work, including the first update. The connection itself is measured separately. Survey time is part of the whole update. These short samples measure sound work alone. They cannot establish a change in frame rate or physics speed.
+
+| Site and version | Updates | Whole median / p95 / max | Survey median / p95 / max | Slowest survey after first two | Connect |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Beach, `14ff685` | 58 | 5.3 / 38.7 / 48.1 | 5.2 / 10.5 / 10.6 | 7.4 | 27.3 |
+| Beach, prepared | 56 | 6.7 / 16.2 / 36.8 | 5.9 / 12.5 / 26.5 | 26.5 | 30.6 |
+| Columns, `14ff685` | 87 | 1.0 / 17.0 / 64.1 | 1.3 / 27.0 / 43.7 | 19.5 | 29.3 |
+| Columns, prepared | 85 | 0.9 / 6.7 / 53.5 | 1.1 / 17.0 / 19.4 | 2.0 | 35.5 |
+
+All six beach calls were ready. The two gull buffers took 32.5 and 39.1 ms to synthesize during playback before the change and 0.7 and 0.5 ms to retrieve afterwards. In an earlier pair the slowest call went from 77.7 to 0.6 ms. Beach surveys of 852 sections remain variable. In this pair the median update and the slowest survey both increased. Offshore, seven of 32 surveys of 48 carved sections exceeded 5 ms before the change. Only the first two did afterwards.
+
+A faster spatial index alone still left a 29.1 ms survey and a 103 ms update at the columns. Nearby stone now gets a head start on a CPU worker. It prepares at most 16 sections within 12 m per batch, in order of distance. The [stone resolution](#sound-through-openings) stays the same. A 16³ grid groups triangles for rejection only. Bounds enclose whole triangles and the final ray tests use the original vertices. Uncut acoustic meshes omit lighting attributes. Rotation reuses the local index and a new cut invalidates it.
+
+Once a calling species is within 65 m, the same worker prepares seven voices for each of ten phrases at 24 kHz (4.92 MiB of mono samples). Playback allocates a Web Audio buffer on demand. Timing, source choice, movement and propagation stay live. Missing or late results use the same synchronous CPU calculation. The worker exits after five idle seconds and disabling sound discards prepared voices. The first survey and sounds needed immediately can still stall. Starting the wind and surf also takes time.
+
+**Checks.** The [worker tests](../../tests/studio-sound-preparation.test.js) compare every bird sample with synchronous synthesis and check cancellation, delayed results, changes in source hardness, rotation and splitting. An exhaustive triangle walk agreed on all 320 oblique rays across five sections. Against `14ff685`, 100 bird and insect signals (3,368,438 samples) and 918,928 display triangles across three detail levels retained identical data. Both stereo checks passed. The [opening comparison](../../tests/studio-sound-openings.html) rendered a byte-identical WAV.
+
+**Sanderling bill motion.** Sample the playback clock at 100 offsets across one frame for each of seven voices. Count separate openings above 30% gape. At 30 and 60 Hz, all 700 trials per phrase resolved both ordinary notes and all three alarm notes. At 20 Hz, 700 ordinary and 363 alarm trials resolved every opening. At 15 Hz those counts fell to 581 and zero. Frames can miss a rest between audible notes. Bill motion stays on the source clock without lengthening calls or replaying missed frames.
+
 ## Sound through openings
 
 December 29, 2026. The [stereo comparison](../../tests/studio-sound-openings.html) plays one synthesized handclap from 6 m away. Each clip uses the same gain, 24 kHz sampling and no reflections. The second clip isolates transmission for comparison with the third. Levels compare energy across both channels over one second. Arrival times come from the model.

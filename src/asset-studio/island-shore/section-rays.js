@@ -1,39 +1,51 @@
 import {Box3,Vector3,Triangle} from 'three';
+import {sampledLoft} from './carved-solid.js';
 
-// A beam through a hollow solid needs every crossing. Build a spatial
-// index over the triangle centres without reordering the source mesh.
-// Each missed box skips a whole subtree, including for rays in a bore.
+// Quantize triangle centres in the unit carving frame just for grouping.
+// Interleaving four bits per coordinate puts each set of eight siblings
+// together. Boxes enclose the full triangles, even across cell boundaries.
+const spread=[0,1,8,9,64,65,72,73,512,513,520,521,576,577,584,585];
+const cell=sum=>spread[Math.max(0,Math.min(15,Math.floor(8+sum*(8/3))))];
+
 export class BoundaryChords{
+ static sample({carving,planes}){
+  return new BoundaryChords(sampledLoft(carving,planes,false));
+ }
+ static fromTransfer({p,t,next,nodes}){
+  return Object.assign(Object.create(BoundaryChords.prototype),{p,t,next,nodes});
+ }
  constructor(mesh){
   const p=this.p=mesh.attributes.position.array,t=this.t=mesh.index.array;
-  const ids=this.ids=new Uint32Array(t.length/3),centres=new Float32Array(t.length);
-  for(let j=0;j<t.length;j+=3){
-   ids[j/3]=j;
-   for(let a=0;a<3;a++)centres[j+a]=(p[3*t[j]+a]+p[3*t[j+1]+a]+p[3*t[j+2]+a])/3;
+  // Chain the triangles in each cell in mesh order. The flattened
+  // index can travel between threads without cloning a tree of objects.
+  const heads=new Int32Array(4096).fill(-1),next=this.next=new Int32Array(t.length/3);
+  for(let j=t.length-3;j>=0;j-=3){
+   const a=3*t[j],b=3*t[j+1],c=3*t[j+2];
+   const id=cell(p[a]+p[b]+p[c])|cell(p[a+1]+p[b+1]+p[c+1])<<1|cell(p[a+2]+p[b+2]+p[c+2])<<2;
+   next[j/3]=heads[id];heads[id]=j;
   }
-  const nodes=this.nodes=[],point=new Vector3();
-  function build(start,end){
-   const box=new Box3(),node={box,start,end,next:0};
-   nodes.push(node);
-   if(end-start<=12){
-    for(let i=start;i<end;i++)for(let j=ids[i];j<ids[i]+3;j++)
-     box.expandByPoint(point.fromArray(p,3*t[j]));
-   }else{
-    for(let i=start;i<end;i++)box.expandByPoint(point.fromArray(centres,ids[i]));
-    const {x,y,z}=box.getSize(point),a=x>=y&&x>=z?0:y>=z?1:2;
-    const mid=box.getCenter(point).getComponent(a);
-    let cut=start;
-    for(let i=start;i<end;i++)if(centres[ids[i]+a]<mid){
-     const left=ids[cut];ids[cut++]=ids[i];ids[i]=left;
-    }
-    if(cut===start||cut===end)cut=(start+end)>>1;
-    box.copy(build(start,cut)).union(build(cut,end));
-    node.end=start; // only leaves contain triangles
+  // Each entry holds min/max, first triangle (-1 on a branch), and
+  // the next offset to visit after a miss. Skip empty groups entirely.
+  const nodes=new Float32Array(8*(4096+512+64+8+1));
+  const point=new Vector3(),bounds=Array.from({length:5},()=>new Box3());
+  let used=0;
+  function build(first,count,depth){
+   if(count===1&&heads[first]===-1)return;
+   const k=used,box=bounds[depth].makeEmpty();
+   used+=8;
+   if(count===1){
+    for(let j=heads[first];j>=0;j=next[j/3])for(let i=j;i<j+3;i++)box.expandByPoint(point.fromArray(p,3*t[i]));
+   }else for(let i=first;i<first+count;i+=count/8){
+    const child=build(i,count/8,depth+1);
+    if(child)box.union(child);
    }
-   node.next=nodes.length;
+   if(box.isEmpty()){used=k;return;}
+   box.min.toArray(nodes,k);box.max.toArray(nodes,k+3);
+   nodes[k+6]=count===1?heads[first]:-1;nodes[k+7]=used;
    return box;
   }
-  build(0,ids.length);
+  build(0,heads.length,0);
+  this.nodes=nodes.slice(0,used);
  }
  // A bore or an undercut can interrupt the material several times.
  // Read the winding of all crossings, including an exit beyond the
@@ -41,12 +53,12 @@ export class BoundaryChords{
  intervals(ray,limit){
   const tri=new Triangle(),q=new Vector3(),crossings=[],spans=[];
   const dir=ray.direction,dd=dir.lengthSq(),epsilon=1e-8/Math.sqrt(dd);
-  const {p,t,ids,nodes}=this;
+  const {p,t,nodes,next}=this,box=new Box3();
   for(let k=0;k<nodes.length;){
-   const {box,start,end,next}=nodes[k++];
-   if(!ray.intersectsBox(box)){k=next;continue;}
-   for(let i=start;i<end;i++){
-    const j=ids[i];
+   box.min.fromArray(nodes,k);box.max.fromArray(nodes,k+3);
+   if(!ray.intersectsBox(box)){k=nodes[k+7];continue;}
+   const head=nodes[k+6];k+=8;
+   for(let j=head;j>=0;j=next[j/3]){
     tri.a.fromArray(p,3*t[j]);tri.b.fromArray(p,3*t[j+1]);tri.c.fromArray(p,3*t[j+2]);
     if(!ray.intersectTriangle(tri.a,tri.b,tri.c,false,q))continue;
     const distance=q.sub(ray.origin).dot(dir)/dd;

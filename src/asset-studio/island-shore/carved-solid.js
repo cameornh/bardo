@@ -152,15 +152,17 @@ export function loftGeometry(desc,stride=1,planes=[],draft=false){
 
 // Run the tools on a coarser bench without forcing a full carving or
 // consulting display state. The openings still use original stock units.
-export function sampledLoft(desc,planes=[]){
+export function sampledLoft(desc,planes=[],shaded=true){
  const stock=desc.blank??desc;
  const pitch=stockSize(stock.type)[0]/96;
- return surface(desc,1,planes,carve(stock,pitch),pitch);
+ // Cut faces interpolate all attributes. Uncut acoustic boundaries
+ // only need positions and winding, even down inside a throat.
+ return surface(desc,1,planes,carve(stock,pitch),pitch,shaded||planes.some(f=>f[4]));
 }
-function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch){
+function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch,shaded=true){
  const n=w/stride,m=h/stride,size=n*(m+1),cap=size+2*n;
- let pos=new Float32Array(3*(cap+2)),normal=new Float32Array(pos.length);
- let light=new Float32Array(cap+2);
+ let pos=new Float32Array(3*(cap+2)),normal=shaded?new Float32Array(pos.length):null;
+ let light=shaded?new Float32Array(cap+2):null;
  let index=new (cap+2<65536?Uint16Array:Uint32Array)(6*size);
  const spacing=tau/w;
  let k=0;
@@ -170,6 +172,12 @@ function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch){
    const u=i*stride,v=j*stride,id=j*n+i,idx=v*w+u;
    const s=r[idx],p=3*id;
    pos[p]=x*s;pos[p+1]=y*s;pos[p+2]=2*j/m-1;
+   if(j<m){
+    const q=j*n+(i+1)%n;
+    index[k++]=id;index[k++]=q;index[k++]=id+n;
+    index[k++]=id+n;index[k++]=q;index[k++]=q+n;
+   }
+   if(!shaded)continue;
    const left=v*w+(u+w-stride)%w,right=v*w+(u+stride)%w;
    const below=Math.max(0,v-stride)*w+u,above=Math.min(h,v+stride)*w+u;
    const du=(r[left]-r[right])/(2*stride*spacing*s),dv=(r[below]-r[above])*h/(j===0||j===m?2*stride:4*stride);
@@ -183,17 +191,16 @@ function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch){
     cover+=Math.max(0,Math.min(1,(neighbours-4*s)/(d*spacing*4)));
    }
    light[id]=Math.exp(-.53*cover);
-   if(j===m)continue;
-   const q=j*n+(i+1)%n;
-   index[k++]=id;index[k++]=q;index[k++]=id+n;
-   index[k++]=id+n;index[k++]=q;index[k++]=q+n;
   }
   for(let side=0;side<2;side++){
    const a=size+side*n+i,b=size+side*n+(i+1)%n;
    const source=(side*m*n+i)*3;
    pos.set(pos.subarray(source,source+3),a*3);
-   pos[(cap+side)*3+2]=normal[a*3+2]=normal[(cap+side)*3+2]=2*side-1;
-   light[a]=light[cap+side]=1;
+   pos[(cap+side)*3+2]=2*side-1;
+   if(shaded){
+    normal[a*3+2]=normal[(cap+side)*3+2]=2*side-1;
+    light[a]=light[cap+side]=1;
+   }
    index[k++]=cap+side;index[k++]=side?a:b;index[k++]=side?b:a;
   }
  }
@@ -204,13 +211,15 @@ function surface(desc,stride,planes,{around:w,rows:h,radii:r},pitch){
   const {scale:s,offset:o}=desc;
   for(let i=0;i<pos.length;i+=3){
    pos[i]=(pos[i]-o.x)/s.x;pos[i+1]=(pos[i+1]-o.y)/s.y;pos[i+2]=(pos[i+2]-o.z)/s.z;
-   normal[i]*=s.x;normal[i+1]*=s.y;normal[i+2]*=s.z;
+   if(shaded){normal[i]*=s.x;normal[i+1]*=s.y;normal[i+2]*=s.z;}
   }
  }
  let g=new BufferGeometry();
  g.setAttribute('position',new BufferAttribute(pos,3));
- g.setAttribute('normal',new BufferAttribute(normal,3));
- g.setAttribute('access',new BufferAttribute(light,1));
+ if(shaded){
+  g.setAttribute('normal',new BufferAttribute(normal,3));
+  g.setAttribute('access',new BufferAttribute(light,1));
+ }
  g.setIndex(new BufferAttribute(index,1));
  for(const f of planes)if(f[4])g=trimBoundary(g,f);
  return g;

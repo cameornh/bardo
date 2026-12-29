@@ -1,4 +1,4 @@
-import {insectSignal,insectSounds} from './coastal-insects.js';
+import {insectSignal,insectSounds} from './insect-sound.js';
 import {footSignal,walkingFoot} from './sound-footfalls.js';
 import {waterImpactSignal} from './water-impact-sound.js';
 
@@ -43,6 +43,9 @@ const birdPhrases={
  'royal-tern/beg':[[0,.18,2170,3270],[.33,.15,2240,3050]],
  'sanderling/alarm':[[0,.071,3050,4100],[.107,.052,3220,4220],[.191,.093,2960,3790]]
 };
+export const callPhrases=['laughing-gull',...Object.keys(birdPhrases)];
+export const callVariants=7;
+export const voiceSeed=variant=>17009+variant*7919;
 
 // Return null for quiet behaviors such as incubation and probing in the swash.
 export function birdCallFor(a){

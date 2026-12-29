@@ -20,7 +20,7 @@ export function lineOpenings(desc,w,h,stride,pos,normal,access,index){
  if(!cuts.length)return {pos,normal,access,index};
  const removed=new Uint8Array(m*n);
  const xyz=[],ambient=[],faces=[];
- const base=access.length;
+ const base=pos.length/3;
  for(const spec of cuts){
   // Snap to the coarsest shared vertices to keep ports open at all LODs.
   const start=Math.round(spec.a*w/8)*8/stride,mid=Math.round((1+spec.z)*h/16)*8/stride;
@@ -73,8 +73,8 @@ export function lineOpenings(desc,w,h,stride,pos,normal,access,index){
   }
  }
  const size=base+ambient.length;
- const P=new Float32Array(size*3),N=new Float32Array(size*3),A=new Float32Array(size);
- P.set(pos);P.set(xyz,3*base);N.set(normal);A.set(access);A.set(ambient,base);
+ const P=new Float32Array(size*3);
+ P.set(pos);P.set(xyz,3*base);
  // Each column has m quads and two end triangles, in that order.
  let k=0;
  for(let i=0;i<n;i++)for(let j=0;j<=m;j++){
@@ -84,6 +84,9 @@ export function lineOpenings(desc,w,h,stride,pos,normal,access,index){
  }
  const I=new (size>65535?Uint32Array:Uint16Array)(k+faces.length);
  I.set(index.subarray(0,k));I.set(faces,k);
+ if(!normal)return {pos:P,index:I};
+ const N=new Float32Array(size*3),A=new Float32Array(size);
+ N.set(normal);A.set(access);A.set(ambient,base);
  const a=new Vector3(),b=new Vector3(),c=new Vector3();
  for(let i=0;i<faces.length;i+=3){
   a.fromArray(P,faces[i]*3);b.fromArray(P,faces[i+1]*3);c.fromArray(P,faces[i+2]*3);

@@ -8,7 +8,8 @@ import {earImmersion,layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
-import {fillRain,activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {fillRain,activityKinds,birdCallFor,birdSounds,callVariants,voiceSeed,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {SoundPreparation} from './sound-preparation.js';
 import {createRoomReverb,endWallReturn,roomResponse,LocalReverb} from './room-reverb.js';
 import {ShoreSurf,createShoreVoices,surfCarrier} from './shore-surf.js';
 import {windAt} from './wind.js';
@@ -207,6 +208,10 @@ export class StudioSound{
  get active(){return !this.paused&&this.ctx?.state==='running'&&!document.hidden;}
  connect(ctx){
   this.ctx=ctx;
+  if(this.acoustics.live&&this.view.garden&&typeof Worker!=='undefined'){
+   this.preparation=new SoundPreparation(RATE);
+   this.preparation.begin(this.view);
+  }
   this.output=createStudioOutput(ctx);
   this.master=this.output.master;this.medium=this.output.medium;
   if(this.acoustics.live&&!this.roomLayout)this.localRoom=new LocalReverb(ctx,this.medium);
@@ -282,6 +287,7 @@ export class StudioSound{
  }
  stop(){
   const ctx=this.ctx;if(!ctx)return;
+  this.preparation?.dispose();this.preparation=null;
   if(this.view.garden?.props){this.view.garden.props.onLand=null;this.view.garden.props.onWaterEntry=null;}
   this.ctx=null;this.tokens=5;this.tokenTime=0;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
   this.fire?.stop();this.fire=null;
@@ -299,6 +305,8 @@ export class StudioSound{
   else void this.ctx.resume().catch(()=>{});
  }
  buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium,speed=1,foot){
+  const ready=this.preparation?.buffer(this.ctx,kind,variation,mat);
+  if(ready)return ready;
   const splash=kind==='splash'||kind.startsWith('splash/');
   const band=Math.round(3*Math.log2(clamp(size,kind==='footfall'?.001:kind==='flutter'?.006:splash?.012:.04,5)));
   const timbre=impactResponse(mat,other);
@@ -313,7 +321,7 @@ export class StudioSound{
   const key=[kind,mat.phase,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
-   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2),foot,variation);
+   const samples=synthesize(kind,mat,2**(band/3),voiceSeed(variation),RATE,other,loading,2**(drive/2),foot,variation);
    buffer=this.ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    if(this.cache.size>=48)this.cache.delete(this.cache.keys().next().value);
    this.cache.set(key,buffer);
@@ -502,6 +510,7 @@ export class StudioSound{
    this.play('thunder',{x:bolt.x,y:bolt.groundY+(bolt.cloudY-bolt.groundY)*.18,z:bolt.z},{},1,2);
   }
   const fauna=view.mode==='world'&&view.garden?.fauna?.sim;
+  if(traceDue)this.preparation?.survey(this.acoustics.shore,ear,running&&fauna);
   for(const voice of this.voices){
    if(voice.caller&&(!running||!fauna||!canSing(voice.caller)))voice.stop();
   }
@@ -674,7 +683,7 @@ export class StudioSound{
    if((1+this.random())*.5*total<weight){selected=a;phrase=call;}
   }
   if(selected){
-   const voice=Math.floor(7*((selected.rank??.5)+1))%7;
+   const voice=Math.floor(callVariants*((selected.rank??.5)+1))%callVariants;
    const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
    // The call originates at the bill, including when a bird is wading.
    const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);

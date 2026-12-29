@@ -1,5 +1,4 @@
 import {Matrix3,Ray,Vector3} from 'three';
-import {sampledLoft} from './island-shore/carved-solid.js';
 import {BoundaryChords} from './island-shore/section-rays.js';
 import {posedLobe} from './island-shore/prop-contact.js';
 import {propRadiusSquared} from './island-shore/timber-surface.js';
@@ -90,14 +89,17 @@ export function shoreSolids(view,sim,ear,range){
 
 // The outer planes only reject misses. Resolve the remaining material at
 // a fixed pitch, independent of the display worker.
+export function cachedBoundary(s){
+ const cache=boundaries.get(s.carving);
+ return cache&&cache.planes===s.planes?cache.query:undefined;
+}
+export function rememberBoundary(s,query){
+ boundaries.set(s.carving,{planes:s.planes,query});
+ return query;
+}
 function carved(s,p,v,limit){
- let cache=boundaries.get(s.carving);
- if(!cache||cache.planes!==s.planes){
-  const mesh=sampledLoft(s.carving,s.planes);
-  cache={planes:s.planes,query:new BoundaryChords(mesh)};
-  boundaries.set(s.carving,cache);
- }
- return cache.query.intervals(new Ray(p,v),limit);
+ const query=cachedBoundary(s)??rememberBoundary(s,BoundaryChords.sample(s));
+ return query.intervals(new Ray(p,v),limit);
 }
 
 // Use the same finite planes as a cut rock, or the covariance envelope of a

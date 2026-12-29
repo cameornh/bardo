@@ -10,7 +10,7 @@ December 28. [Sound around obstacles and inside sculpts](HISTORY.md#sound-around
 
 December 29. [Sound through openings](HISTORY.md#sound-through-openings) covers staggered barriers, thin plates and pierced or split stone. The [five-clap comparison](../../tests/studio-sound-openings.html) isolates edge travel from transmission. The [live mix profile](../../tools/asset-studio/bench-acoustics.mjs) found separate spikes in call synthesis on the beach and geometry refresh at the offshore columns.
 
-Reduce first-use costs and repeat the profile with a moving listener and a repeatable call sequence. Preserve voice timing and bill movement. Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
+December 29. [Moving listener tests](HISTORY.md#preparing-sound-during-play) now cover background preparation of bird calls and nearby stone. The [worker checks](../../tests/studio-sound-preparation.test.js) cover waveform identity, cancellation, immediate playback without a reply, cuts and rotation. First use can still reach unprepared stone. Measure the cost of starting wind and surf, then repeat beside newly split columns. Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.
 
 Check narrow diagonal gaps, clusters of more than four obstructions and visibility outside the physical shore survey. Underwater late decay and interference between multiple edge paths remain open.
 
@@ -22,7 +22,7 @@ Check narrow diagonal gaps, clusters of more than four obstructions and visibili
 
 December 15. Laughing gulls, royal terns and sanderlings now move their bills on the Web Audio source clock. The view caches a 10 ms amplitude envelope for each played buffer, including variable gull phrases, alarms, returns and begging calls. Only allocated voices drive a jaw. Propagation delay and echoes stay on the listener side. Placed birds use a temporary extra ribbon at their existing bill hinge. The renderer keeps this pose out of worker, asset and collision state.
 
-In the live beach with seed 2187 a loafing gull opened its bill eleven times during one 4.38 s call. Full pause held the opening across a long suspension, then the gull finished its phrase and closed its bill. [Regression checks](../../tests/studio-bird-gape.test.js) cover timing, voice replacement, placement and head turns. Check very short sanderling notes at low frame rates and extend the voice library before expecting more species to call.
+In the live beach with seed 2187 a loafing gull opened its bill eleven times during one 4.38 s call. Full pause held the opening across a long suspension, then the gull finished its phrase and closed its bill. [Regression checks](../../tests/studio-bird-gape.test.js) cover timing, voice replacement, placement and head turns. In the [cadence check](HISTORY.md#preparing-sound-during-play), 30 Hz resolved every tested sanderling note. At 15 Hz frames could miss the rests between notes. Preserve playback timing. Extend the voice library before expecting more species to call.
 
 ## Fire
 
