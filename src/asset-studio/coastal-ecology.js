@@ -27,7 +27,7 @@ import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,c
 import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,openingWrack,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {changeWrack,restoreWrackBudget} from './wrack-stock.js';
 import {blueOnlyPrey,acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
-import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
+import {advanceMigration,initialMigration,visitorStrike,openPassages} from './coastal-migration.js';
 import {initialOffshore,drifterUnits} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
@@ -235,6 +235,7 @@ export class CoastalEcologySim {
   this.seabirdBudgets=startSeabirds(this,prior);
   this.hunterBudgets=startHunters(this);
   this.migration=initialMigration(this.briefSquid);
+  if('origins' in this)openPassages(this.migration);
   this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
   if(!climate){
@@ -1521,6 +1522,7 @@ export class CoastalEcologySim {
   }
   // Older saves have no local squid or historic squid imports.
   this.migration={...initialMigration(this.briefSquid),...this.migration};
+  if('origins' in this)openPassages(this.migration);
   // Old saves lack elevations. Let already stranded tissue finish its
   // original decay clock while tracking all subsequent deposits.
   this.carrionBudget.washed??=0;
@@ -1669,7 +1671,9 @@ export class CoastalEcologySim {
   const tideSign = this.tide.tideHeightM >= 0 ? '+' : '';
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
-   + Object.entries(this.migration).map(([id,c])=>id+' · '+(c.mass?Math.ceil(c.stay-c.age)+' h left':'away')+' · mass '+c.mass.toFixed(3)+' · in/out '+c.imports.toFixed(3)+'/'+c.exports.toFixed(3)+'\n').join('')
+   + Object.entries(this.migration).map(([id,c])=>id+' · '+(c.mass?Math.ceil(c.stay-c.age)+' h left':'away')
+    +' · mass '+c.mass.toFixed(3)+(c.shelf?' · offshore '+c.shelf.mass.toFixed(3):'')
+    +' · in/out '+c.imports.toFixed(3)+'/'+c.exports.toFixed(3)+'\n').join('')
    + `Dune cover · ${Object.entries(this.succession.cover).map(([k,v])=>k+" "+Math.round(100*v)+"%").join(" · ")} · bare ${Math.round(100*(1-Object.values(this.succession.cover).reduce((a,b)=>a+b,0)))}%\n`
    + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Meadow ${Math.round(this.meadowCover*100)}% · Stab ${this.cycles.duneStability.toFixed(2)}\n`

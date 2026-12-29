@@ -189,3 +189,45 @@ The [oyster tests](../../tests/studio-eastern-oyster.test.js) census seed 2187 f
 The same stretches held live oysters. The largest difference was three animals in one stretch. Older cohorts tended to be larger in both runs. Without larval supply the test stretch stayed empty. The live tests cover finite food and sediment, vacant sites after death, resettlement, loss of the rock, handling, sinking, resumed feeding, travel and restore.
 
 Two hinged ellipsoids approximate the shell for contact. Small surface flutes affect appearance only. A 9 mm amphipod found a route under a valve with 4.05 mm of clearance. A body scaled sixfold could not fit. Lifting the shell exposed the occupant. This measures the shelter available in a live cluster. The model does not yet accumulate a reef from dead shell or track oyster larvae separately from other plankton.
+
+## Returning Gulf visitors
+
+On the live beach, a [passage](../../src/asset-studio/coastal-migration.js) draws from the animals still on that route. A school leaving after feeding returns its surviving tissue to the same offshore population. Cold water, the seasonal window and inadequate food can still prevent a visit. This lets the beach recover from a local absence while a route that has lost all of its animals stays empty.
+
+The [offshore calculation](../../src/asset-studio/island-shore/passage-shelf.js) treats the survey as one of four feeding grounds. Local attraction is the feeding response relative to that at typical prey density. The share arriving equals this attraction divided by the sum over all four grounds. The other three have unit attraction. A school stays longer on a rich feeding ground. Timing and area are estimates. [Northern Gulf surveys and the mackerel assessment](SOURCES.md#returning-gulf-visitors) support seasonal exchange, with different movements for different species.
+
+Each offshore ground receives a flow of prey equivalent to one typical stock per 90 days. Separate flows represent bottom prey, fish and small fry outside the beach food web. Let F denote the combined daily supply for a route, M its offshore biomass and r the daily ration per unit biomass. Predators take FrM/(F + rM). Of this, 24% enters visitor biomass and the balance leaves as waste. Maintenance and mortality consume biomass in proportion to time offshore. The regional history starts at the positive equilibrium for an isolated offshore population. Older saves retain existing local animals, catches and payments and subtract the local stock from this estimate when opening the offshore account.
+
+### Winter and return
+
+In the [isolation trials](../../tests/studio-gulf-passage.test.js), send the three schools offshore, simulate 90 days of winter in quarter-hour steps and restore from a save halfway through. Compare the next arrival on day 155 in 26 °C water with the same local prey. Values are normalized biomass.
+
+| Visitor | Offshore food available | Offshore food withheld | No surviving donors |
+| --- | ---: | ---: | ---: |
+| Cownose ray | 0.07026 | 0.04127 | 0 |
+| Spanish mackerel | 0.04283 | 0.02077 | 0 |
+| Atlantic brief squid | 0.01169 | 0.00191 | 0 |
+
+All three empty routes stayed empty for a further 90 warm days. In 100 equally spaced encounter ranks on a submerged stretch, withholding food reduced the number eligible to appear from 100 to 63 for rays, 95 to 46 for mackerel and 73 to 12 for squid. These are occupancy checks on the same potential sightings. They do not measure animals per stretch.
+
+After a 50% loss and 30 days with food, each school recovered partially. Halving the quarter-hour step changed the returning mass by less than 0.01%. The assumed offshore turnover times are 900, 365 and 90 days respectively. These comparisons measure sensitivity to those assumptions. Individual travel, recruitment and local survival rates need field evidence.
+
+### Twenty years on four coasts
+
+Run the [regional generator](../../tools/asset-studio/build-coastal-history.mjs) on the CPU with automatic weather, no local observer and seeds 733, 3191, 842 and 4253. Continue to day 1825 after the 15-year history. The first column samples January 1 and every 15 days through day 331 in the archive year. The second uses the same dates in the following four years. The 92 and 368 observations include days without a school. The table gives mean nearshore biomass and population standard deviation in regional units.
+
+| Visitor | Archive year | Next four years |
+| --- | ---: | ---: |
+| Cownose ray | 0.02464 ± 0.03378 | 0.02472 ± 0.03369 |
+| Spanish mackerel | 0.02059 ± 0.03124 | 0.02053 ± 0.03116 |
+| Atlantic brief squid | 0.00911 ± 0.00800 | 0.00881 ± 0.00804 |
+
+Mackerel and squid were both present on 21.7% of archive dates and 20.7% of later dates. Their biomass correlation was 0.197 and 0.180 respectively. Four weather histories provide a limited check on seasonal consistency. The comparison leaves long-term invariance unproven.
+
+On the Intel MacBook Pro with Node 22.22.2, `node tools/asset-studio/dune-years.mjs --checkpoints` reproduced all 96 adjacent intervals to within 3.30 × 10⁻¹¹ across the saved fields. The maximum daily visitor balance error in the 20-year runs was 3.44 × 10⁻¹². The largest error across the [wider accounts](../../tools/coastal-recovery.mjs) on the 15-day surveys of the last ten years was 1.16 × 10⁻⁷.
+
+### Squid catches
+
+Mackerel and squid now have to overlap within a 48 m stretch for a background catch. Up to 64 stretches resolve individually and the rest share a pooled estimate. A visible strike takes squid from the stretch containing the prey and credits the same feeding ground with the meal. Neighbouring schools exchange through movement. The unobserved search subtracts local payments for up to half an hour. Mackerel growth, material recycled to sediment and overflow account for the loss. A separate entry covers squid removed by other predators.
+
+The tests separate two well-fed schools, then bring them together. Only the second arrangement produces a catch. A strike across a boundary stays spent through restore and leaves distant feeding unchanged. Removing animals from 132 successive stretches keeps the represented schools and the pooled remainder in balance. The [transfer check](../../tools/coastal-recovery.mjs) also catches deliberate discrepancies in predator intake, exported waste and the offshore inventory.

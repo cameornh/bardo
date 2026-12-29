@@ -1088,7 +1088,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+  "note": "Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Look for small groups near baitfish in warm water. A Spanish mackerel can take a squid here, leaving fewer to head offshore and return. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
  },
  {
   "status": "Beach",
@@ -1097,7 +1097,7 @@ const inventory=[
   "id": "spanish-mackerel",
   "name": "Spanish mackerel",
   "latin": "Scomberomorus maculatus",
-  "note": "This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A departing school may still be visible after it leaves the local stretch of water.",
+  "note": "Gold spots and a dark first dorsal fin mark this fast swimmer. Finlets lead back to a deeply forked tail. Watch a school turn toward baitfish. When they are out of reach, a mackerel can turn on a nearby brief squid. How well the school feeds on the beach and offshore affects its next visit. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A departing school may still be visible after it leaves the local stretch of water.",
   "group": "Bony fish"
  },
  {
@@ -1107,7 +1107,7 @@ const inventory=[
   "id": "cownose-ray",
   "name": "Cownose ray",
   "latin": "Rhinoptera bonasus",
-  "note": "Seasonal schools dip toward the bottom to feed. Burrowing amphipods draw them over sand and exposed scallops attract them to shell beds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
+  "note": "Seasonal schools dip toward the bottom to feed. Burrowing amphipods draw them over sand and exposed scallops attract them to shell beds. Rich feeding grounds can hold a school longer. When the water cools the rays leave, and the size of the next school depends on how many survive offshore. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",

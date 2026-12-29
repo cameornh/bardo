@@ -713,6 +713,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
   if(!target&&!v.releaseAlarm&&(ctx.habitatTravel||v.presence<.001))continue;
   const squid=v.speciesId==='brief-squid';
+  if(squid&&eco?.migration?.['brief-squid']?.shelf)v.schoolSize??=school.length;
   v.route+=dt*(squid?.041:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
@@ -755,7 +756,8 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   }
   if(prey && inWaterway(v,ctx,v.visibility>.5) && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
    if(prey.speciesId==='brief-squid'){
-    if(catchBriefSquid(eco,.000008,v.foodSector)>0){
+    const site=eco?.migration?.['brief-squid']?.shelf?gulfSector(prey):v.foodSector;
+    if(catchBriefSquid(eco,.000008,site)>0){
      prey.consumedVisit=prey.visit;prey.presence=0;
      v.satiation=min(1,v.satiation+.12);v.energy=min(1,v.energy+.042);
      v.digestUntil=ctx.time+3;v.captures=(v.captures??0)+1;
