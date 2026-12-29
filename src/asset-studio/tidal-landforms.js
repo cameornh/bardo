@@ -107,7 +107,7 @@ export const tidalPlatformGLSL=/* glsl */`
 
 // Cross-section shared with the cores and local pressure solver. Drain
 // from the centre of the loose bed through a short transition layer.
-export const looseDepth=f=>(f.sheet+f.shoal)*(1-f.cut);
+export const looseDepth=f=>(f.fill??0)+(f.sheet+f.shoal)*(1-f.cut);
 export const flowPath=depth=>.09+.52*depth;
 
 // Relative potential for a survey without a contact load.

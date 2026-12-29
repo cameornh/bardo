@@ -446,11 +446,13 @@ export class WetlandView{
     }
     if(barrierRunup>0. && dShore>-94. && dShore<323.){
      vec4 facies=barrierFacies(coastAlong,dShore,backshoreExtension(coastAlong));
-     beachCover*=(1.-facies.x)*(1.-smoothstep(.035,.47,facies.w));
+     float cap=moundSurface(coastAlong,dot(wSand,vec2(.422618,.906308)));
+     float fill=cap> -5.?max(0.,cap-naturalBed(p.xz)):0.;
+     beachCover*=(1.-facies.x)*(1.-smoothstep(.035,.47,facies.w+fill));
      base=mix(base,vec3(.87,.82,.71),.48*smoothstep(.015,.37,facies.w));
      #ifdef SAND_PATCH
       if(localEdited(p.xz,0)){
-       float excavated=landHeight(p.xz)-p.y-facies.w-facies.y*(1.-facies.x);
+       float excavated=naturalBed(p.xz)-p.y-facies.w-facies.y*(1.-facies.x);
        float marsh=smoothstep(75.,232.,dShore);
        float peatTop=.30+2.5*(1.-marsh)+.18*(1.+sin(coastAlong/47.))+(facies.x>.6?.13+.06*cos(coastAlong/19.):0.);
        float mudTop=peatTop+(marsh>.12?.12+.53*marsh:0.);

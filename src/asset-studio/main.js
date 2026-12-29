@@ -1,3 +1,4 @@
+import {moundView} from './island-shore/mound-survey.js';
 import {bindVertexWobble,vertexWobbleControls} from './vertex-wobble.js';
 import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {standingStock} from './coastal-props.js';
@@ -706,7 +707,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const night=document.createElement('optgroup');
    night.label='Night decomposers';
    for(const s of imaginedById.values())(nightCommunity.has(s.id)?night:imagined).append(new Option(s.name??s.commonName,s.id));
-   $('transect').append(new Option('Turquoise stelae','stelae'));
+   $('transect').append(new Option('Turquoise stelae','stelae'),new Option('Mound huts','mounds'));
    imagined.append(new Option('White antler coral','white-coral'),new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
    $('transect').append(imagined,night);
   }
@@ -722,6 +723,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if($('next-squid'))$('next-squid').hidden=key!=='squid';
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
+   if(key==='mounds'&&view.islandShore){
+    vp=moundView(land);
+    if(!vp)return notice('No mound sites found on this stretch of coast.');
+   }
    if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
    if(key==='quicksand'&&view.islandShore){
     vp=land?.regionalView(key,sea.seaLevel,view.sand?.aeolian);

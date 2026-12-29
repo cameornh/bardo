@@ -608,7 +608,7 @@ export class StudioView{
   const terrain=this.activePhysics?.sandTerrain||this.sand||this.sea,cuts=this.activePhysics?.cuts;
   if(!terrain&&!cuts?.nodes.size)return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
   const height=(x,z)=>(terrain?.height(x,z)??0)+(cuts?.offset(x,z)??0);
-  return firstSurfaceHit(ray,height,this.camera.far,(this.garden?12:5)+(this.activePhysics?.sandTerrain?.maxOffset||0));
+  return firstSurfaceHit(ray,height,this.camera.far,(this.islandShore?20:this.garden?12:5)+(this.activePhysics?.sandTerrain?.maxOffset||0));
  }
  localPoint(point,partId){const obj=this.groups.get('editor')?.children.find(p=>p.userData.partId===partId);return obj?obj.worldToLocal(point.clone()).toArray():point.toArray();}
  showForce(from,to){this.forceLine.visible=!!from;if(from){const p=this.forceLine.geometry.attributes.position;p.setXYZ(0,...from.toArray());p.setXYZ(1,...to.toArray());p.needsUpdate=true;}}

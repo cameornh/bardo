@@ -124,6 +124,8 @@ export function installCoastalMaterials(library,live=false) {
   const axis={...baseHerb,density:840,porosity:.24,roughness:.67,moisture:.24,
    thermalConductivity:.55,ignitionTemperature:515,fuelEnergy:2.55e7,burnRate:.006,smokeYield:.001,
    flameEmitter:'blue',flameStrength:.86};
+  defs.push(['palm-thatch','Palm thatch','#bfa574',{...baseHerb,density:135,porosity:.72,
+   roughness:.92,moisture:.10,fiberLength:.4,youngModulus:4e7,tensileStrength:1.2e6,fuelEnergy:1.9e7,burnRate:.036}]);
   defs.push(['crown-coral','Salmon crown coral','#f96253',axis],
    ['white-coral','White antler coral','#e4eeeb',{...axis,fuelEnergy:0,burnRate:0,flameStrength:0}]);
  }

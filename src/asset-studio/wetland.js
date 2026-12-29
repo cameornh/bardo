@@ -1,3 +1,4 @@
+import {fillSurface,moundGLSL,surveyHash as hash} from './island-shore/mound-survey.js';
 import {leafHabitat} from './coastal-leaf-life.js';
 import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
@@ -24,12 +25,6 @@ const BALD_CELL = 11;
 const clamp = (t, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, t));
 const smooth = t => { const u = clamp(t); return u * u * (3 - 2 * u); };
 const smoothstep = (a, b, x) => smooth((x - a) / (b - a));
-
-function hash(x, z) {
- let n = Math.imul(x, 1597334677) ^ Math.imul(z, 3812015801);
- n = Math.imul(n ^ (n >>> 16), 2246822519);
- return ((n ^ (n >>> 13)) >>> 8) / 16777216;
-}
 
 function noise(x, z) {
  const i = Math.floor(x), j = Math.floor(z);
@@ -127,6 +122,12 @@ function land(x, z, profile, runup=0) {
  return runup ? barrierHeight(elevation,along,shore,extra,profile[3],runup) : elevation;
 }
 
+// Depth of imported sand above the stratigraphic survey, before local edits.
+function moundDepth(x,z,along,profile,runup){
+ const cap=fillSurface(profile,along,INLAND_DIR_X*x+INLAND_DIR_Z*z);
+ return cap>-5?Math.max(0,cap-land(x,z,profile,runup)):0;
+}
+
 // A zero coastProfile selects the archived terrain in standalone shader probes.
 // Elevation has no dependency on mutable climate uniforms.
 export const wetlandGLSL = `
@@ -163,7 +164,8 @@ export const wetlandGLSL = `
   float crossV=dot(p,vec2(.422618,.906308));
   return crossV-landCoastCurve(along);
  }
- float landHeight(vec2 pos){
+ ${moundGLSL}
+ float naturalBed(vec2 pos){
   vec2 p=pos+survey;
   float along=dot(p,vec2(.906308,-.422618));
   float crossV=dot(p,vec2(.422618,.906308));
@@ -213,6 +215,12 @@ export const wetlandGLSL = `
    backBay+=lagoonFloor(along,shore,coastProfile.w)*smoothstep(155.,175.,shore)*(1.-smoothstep(275.,300.,shore));
   float micro=.065*(landNoise(vec2(along/5.5,crossV/5.5))-.5);
   return barrierHeight((1.-beachFactor)*surf+beachFactor*(berm+foredune+swale+backDunes+backBay+micro),along,shore,extra);
+ }
+ float landHeight(vec2 pos){
+  float h=naturalBed(pos);
+  if(barrierRunup<=0.)return h;
+  vec2 p=pos+survey;
+  return max(h,moundSurface(dot(p,vec2(.906308,-.422618)),dot(p,vec2(.422618,.906308))));
  }
  float baySalt(vec2 pos,float d,float h,float sea){
   float bay=.72*smoothstep(235.,275.,d);
@@ -448,7 +456,9 @@ export class Wetland {
  }
 
  height(x, z) {
-  return land(x + this.x, z + this.z, this.coastProfile,this.barrierRunup);
+  const u=x+this.x,v=z+this.z,h=land(u,v,this.coastProfile,this.barrierRunup);
+  if(!this.barrierRunup)return h;
+  return Math.max(h,fillSurface(this.coastProfile,ALONG_DIR_X*u+ALONG_DIR_Z*v,INLAND_DIR_X*u+INLAND_DIR_Z*v));
  }
 
  setBarrierRunup(value) {
@@ -478,7 +488,8 @@ export class Wetland {
   if(!this.barrierRunup)return null;
   const along=ALONG_DIR_X*(this.x+x)+ALONG_DIR_Z*(this.z+z),d=this.shoreDistance(x,z);
   const extra=d>0&&d<190?backshoreExtension(this.coastProfile,along):0;
-  return {along,d,...barrierFacies(along,d,extra,this.coastProfile[3],this.barrierRunup)};
+  const fill=moundDepth(x+this.x,z+this.z,along,this.coastProfile,this.barrierRunup);
+  return {along,d,fill,...barrierFacies(along,d,extra,this.coastProfile[3],this.barrierRunup)};
  }
 
  aquiferHead(d,datum) {
@@ -488,7 +499,10 @@ export class Wetland {
 
  coreAt(x,z) {
   const f=this.sedimentAt(x,z);
-  return f&&sedimentCore(f.along,f.d,f.sheet,f.cut,f.shoal);
+  if(!f)return null;
+  const layers=sedimentCore(f.along,f.d,f.sheet,f.cut,f.shoal);
+  if(f.fill>0)layers.unshift({name:'Mound sand',thickness:f.fill});
+  return layers;
  }
 
  shoreDistance(x, z) {
@@ -611,8 +625,8 @@ export class Wetland {
   }
   if(this.barrierRunup && d>-40 && d<302){
    const f=barrierFacies(along,d,extra,this.coastProfile[3],this.barrierRunup);
-   burial=f.sheet;
-   const cover=(1-f.cut)*(1-smoothstep(.035,.47,f.sheet));
+   burial=f.sheet+moundDepth(x+this.x,z+this.z,along,this.coastProfile,this.barrierRunup);
+   const cover=(1-f.cut)*(1-smoothstep(.035,.47,burial));
    duneCover*=cover;pioneerCover*=cover;
   }
   return {

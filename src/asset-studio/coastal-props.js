@@ -2,6 +2,7 @@ import {projectionGLSL} from './vertex-wobble.js';
 import {weatheredTree,seatTree,strandTree} from './island-shore/weathered-tree.js';
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
+import {drawHuts,pickHut} from './island-shore/mound-huts.js';
 import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
 import {CarvedBoundaries} from './island-shore/carved-boundary.js';
 import {smooth2,bedPatch} from './submerged-cover.js';
@@ -1883,6 +1884,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
+   if(propEco.x==.25)vFinish=.25;
    if(propEco.x==.375){
     vFinish=.75;
     woodBottom=centerW.y-sqrt(${propRadiusSquared})*length(vec3(A.y,B.y,C.y));
@@ -2363,6 +2365,14 @@ export class CoastalPropsView {
      painted*=1.-.86*pore;`}
     }
     #ifdef SHELL_SURFACES
+    if(vFinish==.25){
+     // Split leaf fibres follow the long axis of each sheaf. The grain
+     // atlas mipmaps filter these fine strands away at a distance.
+     vec2 fibre=raftUV*vec2(.28,4.5);
+     fibre.y+=.045*coastalMark(fibre*.28);
+     float blades=coastalMark(fibre)+.46*coastalMark(fibre*vec2(1.65,2.1));
+     painted*=clamp(1.+.62*blades,.47,1.34);
+    }
     if(vFinish==.75){
      // Axial checking in the local fibre frame. A thin, darker meniscus
      // follows the incident wave. Capillary rise softens the tide mark.
@@ -3910,6 +3920,7 @@ export class CoastalPropsView {
    this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact,!!this.view.islandShore);
   }
   if(this.view.islandShore&&land.barrierRunup)drawRhizomes(this.tiles,land,eye,this.frustum,rows,appendProp);
+  if(this.view.islandShore)drawHuts(land,eye,rows,this.view.library);
   this.turf=turf;this.turfFirst=rows.length;
   for(const blade of turf)rows.push(blade);
   for(const st of this.heldFronds??[])for(const e of st.g.rows)rows.push(e);
@@ -3975,7 +3986,7 @@ export class CoastalPropsView {
    if (nearest && nearest.distance <= dist) continue;
    nearest = {point: q.clone(), normal: new T.Vector3(0, 1, 0), distance: dist, materialId: it.materialId, propLabel: it.label,propGroup:it.anchor};
   }
-  return nearest;
+  return liveShore?pickHut(this.land,ray,nearest):nearest;
  }
 
   dispose() {

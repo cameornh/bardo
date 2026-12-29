@@ -190,3 +190,10 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 
 - [Coastal Wiki, shallow-water wave theory](https://coastalwiki.org/wiki/Shallow-water_wave_theory) · Chat · Estimate the local wavelength for crest averaging over shallow bars.
 - [Coastal Wiki, surf similarity parameter](https://coastalwiki.org/wiki/Surf_similarity_parameter) · Chat · Compare bed slope and wave steepness to distinguish spilling and plunging in [Shell Island surf](../rendering/HISTORY.md#surf-spray-and-edge-smoothing).
+
+## 2026-12-29
+
+- Shell Island mound sketch and two settlement illustrations · Chat · Use the broad flat sand summits, diagonal approaches, rounded huts and large roof ridges as the visual brief. The user requested rare groups with occasional solitary mounds.
+- [Florida Museum, Investigating the Calusa](https://www.floridamuseum.ufl.edu/science/investigating-the-calusa/) · Chat · Compare the height of the mound at Mound Key and the scale of its summit building.
+- [Florida Museum, RRC, UF and UGA return to Mound Key](https://www.floridamuseum.ufl.edu/rrc/blog/rrc-uf-and-uga-return-to-mound-key/) · Chat · Check evidence for post placement and scale in a large summit structure.
+- [Calusa, the lost tribe of Florida](https://www.researchgate.net/publication/387456858_CALUSA_THE_LOST_TRIBE_OF_FLORIDA_WORLD_EVENTS_AND_THE_FATE_OF_THE_DISAPPEARED_CIVILIZATION_CALUSA_AND_THEIR_NEIGHBOURS) · Chat · Secondary reference for elongated house proportions and palm construction.

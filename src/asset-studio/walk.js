@@ -1,3 +1,4 @@
+import {sweepHuts} from './island-shore/mound-huts.js';
 import {sweepChambers} from './sketch-fauna/vault.js';
 import {Euler,Vector3} from 'three';
 
@@ -80,7 +81,9 @@ export class StudioWalk {
   const from=this.previous??=new Vector3();
   from.copy(p);
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
-  const contact=sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked);
+  const shore=this.view.islandShore&&this.view.garden?.land;
+  const wall=sweepHuts(shore,from,p,EYE,HEIGHT,R);
+  const contact=sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked)||wall;
   const distance=contact?Math.hypot(p.x-from.x,p.z-from.z):step*Math.hypot(strafe,ahead);
   from.copy(p);
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
@@ -100,7 +103,8 @@ export class StudioWalk {
    this.pace=1;
    soil?.release(this);
   }
-  if(sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked))this.speedY=0;
+  const ceiling=sweepHuts(shore,from,p,EYE,HEIGHT,R);
+  if(sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked)||ceiling)this.speedY=0;
   const grounded=p.y<=bed+EYE;
   if(grounded){
    if(!this.wasGrounded&&this.speedY<-.75){

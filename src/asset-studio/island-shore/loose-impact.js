@@ -5,6 +5,7 @@ import {envelope} from '../wildlife-envelope.js';
 import {wavePose} from '../raft-motion.js';
 import {pushAnimal} from '../wildlife-recoil.js';
 import {cementHolds} from '../ivory-barnacle.js';
+import {nearbyStock} from './mound-huts.js';
 import {bedBodies,movedParts,pushBedBody} from './bed-impact.js';
 import {sweepBody,envelopeTree} from './case-contact.js';
 import {advanceRotation,spinSpeed,inertia,torque} from './patch-load.js';
@@ -197,6 +198,11 @@ export class AnimalContacts{
    if(list)scan(list);
   }
   if(this.moved)scan(this.moved.values());
+  if(this.props.land?.barrierRunup){
+   const t=.5*dt;
+   nearbyStock(this.props.land,s.px+t*s.vx,s.floor+s.lift+h+t*s.vy,s.pz+t*s.vz,
+    r+t*Math.hypot(s.vx,s.vy,s.vz),b=>crossing(s,h,b,elapsed,hit,this.props.land));
+  }
   return hit;
  }
  sweep(s,dt,elapsed=0){
