@@ -9,9 +9,9 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 40 | 35 |
-| Invertebrates | 130–180 | 156 | 44 | 112 |
+| Invertebrates | 130–180 | 156 | 45 | 111 |
 | Vertebrates | 50–70 | 64 | 21 | 43 |
-| Total | 245–335 | 295 | 105 | 190 |
+| Total | 245–335 | 295 | 106 | 189 |
 
 Count a shared model once, even when it represents a guild. Exclude the 25 imagined visible forms, seven finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
@@ -20,7 +20,7 @@ The [floating weed visitors](TRANSFERS.md#sargassum-visitors) add one invertebra
 ## Order of work
 
 1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Individual raid meals now reach predator maintenance and offspring. The [baitfish checks](TRANSFERS.md#baitfish-nursery) follow young through plankton feeding, jellyfish predation and recruitment. Extend the checks to raccoons when they arrive.
-2. [Ivory barnacles](../../tests/studio-ivory-barnacle.test.js) now settle on exposed coquina and filter local plankton. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
+2. [Ivory barnacles](../../tests/studio-ivory-barnacle.test.js) now settle on exposed coquina and filter local plankton. [Eastern oysters](FOOD-WEB-CHECKS.md#eastern-oysters) now use vacant areas of the same rock. Tests cover settlement, filtration, low oxygen and shelter. Connect oyster drills and porcelain crabs to hard substrate. Competition for space, lasting shell deposits and species-specific larvae remain open.
 3. Grow the vegetation and its consumers together. Myrtle oak spreads through several generations of nearby acorns on drained, stable ridges. The resulting [thickets](myrtle-oak-thicket.jpg) contribute leaf litter and leave wet hollows and active sand open. Sea oxeye, saltgrass, perennial glasswort and saltwort now occupy separate, overlapping marsh elevations. Follow with saltmarsh bulrush, beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
 
@@ -41,7 +41,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
-| 16 | Invertebrates | Shallows | Eastern oyster, Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
+| 16 | Invertebrates | Shallows | Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
 | 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Lightning whelk, Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |

@@ -420,3 +420,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - [Gulf Islands National Seashore](https://www.nps.gov/guis/learn/nature/wilsonsplovers.htm) describes Wilson’s plover breeding habitat and seasonal use of the northern Gulf Coast.
 - [Florida Fish and Wildlife Conservation Commission](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/american-oystercatcher/) describes both breeding residents and winter visitors. The [American Oystercatcher Working Group](https://amoywg.org/american-oystercatcher/migration/) distinguishes the movements of northern breeders from those of southern residents. Neither source sets the simulation’s local share, travel rates or exact dates.
+
+### Rays and oysters
+
+- [Ajemian and Powers, 2012](https://static1.squarespace.com/static/56aae1adc2ea51cb5932aecd/t/56b0abda2eeb819ad6da5b02/1454418907782/Ajemian%2B%26%2BPowers%2B2012%2B%28CNR%2Bfeeding%2BNGOM%29.pdf#page=1) report the importance of burrowing amphipods to cownose rays off northern Gulf barrier islands. Diet differed between habitats and sizes. The [simulated shares](FOOD-WEB-CHECKS.md#ray-diets) depend on local prey and search effort.
+- [Florida Fish and Wildlife Conservation Commission](https://myfwc.com/research/saltwater/sharks-rays/ray-species/atlantic-stingray/) lists worms, small crustaceans and mollusks among Atlantic stingray prey.
+- [NOAA Fisheries](https://www.fisheries.noaa.gov/species/eastern-oyster) describes eastern oyster settlement on hard surfaces, filter feeding and shelter in oyster beds. [The cluster tests](FOOD-WEB-CHECKS.md#eastern-oysters) measure model geometry and food transfers. They do not estimate field recruitment or water clearance in litres.

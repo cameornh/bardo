@@ -3,6 +3,7 @@ import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
 import {floorBelow} from './wildlife-routes.js';
 import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
+import {waterFood,larvalContact,settleOyster,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
 
 const {min,max,abs,hypot,exp,sin,cos}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -34,7 +35,7 @@ function recruit(b,amount,bases){
   state:'closed',stateLabel:'closed plates',plume:0,bedY:b.y,visibility:1};
 }
 
-export function seedEncrusters(land,index,worldAtShore,saved){
+export function seedEncrusters(land,index,worldAtShore,saved,ecology){
  if(saved?.bases){
   return {biodeposits:saved.biodeposits??0,bases:saved.bases,encrusters:saved.encrusters.map(a=>({...a,carried:false}))};
  }
@@ -43,13 +44,15 @@ export function seedEncrusters(land,index,worldAtShore,saved){
   b.cohort=0;
   return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())),bases);
  });
- return {bases,encrusters};
+ const rec={bases,encrusters};
+ if(ecology?.barrierWildlife&&ecology.origins)seedOysters(rec,land,index,worldAtShore,ecology);
+ return rec;
 }
 
 // A circular cement joint resists shear and tensile opening. Compression
 // seats the shell. Return its reaction to the same compliant hand spring.
 const stiffness=2.4e6,strength=13800; // N/m³ and Pa, effective porous interface
-const area=a=>Math.PI*(.43*a.len)**2;
+const area=a=>Math.PI*.43**2*a.len*(a.width??a.len);
 export function cementHolds(a,fx,fy,fz){
  const compression=min(0,fx*a.nx+fy*a.ny+fz*a.nz);
  const tension=hypot(fx-compression*a.nx,fy-compression*a.ny,fz-compression*a.nz);
@@ -123,8 +126,8 @@ function grow(a){
 
 // Encrusters hold their own tissue outside the regional water and bed
 // inventories. Count only accepted transfers across that boundary.
-function filter(e,key,demand){
- const intake=-changeFood(e,'plankton',key,-demand);
+function filter(e,key,demand,source='plankton'){
+ const intake=-changeFood(e,source,key,-demand);
  if(e.marineBudget)e.marineBudget.filterFeeding+=intake;
  return intake;
 }
@@ -150,13 +153,20 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  const h=elapsedHours??dt*.08;
  const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
  const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;
- const requests=[];
- let sum=0,waste=rec.biodeposits??0;
+ const requests=[],valves=[];
+ let sum=0,waste=rec.biodeposits??0,total=0,water;
  const sites=new Map();
  for(const b of rec.bases??[]){
   sites.set(b.id,b);
   if(!b.broken&&undercut(land,b,cuts))b.broken=true;
   if(b.broken||!b.empty||!food||b.y>=surface(b)||land.height(b.x,b.z)>=b.y)continue;
+  if(b.oyster){
+   if(!larvalContact(b,h,water??=waterFood(e,key)))continue;
+   const amount=filter(e,key,spatMass);
+   if(amount<spatMass){waste+=amount;continue;}
+   rec.encrusters.push(settleOyster(b));
+   continue;
+  }
   b.arrivals=(b.arrivals??0)+h*food*.002*b.diameter**2;
   const seed=tissue(.003);
   if(b.arrivals<seed)continue;
@@ -174,7 +184,16 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   if(!a.cement)sink(a,dt,land,a.y<level,cuts);
   const lip=a.y+.5*a.height*a.ny;
   const buried=land.height(a.x,a.z)>lip;
-  const wet=a.wet=buried?0:clamp((level-lip)/(.14*a.len));
+  const wet=a.wet=buried?0:immersion(a,level);
+  if(a.speciesId==='eastern-oyster'){
+   water??=e?.foodPatches?waterFood(e,key):{algae:0,oxygen:0};
+   const demand=clearance(a,dt,h,water,wet);
+   valves.push({a,base,buried,demand});
+   total+=demand;
+   if(base&&a.cement)base.empty=false;
+   rec.encrusters[keep++]=a;
+   continue;
+  }
   const flow=wet&&sea?.flow?.(a.x,a.z);
   const velocity=flow?flow.x*cos(a.yaw)+flow.z*sin(a.yaw):0;
   const stroke=feedStroke(a,dt,wet,food,velocity,clamp((abs(velocity)-.78)*2));
@@ -188,6 +207,16 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   rec.encrusters[keep++]=a;
  }
  rec.encrusters.length=keep;
+ const ration=total>0?filter(e,key,total,'phytoplankton')/total:0;
+ let deaths=0;
+ for(const {a,base,buried,demand} of valves){
+  waste+=assimilate(a,h,ration*demand,buried);
+  if(!a.alive){
+   if(base&&a.cement)base.empty=true;
+   deaths++;
+  }
+ }
+ if(deaths)rec.encrusters=rec.encrusters.filter(a=>a.alive);
  const intake=sum>0?filter(e,key,sum):0;
  for(const {a,demand} of requests){
   const share=intake*demand/sum;

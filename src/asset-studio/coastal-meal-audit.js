@@ -73,8 +73,9 @@ export function startPreyAudit(e,prey,budget){
   opening[id]={observed:p.observed[prey]??0,background:p.background[prey]??0};
  }
  if(prey==='bayScallops'){
-  const {meals,waste,imports,exports,mass}=e.migration['cownose-ray'];
+  const {meals,waste,imports,exports,mass,predation}=e.migration['cownose-ray'];
   opening['cownose-ray']={meals,waste,imports,exports,mass};
+  if(predation!=null)opening['cownose-ray'].predation=predation;
  }
  const {predators,catches}=budget;
  const audit={opening,predators:{...predators},catches:{...catches},rows:{}};
@@ -126,7 +127,9 @@ export function preyTransferError(e,prey,b){
   const c=a.clutch;
   error=Math.abs(c.opening+c.laid-c.hatched-c.lost-c.exported-pendingMass(b));
  }
- for(const id of new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)])){
+ const consumersToCheck=new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)]);
+ if(prey==='bayScallops')consumersToCheck.add('cownose-ray');
+ for(const id of consumersToCheck){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
   if(row && (strandConsumer(prey)||prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles')){
@@ -140,9 +143,12 @@ export function preyTransferError(e,prey,b){
   const visitor=prey==='bayScallops' && id==='cownose-ray';
   if(visitor){
    const c=e.migration[id],o=a.opening[id];
-   error=Math.max(error,Math.abs(c.meals-o.meals-(row?.observed??0)-(row?.background??0)),
-    Math.abs(c.waste-o.waste-(row?.recycled??0)-(row?.overflow??0)),
-    Math.abs(c.mass-o.mass+c.exports-o.exports-c.imports+o.imports-(row?.gain??0)));
+   const other=a.benthos?.rows[id];
+   const combined=k=>(row?.[k]??0)+(other?.[k]??0);
+   const lost=(c.predation??0)-(o.predation??0);
+   error=Math.max(error,other?mealError(other):0,Math.abs(c.meals-o.meals-combined('observed')-combined('background')),
+    Math.abs(c.waste-o.waste-combined('recycled')-combined('overflow')),
+    Math.abs(c.mass-o.mass+c.exports-o.exports-c.imports+o.imports+lost-combined('gain')));
   }
   for(const mode of ['observed','background']){
    const key=mode==='observed'?'predators':'catches';

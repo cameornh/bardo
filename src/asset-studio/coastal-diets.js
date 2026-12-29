@@ -1,6 +1,7 @@
 import {sketchById,sketchDiets} from './sketch-fauna/residents.js';
 import {schoolTurnover,youngStage} from './coastal-fish-nursery.js';
 import {bedExposure,bottomEncounter} from './coastal-bed-life.js';
+import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {barrierDiets} from './barrier-residents.js';
 import {shellProtection} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
@@ -540,5 +541,6 @@ export function canHunt(a,p,eco){
  if(a.guild==='royalTerns'&&sketchById.get(p.speciesId)?.swims)
   return available&&!p.ashore&&p.width*(p.sizeScale??1)<.175*a.len*(a.sizeScale??1);
  if(a.guild==='laughingGulls' && prey==='baitfish')return available && !!gullDiet(eco,p.foodSector??a.foodSector)?.baitfish;
- return !!dietFor(a.guild,a.speciesId)?.[prey] && available;
+ const route=gulfPassages[a.guild];
+ return available&&(!!dietFor(a.guild,a.speciesId)?.[prey]||!!route&&bottomFood(eco,route)?.prey===prey);
 }

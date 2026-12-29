@@ -96,3 +96,35 @@ Run `node tools/asset-studio/nest-visibility.mjs` to repeat the search compariso
 | 18 m inland | Laughing gull | 14,904 | 14,878 | 14,165 | 14,123 |
 
 Vegetation blocked no additional searches at the open scrapes. Inland it blocked 397 crab searches and 713 gull searches. These are possible discoveries, with no egg consumption. The [sightline tests](../../tests/studio-nest-sight.test.js) isolate low and tall cover, stem removal, a moved obstacle, parental attendance, weather, chick exposure and a rotated sea oat across a tile seam.
+
+## Ray diets
+
+The [northern Gulf observations](SOURCES.md#rays-and-oysters) motivated adding burrowing sand amphipods to the diet of [visiting cownose rays](../../tests/results/shell-island-field-guide/cownose-ray.webp). At each 48 m stretch, accessible scallops and amphipods contribute to a single encounter rate. Grass screens the scallops. More encounters attract more searching effort, with one limit on intake. A visible catch withdraws local prey immediately and replaces part of the school's next meals. Tissue leaves with the school and waste returns to the bed.
+
+The [feeding tests](../../tests/studio-ray-diets.test.js) compare a dive with a strike too high above the bed, removal of either prey, depletion in one stretch, a cold departure, a full feeding allowance and a saved passage. Resident Atlantic stingrays search more for worms and shrimp when swimming crabs are scarce.
+
+The [regional history run](../../tools/asset-studio/build-coastal-history.mjs) advanced four climates for 15 years before the comparison year. These are CPU stocks and meals from the first to last midnight of that year. Counts include all 365 midnight surveys. Diet shares are simulated mass fractions. The search weights and rates are provisional.
+
+| Seed | Midnights with cownose rays | Amphipods eaten | Scallops eaten | Amphipod share | Worm share for resident stingrays |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 733 | 142 | 0.08108 | 0.03040 | 72.73% | 58.29% |
+| 3191 | 140 | 0.08413 | 0.03070 | 73.27% | 60.29% |
+| 842 | 137 | 0.08150 | 0.03055 | 72.73% | 58.03% |
+| 4253 | 139 | 0.08131 | 0.03050 | 72.72% | 58.87% |
+
+The four runs included both kinds of bivalve, swimming crabs, worms and shrimp in resident meals. Visiting rays represent adults at barrier islands. The model omits estuary nursery diets. The largest discrepancy across all 96 saved intervals was 3.26 × 10⁻¹¹. Replaying each first checkpoint to year end reproduced the daily stocks of both rays, amphipods and scallops within 10⁻¹³ of continuous operation. The largest meal transfer error was below 3.1 × 10⁻¹² and the cumulative marine balance error stayed below 1.1 × 10⁻⁷.
+
+## Eastern oysters
+
+[Living oysters](../../tests/results/shell-island-field-guide/eastern-oyster.webp) need an exposed, sufficiently flat patch of tidal rock clear of existing settlements. Larval encounters accumulate over immersed area and time. The plankton pool supplies the founding tissue. Feeding draws from the local phytoplankton supply as the valves open. Low oxygen limits clearance. Burial and exposure stop it. Unassimilated food, maintenance losses and dead tissue return to sediment.
+
+The [oyster tests](../../tests/studio-eastern-oyster.test.js) census seed 2187 from stretch −12 through 11. Starting populations replay five years of shared tides at four-hour intervals using the current food, oxygen, wind and rock surface as boundary conditions. The fast valve response follows the opening tide. This is a finite approximation. It excludes historical changes in the substrate, past blooms and storm sequences.
+
+| History | Occupied sites out of 145 | Stretches occupied out of 24 | Mean length | Standard deviation | Mean age |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 years | 138 | 9 | 65.5 mm | 19.4 mm | 1.51 years |
+| 20 years | 134 | 9 | 67.1 mm | 17.5 mm | 1.41 years |
+
+The same stretches held live oysters. The largest difference was three animals in one stretch. Older cohorts tended to be larger in both runs. Without larval supply the test stretch stayed empty. The live tests cover finite food and sediment, vacant sites after death, resettlement, loss of the rock, handling, sinking, resumed feeding, travel and restore.
+
+Two hinged ellipsoids approximate the shell for contact. Small surface flutes affect appearance only. A 9 mm amphipod found a route under a valve with 4.05 mm of clearance. A body scaled sixfold could not fit. Lifting the shell exposed the occupant. This measures the shelter available in a live cluster. The model does not yet accumulate a reef from dead shell or track oyster larvae separately from other plankton.

@@ -24,7 +24,7 @@ function space(sim,physics,land,p,distance){
  const near=(x,z)=>Math.abs(x-p.x)<distance+3&&Math.abs(z-p.z)<distance+3;
  const props=physics?.shore?.props;
  const edits=physics?.shelterEdits??(props?shelterChanges(props,land,physics.sandTerrain,near):sim._shelters?.changed);
- geo.bind(land,sim.swaleLevel,edits);
+ geo.bind(land,sim.swaleLevel,edits,sim.sectorRecords);
  geo.ecology=sim.ecology;
  // An in-process decision world already has the same immutable supports.
  const existing=sim._shelters;
@@ -70,6 +70,8 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
   if(geo&&sim.habitatTravel&&land.environment){
    const span=.5*Math.max(Math.abs(x),Math.abs(z));
    parts=geo.nearby(p.x+x*.5,p.z+z*.5,span+extent);
+   // A valve shields its tenant, but cannot obstruct a grip on itself.
+   if(a.baseId!=null)parts=parts.filter(part=>part.key!==a.id);
   }
   const mouth=containingMouth(parts,a);
   let hit,dist=ray?limit:radius+1e-9;

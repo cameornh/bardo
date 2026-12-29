@@ -76,13 +76,19 @@ function drawFan(a,frame,width,out,span){
  }
 }
 
-export function drawBarnacles(list,camera,limit,out,oval,span,record,pixels,outside){
+export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster){
  for(const a of list){
   if(!a.alive)continue;
   const distance=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
+  if(a.speciesId==='eastern-oyster'){
+   const first=out.length;
+   drawOyster(a,width,out,oval);
+   record?.(a,first,out.length);
+   continue;
+  }
   const first=out.length,frame=shellFrame(a),{u,v,r,h,shoulder}=frame;
   const shell=oval(out,a.x,a.y,a.z,u.x*r,u.y*r,u.z*r,v.x*r,v.y*r,v.z*r,h/(2*r),
    .82,.759,.62,1,.07,a.wet,.56,0,0,0);

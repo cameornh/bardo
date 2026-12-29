@@ -58,9 +58,9 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   names.add(name);
  }
  assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
- assert.deepEqual(living,{Plants:40,Invertebrates:44,Vertebrates:21});
- assert.deepEqual(planned,{Plants:35,Invertebrates:112,Vertebrates:43});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,192);
+ assert.deepEqual(living,{Plants:40,Invertebrates:45,Vertebrates:21});
+ assert.deepEqual(planned,{Plants:35,Invertebrates:111,Vertebrates:43});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,191);
  for(const name of ['Redhead duck','Lesser scaup','Blue-winged teal']){
   assert.ok(inventory.some(r=>r.name===name&&r.kind==='Animals'&&r.status==='Planned'));
  }

@@ -51,6 +51,7 @@ const fieldNotes={
  sanderling:'Look for a dark shoulder patch as it follows the retreating wash. The pale feathers of the head and breast turn rusty in spring. The scales on the legs and toes stay black. Watch the slim black bill dip to pick exposed horseshoe crab eggs from the wet sand.',
  'wilsons-plover':'Look for returning plovers in spring, picking beach hoppers along the Gulf and fiddler crabs on the bay flats as the tide falls. Most leave by autumn. A dark band of feathers crosses the pale breast. Look for a stout black bill and pale pink scales on the legs. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
  'american-oystercatcher':'Winter visitors join the island’s year-round birds. Look for them taking coquinas in the wash or bay scallops on exposed flats. Dark feathers on the head set off the long orange bill. The scales on the legs are a softer red. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
+ 'atlantic-stingray':'Look for a lone ray settling into sand. It fans the bottom for worms and bivalves and takes swimming crabs and shrimp near the grass.',
  'bonnethead-shark':'Look for the rounded, shovel-shaped head and gray back of this small hammerhead.',
  'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats. The paddling feet leave small currents beneath the shell that can run against the surface drift.',
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
@@ -105,7 +106,7 @@ group('Beach','Animals','Gulf visitors',[
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
  ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Broad fins ripple along the blunt end of the mantle. A solid core shows through the translucent, iridescent surface. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail.'],
- ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
+ ['cownose-ray','Cownose ray','Rhinoptera bonasus','Seasonal schools dip toward the bottom to feed. Burrowing amphipods draw them over sand and exposed scallops attract them to shell beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip on limestone, coquina or a shaded underwater structure. Follow the wall down to its attachment on the rock. Two openings can share one base, with room for a small resident in each canal.'],
@@ -147,6 +148,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Converging currents gather loose branches into mats. The tissue is denser than seawater. Gas bladders provide lift, so a branch with less gas rides lower. The mat rides the swell while a curling wave can wash right over it. Downward currents pull less buoyant branches deeper. Tiny filter feeders settle on submerged twigs, where young filefish feed. Onshore drift leaves these branches in the beach wrack, where they mix with blades torn from seagrass beds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
+ ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips.'],
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
@@ -164,7 +166,7 @@ group('Shore finds','Remains','Seagrass & seabed',[
 
 const bedNotes={
  bedDiatoms:'Light and dissolved nutrients feed this ochre film. Waves scour it and brittle stars collect some of the material.',
- sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Look nearby for ribbon worms hunting the denser groups.',
+ sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them at close range. Passing cownose rays also feed on these patches.',
  grassCeriths:'A small grazer with a pointed, ribbed shell. It grazes the algal film on seagrass and moves only a few millimetres in several seconds. Dense blades help hide it from horseshoe crabs.',
  brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Feeding slows as oxygen falls.',
  ribbonWorms:'The copper stripe follows the bend of the probing head. Tiny beating cilia glide the body across the bed. As the head climbs, it can meet a different current from the tail. On a wet surface it can climb the outside of a sponge and slip down the inside of the rim. It finds prey more often in dense patches of sand amphipods. A crevice can shield an amphipod from a strike.',

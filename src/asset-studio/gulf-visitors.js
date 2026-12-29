@@ -5,6 +5,7 @@ import {advanceAlarm,exert,power,respondToCue} from './wildlife-defence.js';
 import {drifterWindage,drifterUnits} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {catchBriefSquid} from './coastal-migration.js';
+import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {gulfSector,drifterSupply,passageSupply,funded,visitorPresent} from './wildlife-presence.js';
 import {canHunt} from './coastal-diets.js';
 import {consumePrey,preyExposure} from './coastal-ai.js';
@@ -108,23 +109,26 @@ function place(v,ctx,dt){
  if(!afloat)v.vx=v.vz=0;
 }
 
-// Keep the school moving together, dipping to feed over a passing shell bed.
+// Keep the school moving together, dipping to feed over a passing prey bed.
 // No target pointers survive a step or get serialized into the sector archive.
 function forageRay(v,dt,ctx){
- if(!ctx.ecology||!ctx.scallops)return;
+ if(!ctx.ecology)return;
+ const other=bottomFood(ctx.ecology,gulfPassages[ray]);
+ if(!ctx.scallops&&!other)return;
  v.guild=ray;
  v.energy=Math.max(0,(v.energy??.65)-dt*.003);
  v.satiation=Math.max(0,(v.satiation??.4)-dt*.012);
  let prey=null, nearest=2.5**2;
  if(inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 && ctx.time>=(v.digestUntil??0)){
-  for(const p of ctx.scallops){
+  const groups=other?[ctx.scallops,ctx.bedPrey]:[ctx.scallops];
+  for(const group of groups)for(const p of group??[]){
    const d2=(p.x-v.x)**2+(p.z-v.z)**2;
    if(d2>=nearest || p.y>=v.surface || (p.visibility??1)<=.05 || !canHunt(v,p,ctx.ecology))continue;
    const score=d2/preyExposure(p,ctx.ecology);
    if(score<nearest){prey=p;nearest=score;}
   }
  }
- // Steer toward a reachable shell while descending. Keep only a bounded
+ // Steer toward reachable prey while descending. Keep only a bounded
  // displacement from the school, so an interrupted dive rejoins smoothly.
  if(prey){
   const rate=-Math.expm1(-dt*1.6);

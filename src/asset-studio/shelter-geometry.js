@@ -7,7 +7,8 @@ import {body,profile} from './shelter-traits.js';
 // changes to loose props travel with the other worker forcing each tick.
 import {bindBedload,bedloadPose} from './shore-bedload.js';
 import {REED_TILE} from './wetland.js';
-import {coastalPropsForTile,perchSurface} from './coastal-props.js';
+import {coastalPropsForTile,perchSurface,propRadiusSquared} from './coastal-props.js';
+import {valves} from './oyster-form.js';
 import {posedLobe} from './island-shore/prop-contact.js';
 import {facePlanes,rockTop} from './island-shore/rock-shape.js';
 import {barriers,blocked,nearbyBarriers} from './wildlife-barriers.js';
@@ -121,6 +122,19 @@ function surface(e,key){
  return {x,y,z,ax,az,bx,bz,r,key,shape,faces,kind:e.planes?'rock':'wood'};
 }
 
+// The two contact ellipsoids already have physical radii. Convert to
+// the covariance units used by the same clearance tests as fallen wood.
+function shellCover(a){
+ const k=1/Math.sqrt(propRadiusSquared);
+ const parts=[];
+ for(const {center:c,x,y,z,l,h,w} of valves(a)){
+  const p=surface({cx:c.x,cy:c.y,cz:c.z,ax:x.x*l*k,ay:x.y*l*k,az:x.z*l*k,
+   bx:z.x*w*k,by:z.y*w*k,bz:z.z*w*k,nx:y.x*h*k,ny:y.y*h*k,nz:y.z*h*k},a.id);
+  if(p){p.kind='shell';parts.push(p);}
+ }
+ return parts;
+}
+
 // A worker restart or a local replay gets a new Wetland and a fresh
 // population. Only the compact, generated supports can cross that seam.
 // An individual worker/runner owns one bounded survey. Never retain a
@@ -148,13 +162,17 @@ function copySupport(p){
 
 export class ShelterGeometry{
  constructor(){this.tiles=new Map();}
- bind(land,level,changes){
+ bind(land,level,changes,sectors){
   const base=land._baseLandForSand??land;
   if(this.base!==base||base.barrierRevision!==this.revision){
    this.base=base;this.revision=base.barrierRevision;this.tiles.clear();
   }
   this.land=land;this.level=level;this.field=barriers(land);
-  this.changed=changes;this.loose=[];
+  this.changed=changes;this.loose=[];this.shells=[];this.ledges=[];
+  for(const rec of sectors?.values()??[]){
+   for(const b of rec.bases??[])if(b.oyster&&!b.broken)this.ledges.push(b);
+   for(const a of rec.encrusters??[])if(a.speciesId==='eastern-oyster')this.shells.push(a);
+  }
   for(const [key,parts] of changes??[])for(const e of parts){
    const p=surface(e,key);
    if(p)this.loose.push(p);
@@ -189,17 +207,31 @@ export class ShelterGeometry{
    (!p.house||(!this.ecology?.crabCuticle?.claimed?.[p.address]&&
     (p.kind!=='whorl'||includeWhorls&&(!p.origin||p.originRank<(this.ecology?.origins?.cover[p.origin]??32)))));
   for(const p of this.loose)if(close(p))parts.push(p);
+  for(const a of this.shells){
+   if(!a.alive||a.carried||a.falling||Math.abs(a.x-x)>range+a.len||Math.abs(a.z-z)>range+a.len)continue;
+   for(const p of shellCover(a))if(close(p))parts.push(p);
+  }
   const cell=v=>Math.floor(v/REED_TILE);
-  for(let i=cell(x-range-.32);i<=cell(x+range+.32);i++)
-   for(let j=cell(z-range-.32);j<=cell(z+range+.32);j++){
-    for(const p of this.tile(i,j,cache))if(close(p)&&!this.changed?.has(p.key)){
-     if(!p.interior){parts.push(p);continue;}
-     // Static deposits follow the supporting bed at the anchor, not
-     // the point below the tenant. A carried case already has a pose.
-     const y=p.y+floorBelow(this.land,p.baseX,p.baseZ,-Infinity)-p.baseY;
-     parts.push({...p,y});
-    }
+  const x0=cell(x-range-.32),x1=cell(x+range+.32),z0=cell(z-range-.32),z1=cell(z+range+.32);
+  const visit=(i,j)=>{
+   for(const p of this.tile(i,j,cache))if(close(p)&&!this.changed?.has(p.key)){
+    if(!p.interior){parts.push(p);continue;}
+    // Static deposits follow the supporting bed at the anchor, not
+    // the point below the tenant. A carried case already has a pose.
+    const y=p.y+floorBelow(this.land,p.baseX,p.baseZ,-Infinity)-p.baseY;
+    parts.push({...p,y});
    }
+  };
+  for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)visit(i,j);
+  // A shelf can project several metres beyond its owner tile. Retain
+  // the supporting rock for a walking animal even when a shell is lifted.
+  let seen;
+  for(const b of this.ledges){
+   if(Math.abs(b.x-x)>range+b.diameter||Math.abs(b.z-z)>range+b.diameter||seen?.has(b.tile))continue;
+   (seen??=new Set()).add(b.tile);
+   const [i,j]=b.tile.split(',').map(Number);
+   if(i<x0||i>x1||j<z0||j>z1)visit(i,j);
+  }
   return parts;
  }
 }
@@ -216,8 +248,16 @@ export class Passage{
   this.maxDepth=typeof water==='number'?water:Infinity;
   this.minDepth=water==='wet'?this.h:-Infinity;
   this.reach=Math.min(.55,.13+3.5*this.l);
+  // A ledge supporting another solid is also a walking surface. Match
+  // the actual contact point so an overhead slab stays a ceiling.
+  this.ledges=geometry.ledges?.length?parts.filter(p=>p.faces&&geometry.ledges.some(b=>
+   Math.abs(p.x-b.x)<p.r&&Math.abs(p.z-b.z)<p.r&&Math.abs(p.shape.height(b.x,b.z)-b.y)<.001)):null;
  }
- floor(x,z){return floorBelow(this.geo.land,x,z,-Infinity);}
+ floor(x,z){
+  let bed=floorBelow(this.geo.land,x,z,-Infinity);
+  if(this.ledges)for(const p of this.ledges)bed=Math.max(bed,p.shape.height(x,z));
+  return bed;
+ }
  column(x,z,bed,roof){
   const {field}=this.geo,head=bed+this.h;
   if(field&&blocked(field,x,bed+.001,z,x,head,z,.0004))return false;

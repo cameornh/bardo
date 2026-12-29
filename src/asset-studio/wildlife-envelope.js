@@ -2,6 +2,7 @@ import {drawSwimmer} from './raft-forms.js';
 import {drawEyedCrab} from './sketch-fauna/eyed-crab.js';
 import {drawVault} from './lantern-form.js';
 import {nightShape} from './night-life/forms.js';
+import {valves} from './oyster-form.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {whorl,radii,hood,hoodRadii,opening,crown,arm} from './sketch-fauna/nautilus.js';
@@ -157,6 +158,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   firstHermit(a,null,out,ellipsoid,span,1,0,true);
   return out;
  }
+ if(a.speciesId==='eastern-oyster')return valves(a);
  if(a.baseId!=null){
   const frame=shellFrame(a),{pos,u,n,v,lean,r,shoulder}=frame;
   // Basal skirt and narrower, offset summit approximate the continuous

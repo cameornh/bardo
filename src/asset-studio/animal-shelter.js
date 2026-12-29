@@ -100,7 +100,7 @@ function hide(a,p,time,pass){
  a.vx=a.vz=a.speed=0;
  ground(a,pass);
  a.state='sheltering';
- a.stateLabel=p.kind==='built'?'under cover':p.kind==='rock'?'under a rock':'beneath wood';
+ a.stateLabel=p.kind==='built'?'under cover':p.kind==='rock'?'under a rock':p.kind==='shell'?'under a shell':'beneath wood';
  a.seekingAfter=time+7+(variation(a)%17);
 }
 function walk(a,pass,target,speed,dt,running,drive){
@@ -130,7 +130,7 @@ function run(a,p,time){
 }
 export class Shelters extends ShelterGeometry{
  begin(sim,land,level,changes){
-  this.bind(land,level,changes);
+  this.bind(land,level,changes,sim.sectorRecords);
   this.occupants=residents(sim);
   this.ecology=sim.ecology;
   this.lookups=0;

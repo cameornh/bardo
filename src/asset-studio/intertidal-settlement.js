@@ -57,7 +57,7 @@ function reef(land,i,j){
 
 // One patch per suitable exposure. Neighbours share a larval plume but
 // each needs a free disc of rock. A single sector owns each source tile.
-export function settlementSites(land,sector,worldAtShore){
+export function settlementSites(land,sector,worldAtShore,footprint=1,occupied=[]){
  const points=[];
  if(!land.shoreDistance||land.coastVersion!==1)return points;
  const mid=(sector+.5)*span;
@@ -67,7 +67,7 @@ export function settlementSites(land,sector,worldAtShore){
   if(Math.floor(((i+.5)*ux+(j+.5)*uz)*tileSize/span)!==sector)continue;
   const cells=reef(land,i,j);
   if(!cells?.length)continue;
-  const rand=randomSequence(land.seed^Math.imul(48131,i)^Math.imul(119267,j));
+  const rand=randomSequence(land.seed^Math.imul(48131,i)^Math.imul(119267,j)^Math.imul(3371,footprint-1));
   let center,score=0;
   for(const {e} of cells)for(let k=0;k<5;k++){
    const u=rand()*1.7-.85,v=rand()*1.7-.85;
@@ -79,17 +79,19 @@ export function settlementSites(land,sector,worldAtShore){
   if(!center)continue;
   const count=5+Math.floor(12*rand()),start=points.length;
   for(let k=0;k<55&&points.length-start<count;k++){
-   const r=k?.068*Math.sqrt(rand()):0,t=6.283*rand();
+   const r=k?.068*footprint*Math.sqrt(rand()):0,t=6.283*rand();
    const p=highest(cells,center.x+r*Math.cos(t),center.z+r*Math.sin(t));
    if(!p||p.ny<.59||Math.abs(p.y-center.y)>.05||p.y>level+.22||land.height(p.x,p.z)>=p.y-.012)continue;
-   const diameter=.012+.012*rand();
-   if(points.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<.53*(diameter+b.diameter)))continue;
+   const diameter=(.012+.012*rand())*footprint;
+   const overlaps=b=>Math.hypot(b.x-p.x,b.z-p.z)<.53*(diameter+b.diameter);
+   if(points.some(overlaps)||occupied.some(overlaps))continue;
    const edge=diameter*.44;
    if([[edge,0],[-edge,0],[0,edge],[0,-edge]].some(([dx,dz])=>{
     const q=highest(cells,p.x+dx,p.z+dz);
     return !q||Math.abs((q.y-p.y)*p.ny+p.nx*dx+p.nz*dz)>.0015;
    }))continue;
-   points.push({...p,diameter,tile:i+','+j,id:i+','+j+'/'+k,seed:Math.floor(2147483647*rand())});
+   const id=i+','+j+'/'+k+(footprint===1?'':'/'+footprint);
+   points.push({...p,diameter,tile:i+','+j,id,seed:Math.floor(2147483647*rand())});
   }
  }
  return points;

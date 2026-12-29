@@ -1,0 +1,100 @@
+import {shellFrame} from './barnacle-form.js';
+
+// Long axis runs from the ligament to the growing lip. Rotate the upper
+// valve around its hinge, including its centre, for drawing and contact.
+export function valves(a){
+ const {u,v,n,pos,h,r}=shellFrame(a);
+ // Seat the cup on its actual tangent plane. Even on level rock the
+ // lowest point moves toward the hinge as the lip turns upward.
+ const tilt=.107,cos=Math.cos(tilt),sin=Math.sin(tilt),half=.322;
+ const contact=Math.hypot(r*sin,half*h*cos);
+ const hinge=pos(-.88,(contact-.88*r*sin)/h+.92*half*cos,0);
+ const valve=(tilt,rise,w,thickness,side)=>{
+  const x=u.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(n,Math.sin(tilt));
+  const y=x.clone().cross(v);
+  const center=hinge.clone().addScaledVector(x,.88*r).addScaledVector(y,rise*h);
+  return {center,x,y,z:v,l:r,h:thickness*h,w:w*a.width,side};
+ };
+ return [valve(tilt,-.92*half,.5,half,-1),valve(tilt+.143*a.openness,.92*.178,.497,.178,1)];
+}
+
+export function drawOyster(a,width,out,oval){
+ const pair=valves(a);
+ function lobe({center:p,x,z,l,h,w},color,rough){
+  const e=oval(out,p.x,p.y,p.z,x.x*l,x.y*l,x.z*l,z.x*w,z.y*w,z.z*w,h/w,
+   ...color,1,.055,a.wet,rough,0,0,0);
+  if(e){e.micro=true;e.bedAligned=true;}
+  return e;
+ }
+ for(const s of pair){
+  const e=lobe(s,[.54,.46,.37],.63);
+  if(e&&width>5)e.valve=[a.rank,a.phase,s.side,-11.5];
+ }
+ if(width>5){
+  const [cup,lid]=pair;
+  const center=cup.center.clone().lerp(lid.center,.58);
+  lobe({...cup,center,l:.68*cup.l,w:.54*cup.w,h:.119*a.height},[.14,.066,.044],.34);
+ }
+}
+
+// One covariance per valve. Unequal flutes fan out from the umbo. Raised,
+// interrupted growth lamellae perturb the surface normal as well as the lip.
+// All marks are in shell coordinates, with the scene supplying illumination.
+export const oysterGLSL=/* glsl */`
+ vec4 oysterField(vec3 p,vec3 tag,float fine){
+  float a=tag.y;
+  vec2 q=p.xy;
+  q.y-=.14*sin(2.8*q.x+a)+.07*tag.x*q.x;
+  q.y/=max(.53,.867+.264*q.x);
+  float angle=atan(q.y,1.12+q.x);
+  float rim=length(q);
+  float f=angle*(18.+7.*tag.x)+a+1.5*q.x;
+  float web=sin(f)+.56*sin(1.76*f+.7*a)+.27*sin(3.15*f-q.y);
+  float radial=rim+.036*web+.034*sin(4.*q.x+2.*q.y+a);
+  float layer=length(vec2(.68*(q.x+.77),q.y))+.038*web;
+  float curl=28.*layer+a+1.35*sin(7.*q.y+a);
+  float flute=web*smoothstep(-.88,.36,q.x);
+  float lamella=pow(.5+.5*sin(curl),4.);
+  // Both inner faces meet in the same plane when closed. Only the
+  // outer shell grows ridges, so fluting cannot open a gap at the hinge.
+  float z=tag.z*p.z;
+  float relief=.115*flute+.068*sin(3.*q.y+a)+fine*.14*lamella;
+  float shell=length(vec2(radial,.528*(z+.92-relief)))-.94;
+  return vec4(max(shell,-z-.92),layer,curl,flute);
+ }
+ void oysterSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec3 tag,
+                    out float depth,inout vec3 color,out vec3 normal){
+  float pixel=max(length(dFdx(o)),length(dFdy(o)));
+  float fine=1.-smoothstep(.018,.068,pixel);
+  float mid=-dot(o,ray);
+  vec3 q=o+mid*ray;
+  float span=2.6-dot(q,q);
+  if(span<=0.)discard;
+  float radius=sqrt(span);
+  depth=mid+radius;
+  float eps=clamp(pixel*.34,.004,.022);
+  vec4 sampleAt;
+  for(int i=0;i<60;i++){
+   sampleAt=oysterField(o+ray*depth,tag,fine);
+   if(sampleAt.x<=eps)break;
+   depth-=.32*sampleAt.x;
+   if(depth<mid-radius)discard;
+  }
+  if(sampleAt.x>eps)discard;
+  vec3 p=o+ray*depth;
+  vec2 e=vec2(.008,-.008);
+  vec3 n=normalize(e.xyy*oysterField(p+e.xyy,tag,fine).x+e.yyx*oysterField(p+e.yyx,tag,fine).x
+                   +e.yxy*oysterField(p+e.yxy,tag,fine).x+e.xxx*oysterField(p+e.xxx,tag,fine).x);
+  vec2 uv=p.xy+vec2(tag.x,tag.y);
+  vec3 grain=texture2D(grainMap,uv*.54).rgb*2.-1.;
+  float mark=coastalMark(uv*.17)+.21*grain.x;
+  float band=sin(sampleAt.z+.64*mark)+.36*sin(sampleAt.z*2.31);
+  float ash=smoothstep(.12,.96,sampleAt.y+.15*band+.47*mark);
+  vec3 shell=mix(vec3(.184,.133,.109),vec3(.76,.7,.58),ash);
+  float violet=smoothstep(.43,.92,sin(5.*p.x+tag.y+sampleAt.w*.34)+mark*.78);
+  shell=mix(shell,vec3(.27,.198,.246),violet*.62);
+  shell=mix(shell,vec3(.91,.85,.72),smoothstep(.53,1.3,band+mark)*.71);
+  color*=shell*(1.+.33*mark+.22*grain.x*fine)/vec3(.54,.46,.37);
+  normal=normalize(axes*((n+fine*grain*.105)/size));
+ }
+`;

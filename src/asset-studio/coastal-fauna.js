@@ -44,7 +44,8 @@ import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
 import {shelfCuts} from './intertidal-settlement.js';
-import {drawBarnacles} from './barnacle-form.js';
+import {drawEncrusters} from './barnacle-form.js';
+import {oysterGLSL,drawOyster} from './oyster-form.js';
 import {barnacleGLSL} from './barnacle-skin.js';
 import {drawRacerunner,drawWhiptail} from './racerunner.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
@@ -1351,7 +1352,7 @@ export class CoastalFaunaSim {
    if(this.habitatTravel&&this.smallBedWildlife){
     const old=this.archive.get(secKey);
     if(band==='gulf'||old?.encrusters?.length)Object.assign(this.sectorRecords.get(secKey),
-     seedEncrusters(land,sectorIdx,worldAtShore,old));
+     seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology));
    }
    const fresh=!this.archive.has(secKey);
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
@@ -2627,6 +2628,7 @@ export class CoastalFaunaSim {
     nearList,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
     fiddlers: this._flat.fiddlers, swimmingCrabs: this._flat.swimmingCrabs, scallops: this._flat.scallops,
+    bedPrey:this._flat.bedPrey,
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
     fishSurface: this._flat.fishSurface, shrimp: this._flat.shrimp, snails: this._flat.snails,
     dunePrey: this._flat.dunePrey, dunePredators: this._flat.dunePredators, carcasses: strand, remains:this.carcasses,
@@ -3084,7 +3086,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.encrusters?.length)drawBarnacles(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside);
+  if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
@@ -3781,6 +3783,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
+ if(e.valve)core.set(e.valve,i4);
  if(e.cowl)core.set(e.cowl,i4);
  if(e.seaForm){
   // The two passes share an instance attribute. Opaque geometry
@@ -4074,7 +4077,7 @@ export class CoastalFaunaView {
   `;
 
   const softDefines=view.islandShore?{ISLAND_FORMS:1,THIN_TISSUE:1}:{};
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4233,6 +4236,7 @@ export class CoastalFaunaView {
       #else
       else if(vCore.w == -13.)cowlSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
+      else if(vCore.w == -11.5)oysterSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);

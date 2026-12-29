@@ -476,7 +476,7 @@ const inventory=[
   "id": "atlantic-stingray",
   "name": "Atlantic Stingray",
   "latin": "Hypanus sabinus",
-  "note": "Rajiform Batoid. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
+  "note": "Look for a lone ray settling into sand. It fans the bottom for worms and bivalves and takes swimming crabs and shrimp near the grass. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",
@@ -1107,7 +1107,7 @@ const inventory=[
   "id": "cownose-ray",
   "name": "Cownose ray",
   "latin": "Rhinoptera bonasus",
-  "note": "A seasonal visitor to shallow feeding grounds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
+  "note": "Seasonal schools dip toward the bottom to feed. Burrowing amphipods draw them over sand and exposed scallops attract them to shell beds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",
@@ -1302,6 +1302,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "eastern-oyster",
+  "name": "Eastern oyster",
+  "latin": "Crassostrea virginica",
+  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "ivory-barnacle",
   "name": "Ivory barnacle",
   "latin": "Amphibalanus eburneus",
@@ -1418,7 +1427,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Look nearby for ribbon worms hunting the denser groups. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them at close range. Passing cownose rays also feed on these patches. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1938,17 +1947,6 @@ const inventory=[
   "name": "Plumed worm",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Eastern oyster",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,
   "category": "Invertebrates"
  },
