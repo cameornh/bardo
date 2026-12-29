@@ -1,6 +1,7 @@
 import {auditDiet} from './coastal-meal-audit.js';
 import {hunterSpecies} from './coastal-predators.js';
 import {firstFeeding} from './coastal-baitfish.js';
+import {openShelfNursery,shelfNurseryErrors,shelfNurseries} from './coastal-fish-nursery.js';
 import {reserve} from './coastal-food.js';
 
 // Approximate spawning windows from FWC Regional Holistic Fisheries Management
@@ -18,10 +19,10 @@ const life={
  spottedSeatrout:{start:60,end:334,maintenance:.0024,crowding:.0044},
  // Juveniles forage in the surf. Offshore adults supply eggs and a delayed
  // nursery cohort (Weirich et al., doi:10.1111/jwas.12809).
- surfFish:{start:121,end:304,maintenance:.0022,crowding:.007,offshore:true,nurseryDays:28},
+ surfFish:{start:121,end:304,maintenance:.0022,crowding:.007,offshore:true,nurseryDays:shelfNurseries.surfFish.days},
  // Approximate the 30–45 day pelagic interval with three successive pools.
  // NC 2018 Southern Flounder Stock Assessment, p. 18. Timing is a mean.
- southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true,nurseryDays:36}
+ southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true,nurseryDays:shelfNurseries.southernFlounder.days}
 };
 const stocks=[...hunterSpecies,{guild:'surfFish'},...Object.keys(residents).map(guild=>({guild,winter:residents[guild].winter}))];
 export const hunterTurnover=guild=>Object.hasOwn(residents,guild)?.19:.04;
@@ -39,6 +40,7 @@ export function startHunters(eco,prior,restoring=false){
    shelf,eggs,larvae,openingLarvae:larvae,recruits:0,background:{baitfish:0},observed:{baitfish:0},respiration:0,mortality:0,predation:0,waste:0,
    predators:{},catches:{},assimilated:0,sediment:0,carcasses:0,
    arrivals:0,departures:0,spawn:0,hatch:0,failed:0,overflow:0};
+  if('origins' in eco)openShelfNursery(guild,budgets[guild],prior?.[guild]);
  }
  return budgets;
 }
@@ -62,7 +64,8 @@ export function hunterBalance(eco,guild){
   returns:b.waste+b.mortality+b.failed-b.sediment-b.overflow-b.carcasses-(b.priorReturns??0),
   fish:eco.guilds[guild]-reserve(guild)-fish,
   shelf:b.shelf-(b.openingShelf+b.departures-b.arrivals-offshore),
-  larvae:b.larvae-(b.openingLarvae+b.hatch-b.recruits),
+  larvae:b.larvae-(b.openingLarvae+b.hatch-b.recruits+(b.young?b.young.assimilated-b.young.mortality:0)),
+  ...(b.young?shelfNurseryErrors(b):{}),
   eggs:b.eggs-(b.openingEggs+b.spawn-b.failed-b.hatch)};
 }
 
@@ -98,23 +101,27 @@ export function settleHunters(eco,h,f,rates){
   // Shore juvenile meals cannot pay for offshore adult reproduction.
   const potential=season?(p.offshore?b.shelf:stock)*.002*dt:0;
   const spawn=p.nurseryDays?potential:Math.min(potential,(h*q.feeding+(q.paid??0))*.04);
-  const ready=b.eggs*-Math.expm1(-dt/2),hatch=ready*survival;
+  // On the live coast, the common nursery has already processed the
+  // opening eggs and returned survivors. Only today's spawn is new.
+  const ready=b.young?0:b.eggs*-Math.expm1(-dt/2),hatch=ready*survival;
   b.spawn+=spawn;
   b.eggs+=spawn-ready;
   b.failed+=ready-hatch;
   b.hatch+=hatch;
   if(p.offshore)b.shelf-=spawn;
-  // Delay surf entry after first feeding. Cold water also shifts mobile fish offshore.
+  // Historical scenes retain their fixed transit times. The common nursery
+  // has already moved feeding cohorts into the mobile stock above.
+  const transit=p.nurseryDays&&!b.young;
   let recruits=hatch;
-  if(guild==='southernFlounder'){
+  if(transit&&guild==='southernFlounder'){
    // early and middle are subsets of larvae. Only the last stage can settle.
    const pass=-Math.expm1(-3*dt/p.nurseryDays);
    const early=b.early??0,middle=b.middle??0;
    recruits=Math.max(0,b.larvae-early-middle)*pass;
    b.middle=middle*(1-pass)+early*pass;
    b.early=early*(1-pass)+hatch;
-  }else if(p.nurseryDays)recruits=b.larvae*-Math.expm1(-dt/p.nurseryDays);
-  if(p.nurseryDays)b.larvae+=hatch-recruits;
+  }else if(transit)recruits=b.larvae*-Math.expm1(-dt/p.nurseryDays);
+  if(transit)b.larvae+=hatch-recruits;
   b.recruits+=recruits;
   const local=stock+recruits-(p.offshore?0:spawn);
   // Follow the same seasonal shift as the visible patrols. No external refill.

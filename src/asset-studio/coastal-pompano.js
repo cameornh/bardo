@@ -1,10 +1,11 @@
 import {foodSupply} from './coastal-diets.js';
+import {troughFish} from './coastal-crab-budget.js';
 import {PATCH_COUNT,assignRecruit} from './coastal-food.js';
 
 const guild='surfFish';
 // A new settler is about a fifth of the usual juvenile length. Scale its
 // share of the four-fish reference stock by volume, not by head count.
-const scale=.2,settlerMass=.98/4*scale**3;
+const scale=.2,settlerMass=.98/troughFish[guild]*scale**3;
 
 export function surfCapacity(supply){
  // Alternative prey can sustain a few residents after the mole crabs go.

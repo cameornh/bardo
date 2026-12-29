@@ -1,7 +1,7 @@
 import {lunarClockHours} from './coastal-astronomy.js';
 import {broodState} from './horseshoe-life.js';
-import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
-import {openNursery,takeYoung} from './coastal-fish-nursery.js';
+import {splitBenthos,bedFluxes,meadowWalkers} from './coastal-bed-stocks.js';
+import {openNursery,openShelfNursery,takeYoung} from './coastal-fish-nursery.js';
 import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
 import {advanceDrift} from './pelagic-drift.js';
 import {startOrigins,advanceOrigins,landingRate,ecologyHoursPerSecond} from './coastal-origins.js';
@@ -13,7 +13,7 @@ import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,m
 import {fliers,adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
-import {bedCrowding,bedMouths,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
+import {bedCrowding,bedMouths,troughFish,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
 import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
@@ -73,7 +73,7 @@ export const GUILD_KEYS = [
  'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'redDrum', 'spottedSeatrout', 'southernFlounder', ...residentFish,
  ...mollusks, 'shorebirds', 'laughingGulls', 'royalTerns', 'rays', 'coastalSharks'
 ];
-const localCounts={...strandMouths,...shoreMouths,...bedMouths,surfFish:4,sandGnats:gnatsPerSector,kelpFlies:fliesPerSector,dragonlets:dragonletsPerSector};
+const localCounts={...strandMouths,...shoreMouths,...bedMouths,...troughFish,sandGnats:gnatsPerSector,kelpFlies:fliesPerSector,dragonlets:dragonletsPerSector};
 // Keep the existing loss channels so pending credits survive a save upgrade.
 function lossChannel(k){
  if(isSeabird(k)||k==='shorebirds'||waders[k])return 'birdLoss';
@@ -804,7 +804,7 @@ export class CoastalEcologySim {
    advanceMarsh(this,h,q,f2);
    if(this.origins)advanceOrigins(this,h,f2,q);
    if(this.gelStock)advanceDeposits(this.gelStock,h,f2,q.filtered,midR.benthicAlgae);
-   mixFood(this,h,k2.fluxes,wrack);
+   mixFood(this,h,k2.fluxes,wrack,this.origins?meadowWalkers:null);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide,f2.litterActivity);
    advanceInsects(this,h,f2.season.day,f2);
@@ -1572,10 +1572,11 @@ export class CoastalEcologySim {
    if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);
   }
   this.hunterBudgets={...startHunters(this,undefined,true),...structuredClone(snapshot.hunterBudgets)};
-  for(const b of Object.values(this.hunterBudgets)){
+  for(const [guild,b] of Object.entries(this.hunterBudgets)){
    b.recruits??=b.hatch;
    b.larvae??=0;
    b.openingLarvae??=0;
+   if('origins' in this&&!b.young)openShelfNursery(guild,b,b);
    // Older saves recorded totals without identifying predators or deposit sites.
    if(!b.predators){
     b.priorPredation=b.predation;

@@ -406,7 +406,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. Watch for silver backs breaking the surface when a hunter comes from below. A close escape can carry a fish clear of the water. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. They share this food with drifting pompano and flounder larvae. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. Watch for silver backs breaking the surface when a hunter comes from below. A close escape can carry a fish clear of the water. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -436,7 +436,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Both eyes look up from the mottled side. Long fin fringes trace the flat body as it settles into the sand. A small filefish passing low over the bed can draw it out of ambush. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater.",
+  "note": "Both eyes look up from the mottled side. Long fin fringes trace the flat body as it settles into the sand. A small filefish passing low over the bed can draw it out of ambush. Before they reach the bottom, young flounder drift and feed on plankton. Poor feeding can delay settlement. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater.",
   "group": "Bony fish"
  },
  {
@@ -446,7 +446,7 @@ const inventory=[
   "id": "pompano",
   "name": "Juvenile Florida Pompano",
   "latin": "Trachinotus carolinus",
-  "note": "The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "note": "The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body. In the surf, small groups can pass unnoticed between hunts. The larvae start on tiny drifting prey and take larger zooplankton as they grow. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -1436,7 +1436,7 @@ const inventory=[
   "id": "grass-cerith",
   "name": "Grass cerith",
   "latin": "Bittiolum varium",
-  "note": "A small grazer with a pointed, ribbed shell. It grazes the algal film on seagrass and moves only a few millimetres in several seconds. Dense blades help hide it from horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "A small grazer with a pointed, ribbed shell. It slows to scrape thick algal films from seagrass. Where the same film is spread thinly over more blades, it spends longer searching. Dense blades help hide it from horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1481,7 +1481,7 @@ const inventory=[
   "id": "grass-isopod",
   "name": "Grass flat isopod",
   "latin": "Idoteidae",
-  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Thicker grass helps hide it from probing horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. It covers more ground on clean blades and lingers where algae are concentrated. Thicker grass helps hide it from probing horseshoe crabs. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1490,7 +1490,7 @@ const inventory=[
   "id": "variegated-urchin",
   "name": "Variegated sea urchin",
   "latin": "Lytechinus variegatus",
-  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops living seagrass and returns scraps to the sediment. Where many graze together, look for a thinner canopy than in neighboring stretches of meadow. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+  "note": "Short, pale spines part around five rows of tube feet. This grazer slows down in thick stands to crop living seagrass. It moves on as blades grow scarce and leaves scraps in the sediment. Where many graze together, look for a thinner canopy than in neighboring stretches of meadow. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",

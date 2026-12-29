@@ -444,3 +444,8 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - [Gulf Council, Framework Amendment 14, p. 23](https://www.fisheries.noaa.gov/s3/2026-03/FW-14_Spanish_catch_limits_2026.03.02.pdf#page=23) · Chat · Spanish mackerel move north in warmer months. Fish are their main prey and squid supplement the diet. The [passage comparison](FOOD-WEB-CHECKS.md#returning-gulf-visitors) uses a separate winter feeding ground and records squid caught by the same fish that hunt anchovies.
 - [Ajemian and Powers (2016), northern Gulf cownose ray surveys](https://static1.squarespace.com/static/56aae1adc2ea51cb5932aecd/t/5771a1946b8f5b93fb6c6836/1467064729097/Ajemian%2B%26%2BPowers%2B2016%2B%28CNR%2Bseasonality%29.pdf#page=8) · Chat · Surveys found seasonal shifts between barrier islands and the nearby shelf. Leaving the survey can mean a short move. The experiment represents an exchange of biomass and leaves individual routes unresolved.
+
+### Feeding before settlement
+
+- [Riley et al., Fishery Bulletin, 2009](https://spo.nmfs.noaa.gov/sites/default/files/pdf-content/2009/1073/riley.pdf#page=2) · Chat · Florida pompano larval development and the switch from small rotifers to larger brine shrimp in the hatchery inform the size ordering of prey.
+- [Early weaning of southern flounder](https://www.sciencedirect.com/science/article/pii/S0044848609006784) · Chat · Growth and settlement by day 35 differed between feeding treatments. The simulation uses food availability as a limit on development. This experiment does not establish wild prey densities or survival rates.

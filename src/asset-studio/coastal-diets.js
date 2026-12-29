@@ -10,7 +10,7 @@ import {marshAccess} from './coastal-periwinkles.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
-import {fiddlerAccess,isShoreCrab,bedMouths} from './coastal-crab-budget.js';
+import {fiddlerAccess,isShoreCrab,bedMouths,troughFish} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {intertidalAccess,filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
@@ -103,8 +103,15 @@ export function meadowEdge(grass){
  return 4*cover*(1-cover);
 }
 export const ambushAccess=grass=>1+.45*meadowEdge(grass);
-function preyAccess(guild,key,stock,grass){
+// Visual hunters must first find an occupied stretch before spending time
+// hunting in the trough. Approximate sparse encounters by Poisson occupancy
+// at the survey density. An actual sighting already establishes presence.
+export function troughEncounter(stock,count){
+ return -Math.expm1(-count*edible(stock)/.98);
+}
+function preyAccess(guild,key,stock,grass,eco){
  const access=guild==='southernFlounder'?ambushAccess(grass):1;
+ if(eco?.origins&&troughFish[key])return access*troughEncounter(stock,troughFish[key]);
  return access*exposure(guild,key,stock,grass);
 }
 function exposure(guild,key,stock,grass){
@@ -195,7 +202,7 @@ export function hourlyLocalMeal(eco,guild,source,key,preyStage){
  const adults=edible(stock),x=edible(localStock(eco,source,key))+(preyStage?localStock(eco,preyStage,key):0);
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
-  let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
+  let access=preyAccess(guild,source,x+.02,grass,eco)*intertidalAccess(guild,eco.tide);
   if(guild==='shorebirds')access*=swashWindow(source,eco.tide);
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && source==='marshPeriwinkles'))
    access*=marshAccess(eco,key,eco.tide,guild==='swimmingCrabs');
@@ -404,7 +411,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
-  rate*=preyAccess(guild,key,stock,grass);
+  rate*=preyAccess(guild,key,stock,grass,eco);
   if(guild==='shorebirds')rate*=swashWindow(key,flows?.tide??eco?.tide);
   if(flows && (guild==='fiddlerCrabs'||key==='fiddlerCrabs'))rate*=fiddlerAccess(flows.tide,key);
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && key==='marshPeriwinkles'))

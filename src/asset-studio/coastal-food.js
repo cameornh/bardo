@@ -58,6 +58,7 @@ function poolFor(eco,source){
   const {id}=stage;
   if(stage.lots&&eco[stage.lots])return eco[stage.lots];
   if(id==='baitfish')return eco.baitfishBudget;
+  if(eco.hunterBudgets?.[id]?.young)return eco.hunterBudgets[id];
   if(id==='seedBank'||(source==='dune.seeds' && eco.seedBank))return eco.seedBank;
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
   if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
@@ -431,7 +432,37 @@ function route(eco,from,to,amount,pending){
 
 export {route as routeFood};
 
-export function mixFood(eco,h,flux,opening){
+// Bidirectional exchange from the opening census. Each edge receives half
+// the departing animals, including edges into unresolved habitat. The
+// remainder represents at least as many stretches as the resolved coast,
+// so even two open edges per cell cannot exhaust it. Never move a new
+// arrival twice or allow a shortcut between resolved non-neighbours.
+export function moveForagers(eco,h,walkers){
+ const fields=eco.foodPatches;
+ function stock(source,key){
+  const f=fields[source],mean=edible(poolFor(eco,source)[source],source);
+  return f?mean*(f.cells[key]?.weight??background(f)):mean;
+ }
+ for(const [source,mobile] of walkers){
+  const f=fields[source];
+  if(!f?.keys.length)continue;
+  const rate=h*mixing[source];
+  const leaving=(key,weight)=>weight*-Math.expm1(-rate*mobile(stock,key));
+  const rest=leaving(null,background(f));
+  for(const key of f.keys){
+   const c=f.cells[key];
+   c.next=leaving(key,c.weight);
+  }
+  f.sum=0;
+  for(const key of f.keys){
+   const c=f.cells[key];
+   c.weight+=.5*((f.cells[c.left]?.next??rest)+(f.cells[c.right]?.next??rest))-c.next;
+   f.sum+=c.weight;
+  }
+ }
+}
+
+export function mixFood(eco,h,flux,opening,walkers){
  const stranding=flux.wrackStranding;
  finishLandings(eco.foodPatches.wrack,eco.seed);
  let wrack;
@@ -556,7 +587,11 @@ export function mixFood(eco,h,flux,opening){
  route(eco,'wrack','detritusPool',h*flux.fragmentation*flux.hoppers.retained);
  route(eco,'wrack','detritusPool',h*flux.grazerWaste*flux.hoppers.retained,flux.unseenMeals?.beachHoppers?.wrack);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
+ // Use food conditions before mixing any of the fields. Insertion order
+ // depends on which patch was disturbed first.
+ if(walkers)moveForagers(eco,h,walkers);
  for(const source in eco.foodPatches){
+  if(walkers?.has(source))continue;
   const f=eco.foodPatches[source],rest=background(f);
   // Population-only trials have a regional shelf but no individual schools.
   const needDonor=source==='royalTerns'||source==='laughingGulls'||source==='shorebirds'||source==='coastalSharks'||source==='rays'||source==='southernFlounder'||source==='spottedSeatrout'||source==='redDrum'||source==='baitfish'||source==='surfFish'?eco.individualExchange:finiteColony(source);

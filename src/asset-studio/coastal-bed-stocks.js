@@ -20,6 +20,20 @@ export const smallBed=[
   prey:{clamWorms:1,grassCeriths:.62,ghostShrimp:.74,grassIsopods:.43,sandAmphipods:.38}}
 ];
 export const bedAnimals=smallBed.filter(s=>s.animal);
+// A grazer spends active time either searching or handling food. Use the
+// same half-saturation as the actual bites. Epiphyte density is per blade
+// area, and without living blades even a thick residual film is inaccessible.
+const grazerHalf={grassCeriths:.075,grassIsopods:.083,variegatedUrchins:.44};
+export function handlingTime(s,grass,film){
+ if(!(grass>0))return 0;
+ const density=s.food==='epiphytes'?film/bladeArea(grass):grass;
+ return density/(density+grazerHalf[s.pool]);
+}
+export const aerobicScope=oxygen=>oxygen/(.16+oxygen);
+export const meadowWalkers=new Map(bedAnimals.filter(s=>s.meadow).map(s=>[
+ s.pool,(stock,key)=>aerobicScope(stock('marineOxygen',key))*
+  (1-handlingTime(s,stock('seagrassHealth',key),stock('epiphytes',key)))
+]));
 const hunted=new Set(bedAnimals.flatMap(s=>s.prey?Object.keys(s.prey):[s.food]));
 const diet=bedAnimals.find(s=>s.walker).prey;
 export const bedPrey=new Set(bedAnimals.filter(s=>hunted.has(s.pool)).map(s=>s.pool));
@@ -98,7 +112,7 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  // A mouth sweeps an area of blade. Use the same film per leaf area as
  // light transmission, with only the film remaining after sloughing.
  const area=bladeArea(leaves),exposure=bedExposure(row[11]);
- const scrape=leaves>0?eat(c,coat,.094,.075*area):0;
+ const scrape=leaves>0?eat(c,coat,.094,grazerHalf.grassCeriths*area):0;
  const collect=eat(t,s,.052,.35);
  const graze=eat(t,d-scour,.056,.16);
  const deadA=loss(a),deadC=loss(c),deadT=loss(t),deadW=loss(w);
@@ -109,11 +123,11 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  const shrimp=row[17]-.02,clam=row[18]-.02,isopod=row[19]-.02;
  const sort=eat(shrimp,s-collect,.081,.37);
  const probe=eat(clam,s-collect-sort,.089,.29);
- const browse=leaves>0?eat(isopod,coat-scrape,.076,.083*area):0;
+ const browse=leaves>0?eat(isopod,coat-scrape,.076,grazerHalf.grassIsopods*area):0;
  // Charge grazing against surviving blades and sifting against sediment
  // left by the other deposit feeders. Rejected material stays on the bed.
  const urchin=row[20]-.02,cucumber=row[21]-.02;
- const cut=eat(urchin,leaves,.066,.44);
+ const cut=eat(urchin,leaves,.066,grazerHalf.variegatedUrchins);
  const sift=eat(cucumber,Math.max(0,s-collect-sort-probe),.085,.28);
  const deadU=loss(urchin),deadCuke=loss(cucumber);
  row[11]-=cut;

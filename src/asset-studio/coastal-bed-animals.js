@@ -3,7 +3,7 @@ import {withinStrike} from './shelter-traits.js';
 import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
 import {stepAxial} from './axial-motion.js';
-import {swaleLarva,bedAnimals,bedById,bedPrey,bedPlots} from './coastal-bed-stocks.js';
+import {swaleLarva,bedAnimals,bedById,bedPrey,bedPlots,aerobicScope,handlingTime} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -64,7 +64,7 @@ export function recycleBedAnimal(e,a){
 }
 const mealMass=a=>(1e-7+min(3e-6,a.len*a.width*a.height*.065))*(a.sizeScale??1)**3;
 const underShield=(a,p,prey)=>hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=.092*a.len*a.sizeScale;
-function feed(a,s,ctx,prey){
+function feed(a,s,ctx,prey,ration=1){
  const e=ctx.ecology,key=a.foodSector??a.sectorKey;
  if(!e?.marineBudget||s.swale)return;
  // Hidden prey filtered out of the pursuit list must not turn
@@ -84,7 +84,7 @@ function feed(a,s,ctx,prey){
  }
  const bite=sifting?mealMass(a)*.12/a.sizeScale:mealMass(prey||a);
  const source=sifting?'meiofauna':prey?.guild??s.food;
- const intake=transfer(e,prey?.foodSector??key,source,s.pool,bite,s.yield);
+ const intake=transfer(e,prey?.foodSector??key,source,s.pool,bite*ration,s.yield);
  a.feedTimer=2.3+1.1*cos(a.phase+a.gait);
  if(!intake)return;
  e.marineBudget[s.flux]+=intake;
@@ -177,7 +177,17 @@ export function stepBedAnimal(a,dt,ctx){
  const pulse=.5+.5*sin(time*2.7+a.phase);
  const burst=s.pool==='sandAmphipods'||s.pool==='grassIsopods';
  const pace=spawning?spawning.pace:startled?3.6:prey?2.4:burst?.13+2.6*pulse**4:.45+.55*pulse;
- const speed=s.speed*pace*(s.walker?a.sizeScale**.8:1)*(alarm?power(a):1)*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
+ const grazing=s.meadow&&ecology?.origins&&!startled&&!a.ashore;
+ let search=a.feedTimer>1.4&&!startled?.14:1,ration=1;
+ if(grazing){
+  const key=a.foodSector??a.sectorKey;
+  const air=aerobicScope(max(0,ecology.foodAt('marineOxygen',key)-.02));
+  const grass=max(0,ecology.canopyAt(key,a.bedY,ctx.alongWorldFn?.(land,a.x,a.z))-.15);
+  const film=max(0,ecology.foodAt('epiphytes',key)-.02);
+  ration=a.satiation<=.72?air*handlingTime(s,grass,film):0;
+  search=air-ration;
+ }
+ const speed=s.speed*pace*(s.walker?a.sizeScale**.8:1)*(alarm?power(a):1)*(a.ashore?.24:1)*search;
  a.gait+=dt*(.65+speed/a.len*6);
  if(a.worm)stepAxial(a,dt,ctx,{heading,speed});
  else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow,horseshoe,true,
@@ -197,8 +207,12 @@ export function stepBedAnimal(a,dt,ctx){
  }
  a.state=a.stateLabel=spawning?spawning.state:startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
  if((!spawning||prey)&&!startled&&!a.ashore&&(!a.worm||sensory.normal>0||prey)&&a.feedTimer<=0&&a.satiation<=.72){
-  const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;
-  if(canopy&&(ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.075)feed(a,s,ctx,prey);
+  if(grazing){
+   if(ration>0)feed(a,s,ctx,prey,ration);
+  }else{
+   const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;
+   if(canopy&&(ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.075)feed(a,s,ctx,prey);
+  }
  }
  if(a.ashore)a.energy=max(0,a.energy-dt*.002);
 }

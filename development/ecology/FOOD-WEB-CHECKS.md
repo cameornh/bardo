@@ -231,3 +231,51 @@ On the Intel MacBook Pro with Node 22.22.2, `node tools/asset-studio/dune-years.
 Mackerel and squid now have to overlap within a 48 m stretch for a background catch. Up to 64 stretches resolve individually and the rest share a pooled estimate. A visible strike takes squid from the stretch containing the prey and credits the same feeding ground with the meal. Neighbouring schools exchange through movement. The unobserved search subtracts local payments for up to half an hour. Mackerel growth, material recycled to sediment and overflow account for the loss. A separate entry covers squid removed by other predators.
 
 The tests separate two well-fed schools, then bring them together. Only the second arrangement produces a catch. A strike across a boundary stays spent through restore and leaves distant feeding unchanged. Removing animals from 132 successive stretches keeps the represented schools and the pooled remainder in balance. The [transfer check](../../tools/coastal-recovery.mjs) also catches deliberate discrepancies in predator intake, exported waste and the offshore inventory.
+
+## Feeding before settlement
+
+On the live coast, Florida pompano and southern flounder now pass through three [feeding sizes](../../src/asset-studio/coastal-fish-nursery.js). Their eggs mix offshore. Each stretch receives a share of that hatch according to local oxygen. In each quarter hour, larvae and anchovy fry compete for the protists, zooplankton and oxygen present at the start of feeding. Larger mouths shift effort toward larger prey. A shortage slows development and increases mortality. Waste and dead larvae enter the sediment up to its capacity and excess leaves the system. Survivors of the final stage join the mobile fish stock.
+
+The [feeding studies](SOURCES.md#feeding-before-settlement) inform the order of prey sizes. The 28 and 36 days are reference times at full ration and reference temperature. Intake allows about half a unit of growth per unit entering a stage over its nominal duration. Rates and sizes are approximations. The coast resolves 48 m stretches, up to 64 individually out of 128. It pools the rest. This represents drifting cohorts and local feeding, with no individual larval trajectories. Saves keep their stocks. A legacy pool with unknown ages divides equally among stages of equal mean duration. Known flounder sizes carry through.
+
+The [nursery tests](../../tests/studio-shelf-nursery.test.js) deplete each limiting resource, force three cohorts to divide one small ration, fill the sediment, restore an older coast and continue another through a save. No young fish advance on empty prey pools or at the oxygen reserve. Each cohort advances at most one stage per step.
+
+### Finding fish in the trough
+
+All 100 checkpoints on 376f108 had less than 1.5 × 10⁻¹⁵ units of pompano above the solver reserve. Predators could spend their full search effort on a scattered remnant. For [unobserved encounters](../../src/asset-studio/coastal-diets.js), the probability of finding an occupied stretch is now 1 − exp(−λ), with λ the local edible stock relative to a reference stretch times its survey count. The counts are four pompano or 24 schooling fish. This assumes independent encounters. A visible fish is already located. At zero stock the expected catch vanishes. There is no minimum population or compensating restock.
+
+### Recovery after local removal
+
+The [older test](../../tests/studio-pompano-recovery.test.js#L112) stops at day 65. Extending the same setup gave the first settler on day 68 on both 376f108 and this revision with the historical rules. On day 65 the accumulated settlement credit was 0.001920, just below the 0.001960 needed for one small fish. The test and its cutoff are unchanged.
+
+Using the live feeding rules from a fresh experimental start gave day 337. To check established populations, hold the day 170 terrain and survey sites fixed at seed 2187. Initialize the ecology with the normal history and steady arrival weather for seeds 2187, 9031, 1 and 6. All four surveys began with four pompano and feeding larvae offshore. Remove the pompano from Gulf stretch 0, leave no neighboring residents, unload the stretch and advance the ecology and trough daily with the calendar wrapping at 365. Restore on day 20. The first new settlers arrived on days 341, 338, 343 and 343 respectively. These are model delays after a deliberate loss. Field timing and immigration under ordinary neighbor access still need comparison.
+
+### Matching seasons
+
+On the Intel i9-8950HK with Node 22.22.2, the [regional generator](../../tools/asset-studio/build-coastal-history.mjs) ran on the CPU for 20 years with automatic weather on seeds 733, 3191, 842 and 4253. After 15 years, sample days 0 through 330 every 15 days, then the same dates in the following four years. The table gives mean ± population standard deviation in nutrient equivalents above the reserves. It compares 92 starting observations with 368 later ones.
+
+| Stock | Starting year | Following four years |
+| --- | ---: | ---: |
+| Pompano inshore | 0.19762 ± 0.04493 | 0.19586 ± 0.04336 |
+| Pompano larvae | 0.000425 ± 0.000597 | 0.000418 ± 0.000582 |
+| Flounder inshore | 0.58832 ± 0.13473 | 0.59106 ± 0.14100 |
+| Flounder larvae | 0.02946 ± 0.04023 | 0.02968 ± 0.04078 |
+| Grass ceriths | 0.02990 ± 0.00849 | 0.03037 ± 0.00856 |
+| Grass flat isopods | 0.02059 ± 0.00585 | 0.02091 ± 0.00592 |
+| Variegated urchins | 0.03620 ± 0.01112 | 0.03762 ± 0.01084 |
+
+Pompano and royal tern stocks had correlations of −0.750 and −0.737. Correlations of ceriths with blade film were 0.713 and 0.661. For urchins with living grass they were 0.731 and 0.677. These include shared seasonality. Across the 100 archived dates inshore pompano ranged from 0.119 to 0.273. The largest sampled imbalance in either fish account was below 6.4 × 10⁻¹¹. The largest across the broader food web checks was below 1.04 × 10⁻⁷. Running `node tools/asset-studio/dune-years.mjs --checkpoints` reproduced all 96 transitions to within 3.80 × 10⁻¹¹. The comparison covers four regional histories without local disturbances or individual hunters.
+
+## Movement across a meadow
+
+The [local trial](../../tests/studio-meadow-foraging.test.js) gives grass ceriths and grass flat isopods access to the film per unit of blade area. Urchins eat the blades themselves. Each animal slows while handling food. Available oxygen limits both feeding and travel. For unresolved animals, half the departing stock goes to each neighboring stretch. All departures use the opening distribution so arrivals cannot move again in the same step. The rate is an effective exchange between stretches, with no knowledge of food at the destination. Individual animals use the same division of active time on their own paths. [Habitat choice observations](https://pubmed.ncbi.nlm.nih.gov/28308048/) motivate separating food and cover. The travel rates are provisional.
+
+Start seed 2187 on day 170. Add 0.02 units of marine nutrients each hour for four days at Gulf stretch 0 and follow four more days with no input. Values are differences from stretch 1. The control resolves the same sites without enrichment.
+
+| Hour | Blade film | Living grass | Ceriths | Isopods | Urchins |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 48 | +0.05389 | +0.05790 | +0.00529 | +0.00347 | +0.00107 |
+| 96 | +0.03421 | −0.02501 | +0.00793 | +0.00551 | +0.00121 |
+| 192 | −0.00369 | −0.02043 | +0.00041 | +0.00046 | −0.00117 |
+
+The extra film persisted as living grass fell behind its neighbor. Urchin stock lagged the loss of blades. A reload at hour 76 preserved the differences to within 10⁻⁹. Isolated movement checks hold growth and losses at zero. Adding only film retains the two film grazers and leaves urchin movement unchanged. Spreading the same film over more grass reverses that response. Without blades, none of these grazers can feed.

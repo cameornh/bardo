@@ -119,69 +119,149 @@ export function growFry(a,hours,supply,tempC){
  }else a.sizeScale=length/a.len;
 }
 
-function feed(row,h,temp,b,marine,share){
- const micro=Math.max(0,row[4]-.02),zoo=Math.max(0,row[5]-.02),o=row[6];
- const air=oxygenFactor(o);
- const effort=h*temp*feedingRate;
- const a=preyResponse(stages[0].length,micro,zoo,o);
- const c=preyResponse(stages[1].length,micro,zoo,o);
- const wantMicro=effort*(row[1]*a.small+row[2]*c.small);
- const wantZoo=effort*(row[1]*a.large+row[2]*c.large);
- const oxygenCost=.12;
- const available=Math.min(micro,wantMicro)+Math.min(zoo,wantZoo);
- const breath=available>0?clamp((o-.02)/(oxygenCost*available)):0;
- const m=wantMicro>0?breath*Math.min(1,micro/wantMicro):0;
- const z=wantZoo>0?breath*Math.min(1,zoo/wantZoo):0;
- const eaten=m*wantMicro+z*wantZoo;
+// Three feeding sizes in the water between the spawning shelf and shore.
+// Lengths are representative, in metres. As in the anchovy nursery they
+// determine which share of the feeding effort can reach larger prey.
+export const shelfNurseries={
+ surfFish:{days:28,lengths:[.0032,.007,.014]},
+ southernFlounder:{days:36,lengths:[.0034,.0055,.0085]}
+};
+const sizes=['early','middle','late'];
+const sharedWater=[...water];
+const pelagic=Object.entries(shelfNurseries).map(([guild,plan])=>{
+ const start=sharedWater.length;
+ sharedWater.push(...stageKeys(guild,sizes,.18,[]));
+ const days=plan.days/plan.lengths.length;
+ return {guild,start,days,lengths:plan.lengths,rate:.5/(24*days*assimilation*fullRation)};
+});
+export function openShelfNursery(guild,b,prior){
+ if(!shelfNurseries[guild])return;
+ // Keep known flounder stages. A legacy single pool has no age data.
+ // Equal residence times give equal shares under steady throughflow.
+ b.early=prior?.early??b.larvae/3;
+ b.middle=prior?.middle??b.larvae/3;
+ b.late=prior?.late??Math.max(0,b.larvae-b.early-b.middle);
+ b.young={protists:0,plankton:0,assimilated:0,respiration:0,oxygen:0,
+  mortality:0,waste:0,sediment:0,overflow:0};
+}
+export function shelfNurseryErrors(b){
  const n=b.young;
- row[4]-=m*wantMicro;row[5]-=z*wantZoo;row[6]-=oxygenCost*eaten;
- n.protists+=share*m*wantMicro;n.plankton+=share*z*wantZoo;
- n.assimilated+=share*assimilation*eaten;
- n.respiration+=share*feedingCost*eaten;
- n.oxygen+=share*oxygenCost*eaten;
- marine.meals+=share*eaten;
- marine.oxygenUse+=share*oxygenCost*eaten;
- const waste=eaten*(1-assimilation-feedingCost);
- n.waste+=share*waste;
- let deaths=0;
- // Oldest first, so a survivor cannot cross both boundaries in one step.
- for(let i=2;i>=1;i--){
-  const r=i===1?a:c,opening=row[i],ration=m*r.small+z*r.large;
-  const loss=opening*-Math.expm1(-h*(.0009+.034*(1-air)+.025*clamp(1-ration/.32)));
-  const next=(opening-loss)*-Math.expm1(-h*temp*development(ration)/(24*stages[i-1].days));
-  row[i]+=opening*effort*ration*assimilation-loss-next;
-  row[i+1]+=next;
-  n[i===1?'advanced':'recruited']+=share*next;
-  deaths+=loss;
- }
- n.mortality+=share*deaths;
- const returned=Math.min(waste+deaths,Math.max(0,5-row[7]));
- row[7]+=returned;
- marine.biodeposits+=share*returned;
- n.sediment+=share*returned;
- n.overflow+=share*(waste+deaths-returned);
+ return {stages:b.early+b.middle+b.late-b.larvae,
+  larvalMeals:n.protists+n.plankton-n.assimilated-n.waste-n.respiration,
+  larvalWaste:n.waste+n.mortality-n.sediment-n.overflow};
 }
 
-// One pass over disjoint 48 m stretches and their pooled remainder. Adults
-// fund eggs where they live. Eggs cannot feed or hatch on the spawning step.
+const oxygenCost=.12;
+// Each age class competes for the same opening prey and oxygen. The shelf
+// stages turn over in a third of their reference nursery time at full ration.
+// Approximate half a unit of growth per stage. This bounds the amplification
+// of long-lived cohorts even during continuous blooms.
+function demand(groups,row,h,temp){
+ const micro=Math.max(0,row[4]-.02),zoo=Math.max(0,row[5]-.02),o=row[6];
+ let wantMicro=0,wantZoo=0;
+ for(const g of groups){
+  g.micro=g.zoo=0;
+  const effort=h*temp*g.rate;
+  for(let j=0;j<g.lengths.length;j++){
+   const r=preyResponse(g.lengths[j],micro,zoo,o);
+   g.response[j]=r;
+   const exposure=row[g.start+j]*effort;
+   g.micro+=exposure*r.small;
+   g.zoo+=exposure*r.large;
+  }
+  wantMicro+=g.micro;
+  wantZoo+=g.zoo;
+ }
+ const available=Math.min(micro,wantMicro)+Math.min(zoo,wantZoo);
+ const breath=available>0?clamp((o-.02)/(oxygenCost*available)):0;
+ return {m:wantMicro>0?breath*Math.min(1,micro/wantMicro):0,
+  z:wantZoo>0?breath*Math.min(1,zoo/wantZoo):0};
+}
+
+function feed(groups,row,h,temp,marine,share){
+ const {m,z}=demand(groups,row,h,temp);
+ let debris=0;
+ for(const g of groups){
+  const n=g.book.young;
+  const eaten=m*g.micro+z*g.zoo;
+  row[4]-=m*g.micro;row[5]-=z*g.zoo;row[6]-=oxygenCost*eaten;
+  n.protists+=share*m*g.micro;n.plankton+=share*z*g.zoo;
+  n.assimilated+=share*assimilation*eaten;
+  n.respiration+=share*feedingCost*eaten;
+  n.oxygen+=share*oxygenCost*eaten;
+  marine.meals+=share*eaten;
+  marine.oxygenUse+=share*oxygenCost*eaten;
+  const waste=eaten*(1-assimilation-feedingCost);
+  n.waste+=share*waste;
+  let deaths=0;
+  // Oldest first. No hatchling can also mature on this step.
+  for(let j=g.lengths.length-1;j>=0;j--){
+   const i=g.start+j,r=g.response[j],opening=row[i],ration=m*r.small+z*r.large;
+   const loss=opening*-Math.expm1(-h*(.0009+.034*(1-r.air)+.025*clamp(1-ration/.32)));
+   const days=g.days??stages[j].days;
+   const next=(opening-loss)*-Math.expm1(-h*temp*development(ration)/(24*days));
+   row[i]+=opening*h*temp*g.rate*ration*assimilation-loss-next;
+   if(g.guild&&j===g.lengths.length-1)g.recruits+=share*next;
+   else row[i+1]+=next;
+   if(!g.guild)n[j===0?'advanced':'recruited']+=share*next;
+   deaths+=loss;
+  }
+  n.mortality+=share*deaths;
+  g.debris=waste+deaths;
+  debris+=g.debris;
+ }
+ const kept=debris>0?clamp((5-row[7])/debris):0;
+ for(const g of groups){
+  const n=g.book.young;
+  n.sediment+=share*g.debris*kept;
+  n.overflow+=share*g.debris*(1-kept);
+ }
+ row[7]+=kept*debris;
+ marine.biodeposits+=share*kept*debris;
+}
+
+const schoolSizes=stages.map(s=>s.length);
+// Offshore eggs mix before entering the surveyed water. After hatch each
+// stage has its own patch weights. Late survivors join the mobile pool
+// sampled by the existing patrol and trough settlement models.
 export function progressNursery(eco,h,temp,spawn,school){
  const b=eco.baitfishBudget;
- if(!spawn&&!b.eggs&&!b.early&&!b.late)return;
+ const groups=[{start:1,lengths:schoolSizes,rate:feedingRate,book:b,response:[]}];
+ for(const plan of pelagic){
+  const book=eco.hunterBudgets[plan.guild];
+  if(!book?.young||!(book.eggs||book.larvae))continue;
+  groups.push({...plan,book,response:[],recruits:0,ready:book.eggs*-Math.expm1(-h/48)});
+ }
+ if(groups.length===1&&!spawn&&!b.eggs&&!b.early&&!b.late)return;
  const fraction=spawn>0?clamp(spawn/(eco.guilds.baitfish-.02)):0;
  const ready=-Math.expm1(-h/24);
- advanceHabitat(eco,water,(row,key,share)=>{
+ advanceHabitat(eco,groups.length>1?sharedWater:water,(row,key,share)=>{
   const laid=(row[3]-.02)*fraction;
   if(school)browse(row,key,share,eco,h,school);
-  const developed=row[0]*ready,hatched=developed*oxygenFactor(row[6]);
-  const failed=developed-hatched;
-  if(row[1]+row[2]>0)feed(row,h,temp,b,eco.marineBudget,share);
-  const returned=Math.min(failed,Math.max(0,5-row[7]));
-  row[7]+=returned;
-  eco.marineBudget.biodeposits+=share*returned;
-  b.overflow+=share*(failed-returned);
+  const air=oxygenFactor(row[6]);
+  if(groups.length>1||row[1]+row[2]>0)feed(groups,row,h,temp,eco.marineBudget,share);
+  for(const g of groups){
+   const book=g.book;
+   const developed=g.guild?g.ready:row[0]*ready,hatched=developed*air;
+   const failed=developed-hatched;
+   const returned=Math.min(failed,Math.max(0,5-row[7]));
+   row[7]+=returned;
+   eco.marineBudget.biodeposits+=share*returned;
+   book.overflow+=share*(failed-returned);
+   if(g.guild)book.sediment+=share*returned;
+   else row[0]+=laid-developed;
+   row[g.start]+=hatched;
+   book.hatch+=share*hatched;
+   book.failed+=share*failed;
+  }
   row[3]-=laid;
-  row[0]+=laid-developed;
-  row[1]+=hatched;
-  b.spawn+=share*laid;b.hatch+=share*hatched;b.failed+=share*failed;
+  b.spawn+=share*laid;
  });
+ for(const g of groups)if(g.guild){
+  const a=g.book;
+  a.eggs-=g.ready;
+  a.larvae=a.early+a.middle+a.late;
+  a.recruits+=g.recruits;
+  eco.guilds[g.guild]+=g.recruits;
+ }
 }

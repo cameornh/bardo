@@ -1,5 +1,5 @@
 import {filterCoral} from './island-shore/reef-feeding.js';
-import {bedPools,bedFluxes,feedBenthos} from './coastal-bed-stocks.js';
+import {bedPools,bedFluxes,feedBenthos,aerobicScope} from './coastal-bed-stocks.js';
 import {scourMeadow,regrowMeadow,supportedCanopy} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
 import {bladeTransmission} from './coastal-bed-life.js';
@@ -91,7 +91,7 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[oxygenIndex]-.02;
   const worms=row[5]-.02,film=row[6]-.02,grass=row[grassIndex]-.15;
   const dissolved=row[7]-.02,proto=row[8]-.02,meio=row[9]-.02;
-  const aerobic=o/(.16+o);
+  const aerobic=aerobicScope(o);
   const growth=Math.min(n,h*1.55*temp*p*light/(.32+light)*n/(.42+n)/(1+.42*p));
   // Light reaching the blades falls with suspended cells and attached algae.
   // Colonization from surviving rhizomes still requires light and nutrients.
