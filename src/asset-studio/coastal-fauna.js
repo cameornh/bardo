@@ -860,8 +860,13 @@ export class CoastalFaunaSim {
    seen.set(a.checkpointId,a.id);
    delete a.checkpointId;
   }
-  if(seen.size)for(const a of this.agents)if(a.walk&&a.attention?.kind==='mate'){
-   a.attention.id=seen.get(a.attention.id)??null;
+  if(seen.size)for(const a of this.agents)if(a.walk){
+   if(a.attention?.kind==='mate')a.attention.id=seen.get(a.attention.id)??null;
+   if(a.pairing){
+    const id=seen.get(a.pairing.id);
+    if(id==null)a.pairing=null;
+    else a.pairing.id=id;
+   }
   }
   this.syncCalendar(land);
  }

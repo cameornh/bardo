@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {adultTraits} from '../src/asset-studio/horseshoe-life.js';
 import {createWalker,horseshoe,walkBottom,suspendWalker,tailPose} from '../src/asset-studio/benthic-walker.js';
-import {claspPoint,walkerPoint,hookCenter,hookRadius} from '../src/asset-studio/shield-geometry.js';
+import {walkerPoint} from '../src/asset-studio/shield-geometry.js';
 import {finishShields,resolveShields,shieldOverlap} from '../src/asset-studio/shield-contact.js';
 import {animalMass} from '../src/asset-studio/wildlife-anatomy.js';
 import {stepBedAnimal} from '../src/asset-studio/coastal-bed-animals.js';
@@ -22,7 +22,6 @@ const {cos,sin,hypot,abs}=Math;
 const interval=beachDecisionSteps/120;
 const near=(a,b,tol=1e-10)=>assert.ok(abs(a-b)<tol,a+' vs '+b);
 const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z);
-const hooks=a=>a.walk.feet.filter(f=>f.grasping);
 function pair({yaw=0,slope=0,spacing=.238,side=0,scale=1}={}){
  const c=cos(yaw),s=sin(yaw);
  const land={height:(x,z)=>slope*(x*c+z*s),climate:{dayOfYear:96}};
@@ -100,79 +99,21 @@ test('a tail rests across a neighbouring shield without a mate or body impact, t
  assert.ok(tip()<start);
 });
 
-// Only the leading animal requests a nonzero walking speed. The follower
-// can move forward only through a physical contact with its neighbour.
-function advance({land,group,female,male},speed=0,dt=interval,reach=true){
- const ctx={land,seaLevel:.3,shieldSteps:[]};
- for(const a of group)walkBottom(a,dt,land,.3,a.bedY,a.yaw,a===female?speed:0,undefined,
-  horseshoe,false,{steps:ctx.shieldSteps,target:reach&&a===male?female:null});
- finishShields(ctx,dt,group);
- assert.equal(ctx.shieldSteps.length,0);
-}
-function tow(config,mass=1,reach=true,dt=interval){
- const s=pair(config),{male,female}=s;
- male.densityKgM3=mass*1000;
- for(let i=0;i<.5/dt;i++)advance(s,0,dt,reach);
- const m={...male},f={...female};
- for(let i=0;i<2/dt;i++)advance(s,.043,dt,reach);
- return {...s,pulled:gap(male,m),travel:gap(female,f)};
-}
-
-test('the two front legs leave the bed, pull a real load, and lose purchase when overloaded',t=>{
- const config={slope:.078,yaw:.2};
- const s=tow(config),heavy=tow(config,2),free=tow(config,1,false);
- const {male,female}=s;
- for(const p of [s,heavy,tow({yaw:2.36}),tow(config,1,true,.05)]){
-  const feet=hooks(p.male);
-  assert.equal(feet.length,2);
-  assert.ok(p.male.walk.contacts<=8);
-  assert.ok(p.pulled>.035);
-  near(p.pulled,p.travel,.004);
-  for(const f of feet){
-   assert.ok(!f.plant&&f.load>=0);
-   const q=claspPoint(p.female,f.side),h=walkerPoint(p.male,...hookCenter(f));
-   assert.ok(hypot(q.x-h.x,q.y-h.y,q.z-h.z)<hookRadius*p.male.len);
+test('walking away never tows an adjacent adult, even in the old clasp position',()=>{
+ for(const yaw of [0,1.4])for(const scale of [1,.6]){
+  const {land,group,male,female}=pair({yaw,scale,spacing:.25});
+  const ctx={land,seaLevel:.3,shieldSteps:[]},first={...male},lead={...female};
+  for(let i=0;i<2.5/interval;i++){
+   for(const a of group)walkBottom(a,interval,land,.3,a.bedY,a.yaw,
+    a===female&&i>=4?.043:0,undefined,horseshoe,false,{steps:ctx.shieldSteps});
+   finishShields(ctx,interval,group);
+   assert.equal(ctx.shieldSteps.length,0);
   }
+  near(gap(male,first),0);
+  assert.ok(gap(female,lead)>.05);
+  assert.equal(male.walk.contacts,10);
+  assert.ok(male.walk.feet.every(f=>!f.grasping&&!f.load&&!f.reaching));
  }
- assert.ok(heavy.travel<s.travel*.9&&s.travel<free.travel);
- assert.ok(free.pulled<.0001);
- female.vx=1.9;
- advance(s);
- const load=male.walk.feet.reduce((sum,f)=>sum+(f.load??0),0);
- assert.ok(load>0&&load<=2*7.6*male.len**2+1e-10);
- assert.equal(hooks(male).length,0);
- advance(s);
- assert.ok(male.walk.feet.every(f=>!f.load&&!f.reaching));
- t.diagnostic(JSON.stringify({metres:[s.travel,heavy.travel,free.travel],peakN:load}));
-});
-
-test('a lifted plate, losing interest or picking up the leader frees the wrist',()=>{
- for(const mode of ['hinge','release','hold']){
-  const s=tow({}),{male,female}=s;
-  if(mode==='hinge')female.walk.hinge=.44;
-  if(mode==='hold')female.carried=true;
-  advance(s,0,interval,mode!=='release');
-  assert.ok(male.walk.feet.every(f=>!f.grasping&&!f.load));
-  suspendWalker(male,.05,s.land,.3);
-  assert.ok(male.walk.feet.every(f=>!f.reaching&&!f.plant&&!f.curl));
- }
-});
-
-test('replaying loaded feet is independent of view detail',()=>{
- const s=tow({slope:.078}),{male,female}=s;
- const saved=JSON.parse(JSON.stringify(s.group));
- const [m,f]=saved;
- for(const pixels of [8,72,420,18])for(const a of s.group){
-  drawHorseshoe(a,s.land,pixels,[],(_, ...args)=>{
-   assert.ok(args.every(Number.isFinite));return {};
-  },1);
- }
- assert.deepEqual(s.group,saved);
- for(let i=0;i<8;i++){
-  advance(s,.041);
-  advance({group:saved,land:s.land,male:m,female:f},.041);
- }
- assert.deepEqual(m,male);assert.deepEqual(f,female);
 });
 
 function approach(i,waveRunupM){
@@ -183,28 +124,63 @@ function approach(i,waveRunupM){
  const ecology={benthicBrood:{clutches:[]},waterTempC:23,tide,foodAt:()=>1};
  return {...s,time:0,bioHours:0,seaLevel:.07,ecology,nearList:kind=>kind==='spawners'?s.group:[],shieldSteps:[]};
 }
-test('initial and continued approaches agree on grip, bearing and separation, including a rough tide',()=>{
- const counts=[];
+function step(ctx){
+ ctx.time+=interval;ctx.bioHours+=interval*.08;
+ for(const a of ctx.group)if(!a.carried)stepBedAnimal(a,interval,ctx);
+ finishShields(ctx,interval,ctx.group);
+}
+test('initial and continued approaches agree on mutual facing, bearing and separation',()=>{
+ const times=[];
  for(const wave of [.09,.64])for(let i=0;i<6;i++){
   const first=approach(i,wave),live=approach(i,wave);
-  visitTide(first,first.group,()=>first.ecology.tide,1.5*.08);
-  for(let j=0;j<Math.round(1.5/interval);j++){
-   live.time+=interval;live.bioHours+=interval*.08;
-   for(const a of live.group)stepBedAnimal(a,interval,live);
-   finishShields(live,interval,live.group);
+  visitTide(first,first.group,()=>first.ecology.tide,3*.08);
+  for(let j=0;j<3/interval;j++){
+   const yaw=live.female.yaw;
+   step(live);
+   assert.ok(abs(live.female.yaw-yaw)<=3*interval);
   }
-  const n=hooks(first.male).length;
-  assert.equal(n,hooks(live.male).length);
-  if(wave>.5){assert.equal(n,0);continue;}
-  counts.push(n);
+  const seconds=first.female.pairing?.seconds??0;
+  near(seconds,live.female.pairing?.seconds??0);
+  if(wave>.5){assert.equal(seconds,0);continue;}
+  times.push(seconds);
   near(first.male.yaw,live.male.yaw,.015);
+  near(first.female.yaw,live.female.yaw,.015);
   near(gap(...first.group),gap(...live.group),.002);
  }
- assert.deepEqual(new Set(counts),new Set([0,1,2]));
+ assert.ok(times.some(t=>t>0&&t<3));
 });
 
-test('the June field guide pair restores with the same loaded wrists and can continue on the live beach',()=>{
- const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:9.8},null,1,initialRunup);
+test('turning away, separation, a hand or a different visitor breaks a continuous pause',()=>{
+ for(const reason of ['turn','separate','lift','switch','barrier']){
+  const ctx=approach(0,.09),{female,male,group,land}=ctx;
+  for(let i=0;i<3/interval;i++)step(ctx);
+  assert.ok(female.pairing.seconds>.5);
+  const saved=structuredClone(group);
+  for(const pixels of [8,72,420,18])for(const a of group){
+   drawHorseshoe(a,land,pixels,[],(_, ...args)=>{
+    assert.ok(args.every(Number.isFinite));return {};
+   },1);
+  }
+  assert.deepEqual(group,saved);
+  if(reason==='turn')male.yaw+=Math.PI;
+  if(reason==='separate')male.x-=.3;
+  if(reason==='lift'){
+   male.carried=true;
+   suspendWalker(male,interval,land,.3);
+   assert.equal(male.walk.contacts,0);
+  }
+  if(reason==='switch')group[0]={...male,id:77};
+  if(reason==='barrier')setBarriers(land,null,{version:1,islands:[{packets:[
+   {position:{x:(female.x+male.x)/2,y:.035,z:(female.z+male.z)/2},radius:.06}]}]});
+  step(ctx);
+  assert.ok((female.pairing?.seconds??0)<=interval,reason);
+  if(reason==='switch')assert.equal(female.pairing.id,77);
+  assert.equal(ctx.ecology.benthicBrood.clutches.length,0);
+ }
+});
+
+test('the June guide pair resumes its pause with the same partner after a save',()=>{
+ const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:6.32},null,1,initialRunup);
  const c=land.climate,wind={speed:c.prevailingWindSpeed,heading:c.prevailingWindHeading,turbulence:.72};
  const weather=new CoastalWeatherSim(seed,{evolvingClouds:true});
  const eco=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife:true,briefSquid:true,shoreGels:true});
@@ -217,21 +193,38 @@ test('the June field guide pair restores with the same loaded wrists and can con
   subtidalLife:true,spectralWildlife:true,sketchWildlife:true,habitatTravel:true,ecology:eco});
  sim.spawnSector(4,land,'bay');
  const adults=()=>sim.agents.filter(a=>a.walk&&a.lifeStage==='adult');
- const clasp=()=>adults().find(a=>hooks(a).length===2);
- const attending=a=>adults().find(b=>b.id===a.attention.id);
+ const facing=()=>adults().find(a=>a.pairing?.seconds>0);
+ const attending=a=>adults().find(b=>b.id===a.pairing.id);
  const pose=a=>[a.x,a.y,a.z,a.yaw,a.vx,a.vz,a.walk];
- const before=clasp();
+ const before=facing();
  assert.ok(before&&attending(before));
  const pair=structuredClone([pose(before),pose(attending(before))]);
+ const elapsed=before.pairing.seconds;
  const clutches=structuredClone(eco.benthicBrood.clutches);
  sim.restorePopulation(JSON.parse(JSON.stringify(sim.populationSnapshot())),land,eco);
- const after=clasp();
+ const after=facing();
  assert.deepEqual([pose(after),pose(attending(after))],pair);
+ assert.equal(after.pairing.seconds,elapsed);
  assert.deepEqual(eco.benthicBrood.clutches,clutches);
  const sea={seaLevel:eco.tide.effectiveDatumM,height:()=>sea.seaLevel,flow:()=>({x:0,z:0})};
  eco.ecoHours+=interval*.08;
  sim.step(interval,land,wind,sea,eco,{islandClock:{wildlifeStride:beachDecisionSteps}});
- assert.ok(hooks(after).some(f=>f.load>0));
+ near(after.pairing.seconds,elapsed+interval);
  assert.ok(hypot(after.x-pair[0][0],after.z-pair[0][2])<.03);
  near(eco.marineBalance(),0,1e-9);
+
+ // An older save can contain a partly completed dig and loaded front feet.
+ // Keep the adults and their existing nests, but begin any new pause afresh.
+ const legacy=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ for(const [,sector] of legacy.active)for(const row of sector.rows){
+  const saved=row[24];
+  if(!saved?.walk)continue;
+  if(saved.pairing){delete saved.pairing;saved.dig=1.4;}
+  if(row[16]==='M')Object.assign(saved.walk.feet[0],{reaching:true,grasping:true,enclosing:true,curl:1,load:.6});
+ }
+ const count=adults().length;
+ sim.restorePopulation(legacy,land,eco);
+ assert.equal(adults().length,count);
+ assert.ok(adults().every(a=>!a.dig&&!a.pairing&&a.walk.feet.every(f=>!f.grasping&&!f.load&&!f.reaching)));
+ assert.deepEqual(eco.benthicBrood.clutches,clutches);
 });

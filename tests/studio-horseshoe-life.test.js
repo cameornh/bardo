@@ -87,17 +87,22 @@ test('high tide recruits from a real pair on a surveyed beach, through a buried 
 test('pairing needs an available male, contact with the bed and a favorable tide',()=>{
  const {ctx,eco,crabs:[male,a]}=inlet();
  const floor=ctx.seaLevel-.12*a.len;
- Object.assign(male,{x:a.x-.2,z:a.z,y:a.y});
+ Object.assign(male,{x:a.x-.27,z:a.z,y:a.y,yaw:0});
+ a.yaw=Math.PI;
  male.walk.contacts=a.walk.contacts=8;
- const tryNest=()=>spawningIntent(a,.2,ctx,floor,.16);
+ const tryNest=()=>{
+  spawningIntent(male,.2,ctx,floor,.16);
+  spawningIntent(a,.2,ctx,floor,.16);
+  return a.pairing?.seconds??0;
+ };
  ctx.nearList=()=>[];
- tryNest();assert.equal(a.dig,0);
- ctx.nearList=()=>[male];
- male.carried=true;tryNest();assert.equal(a.dig,0);
- male.carried=false;male.walk.contacts=0;tryNest();assert.equal(a.dig,0);
- male.walk.contacts=7;eco.tide.astroTideM=-.12;tryNest();assert.equal(a.dig,0);
- eco.tide.astroTideM=.16;tryNest();assert.ok(a.dig>0);
- male.releaseAlarm={};tryNest();assert.equal(a.dig,0);
+ assert.equal(tryNest(),0);
+ ctx.nearList=()=>[a,male];
+ male.carried=true;assert.equal(tryNest(),0);
+ male.carried=false;male.walk.contacts=0;assert.equal(tryNest(),0);
+ male.walk.contacts=7;eco.tide.astroTideM=-.12;assert.equal(tryNest(),0);
+ eco.tide.astroTideM=.16;near(tryNest(),.2);
+ male.releaseAlarm={};assert.equal(tryNest(),0);
 });
 
 test('young animals can be lifted and released, and retain their growth through a save and a trip',()=>{

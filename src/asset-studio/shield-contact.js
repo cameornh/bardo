@@ -1,6 +1,6 @@
 import {animalMass} from './wildlife-anatomy.js';
 import {helmet} from './shield-fringe.js';
-import {horseshoe,walkerPoint,abdomen,rear,claspPoint,opening,spineRadius,hookCenter,hookRadius} from './shield-geometry.js';
+import {horseshoe,walkerPoint,abdomen,rear} from './shield-geometry.js';
 import {advanceWalker,moveShield,supportTail,tailPose} from './benthic-walker.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 
@@ -9,32 +9,20 @@ const length=a=>a.len*a.sizeScale;
 const onBed=a=>a.alive!==false&&!a.carried&&!a.falling;
 const inverseYaw=a=>1/(animalMass(a)*horseshoe.inertia*length(a)**2);
 
-// Planar rigid contact at a common point. The velocity at that point
-// includes both yaw rates. A free contact can only compress. A closed
-// hook resists relative motion in either direction up to its load limit.
-// In both cases clamp the impulse at sticking so it cannot add energy.
-function exchange(a,b,p,capacity){
+// The shells only exchange compression at a shared contact point.
+// Include both yaw rates and stop at zero closing speed.
+function exchange(a,b,p){
  const ma=1/animalMass(a),mb=1/animalMass(b);
  const ia=inverseYaw(a),ib=inverseYaw(b);
  const ax=a.z-p.z,az=p.x-a.x,bx=b.z-p.z,bz=p.x-b.x;
  const vx=a.vx-b.vx+ax*a.walk.spin-bx*b.walk.spin;
  const vz=a.vz-b.vz+az*a.walk.spin-bz*b.walk.spin;
- const xx=ma+mb+ax*ax*ia+bx*bx*ib,zz=ma+mb+az*az*ia+bz*bz*ib,xz=ax*az*ia+bx*bz*ib;
- let x,z;
- if(p.nx!=null){
-  const {nx,nz}=p,speed=vx*nx+vz*nz;
-  if(speed<=0)return;
-  const j=speed/(nx*nx*xx+2*nx*nz*xz+nz*nz*zz);
-  x=j*nx;z=j*nz;
- }else{
-  const det=xx*zz-xz*xz;
-  x=(zz*vx-xz*vz)/det;z=(xx*vz-xz*vx)/det;
-  const j=hypot(x,z);
-  if(j>capacity){x*=capacity/j;z*=capacity/j;}
- }
+ const {nx,nz}=p,speed=vx*nx+vz*nz;
+ if(speed<=0)return;
+ const j=speed/(ma+mb+ia*(ax*nx+az*nz)**2+ib*(bx*nx+bz*nz)**2);
+ const x=j*nx,z=j*nz;
  a.vx-=ma*x;a.vz-=ma*z;a.walk.spin-=ia*(ax*x+az*z);
  b.vx+=mb*x;b.vz+=mb*z;b.walk.spin+=ib*(bx*x+bz*z);
- return {x,z};
 }
 
 // Convex footprint at bed height. Sample the round leading edge, the
@@ -144,62 +132,9 @@ function separate(a,b,hit,land,water){
  }
 }
 
-function insideHook(a,f,b,land){
- const p=walkerPoint(a,...hookCenter(f)),q=claspPoint(b,f.side),l=length(a);
- if(hypot(p.x-q.x,p.y-q.y,p.z-q.z)>hookRadius*l)return;
- const hip=walkerPoint(a,f.hx,-.022,f.hz);
- if(!blocked(barriers(land),hip.x,hip.y,hip.z,q.x,q.y,q.z,.009*l))return q;
-}
-
-// The opening has to enclose a terminal projection in three dimensions.
-// A gap, lifted plate or blocked arm immediately removes the load path.
-function grip(a,b,land,dt){
- if(a.releaseAlarm||b.releaseAlarm||b.walk.tailScale===0)return;
- const l=length(a),radius=spineRadius*length(b);
- if(radius>l*opening(0))return;
- const contacts=[];
- for(const f of a.walk.feet){
-  if(!f.reaching||f.plant)continue;
-  const q=insideHook(a,f,b,land);
-  if(!q)continue;
-  f.enclosing=true;
-  f.curl=min(1,(f.curl??0)+dt*9);
-  f.grasping=opening(f.curl)*l<radius;
-  if(!f.grasping)continue;
-  // Isometric strength scales with muscle area. Provisional maximum
-  // about 1 N per fully closed hook on a 36 cm animal.
-  contacts.push({f,q,limit:7.6*l*l*f.curl*dt});
- }
- if(!contacts.length)return;
- const [left,right]=contacts;
- if(!right){
-  const j=exchange(a,b,left.q,left.limit);
-  left.f.load=hypot(j.x,j.z)/dt;
-  return;
- }
- // Share the pull about the centre of pressure. The remaining purchase
- // at the two points can resist relative yaw as an equal force couple.
- const dx=right.q.x-left.q.x,dz=right.q.z-left.q.z,d=hypot(dx,dz);
- const limit=left.limit+right.limit,k=right.limit/limit;
- const j=exchange(a,b,{x:left.q.x+k*dx,z:left.q.z+k*dz},limit);
- const free=max(0,limit-hypot(j.x,j.z))*min(k,1-k);
- const ia=inverseYaw(a),ib=inverseYaw(b);
- const torque=min(d*free,max(-d*free,(a.walk.spin-b.walk.spin)/(ia+ib)));
- a.walk.spin-=torque*ia;b.walk.spin+=torque*ib;
- const couple=torque/max(1e-12,d*d);
- left.f.load=hypot((1-k)*j.x+dz*couple,(1-k)*j.z-dx*couple)/dt;
- right.f.load=hypot(k*j.x-dz*couple,k*j.z+dx*couple)/dt;
-}
-
-// Solve after ground thrust and before displacement so that sticking
-// contacts don't gain a frame's worth of slip on every step.
+// Advance from a common survey of the neighbours before resolving overlaps.
 export function finishShields(ctx,dt,group,validate){
  const {land,seaLevel,shieldSteps}=ctx;
- for(const {a,target} of shieldSteps){
-  if(!target||!onBed(a))continue;
-  if(onBed(target))grip(a,target,land,dt);
-  for(const f of a.walk.feet)if(f.reaching&&!f.enclosing)f.curl=0;
- }
  for(const {a,water,floor,flow,plan,resolveFringe} of shieldSteps){
   if(!onBed(a))continue;
   const {x,y,z}=a;
@@ -207,13 +142,7 @@ export function finishShields(ctx,dt,group,validate){
   validate?.(a,x,y,z);
  }
  resolveShields(group,land,seaLevel);
- // The last load is the impulse just applied divided by the interval.
- // A slipping wrist can already be clear at the end of that interval.
- for(const {a,target} of shieldSteps)if(target){
-  for(const f of a.walk.feet)if(f.enclosing&&!insideHook(a,f,target,land)){
-   f.enclosing=f.grasping=false;f.curl=0;
-  }
- }
+
  shieldSteps.length=0;
 }
 

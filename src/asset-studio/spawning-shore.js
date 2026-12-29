@@ -85,10 +85,8 @@ export function surveyFlats(land,eco,key,level,shore,random){
  return sites;
 }
 
-// Use the live wildlife interval. Changing the stride changes how far the
-// hook can travel before the next load solve. Omit the fine fringe until
-// the handoff. Existing clutches have already
-// incubated on the regional clock, so only advance new deposits here.
+// Use the live interval for turning, encounters and walking. Omit the fine
+// fringe until handoff. Only new deposits need their incubation advanced.
 export function visitTide(sim,group,at,hours){
  if(!group.length||!(hours>0))return;
  const {land,ecology}=sim,first=ecology.benthicBrood.clutches.length;
@@ -108,9 +106,9 @@ export function visitTide(sim,group,at,hours){
    const intent=spawningIntent(a,dt,ctx,floor,ctx.seaLevel);
    a.ashore=floor+.5*a.height>ctx.seaLevel;
    const speed=crab.speed*(intent?.pace??0)*(a.ashore?.24:1);
-   if(intent||abs(a.vx)+abs(a.vz)>.0001||a.walk.feet.some(f=>f.reaching)||remaining<.5)
+   if(intent||abs(a.vx)+abs(a.vz)>.0001||remaining<.5)
     walkBottom(a,dt,land,ctx.seaLevel,floor,intent?.heading??a.yaw,speed,undefined,undefined,remaining<beachDecisionSteps/120,
-     {target:intent?.reach,steps:ctx.shieldSteps});
+     {steps:ctx.shieldSteps});
    a.state=a.stateLabel=intent?.state??'foraging';
   }
   finishShields(ctx,dt,group);

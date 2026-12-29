@@ -149,7 +149,7 @@ export function rememberSector(sim, key, away=false) {
    if(!away&&a.walk){
     row[24].checkpointId=a.id;
     row[24].walk=structuredClone(a.walk);
-    if(a.dig)row[24].dig=a.dig;
+    if(a.pairing)row[24].pairing={...a.pairing};
     if(a.attention)row[24].attention={...a.attention};
    }
   }
@@ -246,6 +246,13 @@ function restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,migration){
   skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
   ...(s.walker?{sex,...row[17]}:{}),...pose},true);
  Object.assign(a,{energy,satiation,sizeScale,...pose});
+ // Retire old clasp poses without carrying a partial encounter across versions.
+ if(a.walk){
+  delete a.dig;
+  for(const f of a.walk.feet)if('reaching' in f){
+   delete f.reaching;delete f.enclosing;delete f.grasping;delete f.curl;delete f.load;
+  }
+ }
  if(a.worm&&!pose.spine)sim._initAgentRig(a,sim.land);
  if(a.walk&&elapsed>0){
   if(a.softHours)a.softHours=Math.max(0,a.softHours-elapsed);

@@ -6,8 +6,6 @@ import {notice} from './animal-attention.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {samplePocket} from './coastal-bed-travel.js';
 import {horseshoe,walkerPoint} from './benthic-walker.js';
-import {helmet} from './shield-fringe.js';
-import {abdomen,rear} from './shield-geometry.js';
 
 const {min,max,abs,exp,hypot,cos,sin,atan2,PI}=Math;
 const sat=x=>max(0,min(1,x));
@@ -138,8 +136,17 @@ const ready=(a,hour)=>a.lifeStage==='adult'&&a.energy>.48&&a.alive!==false&&
 // Score the local bottom in the direction of the tide line. Only the
 // ordinary foot contacts can get the animal there. No snap or pairing joint.
 function followDepth(a,land,level,depth){
- let best=abs(land.height(a.x,a.z)-level+depth),angle=a.yaw;
+ const rise=level-depth-land.height(a.x,a.z);
+ let best=abs(rise),angle=a.yaw;
  const d=min(1.2,2.7*a.len,max(.25,best*7));
+ // A smooth slope has one direction of steepest ascent regardless of
+ // which way an animal happened to face when the tide started moving.
+ const dx=land.height(a.x+d,a.z)-land.height(a.x-d,a.z);
+ const dz=land.height(a.x,a.z+d)-land.height(a.x,a.z-d);
+ if(hypot(dx,dz)>1e-6){
+  const q=atan2(rise*dz,rise*dx);
+  if(abs(land.height(a.x+d*cos(q),a.z+d*sin(q))-level+depth)<best)return q;
+ }
  for(let i=0;i<8;i++){
   const q=a.yaw+i*PI/4;
   const err=abs(land.height(a.x+d*cos(q),a.z+d*sin(q))-level+depth);
@@ -176,34 +183,22 @@ function sees(a,b,land,d){
  return false;
 }
 
-// Search the rear half of the shield. Space occupied by another carapace
-// makes a lateral approach cheaper. A position is never reserved or pinned.
-const nose=helmet(0,1)[0],stern=abdomen(0,1);
-function approach(a,mate,neighbors,land,water){
- const radius=nose*a.len-rear(mate.walk,stern)[0]*mate.len,field=barriers(land);
- let best=Infinity,aim;
- for(const j of [0,-1,1,-2,2,-3,3,-4,4]){
-  const angle=mate.yaw+j*PI/8;
-  const x=mate.x-radius*cos(angle),z=mate.z-radius*sin(angle);
-  const gap=hypot(x-a.x,z-a.z);
-  let cost=.038*abs(j)+.22*gap;
-  if(cost>=best)continue;
-  const bed=land.height(x,z),y=bed+.5*a.height;
-  if(y>water||blocked(field,a.x,a.y,a.z,x,y,z,.38*a.width))continue;
-  for(const b of neighbors){
-   if(b===a||b===mate||b.carried||b.falling||b.alive===false)continue;
-   const spacing=.53*(a.width+b.width);
-   cost+=max(0,spacing-hypot(b.x-x,b.z-z))*3;
-  }
-  if(cost>=best)continue;
-  best=cost;
-  const dx=(mate.vx??0)+.46*(x-a.x),dz=(mate.vz??0)+.46*(z-a.z);
-  const speed=hypot(dx,dz);
-  aim={heading:speed<.009?angle:atan2(dz,dx),pace:min(3.6,speed/species.speed),reach:mate,
-   state:abs(j)>1?'attending pair':'following mate'};
- }
- return aim;
+// Approach the other animal directly and leave room around an existing
+// pair. The walker turns and stops on its own feet, even at close range.
+function approach(a,mate,neighbors,range){
+ const waiting=mate.pairing?.id!==a.id&&neighbors.some(b=>b!==a&&b.sex===a.sex&&b.alive!==false&&!b.carried&&!b.falling&&
+  hypot(b.x-mate.x,b.z-mate.z)<min(range,.5*(b.len+mate.len)));
+ // Each shell projects 0.313 body lengths ahead. Stop short of the rims.
+ const gap=range-(waiting ? .60 : .34)*(a.len+mate.len);
+ const paired=mate.pairing?.id===a.id&&mate.pairing.seconds>0;
+ return {heading:atan2(mate.z-a.z,mate.x-a.x),pace:min(3.6,max(0,1.6*gap/species.speed)),
+  state:paired?'facing mate':waiting?'attending pair':'following mate'};
 }
+
+// Pairing is only a brief mutual orientation. Measure the actual headings,
+// not the requested turns. Losing the partner interrupts the encounter.
+const facing=(a,b)=>cos(atan2(b.z-a.z,b.x-a.x)-a.yaw)>=cos(PI/6);
+const attending=(a,b,time)=>a.attention?.kind==='mate'&&a.attention.id===b.id&&a.attention.until>time;
 
 // Reduce closing speed and turn around a neighbor within one stride.
 // This changes the requested gait only. Feet still need purchase.
@@ -232,12 +227,13 @@ export function spawningIntent(a,dt,ctx,floor,water){
 
 function tidalGoal(a,dt,ctx,floor,water,neighbors){
  const tide=ctx.tide??ctx.ecology?.tide,hour=ctx.bioHours??0;
+ const previous=a.pairing;
+ a.pairing=null;
  const level=tide?.effectiveDatumM!=null?tide.effectiveDatumM-(ctx.land.climate?.seaLevelOffset??0):tide?.astroTideM??0;
  const depth=ctx.seaLevel-floor,target=.12*a.len;
  const drive=breedingDrive(ctx,a,floor,tide,level);
  const ebb=tide?.tideRateMPerHr<-.035;
  if(drive<.125||!ready(a,hour)||ebb){
-  a.dig=0;
   if(ctx.land.barrierRunup&&tide&&(ebb||tide.tideRateMPerHr<=0||a.spawnAfter>hour)&&
      depth<a.len*.76&&!a.carried&&!a.falling&&!a.releaseAlarm)
    return {heading:followDepth(a,ctx.land,ctx.seaLevel,a.len),pace:1.22,transit:true,state:'returning to flats'};
@@ -248,25 +244,29 @@ function tidalGoal(a,dt,ctx,floor,water,neighbors){
   if(other.sex===a.sex||!ready(other,hour))continue;
   const d=hypot(other.x-a.x,other.z-a.z,other.y-a.y);
   if(d>=2.65)continue;
-  const watching=a.attention?.kind==='mate'&&a.attention.id===other.id&&a.attention.until>ctx.time;
+  const watching=attending(a,other,ctx.time);
   const apparent=(watching?1.16:1)*other.width/max(.05,d);
   if(apparent>score&&sees(a,other,ctx.land,d)){mate=other;range=d;score=apparent;}
  }
  if(!mate){
-  a.dig=0;
   if(drive>.24&&depth>target+.07)return {...shoreward(a,ctx,tide,floor,target),transit:true};
   return;
  }
  notice(a,mate.id,'mate',mate.x,mate.y,mate.z,.66,ctx.time,1.2);
- if(a.sex==='M')return approach(a,mate,neighbors,ctx.land,water);
- const near=abs(depth-target)<.048;
- const high=level>.035&&tide.tideRateMPerHr>-.035;
- const paired=range<.36*(a.len+mate.len)&&!blocked(barriers(ctx.land),a.x,a.y,a.z,mate.x,mate.y,mate.z,.015);
- const contact=paired&&near&&high&&water>floor+.015&&a.walk.contacts>=3&&mate.walk.contacts>=3;
- a.dig=contact?(a.dig??0)+dt*drive:0;
- if(a.dig>1.5)layClutch(a,mate,ctx,floor);
- return near&&depth<=target+.021?{heading:a.yaw,pace:0,state:contact?'digging nest':'waiting at tideline'}:
-  shoreward(a,ctx,tide,floor,target);
+ if(a.sex==='M')return approach(a,mate,neighbors,range);
+ // A rising tide moves the contour while the animal turns. Once it
+ // pauses on the shallow side, stay within the full nesting depth band.
+ const waiting=previous?.id===mate.id;
+ if(abs(depth-target)>=.048||(!waiting&&depth>target+.021))return shoreward(a,ctx,tide,floor,target);
+ a.pairing={id:mate.id,seconds:0};
+ const heading=atan2(mate.z-a.z,mate.x-a.x);
+ if(level>.035&&tide.tideRateMPerHr>-.035&&water>floor+.015&&a.walk.contacts>=3&&mate.walk.contacts>=3&&
+    range<.36*(a.len+mate.len)&&attending(a,mate,ctx.time)&&attending(mate,a,ctx.time)&&
+    facing(a,mate)&&facing(mate,a)&&!blocked(barriers(ctx.land),a.x,a.y,a.z,mate.x,mate.y,mate.z,.015)){
+  a.pairing.seconds=(waiting?previous.seconds:0)+dt;
+  if(a.pairing.seconds>=3-1e-9)layClutch(a,mate,ctx,floor);
+ }
+ return {heading,pace:0,state:a.pairing?.seconds?'facing mate':'waiting at tideline'};
 }
 
 function layClutch(a,mate,ctx,floor){
@@ -285,7 +285,7 @@ function layClutch(a,mate,ctx,floor){
  life.clutches.push(nest);
  life.embryos+=mass;
  a.energy-=.13;mate.energy-=.032;
- a.dig=0;a.spawnAfter=bioHours+6*24;mate.spawnAfter=bioHours+8;
+ a.pairing=null;a.spawnAfter=bioHours+6*24;mate.spawnAfter=bioHours+8;
 }
 
 // A sample represents a small patch of eggs in the refilled pit, not a

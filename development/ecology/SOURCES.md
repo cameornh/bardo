@@ -363,7 +363,7 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 ### Horseshoe crab contact
 
 - [Interpretive guide to external anatomy, dorsal and ventral views](https://horseshoecrab.org/teacher-toolbox/wp-content/uploads/2015/06/Limulus-interpretive-external-anatomy-guide.pdf) locates the terminal projections beside the tail and the modified front legs of adult males. See the [articulated model](../../src/asset-studio/shield-geometry.js).
-- [Brockmann and Smith, Reproductive Competition and Sexual Selection, p. 214](https://www.horseshoecrab.org/research/sites/default/files/UP%20DONE%20Brockmann%20and%20Smith.pdf#page=16) describes how the single American pair of claspers holds those projections. The [contact solver](../../src/asset-studio/shield-contact.js) uses provisional forces.
+- [Brockmann and Smith, Reproductive Competition and Sexual Selection, p. 214](https://www.horseshoecrab.org/research/sites/default/files/UP%20DONE%20Brockmann%20and%20Smith.pdf#page=16) describes how the single American pair of claspers holds those projections. Shell Island represents mating with a [brief face-to-face pause](TRANSFERS.md#horseshoe-crab-spawning-groups).
 
 ### Planehead filefish
 

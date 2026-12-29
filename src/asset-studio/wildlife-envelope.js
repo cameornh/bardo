@@ -10,7 +10,7 @@ import {nosePath} from './sketch-fauna/shingle.js';
 import {shellFit,shellSurface} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
-import {projection,hasHooks,hookPath,fingerRadius,spineRadius} from './shield-geometry.js';
+import {projection,spineRadius} from './shield-geometry.js';
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
@@ -185,13 +185,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
     segment(out,from,to,q.r);from=to;
    }
   }
-  for(const [i,f] of a.walk.feet.entries()){
-   segment(out,p([f.kx,f.ky,f.kz]),p([f.fx,f.fy,f.fz]),.011*l);
-   if(i%horseshoe.pairs.length===0&&hasHooks(a)){
-    const path=hookPath(f);
-    for(let j=1;j<path.length;j++)segment(out,p(path[j-1]),p(path[j]),fingerRadius*l);
-   }
-  }
+  for(const f of a.walk.feet)segment(out,p([f.kx,f.ky,f.kz]),p([f.fx,f.fy,f.fz]),.011*l);
   return out;
  }
  // A coachwhip is anchored at its head. Trace the same tapered spine

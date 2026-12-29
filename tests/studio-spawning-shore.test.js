@@ -72,7 +72,7 @@ function encounter(){
  }
  return {sim,female,male,extra,group,ctx,tick};
 }
-test('a second male approaches a free flank, loses sight behind a wall and can take a vacated approach',()=>{
+test('a second male leaves room for a pair, loses sight behind a wall and can approach when alone',()=>{
  const {female,male,extra,ctx,tick}=encounter();
  const intent=()=>spawningIntent(extra,.05,ctx,ctx.land.height(extra.x),ctx.seaLevel);
  assert.equal(intent().state,'attending pair');
@@ -93,7 +93,14 @@ test('a second male approaches a free flank, loses sight behind a wall and can t
 
 test('only one clutch is paid, only on a supported sheltered high tide, and the adults can leave',()=>{
  const {female,ctx,tick}=encounter(),life=ctx.ecology.benthicBrood;
- for(let i=0;i<70;i++)tick();
+ // A turn through half a circle takes time before the three-second pause.
+ let elapsed=0;
+ for(let i=0;i<140;i++){
+  const before=life.clutches.length;
+  tick();
+  if(life.clutches.length>before)assert.ok(Math.abs(elapsed+.05-3)<1e-9);
+  elapsed=female.pairing?.seconds??0;
+ }
  assert.equal(life.clutches.length,1);
  assert.ok(female.spawnAfter>ctx.bioHours);
  assert.equal(life.clutches[0].mass,life.embryos);
@@ -112,7 +119,7 @@ test('only one clutch is paid, only on a supported sheltered high tide, and the 
  ]){
   const c=encounter();
   change(c);
-  for(let i=0;i<75;i++)c.tick();
+  for(let i=0;i<140;i++)c.tick();
   assert.equal(c.ctx.ecology.benthicBrood.clutches.length,0);
   balance(c.ctx.ecology);
  }
@@ -134,8 +141,10 @@ test('wind setup shifts the nesting window and a sheltered shore can admit a pai
    a.y=floor+.5*a.height;
    a.walk.contacts=8;
   }
+  female.yaw=Math.PI;
+  spawningIntent(male,.05,ctx,floor,ctx.seaLevel);
   spawningIntent(female,.05,ctx,floor,ctx.seaLevel);
-  return female.dig;
+  return female.pairing?.seconds??0;
  }
  assert.ok(dig(onshore,1)>0);
  assert.equal(dig(offshore,1),0);
@@ -144,7 +153,7 @@ test('wind setup shifts the nesting window and a sheltered shore can admit a pai
  assert.ok(dig(rough,.35)>0);
 });
 
-// Independently integrate from low water at the live 50 ms decision interval.
+// Independently integrate from low water at a finer 50 ms decision interval.
 // Hold the food and wind fields fixed, with no predation or background flow.
 function control(sim,group,at,hours){
  const {ecology,land}=sim,ctx={ecology,land,nearList:()=>group};
@@ -188,7 +197,7 @@ test('first visit and continued floods agree in spread, proximity and emergence 
    }
   }
  }
- t.diagnostic('Shallow adults, nests and adjacent adults at 100 ms and 50 ms '+JSON.stringify(obs));
+ t.diagnostic('Shallow adults, nests and adjacent adults at 125 ms and 50 ms '+JSON.stringify(obs));
  for(const rows of obs){
   assert.ok(rows.some(r=>r[0]===0)&&rows.some(r=>r[0]>=3));
   assert.ok(rows.some(r=>r[1]>=2)&&rows.some(r=>r[2]>=3));

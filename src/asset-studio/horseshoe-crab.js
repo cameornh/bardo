@@ -2,7 +2,7 @@ import {helmet,drawFringe} from './shield-fringe.js';
 import {crabCast} from './crab-cast.js';
 import {looseGrain} from './shore-bedload.js';
 import {createWalker,horseshoe,tailPose} from './benthic-walker.js';
-import {abdomen,rear as posterior,projection,hasHooks,hookPath,fingerRadius} from './shield-geometry.js';
+import {abdomen,rear as posterior,projection} from './shield-geometry.js';
 
 const {sin,cos,hypot,sqrt,abs,max,exp}=Math;
 const horn=[.239,.158,.066],umber=[.092,.052,.022],rim=[.344,.218,.084];
@@ -153,11 +153,7 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
   const knee=[f.kx,f.ky,f.kz],foot=[f.fx,f.fy,f.fz];
   bar([f.hx,-.022,f.hz],knee,.018,joint);
   bar(knee,foot,.013,horn);
-  if(i%horseshoe.pairs.length===0&&hasHooks(p)){
-   const path=hookPath(f);
-   for(let j=1;j<path.length;j++)bar(path[j-1],path[j],fingerRadius,rim);
-   continue;
-  }
+
   const pusher=i%5===4;
   for(let j=0;j<(pusher?4:2);j++){
    const angle=pusher?(j-1.5)*.36:(j-.5)*.38;

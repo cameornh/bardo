@@ -128,11 +128,12 @@ export function stepBedAnimal(a,dt,ctx){
  const sensory=a.worm?a.spine.body.nodes[0]:a;
  const spawning=!startled&&s.walker&&a.lifeStage==='adult'&&spawningIntent(a,dt,ctx,floor,water);
  if(startled){
+  if(a.walk)a.pairing=null;
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
   a.fear=1;
  }else if(spawning)heading=spawning.heading;
  // An unpaired traveler can gather prey already under the shield without
- // leaving its course. Once attending a mate the legs are occupied.
+ // leaving its course. An animal attending a mate stops foraging.
  if(!startled&&(!spawning||spawning.transit)&&a.lifeStage!=='larva'&&bedPrey.has(s.food)&&a.satiation<.72){
   // Eyes fixed into the front shield. Closing the distance requires
   // stepping and steering the helmet until the mouth is above the prey.
@@ -178,7 +179,7 @@ export function stepBedAnimal(a,dt,ctx){
  a.gait+=dt*(.65+speed/a.len*6);
  if(a.worm)stepAxial(a,dt,ctx,{heading,speed});
  else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow,horseshoe,true,
-  a.lifeStage==='adult'&&ctx.shieldSteps?{target:spawning?.reach,steps:ctx.shieldSteps}:null);
+  a.lifeStage==='adult'&&ctx.shieldSteps?{steps:ctx.shieldSteps}:null);
  else{
   const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
   a.yaw+=max(-dt*5,min(dt*5,delta));

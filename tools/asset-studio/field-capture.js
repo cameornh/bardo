@@ -45,10 +45,10 @@ import {REED_TILE,Wetland} from '../../src/asset-studio/wetland.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
 
-// Photograph the neighbours around a clasped pair in the June survey.
-// Preserve relative positions, headings, wrist angles and hinge poses.
+// Photograph a face-to-face pause in the June survey. Keep the group’s
+// actual spacing, headings and limb poses on the guide’s common bed.
 function spawningGroup(ground,x,z,water){
- const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:9.8},null,1,initialRunup);
+ const seed=733,land=new Wetland(seed,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:155,solarHour:6.32},null,1,initialRunup);
  const c=land.climate,wind={speed:c.prevailingWindSpeed,heading:c.prevailingWindHeading,turbulence:.72};
  const weather=new CoastalWeatherSim(seed,{evolvingClouds:true});
  const ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife:true,briefSquid:true,shoreGels:true});
@@ -61,7 +61,7 @@ function spawningGroup(ground,x,z,water){
   subtidalLife:true,spectralWildlife:true,sketchWildlife:true,habitatTravel:true,ecology});
  sim.spawnSector(4,land,'bay');
  const adults=sim.agents.filter(a=>a.walk&&a.lifeStage==='adult');
- const subject=adults.find(a=>a.walk.feet.filter(f=>f.grasping).length===2);
+ const subject=adults.find(a=>a.pairing?.seconds>0);
  if(!subject)throw Error('Recheck the June horseshoe crab pairing survey');
  const group=adults.filter(a=>Math.hypot(a.x-subject.x,a.z-subject.z)<.75);
  const dx=x-subject.x,dz=z-subject.z;
@@ -273,7 +273,7 @@ export async function openField(){
   const [sx,sz]=hammock.get(id)??(subject?.clubbed?worldAtShore(land,14,1):worldAtShore(land,subject?.walk?4:bask?17:14,3));
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=id==='bead-hermit'?1.43:id==='racerunner'?1.36:young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
+  const margin=id==='bead-hermit'?1.43:id==='racerunner'?1.36:young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.26:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -610,7 +610,7 @@ export async function openField(){
    else if(!nocturnal.pace&&!nocturnal.aggregate)dir.set(1,.27,.24);
    else dir.set(nocturnal.aggregate?.52:-.086,nocturnal.aggregate?1.19:.42,1);
   }
-  if(animals.get(id)?.a.walk)dir.set(.29,1.39,1);
+  if(animals.get(id)?.a.walk)dir.set(1,2.1,.46);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);

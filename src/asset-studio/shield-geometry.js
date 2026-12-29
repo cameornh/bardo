@@ -34,17 +34,4 @@ export function projection(w,side,t){
  return rear(w,[x-.045*t,y-.009*t,z+.005*t*side]);
 }
 
-export const hasHooks=a=>a.sex==='M'&&a.lifeStage==='adult';
-export const claspPoint=(a,side)=>walkerPoint(a,...projection(a.walk,side,.7));
 export const spineRadius=.01;
-export const fingerRadius=.006;
-export const hookRadius=.021;
-// Half the space between the two curved fingers at their tips.
-export const opening=curl=>hookRadius*(1.2-.82*curl)-fingerRadius;
-export const hookCenter=f=>[f.fx+hookRadius,f.fy,f.fz];
-export function hookPath(f){
- const [x,y,z]=hookCenter(f),r=hookRadius;
- const gap=opening(f.curl??0)+fingerRadius;
- return [[x+r,y,z+f.side*gap],[x,y,z+f.side*r],[x-r,y,z],
-  [x,y,z-f.side*r],[x+r,y,z-f.side*gap]];
-}
