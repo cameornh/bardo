@@ -6,6 +6,7 @@ export const nectarGuilds={
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
+ 'saltmarsh-bulrush':[105,228,325,'grain'],
  'sea-oxeye':[93,261,335,'seed'], saltgrass:[116,225,308,'grain'],
  'perennial-glasswort':[145,275,340,'seed'], saltwort:[107,240,312,'capsule'],
  'coastal-reed':[170,243,337,'grain'], 'sea-oats':[146,213,310,'grain'],

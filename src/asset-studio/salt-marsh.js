@@ -34,7 +34,10 @@ export const marshPlants=[
   note:'Jointed green shoots fork above a creeping base on damp salt flats. Older tips flush rusty red.'},
  {id:'saltwort',name:'Saltwort',scientificName:'Batis maritima',
   salt:[.34,1],flood:[.002,.34],spacing:.29,spread:1.03,shoots:6,moisture:.42,
-  note:'Thick, opposite leaves crowd the arching stems of a spreading mat on the saline marsh margin.'}
+  note:'Thick, opposite leaves crowd the arching stems of a spreading mat on the saline marsh margin.'},
+ {id:'saltmarsh-bulrush',name:'Saltmarsh bulrush',scientificName:'Bolboschoenus robustus',
+  salt:[.10,.64],flood:[.075,.51],spacing:.31,spread:1.39,shoots:8,moisture:.61,
+  note:'Look for lines of upright stems on brackish banks that flood regularly. Long leaf blades project past a small cluster of chestnut spikelets.'}
 ];
 export const marshById=new Map(marshPlants.map(p=>[p.id,p]));
 const ramp=x=>Math.max(0,Math.min(1,x));

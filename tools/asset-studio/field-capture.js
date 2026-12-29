@@ -132,7 +132,7 @@ export async function openField(){
  for(let i=0;i<5;i++){
   coastal.spawnSector(i,land,'gulf');
   const survey=coastal.sectorRecords.get('gulf:'+i);
-  for(const key of ['grasshoppers','croakers'])for(const a of survey[key]??[]){
+  for(const key of ['grasshoppers','croakers','raccoons'])for(const a of survey[key]??[]){
    const id=a.kind??a.speciesId;
    if(!animals.has(id))animals.set(id,{a,key});
   }
@@ -234,8 +234,8 @@ export async function openField(){
  // of the ordinary seed 2187 shoreline and stays fixed when the bed moves.
  sites.set('algal-crust',{x:-831.93,y:.44,z:299.91,r:.30});
  const hammock=new Map();
- for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush']){
-  const zone=['smooth-cordgrass','needlerush'].includes(id)?'lagoon':['sea-oats','bitter-panic'].includes(id)?'foredune':'scrub';
+ for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush','saltmarsh-bulrush']){
+  const zone=['smooth-cordgrass','needlerush','saltmarsh-bulrush'].includes(id)?'lagoon':['sea-oats','bitter-panic'].includes(id)?'foredune':'scrub';
   const [x,z]=worldAtShore(land,zone==='lagoon'?224:36,3);
   const vp=land.crownView(reeds.assets,zone==='scrub'?land.transectViewpoints().scrub.target:[x,0,z],id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
@@ -431,6 +431,11 @@ export async function openField(){
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
+   if(key==='raccoons'){
+    a.y=bed+a.perch;a.stride=null;
+    notice(a,'shore','movement',x+.55,bed+.13,z+.25,.8,0,2);
+    for(let i=1;i<=36;i++)driveWalker(a,1/60,{land:wildlife.land,seaLevel:sea.seaLevel,time:i/60});
+   }
    if(key==='grasshoppers'){
     const frame=hopperFrame(a);
     a.y=bed+frame.base;a.stride=null;
@@ -669,6 +674,7 @@ export async function openField(){
   const ray=id==='cownose-ray'||id==='atlantic-stingray';
   if(ray)dir.set(.85,1.58,1.3);
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='raccoon')dir.set(.71,.32,1);
   if(id==='snowy-egret')dir.set(1,.16,.42);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);

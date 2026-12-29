@@ -32,9 +32,10 @@ export function attendClutch(site,hours,eco){
 function intruder(a,ctx){
  const site=a.brood,eggs=site.phase==='eggs';
  let best,d2=2.35**2;
- for(const kind of eggs?['ghostCrabs','birds']:['ghostCrabs']){
+ for(const kind of eggs?['ghostCrabs','birds','raccoons']:['ghostCrabs','raccoons']){
   const birds=kind==='birds';
-  for(const r of ctx.nearList?.(kind,a)??ctx[kind]??[]){
+  for(const r of (kind==='raccoons'?ctx.raccoons:ctx.nearList?.(kind,a))??ctx[kind]??[]){
+   if(kind==='raccoons'&&!r.foraging)continue;
    if(r===a||r.alive===false||r.emerged===false||r.isPlaced||r.carried||r.airborne||
       r.releaseAlarm||r.alertStage>=2||r.visibility<=.05||!(r.hunger>=.34)||
       ctx.time<(r.digestUntil??0)||r.natalSite||r.brood===site)continue;
@@ -80,7 +81,7 @@ export function defendNest(a,dt,ctx){
  a.y=Math.max(floor+.13,a.y+Math.max(-2.7*dt,Math.min(2.7*dt,height-a.y)));
  a.airborne=true;a.tucked=false;a.onPerch=false;a.preening=false;
  a.pitch=Math.atan2(height-a.y,1);a.roll=.04*a.yawRate;a.headYaw=0;
- a.state='nest-defense';a.stateLabel=r.guild==='ghostCrabs'?'driving a crab from the brood':'driving a gull from the eggs';
+ a.state='nest-defense';a.stateLabel=r.guild==='raccoons'?'driving a raccoon from the brood':r.guild==='ghostCrabs'?'driving a crab from the brood':'driving a gull from the eggs';
  stepBipedIK(a,dt,ctx.land,a.vx,a.vz,a.speed,true,false,ctx.time);
  if(distance2(a,r)<.54**2&&Math.abs(a.y-r.y)<.62){
   startEscape(r,angle,a,1,'interception',ctx.time,a.id);

@@ -276,6 +276,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "saltmarsh-bulrush",
+  "name": "Saltmarsh bulrush",
+  "latin": "Bolboschoenus robustus",
+  "note": "Look for lines of upright stems on brackish banks that flood regularly. Long leaf blades project past a small cluster of chestnut spikelets.",
+  "group": "Salt marsh"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
@@ -1540,22 +1550,20 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "raccoon",
+  "name": "Raccoon",
+  "latin": "Procyon lotor",
+  "note": "Look for a dark mask and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Shallows",
   "id": "snowy-egret",
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Look for black legs ending in yellow feet. In shallow water the bird folds its neck while watching for grass shrimp, then extends its bill toward a single shrimp. Deeper water can force it to leave the flat. A startled egret can take flight. Look for it on the bank after dark. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Saltmarsh bulrush",
-  "latin": "",
-  "note": "Salt exposure and flood duration sort the high and low marsh.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
@@ -3129,17 +3137,6 @@ const inventory=[
   "note": "Test emergence, predation and local loss as pools dry out.",
   "item": 19,
   "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Raccoon",
-  "latin": "",
-  "note": "Charge raids against exposed eggs and chicks at night.",
-  "item": 17,
-  "category": "Vertebrates"
  },
  {
   "status": "Planned",

@@ -15,7 +15,7 @@ export function packReserves(a,dt,ctx,exposure,row,i=0){
  const water=(a.bedAnimal||aquaticSpecies.has(sp))&&!a.ashore;
  const hungerOverride=a.hunger!==undefined && a._calcHunger!==undefined && Math.abs(a.hunger-a._calcHunger)>.02;
  const fastWalker=sp==='ghost-crab'||sp==='bonnethead-shark'||sp==='pompano';
- const cruise=a.airborne ? 5.2 : predators[sp]?.cruise??(fastWalker ? .65 : .25);
+ const cruise=a.airborne ? 5.2 : a.walkCruise??predators[sp]?.cruise??(fastWalker ? .65 : .25);
  // A yolk sac is one finite meal. Digest it on the developmental clock
  // so the same reserves last through the same stage at any playback speed.
  row[i]=a.yolkHours?(ctx.elapsedHours??dt*.08)/(gutRate*a.yolkHours):dt;

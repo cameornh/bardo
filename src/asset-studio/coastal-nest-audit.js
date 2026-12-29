@@ -71,7 +71,9 @@ export function raidResiduals(eco){
    const source=parent+'.'+stage;
    const intake=b=>(b.observed[source]??0)+(b.background[source]??0);
    const gullMeal=intake(gull);
-   errors[source]=eco.seabirdBudgets[parent][stage+'Taken']-intake(crab)-gullMeal;
+   const b=eco.seabirdBudgets[parent],r=b.woodland;
+   const exported=(r?.observed[stage]??0)+(r?.background[stage]??0);
+   errors[source]=b[stage+'Taken']-intake(crab)-gullMeal-exported;
    if(stage==='chicks')errors[parent+'.forbiddenGullMeal']=gullMeal;
   }
  }

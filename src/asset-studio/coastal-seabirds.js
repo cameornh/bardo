@@ -1,3 +1,4 @@
+import {searchBrood,woodlandAccess} from './woodland-foraging.js';
 import {auditDiet,recordSwashMeal} from './coastal-meal-audit.js';
 import {ternNestSupply,ternPrey} from './coastal-terns.js';
 import {nestSupply} from './coastal-gulls.js';
@@ -187,6 +188,11 @@ function settleBrood(eco,k,h,f,food){
   b.eggsTaken+=raid(eco,row,key,share,h,fields[EGG],EGG,CRAB,.048*exposure,f.avianRoostBoost);
   b.eggsTaken+=raid(eco,row,key,share,h,fields[EGG],EGG,k==='laughingGulls'?ADULT:GULL,.032*exposure,f.avianRoostBoost);
   b.chicksTaken+=raid(eco,row,key,share,h,fields[CHICK],CHICK,CRAB,.012*exposure,f.avianRoostBoost);
+  if(eco.origins&&eco.barrierWildlife){
+   const effort=exposure*(f.nightSearch??0)*woodlandAccess(eco.seed,key);
+   row[EGG]-=searchBrood(eco,b,key,h,share,fields[EGG],'eggs',row[EGG],effort);
+   row[CHICK]-=searchBrood(eco,b,key,h,share,fields[CHICK],'chicks',row[CHICK],effort);
+  }
   const ready=row[EGG]*-Math.expm1(-days/plan.eggs);
   const hatched=ready*(1-.65*Math.min(1,f.overwashFlux))*provision;
   // A witnessed loss replaces background failure, never a successful hatch.

@@ -2184,6 +2184,31 @@ export function growMarshPlant(spec,seed){
      .056+.009*rng(),.24,-.19,.4,'dune-bloom-gold',1.42,.02);
    }
   }
+ }else if(id==='saltmarsh-bulrush'){
+  // Three ranks of sheathing blades, with spreading involucral leaves
+  // immediately below a compact head of one to five ovoid spikelets.
+  for(let i=0;i<6;i++){
+   const {section:s,length:L}=shoot(i,6,.84-.042*i,.125,.043+.055*i,'cordgrass-blade');
+   const plane=rot+i*GOLDEN;
+   for(let j=0;j<6;j++){
+    const phi=plane+j*TAU/3+centered(rng)*.13;
+    addRibbon(s,'blade-'+j,mountOnCapsule(s,L*(.14+.134*j),phi),
+     outward(phi,1.25+1.3*rng()),UP,L*(.37+.20*rng()),.042,-.61+.36*rng(),.41,
+     j===0&&i%2?'reed-husk':'cordgrass-blade',.77,.84);
+   }
+   for(let j=0;j<3;j++){
+    const phi=plane+j*TAU/3;
+    addRibbon(s,'blade-crown-'+j,mountOnCapsule(s,L*.986,phi),
+     outward(phi,.34+1.2*rng()),UP,L*(.32-.074*j),.048,-.23,.42,'cordgrass-blade',.8,.89);
+   }
+   const count=1+Math.floor(rng()*5);
+   for(let j=0;j<count;j++){
+    const phi=plane+j*GOLDEN;
+    addDab(s,'spikelet-'+j,mountOnCapsule(s,L,phi,.54),
+     outward(phi,j?1.3+rng():7),UP,.038+.015*rng(),.26,.034,.14,'rush-tip');
+    s.marks.at(-1).color=j%2?'#965434':'#71422b';
+   }
+  }
  }else if(id==='saltgrass'){
   for(let i=0;i<11;i++){
    const {section:s,length:L}=shoot(i,11,.30,.12,.12+rng()*.62,'cordgrass-blade');

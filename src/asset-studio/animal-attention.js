@@ -1,3 +1,4 @@
+import {raccoonHead} from './raccoon-form.js';
 import {eyeSocket,eyeOffset} from './sketch-fauna/eyed-crab.js';
 import {skipperPose,worldPoint} from './sketch-fauna/posture.js';
 import {billLandmarks} from './beach-birds.js';
@@ -28,6 +29,7 @@ register('wedge belfry crook hollow-cheek','shore',14,3,2);
 register('shroud-worm black-worm coal-grub forktail cowl-slug','shore',1.7,.45,1);
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
+register('raccoon','air',10,3,2);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab eyed-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
@@ -71,7 +73,7 @@ export const fixationWeight=score=>clamp(score*1.8,0,1);
 export function advanceGaze(a,dt,time){
  const f=a.attention;
  if(!f)return;
- const eye=a.clubbed?eyeSocket(a,0):a.subtidal&&(a.jet||a.stride?.night)?posture(a).head:a;
+ const eye=a.kind==='raccoon'?raccoonHead(a).root:a.clubbed?eyeSocket(a,0):a.subtidal&&(a.jet||a.stride?.night)?posture(a).head:a;
  const confidence=clamp((f.until-time)/f.duration*2,0,1)*fixationWeight(f.score);
  aimEyes(a,eye,f,confidence,dt,a);
  if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;if(a.clubbed)a.vergence=0;}
@@ -149,7 +151,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- const source=a.clubbed?eyeSocket(a,0):a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.jet||a.stride?.night?posture(a).head:a;
+ const source=a.kind==='raccoon'?raccoonHead(a).eye:a.clubbed?eyeSocket(a,0):a.stride?.biped==='skipper'?worldPoint(a,skipperPose(a).eye(0)):a.bipedRig?.motion?billLandmarks(a).eye:a.stride?.reptile?reptileHead(a).head:a.jet||a.stride?.night?posture(a).head:a;
  if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){

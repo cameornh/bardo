@@ -768,7 +768,7 @@ export function advanceHabitat(eco,sources,step,prepare,drivers){
 // A local meal reduces appetite independently of hazards such as drying.
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
-const channels={racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
+const channels={raccoons:'raccoonMeal',racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
  sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',wilsonsPlovers:'ploverMeal',oystercatchers:'oystercatcherMeal',snowyEgrets:'egretMeal',
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',

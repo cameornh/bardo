@@ -396,3 +396,45 @@ For seeds 2187, 733, 842 and 3191, compare Gulf sectors −12 through 11 after f
 | Fraction of thickness bored, unfinished holes | 0.339 ± 0.312 | 0.446 ± 0.358 |
 
 Correlation between drill count and available sites was 0.773 then 0.827. Both histories contain clustered predators, interrupted meals and vacant sites. Residence time and bore depth differ appreciably. Four-hour sampling misses short wet intervals and these limited samples do not establish a stationary distribution. The live test advances another 1,300 ecological hours under sustained flooding and balances living tissue, plankton, sediment, pending deposits and incoming adults. Handling checks carry a snail across a sector boundary, save it while sinking and follow its recovery on the bottom.
+
+## Brackish banks and night raids
+
+The [marsh and woodland checks](../../tests/studio-marsh-and-woodland.test.js) cover two additions to the [field guide](../../tests/results/shell-island-field-guide/index.html). The [source notes](SOURCES.md#brackish-banks-and-night-raids) distinguish observations from local tuning.
+
+### Saltmarsh bulrush
+
+[Bulrush](../../tests/results/shell-island-field-guide/saltmarsh-bulrush.webp) recruits into gaps on moist, stable banks. Every daughter shoot competes for space and has to pass its own soil and flooding check. The [marsh survey](../../tests/studio-salt-marsh.test.js) samples 1,095 tidal heights over a representative year. A site has to flood between 7.5% and 51% of the time. The salt response rises above 0.10 of seawater salinity and falls to zero by 0.73. At 12 cm above the datum, moving from 0.36 to 0.95 cuts suitability from 0.98 to zero while perennial glasswort remains suitable. Raising the bank and datum together by 20 cm retains the original score.
+
+Sampling every 12 m along the same 290 m transect, 198–310 m inland, gives the following results. Each crossed tile counts once. Salinity and flood frequency are means over all bulrush shoots.
+
+| Seed | Occupied tiles | Founders | Total shoots | Salinity | Flood frequency | Glasswort salinity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2187 | 9 / 121 | 10 | 53 | 0.616 | 0.166 | 0.713 |
+| 733 | 20 / 120 | 35 | 159 | 0.556 | 0.279 | 0.706 |
+| 842 | 13 / 121 | 24 | 91 | 0.514 | 0.232 | 0.728 |
+
+These are established patches sampled from the local seed bank. The annual organs follow the plant calendar. Individual underground stems and multi-year replacement of the patch are unresolved. Reversing travel and regenerating the worker survey preserves each shoot. Earlier plant surveys retain their positions.
+
+The live wind sample now needs 243 parts across 39 plant models. The previous limit of 240 dropped myrtle oak. With the shared limit at 256, all 39 models had a reference in the test. All six bulrush stems and nine oak parts remained attached and moved in a 6 m/s wind. Two needle palm basal offsets separated within 45 steps at 120 Hz, including in still air. The same two parts also separated in the older 237-part roster with bulrush omitted.
+
+### Raccoons
+
+Each 48 m Gulf stretch has a 24% chance of meeting a visitor's range. A usable bank and dry refuge are also required. An [adult raccoon](../../tests/results/shell-island-field-guide/raccoon.webp) searches along the strand as the sun sets, lowering its head to feed. An actual meal requires support and muzzle contact. The nest owner can block access or intercept the visitor. A small downy chick escapes this search once it passes the first quarter of growth. Flooded nests, daylight, handling, and empty clutches stop a meal.
+
+For seed 2187 on day 153, the controlled night survey kept the generated starting positions and removed parental attendance. Eleven stretches from Gulf sectors −43 through 43 had visitors and egg clutches. Over 132 simulation seconds from 19:00, three visitors reached and ate an egg. One other visitor approached a nest without eating. This comparison used the regional cover estimate, stationary water at datum, and only the searchers stepping. The live test separately exercises a tern's defense. On flat ground, a newly sampled visitor and a continuous walk stayed within 0.5 m in distance from home at all twelve two-hour checks over a day. Starting at the nocturnal search centre would have skipped most of the outbound walk.
+
+The visitor prior follows the last one to two solar cycles, including the commute and digestion. Half-second steps approximate open travel, with foot and tail contacts resolved over the final half second. Older absences use mean local night duration. Exact active poses survive saves. The woodland supplies other food at the refuge and receives the biomass taken from the beach. The model omits raccoon breeding, individual offscreen hunts and turtle nests.
+
+Regional search integrates night, exposure and range access at a rate of 0.12 per day for eggs and one quarter of that for chicks. A live withdrawal offsets only the corresponding local parent, stage and consumer. Digestion follows the same meal within the visitor. The largest discrepancy between nest withdrawals and all predator receipts was 3.33 × 10⁻¹⁴ normalized units over 2,000 samples on four 20-year runs. All 96 successive checkpoint comparisons agreed to within 3.29 × 10⁻¹¹.
+
+The [regional history builder](../../tools/asset-studio/build-coastal-history.mjs) ran seeds 733, 3191, 842 and 4253 from 15 years before the sampled year. The table compares the sampled year with four subsequent years at matching calendar phases (days 0 through 330 every 15 days, 92 measurements per year). Stocks combine the two bird species. Values are means ± population standard deviations.
+
+| Annual sample | Eggs | Chicks | Egg–chick correlation |
+| --- | ---: | ---: | ---: |
+| Starting year | 0.00584 ± 0.01321 | 0.00756 ± 0.01095 | 0.671 |
+| Year +1 | 0.00589 ± 0.01329 | 0.00768 ± 0.01115 | 0.671 |
+| Year +2 | 0.00589 ± 0.01330 | 0.00766 ± 0.01112 | 0.672 |
+| Year +3 | 0.00583 ± 0.01316 | 0.00759 ± 0.01099 | 0.671 |
+| Year +4 | 0.00587 ± 0.01327 | 0.00762 ± 0.01103 | 0.674 |
+
+Both bird species continued to contribute egg and chick meals on all four coasts. This checks for a large initialization transient in the coupled stocks. Four weather histories give limited evidence about rare events.

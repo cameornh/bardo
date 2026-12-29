@@ -112,6 +112,7 @@ import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
+import {rangeHistory,seedRaccoons,stepRaccoons,drawRaccoons} from './woodland-visitor.js';
 import {seedDuneSites,stepDuneSites,drawDunes} from './coastal-dune-fauna.js';
 import {drawStingray,seatOnBed} from './coastal-rays.js';
 import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
@@ -2153,6 +2154,11 @@ export class CoastalFaunaSim {
    const saved=this.archive.get(secKey);
    const sector=this.sectorRecords.get(secKey);
    const roster=(group,seed)=>returnSites(this,land,secKey,saved,group,swaleWater(this),seed);
+   if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife){
+    sector.raccoons=saved?.raccoons?returnSites(this,land,secKey,saved,'raccoons',swaleWater(this),null,rangeHistory):
+     seedRaccoons(land,worldAtShore,aMid,secKey,this.ecology.seed);
+    for(const a of sector.raccoons)if(!a.stride)driveWalker(a,0,{land});
+   }
    sector.duneSites=roster('duneSites',()=>seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941))));
    if(this.ecology?.insects?.['seaside-grasshopper']){
     sector.grasshoppers=roster('grasshoppers',()=>seedGrasshoppers(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1137))));
@@ -2671,7 +2677,7 @@ export class CoastalFaunaSim {
     this.carcasses.filter(c=>!c.subtidal):this.carcasses;
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
-    films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    raccoons:[],films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     plantSites:this.marshCrowns,plantAssets:this.marshAssets,placedPlants:this.marshPlaced,
     seaLevel, windSpd, windX, windZ,
@@ -2754,6 +2760,10 @@ export class CoastalFaunaSim {
     if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
     if(!sector.raftAnimals&&this.smallBedWildlife&&ecology?.origins&&sector.visitors)openRaftHabitat(sector,ctx);
     if(sector.raftAnimals)swimPatch(sector,ctx,dt,raftMeals);
+    if(sector.raccoons?.length){
+     stepRaccoons(sector.raccoons,dt,ctx);
+     ctx.raccoons.push(...sector.raccoons);
+    }
     if(sector.croakers)stepGulfHunters(sector.croakers,dt,ctx);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
@@ -3138,6 +3148,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill);
+  if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);

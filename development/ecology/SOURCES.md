@@ -470,3 +470,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [The Effects of Prey Availability on the Numerical Response of Wading Birds](https://irma.nps.gov/DataStore/Reference/Profile/2211903) · Chat · Vary prey density and water depth together. The pond treatments inform the depth controls, while the simulated wading limit scales with leg length.
 - [Smithsonian NEMESIS, Urosalpinx cinerea](https://invasions.si.edu/nemesis/species_summary/73264) · Chat · Atlantic range, ribbed spiral shell, salinity, direct development and prey size. The Georgia coast is the relevant analogue here.
 - [Chesapeake Bay Program, Atlantic oyster drill](https://www.chesapeakebay.net/discover/field-guide/entry/atlantic-oyster-drill) · Chat · Shell colours, oyster predation, other possible prey and egg capsules.
+
+### Brackish banks and night raids
+
+- [University of Florida IFAS, salt-marsh bulrush](https://plant-directory.ifas.ufl.edu/plant-directory/schoenoplectus-robustus/) · Chat · Upper leaves, stature and the compact group of spikelets inform the plant model.
+- [Delaware Wetland Plant Field Guide, saltmarsh bulrush](https://documents.dnrec.delaware.gov/Admin/DelawareWetlands/Documents/Delaware%20Wetland%20Plant%20Field%20Guide/DelawareWetlandPlantFieldGuideOnline.pdf#page=120) · Chat · Irregular flooding on salt and brackish banks. The modeled salinity window and spread are estimates.
+- [Animal Diversity Web, Procyon lotor](https://animaldiversity.org/accounts/Procyon_lotor/) · Chat · Night activity, body size, varied diet and consumption of bird eggs. The coastal range share and search rates are simulation parameters.
+- [National Park Service, mammals of Canaveral National Seashore](https://www.nps.gov/cana/learn/nature/mammals.htm) · Chat · A Florida example of individual raccoons taking eggs on the beach. The park reports sea turtle nesting. The simulated prey here are gull and tern broods.

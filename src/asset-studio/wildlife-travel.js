@@ -307,6 +307,9 @@ function compactSite(a,land,level){
   confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,tuft,scan,...site}=a;
  if(site.fishSpine?.driven)delete site.fishSpine;
  if(stride?.hopper)site.hop=site.travel=0;
+ // The distance still to walk between feeding grounds and refuge
+ // needs an origin, even on an open beach. Discard pose and heading.
+ if(a.kind==='raccoon')site.rangeOrigin=[x,z];
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
@@ -322,7 +325,7 @@ export function archiveSites(saved,land,level,time){
  }
 }
 
-export function returnSites(sim,land,key,saved,group,level,seed){
+export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
  const sites=saved?.[group];
  if(!sites)return seed?.();
  // A fresh daily survey replaces expired encounters. Keep a confined
@@ -336,6 +339,14 @@ export function returnSites(sim,land,key,saved,group,level,seed){
   const stay=old?.pocket&&idOf(old)===idOf(slot);
   const {pocket,...a}=stay?old:slot;
   const id=idOf(a),rate=id==='cownose-ray'?.047:id==='spanish-mackerel'?.085:id==='brief-squid'?.041:0;
+  if(advanceRange&&a.rangeOrigin){
+   const [x,z]=a.rangeOrigin;
+   Object.assign(a,{x,z,yaw:Math.atan2(a.homeZ-z,a.homeX-x),vy:0,vx:0,vz:0});
+   delete a.rangeOrigin;
+   a.y=land.height(a.x,a.z)+a.perch;
+   advanceRange(a,land,seconds,!!pocket);
+   if(!pocket)return a;
+  }
   let x=a.homeX,z=a.homeZ;
   if(id==='atlantic-croaker'){
    a.route=(a.route+seconds*croakerPace)%(2*Math.PI);

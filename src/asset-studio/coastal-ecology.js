@@ -17,6 +17,7 @@ import {bedCrowding,bedMouths,troughFish,shoreMouths,shoreCrabs,isShoreCrab,shor
 import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
+import {woodlandMeal} from './woodland-foraging.js';
 import {birdMortality,birdYield,guanoShare,isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
 import {waders,waderGuilds,waderLoss,localShare,waderRation} from './coastal-waders.js';
 import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
@@ -51,7 +52,7 @@ import {
  climateHydrology,
  coastalDatum,gulfTideState,stationPressure,
  seasonalRegime,waterActivity,
- nightLight,solarGeometry
+ nightLight,nightFraction,solarGeometry
 } from './coastal-climate.js';
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -406,7 +407,7 @@ export class CoastalEcologySim {
    tempFactor,
    waterTempFactor,
    doSaturation,
-   daylight,
+   daylight,nightSearch:nightFraction(sol.elevationDeg),
    litterActivity:this.sketchWildlife?nightLight(c,weather,sol.elevationDeg):1,
    humidity: c.relativeHumidity,
    moistureIndex: hyd.moistureIndex,
@@ -1340,8 +1341,9 @@ export class CoastalEcologySim {
   if(parent==='seabirds')parent='laughingGulls';
   if(consumer==='seabirds')consumer='laughingGulls';
   const b=this.seabirdBudgets[parent],stage=egg?'eggs':'chicks',source=parent+'.'+stage;
-  if(!isSeabird(parent)||!(flux>0)||this.foodAt(consumer,sector)<=.02||
-     !(consumer==='ghostCrabs'||(egg&&consumer==='laughingGulls')))return 0;
+  const visitor=consumer==='raccoons'&&this.barrierWildlife&&!!this.origins;
+  if(!isSeabird(parent)||!(flux>0))return 0;
+  if(!visitor&&(!(consumer==='ghostCrabs'||(egg&&consumer==='laughingGulls'))||this.foodAt(consumer,sector)<=.02))return 0;
   if(site&&sector)this._openClutch(parent,sector,b);
   if(site && sector && !egg && !b.openingChicks&&!b.hatched){
    const mass=-changeFood(this,parent+'.eggs',sector,-b.eggs);
@@ -1357,7 +1359,10 @@ export class CoastalEcologySim {
   else creditMeal(this,source,sector,amount,24,mealChannel(consumer));
   b[egg?'eggsTaken':'chicksTaken']+=amount;
   this.energyFlow.withdrawn+=amount;
-  this._distribute(amount,consumer,consumer==='ghostCrabs'?crabYield(source):birdYield,sector,0,false,source);
+  if(visitor){
+   woodlandMeal(b,stage,amount,true);
+   this.energyFlow.exported+=amount;
+  }else this._distribute(amount,consumer,consumer==='ghostCrabs'?crabYield(source):birdYield,sector,0,false,source);
   this.energyFlow.captures++;
   return amount/request;
  }

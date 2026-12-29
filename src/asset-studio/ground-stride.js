@@ -1,3 +1,4 @@
+import {raccoonFrame} from './raccoon-form.js';
 import {hopperFrame} from './hopper-frame.js';
 import {clubFrame} from './sketch-fauna/eyed-crab.js';
 import {lanternFrame} from './lantern-form.js';
@@ -233,7 +234,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -256,14 +257,14 @@ export function initPair(a,land){
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
  if(a.stride?.hopper)return stepStride(a,dt,ctx,order,hopperFrame(a));
  if(a.stride?.biped)return stepStride(a,dt,ctx,order,pairFrame(a));
- if(a.vault||a.clubbed){
-  const frame=a.clubbed?clubFrame(a):lanternFrame(a);
+ if(a.vault||a.clubbed||a.kind==='raccoon'){
+  const frame=a.kind==='raccoon'?raccoonFrame(a):a.clubbed?clubFrame(a):lanternFrame(a);
   const s=a.stride;
   if(s&&s.length!==frame.length){
    const mass=animalMass(a);
    s.length=frame.length;s.mass=mass*(1-frame.massFraction);
-   for(const chain of [s.tail,s.other])resizeChain(chain,frame.tailSpan,frame.tailRadius,
-    .5*mass*frame.massFraction,frame.tailProfile);
+   for(const chain of [s.tail,s.other])if(chain)resizeChain(chain,frame.tailSpan,frame.tailRadius,
+    mass*frame.massFraction/(s.other?2:1),frame.tailProfile);
   }
   a.bed=ctx.land.height(a.x,a.z);
   if(frame.lateral&&order.escaping&&a.attention?.until>ctx.time){
