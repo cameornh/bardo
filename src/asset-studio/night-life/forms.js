@@ -291,10 +291,12 @@ export function drawNight(a,out,ell,segment,density,distance,bed,level=0){
  if(distance>144)return;
  const first=out.length,detail=distance<6,s=nightCommunity.get(a.speciesId);
  if(a.sessile&&bed)a={...a,bedY:bed.height(a.x,a.z)};
- function oval(p,x,y,z,c,yaw=0,roll=0,alpha=1,soft=.103){
+ function oval(p,x,y,z,c,yaw=0,roll=0,alpha=1,soft=.103,axes){
   const start=out.length;
   const f=cos(roll)*x;
-  ell(out,p.x,p.y,p.z,f*cos(yaw),x*sin(roll),f*sin(yaw),-sin(yaw)*z,0,cos(yaw)*z,
+  ell(out,p.x,p.y,p.z,
+   axes?x*axes.forward.x:f*cos(yaw),axes?x*axes.forward.y:x*sin(roll),axes?x*axes.forward.z:f*sin(yaw),
+   axes?z*axes.side.x:-sin(yaw)*z,axes?z*axes.side.y:0,axes?z*axes.side.z:cos(yaw)*z,
    y/z,...(c===gold&&p.y<level?wetGold:c),density*alpha,soft,s.subtidal&&p.y<level?1:0,
    c===tapetum?.19:c===gold?.248:.54,c===gold?1:c===silver?.38:0);
   if(out.length===start)return;

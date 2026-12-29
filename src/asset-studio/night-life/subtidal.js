@@ -6,7 +6,7 @@ export const subtidal=[
  {id:'giltjaw',name:'Giltjaw',form:'mask',bodyMaterial:'midnight-hide',length:.52,width:.48,height:1.61,
   color:[.064,.035,.192],pace:.28,hip:.225,shoulder:.419,brow:.799,
   arm:.288,leg:.022,density:1160,
-  note:'A scavenger with midnight-blue hide and a turquoise mosaic skull. Cinnabar lines the eye sockets and forms a thin red band along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. Five to eight sockets hold teeth of the same gold. Gaps differ from one animal to the next. It stoops to feed.'},
+  note:'A scavenger with midnight-blue hide and a turquoise mosaic skull. Cinnabar lines the eye sockets and forms a thin red band along the gums. Raised brows meet beneath a carved face, a fish or paired scrolls. Look for ripples around the eyes, rings on the cheeks or a wavy line above the teeth. On the widest masks, a string of beads crosses the pear-shaped nose opening and carries a tapered stone drop. The gold pupils follow movement. The gold teeth tilt with the gumline and turn outward toward the cheeks. Each jaw has five to eight sockets, with gaps that vary from one animal to the next. It stoops to feed.'},
  {id:'pearl-rake',name:'Pearl rake',form:'rake',length:.157,width:.067,height:.053,
   color:[.143,.058,.127],pace:.082,pairs:4,leg:.039,density:1125,
   note:'A low scavenger under a flared, ribbed shield. Two ivory combs sweep down to the mouth. Eight pointed feet brace against the current and a tapered, flexible fan trails behind. Several rakes can feed from the same fall.'},
@@ -74,9 +74,22 @@ export function maskProfile(rank=.5){
  for(let i=0;i<slots;i++)if(.5+.5*draw()<.85)teeth.push(i);
  return {span,chin,noseSpan,slots,teeth,count:teeth.length,form,variant,design,sweep:.038,toothSpan:span*spread,eyeHeight,rise,sockets,orbit:orbitRadii[variant]};
 }
+const socketPosition=(m,i)=>2*m.teeth[i]/(m.slots-1)-1;
 export function incisor(m,i){
- const t=2*m.teeth[i]/(m.slots-1)-1;
+ const t=socketPosition(m,i);
  return [.112-m.sweep*t*t,-m.chin+m.rise*t*t,m.toothSpan*t];
+}
+// Use the tangent of the continuous arch, even beside an empty socket.
+// The outward normal in plan gives the face of the tooth. Their cross
+// product carries the cutting edge down, perpendicular to the gumline.
+export function incisorAxes(m,i,yaw,pitch){
+ const t=socketPosition(m,i),dx=-2*m.sweep*t,dy=2*m.rise*t,dz=m.toothSpan;
+ const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
+ function direction(x,y,z){
+  const length=Math.hypot(x,y,z),f=x*u-y*v;
+  return {x:(f*c-z*s)/length,y:(x*v+y*u)/length,z:(f*s+z*c)/length};
+ }
+ return {forward:direction(dz,0,-dx),side:direction(dx,dy,dz)};
 }
 export const toothRadius=.024;
 

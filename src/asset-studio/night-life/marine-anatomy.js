@@ -1,4 +1,4 @@
-import {incisor,maskProfile,toothRadius} from './subtidal.js';
+import {incisor,incisorAxes,maskProfile,toothRadius} from './subtidal.js';
 import {axisPoint} from '../reptile-anatomy.js';
 import {gold} from './sea-surface.js';
 
@@ -9,12 +9,12 @@ const mantle=[.232,.084,.146],sable=[.017,.011,.033],pearl=[.519,.56,.56];
 export function skull(a,pose,oval,surface){
  const {face,yaw,pitch}=pose,H=a.height;
  const m=maskProfile(a.rank),{span,chin,form,sockets}=m;
- const shell=(x,y,z,l,h,w,c,id='turquoise')=>{
-  const e=oval(face(x,y,z),l*H,h*H,w*H,c,yaw,pitch);
+ const shell=(x,y,z,l,h,w,c,id='turquoise',axes)=>{
+  const e=oval(face(x,y,z),l*H,h*H,w*H,c,yaw,pitch,1,undefined,axes);
   if(e)e.materialId=id;
   return e;
  };
- const inlay=(x,y,z,l,h,w)=>shell(x,y,z,l,h,w,gold,'gold');
+ const inlay=(x,y,z,l,h,w,axes)=>shell(x,y,z,l,h,w,gold,'gold',axes);
  if(surface){
   const e=shell(0,0,0,.184,.291,span+.055,lagoon);
   if(e){
@@ -40,11 +40,12 @@ export function skull(a,pose,oval,surface){
  }
  for(let i=0;i<m.count;i++){
   const [x,y,z]=incisor(m,i);
+  const axes=incisorAxes(m,i,yaw,pitch);
   const width=m.toothSpan/(m.slots-1)*.939;
   if(surface){
-   const e=inlay(x,y+.006,z,.029,.038,width*1.27);
+   const e=inlay(x,y+.006,z,.029,.038,width*1.27,axes);
    if(e)e.seaForm={tag:[H,width,H,-17]};
-  }else inlay(x,y,z,.021,toothRadius,width);
+  }else inlay(x,y,z,.021,toothRadius,width,axes);
  }
  return m;
 }

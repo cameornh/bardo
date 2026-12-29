@@ -146,9 +146,9 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.decomposer&&(a.stride||a.spine||a.jet)){
   const v=p=>new V(p.x,p.y,p.z);
-  nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0)=>{
-   const x=new V(Math.cos(yaw)*Math.cos(tilt),Math.sin(tilt),Math.sin(yaw)*Math.cos(tilt));
-   const z=new V(-Math.sin(yaw),0,Math.cos(yaw));
+  nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0,alpha,soft,axes)=>{
+   const x=axes?v(axes.forward):new V(Math.cos(yaw)*Math.cos(tilt),Math.sin(tilt),Math.sin(yaw)*Math.cos(tilt));
+   const z=axes?v(axes.side):new V(-Math.sin(yaw),0,Math.cos(yaw));
    out.push(oval(v(p),x,z.clone().cross(x),z,rx,ry,rz));
   },(p,q,r)=>segment(out,v(p),v(q),r));
   return out;
