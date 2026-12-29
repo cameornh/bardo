@@ -2,6 +2,42 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+### Sculpt growth and switching parts
+
+December 29, 2026 · [Browser comparison](../../tests/studio-sculpt-growth.html) · [Numerical checks](../../tests/studio-sculpt-growth.test.js) · [Timing samples](../../tests/results/studio-sculpt-growth-2026-12-29/timings.json)
+
+For parts with more than 512 marks, the [studio](../../src/asset-studio/sculpt-checkpoints.js) retains up to four recent combinations of part, sample origin and spacing per backend. A brush can move the origin by a fraction of the spacing. New sites are evaluated at their exact positions. Undo and redo can return to an earlier grid without resampling. Every reuse checks the ordered history and the range of each block. The existing two-part limit on cached surface extraction still applies.
+
+All retained fields share the previous checkpoint array limit per backend. Four 140,000-sample arrays of distance and winning index occupy at most 4.28 MiB for GPU results or 8.55 MiB for CPU results. At capacity, older parts lose their deepest undo checkpoints first. Evicted samples can always be reconstructed from the saved marks. These limits exclude operation signatures, surface records, active work and transfer buffers. The editor shows retained checkpoint bytes, grid count and delivery time to the worker. Saved data and the collision grid spacing are unchanged.
+
+**Replaying a changed grid.** An existing block keeps the range of signed distances at its samples. A new mark can change a distance or the material winner only within that range extended by the smooth blend, with signs reversed for a cut. Paint must contain the sample. The [CPU and GPU](../../src/asset-studio/sculpt-influence.js) also group eight consecutive marks at a time. At distance d, a stretched sphere with radii r and blend k can only influence positions within max(r) × (1 + (|d| + k) / min(r)) of its centre. Boxes and capsules expand their enclosing sphere by |d| + k. Taking the largest reach around the bounds of the centres gives a conservative rejection test. The implementation adds 1 mm and a relative margin of 0.00001 for rounding. Each possible contributor still runs in order. The CPU uses double precision for the accumulated field and also for collision samples at cell centres. The GPU retains its single precision field and submits the final copy without waiting on the CPU.
+
+**Measurements.** The 2,048-mark [vase](../../tests/studio-long-sculpt-fixture.js) grows at negative x. At 9.3 cm spacing the origin shifts by 33.28 cm and the grid grows from 20,250 to 22,275 samples. Requesting 5 cm shifts the same origin but also forces 5.4 cm spacing, going from 124,200 to 110,768 samples. A separate edit sequence alternates three parts at 9.3 cm with different cuts, adding 96 marks and then painting 96 marks on each.
+
+Median elapsed milliseconds from request to returned surface on an Intel Mac, macOS 15.7.3, headless Chrome 159. Timed separately from correctness checks, drawing, saving and collision. Three runs per GPU version and two per CPU version. Rows combining operations pool the corresponding calls. Each comparison uses the same code for the edit sequence against the previous `b2aea77` and the revised editor.
+
+| Edit | WebGPU before | WebGPU after | CPU before | CPU after |
+| --- | ---: | ---: | ---: | ---: |
+| Open at 9.3 cm | 215.8 | 218.2 | 1427.2 | 459.4 |
+| Extend toward −x at 9.3 cm | 97.6 | 89.3 | 1438.1 | 442.6 |
+| Undo or redo at 9.3 cm | 96.5 | 12.3 | 1380.0 | 12.8 |
+| Open at 5 cm | 277.3 | 124.1 | 4856.9 | 2213.6 |
+| Extend and change to 5.4 cm | 296.9 | 148.3 | 4447.1 | 1854.2 |
+| Undo or redo across spacings | 268.1 | 21.4 | 4743.5 | 30.3 |
+| Select a detailed part | 98.7 | 53.8 | 1246.2 | 344.1 |
+| Alternate 96 additions | 74.4 | 39.0 | 1238.2 | 27.3 |
+| Alternate 96 paint marks | 93.5 | 31.1 | 1304.5 | 13.8 |
+
+The coarse first open includes setup and showed no clear improvement. Individual 9.3 cm extensions ranged from 65 to 224 ms on the revised GPU path. The finer extension cut median readback from 1,911,552 to 1,265,792 bytes. Undo and redo at both spacings needed zero GPU readback. Peak retained sample data in these runs rose from 1.82 to 2.75 MiB for WebGPU and 3.65 to 5.50 MiB for the CPU, within the limits above.
+
+Short GPU edits with an existing prefix on every page and at most 192 new marks now copy intermediate checkpoints in queue order and map the combined result once. In an earlier trial, reducing paint readback alone left several round trips and the median rose from 73 to 99 ms. Batching can copy more bytes per operation by taking the union of affected pages. In the final comparison, median paint readback fell from 340,384 to 36,864 bytes. The measured 95th percentile for delivery to the worker was 0.7 ms for GPU results and 5.5 ms for CPU requests.
+
+**Limits.** One preliminary run of the revised code took 5,715 ms to grow at 9.3 cm, of which 5,647 ms elapsed waiting for GPU work including queue time. A separate full reference replay timed out once and passed on retry. The cause remains open. Neither the timing runs nor the worker diagnostic can separate a slow shader from contention or browser scheduling. Repeat on Windows and during sustained drawing.
+
+**Correctness and live check.** The browser test runs the same sequence with full reference replays enabled. Both paths matched their references on growth and on each painted part. All 35,910 mixed field samples matched full GPU replay exactly, including intermediate undo. The largest distance difference from the CPU was 0.000000179 m with zero changes to the winning mark. Numerical checks also cover all three low sides, branch edits, elongated stamps, cuts, distant marks with no effect, independent collision samples and eviction at the byte limit.
+
+The isolated live editor at 1280 × 860 with 280 rows of wobble drew the 2,048-mark vase at 5 cm with 10,398 splats. Open took 1,808 ms. A single paint mark rebuilt 16 of 294 blocks in 141 ms including 123 ms of GPU work and waiting. Undo took 20 ms, redo 17 ms and peeling the mark 14 ms. This spot check preceded grouping multiple checkpoints and used a single dab. The saved library remained unchanged. See the [original long sculpt checks](#long-sculpts) for the 4,096-mark case.
+
 ### Long sculpts
 
 December 28, 2026. The live editor accepts up to **4,096 marks per part**. A recorded brush stroke starts at an offset in the ordered stamp list. **Sculpt / paint → Remove last sculpt stroke** works after save and import. Older files retain their original marks as a base because they carry no stroke boundaries. Normal Undo and Redo still cover 30 edits. Library size remains capped at 8 MiB. Neither exported assets nor libraries include computed surfaces or field checkpoints.

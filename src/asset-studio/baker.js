@@ -1,6 +1,6 @@
 import {SculptGPU} from './gpu-sculpt.js';
 import {gridSpec} from './sculpt.js';
-import {SculptCheckpoints} from './sculpt-checkpoints.js';
+import {SculptFieldPool} from './sculpt-checkpoints.js';
 import {sampleCheckpointGPU} from './sculpt-page-gpu.js';
 import {LIMITS} from './model.js';
 export class Baker{
@@ -32,9 +32,11 @@ export class Baker{
   if(grid&&this.gpu&&!this.gpu.failed&&useGPU){
    try{
     if(paged){
-     this.pages??=new SculptCheckpoints();
-     values=await sampleCheckpointGPU(this.gpu,this.pages,key,grid,stamps);
-     pageStats=this.pages.stats;
+     this.pages??=new SculptFieldPool();
+     const field=this.pages.take(key,grid);
+     values=await sampleCheckpointGPU(this.gpu,field,key,grid,stamps);
+     this.pages.retain(field);
+     pageStats=field.stats;
     }else values=await this.gpu.sample(stamps,grid,key);
    }catch(e){
     this.status('CPU worker fallback · '+e.message);
@@ -56,7 +58,8 @@ export class Baker{
      return materials.get(materialId);
     });
    }
-   this.worker.postMessage({id,stamps,spacing,optimized,key:options.key,paged,pageStats,
+   const sentAt=paged?performance.timeOrigin+performance.now():undefined;
+   this.worker.postMessage({id,stamps,spacing,optimized,key:options.key,paged,pageStats,sentAt,
     incremental:reuse&&(!values||options.gpuIncremental===true),...(values?{grid,values}:{})},values?[values.buffer]:[]);
   });
  }

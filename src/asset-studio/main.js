@@ -956,7 +956,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(stats?.mode!=='checkpointed')return '';
   const read=stats.source==='gpu'?' · readback '+stats.readbackMs.toFixed(1)+' ms':'';
   return '\nSampling '+stats.computeMs.toFixed(1)+' ms'+read+' · extraction '+stats.extractMs.toFixed(1)+' ms'+
-   '\nCheckpoint storage '+(stats.checkpointBytes/1048576).toFixed(2)+' MiB';
+   '\nCheckpoint storage '+(stats.retainedBytes/1048576).toFixed(2)+' MiB · '+stats.retainedFields+
+   (stats.retainedFields===1?' grid':' grids')+' · worker delivery '+stats.deliveryMs.toFixed(1)+' ms';
  }
  async function pump(){if(baking||validating||disposed)return;baking=true;try{while(dirty.size&&!disposed){const key=dirty.values().next().value;dirty.delete(key);const [aid,pid]=key.split(':'),a=library.assets.find(a=>a.id===aid),p=a?.parts.find(p=>p.id===pid);if(!p)continue;if(implicitStamp(p,library.materials)||supportedOptic(p,library.materials.find(m=>m.id===p.stamps[0]?.materialId))){view.cache.get(key)?.dispose();view.cache.delete(key);view.surfaces.delete(key);if(!view.dragging)refresh(true);continue;}const stampSnapshot=clone(p.stamps),spacing=a.spacing,signature=JSON.stringify(stampSnapshot),start=performance.now();const s=await baker.bake(stampSnapshot,spacing,$('gpu').checked,$('cpu-shortcuts').checked,{key,incremental:$('incremental').checked,retainField:true,gpuIncremental:true});bakeMs=performance.now()-start;if(disposed)break;if(library.assets.find(x=>x.id===aid)?.parts.find(x=>x.id===pid)!==p)continue;if(a.spacing!==spacing||JSON.stringify(p.stamps)!==signature){
   dirty.add(key);

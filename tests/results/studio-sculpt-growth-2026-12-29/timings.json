@@ -1,0 +1,257 @@
+{
+  "date": "2026-12-29",
+  "host": "Intel Mac, macOS 15.7.3, Chrome 159 headless, WebGPU and CPU worker",
+  "method": "See development/studio/HISTORY.md. Times are ms. Delivery was not recorded in b2aea77. Checkpoint bytes include retained grids in the new version.",
+  "mixedFields": {
+    "samples": 35910,
+    "maxError": 1.7881393432617188e-7,
+    "winningDifferences": 0
+  },
+  "preliminarySlowEdit": {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":5714.9,"compute":5647.1,"read":27.7,"extract":12.6,"delivery":0.8,"reused":0,"readBytes":295128,"checkpointBytes":506280},
+  "runs": [
+    {
+      "version": "revised",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":443,"compute":259.6,"read":1,"extract":13.8,"delivery":0.8,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":223.9,"compute":186.3,"read":1.6,"extract":11.8,"delivery":0.6,"reused":0,"readBytes":295128,"checkpointBytes":506280},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":13.8,"compute":0,"read":0,"extract":9,"delivery":0.7,"reused":20250,"readBytes":0,"checkpointBytes":506280},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":13.9,"compute":0,"read":0,"extract":9.6,"delivery":0.3,"reused":22275,"readBytes":0,"checkpointBytes":506280},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":295.4,"compute":234.2,"read":3.2,"extract":16.3,"delivery":0.6,"reused":0,"readBytes":1096000,"checkpointBytes":1602280},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":158.5,"compute":108.6,"read":2.5,"extract":15.9,"delivery":0.7,"reused":0,"readBytes":1265792,"checkpointBytes":2868072},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":20.6,"compute":0,"read":0,"extract":12.7,"delivery":0.1,"reused":124200,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":21.7,"compute":0,"read":0,"extract":11,"delivery":0.2,"reused":110768,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":49.1,"compute":35.9,"read":0.9,"extract":3.7,"delivery":0.1,"reused":0,"readBytes":227536,"checkpointBytes":2884456},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":55.5,"compute":30.5,"read":0.7,"extract":14.7,"delivery":0.1,"reused":0,"readBytes":227536,"checkpointBytes":2816864},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":80.3,"compute":64.6,"read":0.8,"extract":3,"delivery":0.3,"reused":0,"readBytes":227536,"checkpointBytes":1948400},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":67.2,"compute":39,"read":19.1,"extract":3.7,"delivery":0.2,"reused":20250,"readBytes":159104,"checkpointBytes":2074736},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":50,"compute":16.5,"read":19.4,"extract":5.3,"delivery":0.5,"reused":20250,"readBytes":173952,"checkpointBytes":2215920},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":39,"compute":25.3,"read":0.4,"extract":3.8,"delivery":0.7,"reused":20250,"readBytes":171264,"checkpointBytes":2362608},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":39.2,"compute":8.6,"read":19.5,"extract":4.3,"delivery":0.2,"reused":20250,"readBytes":36864,"checkpointBytes":2274864},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":20.7,"compute":10.6,"read":0.4,"extract":2.8,"delivery":0.1,"reused":20250,"readBytes":61440,"checkpointBytes":2196080},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":30.3,"compute":17,"read":1.8,"extract":3.3,"delivery":0.1,"reused":20250,"readBytes":36864,"checkpointBytes":2094064}
+      ],
+      "cpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":486.4,"compute":461.5,"read":0,"extract":17.5,"delivery":3.6,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":478,"compute":467.6,"read":0,"extract":3.9,"delivery":4.4,"reused":0,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":10.8,"compute":2.2,"read":0,"extract":3.6,"delivery":3.5,"reused":20250,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":10.6,"compute":1.9,"read":0,"extract":3.1,"delivery":3.9,"reused":22275,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":2289.9,"compute":2235.4,"read":0,"extract":45,"delivery":3.9,"reused":0,"readBytes":0,"checkpointBytes":3204560},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":2014.4,"compute":1992.8,"read":0,"extract":14.2,"delivery":3.5,"reused":0,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":71.1,"compute":8,"read":0,"extract":54.9,"delivery":3.1,"reused":124200,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":29.1,"compute":6.3,"read":0,"extract":15.1,"delivery":3.7,"reused":110768,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":439.4,"compute":421.7,"read":0,"extract":9.7,"delivery":4,"reused":0,"readBytes":0,"checkpointBytes":5768912},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":403.3,"compute":392.2,"read":0,"extract":5.4,"delivery":3.9,"reused":0,"readBytes":0,"checkpointBytes":5633728},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":345.5,"compute":336.7,"read":0,"extract":3.3,"delivery":4.1,"reused":0,"readBytes":0,"checkpointBytes":3896800},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":17.9,"compute":8.7,"read":0,"extract":3.9,"delivery":3.6,"reused":20250,"readBytes":0,"checkpointBytes":4075872},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":17.9,"compute":9.3,"read":0,"extract":3,"delivery":3.9,"reused":20250,"readBytes":0,"checkpointBytes":4278496},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":30.2,"compute":9.5,"read":0,"extract":7.8,"delivery":4.6,"reused":20250,"readBytes":0,"checkpointBytes":4490976},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":13.9,"compute":4.8,"read":0,"extract":3.4,"delivery":4.1,"reused":20250,"readBytes":0,"checkpointBytes":4310752},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":13.6,"compute":5,"read":0,"extract":3,"delivery":4.3,"reused":20250,"readBytes":0,"checkpointBytes":4153184},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":16,"compute":4.7,"read":0,"extract":2.8,"delivery":4.4,"reused":20250,"readBytes":0,"checkpointBytes":3961440}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    },
+    {
+      "version": "b2aea77",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":238.2,"compute":73.3,"read":22.1,"extract":14.1,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":95.1,"compute":60.9,"read":4.1,"extract":12.6,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":66.9,"compute":47.6,"read":2.3,"extract":6.5,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":91.7,"compute":68.8,"read":4.4,"extract":7.1,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":277.3,"compute":177.4,"read":41.5,"extract":18.4,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":296.9,"compute":162.7,"read":81.6,"extract":17,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":428.2,"compute":313.7,"read":61.8,"extract":16.3,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":436.9,"compute":304.8,"read":79.2,"extract":14.3,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":76.9,"compute":59.6,"read":3.6,"extract":4.3,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":98.7,"compute":68.1,"read":4,"extract":14.5,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":119.4,"compute":65,"read":41.2,"extract":4,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":73.4,"compute":58.6,"read":4.6,"extract":3.1,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":92.2,"compute":59.4,"read":21.3,"extract":4.2,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":73.2,"compute":60.6,"read":3.3,"extract":3,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":93.5,"compute":79.3,"read":3.9,"extract":3.5,"delivery":null,"reused":0,"readBytes":336288,"checkpointBytes":336288},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":73.3,"compute":43.1,"read":21.5,"extract":2.6,"delivery":null,"reused":0,"readBytes":348576,"checkpointBytes":348576},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":96.1,"compute":82.4,"read":3.7,"extract":3.3,"delivery":null,"reused":0,"readBytes":340384,"checkpointBytes":340384}
+      ],
+      "cpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":1434.6,"compute":1412.8,"read":0,"extract":13.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":1470.1,"compute":1458.8,"read":0,"extract":3.4,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":819296},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":1152.9,"compute":1145.8,"read":0,"extract":2.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":1468.1,"compute":1450,"read":0,"extract":11.5,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":819296},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":4710.1,"compute":4653.3,"read":0,"extract":49.4,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":2192000},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":4414.1,"compute":4392.1,"read":0,"extract":15.2,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":3823104},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":4689.4,"compute":4665.9,"read":0,"extract":15.2,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":2192000},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":4460.3,"compute":4429,"read":0,"extract":20.4,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":3823104},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1124.3,"compute":1116.6,"read":0,"extract":3.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1356.6,"compute":1347.6,"read":0,"extract":3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1149.2,"compute":1140.9,"read":0,"extract":3.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1276.5,"compute":1268.4,"read":0,"extract":3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1225.2,"compute":1215.3,"read":0,"extract":3.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1164.6,"compute":1155.9,"read":0,"extract":3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1350.2,"compute":1341.6,"read":0,"extract":3.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":672576},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1167.2,"compute":1155.9,"read":0,"extract":3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":697152},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1311.8,"compute":1303.8,"read":0,"extract":3.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":680768}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    },
+    {
+      "version": "b2aea77",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":214.5,"compute":58.1,"read":3.5,"extract":13.5,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":97.6,"compute":64.5,"read":3.8,"extract":12.3,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":122.8,"compute":83.6,"read":20.4,"extract":6.7,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":101.2,"compute":61.1,"read":21.9,"extract":6.8,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":254.5,"compute":195.7,"read":5.9,"extract":16.6,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":288.4,"compute":235.7,"read":7.9,"extract":15.9,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":239.1,"compute":190.7,"read":4.8,"extract":16.1,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":271.8,"compute":185.5,"read":40.7,"extract":12.7,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":305.4,"compute":211,"read":79.3,"extract":4.7,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":327.5,"compute":217,"read":79,"extract":15.6,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":307.5,"compute":233.5,"read":59.5,"extract":3.3,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":109.4,"compute":77,"read":21.9,"extract":3.6,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":74.3,"compute":42.6,"read":21.2,"extract":4.1,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":67.3,"compute":54.9,"read":2.9,"extract":3.2,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":129.2,"compute":116.9,"read":3.3,"extract":2.9,"delivery":null,"reused":0,"readBytes":336288,"checkpointBytes":336288},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":106,"compute":92.6,"read":3.2,"extract":3.8,"delivery":null,"reused":0,"readBytes":348576,"checkpointBytes":348576},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":153.3,"compute":121.7,"read":22.8,"extract":2.8,"delivery":null,"reused":0,"readBytes":340384,"checkpointBytes":340384}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    },
+    {
+      "version": "revised",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":218.2,"compute":60.4,"read":0.9,"extract":14.9,"delivery":0.5,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":89.3,"compute":59.4,"read":0.6,"extract":11.5,"delivery":0.3,"reused":0,"readBytes":295128,"checkpointBytes":506280},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":12.3,"compute":0,"read":0,"extract":8.2,"delivery":0.5,"reused":20250,"readBytes":0,"checkpointBytes":506280},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":10.8,"compute":0,"read":0,"extract":7,"delivery":0.3,"reused":22275,"readBytes":0,"checkpointBytes":506280},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":124.1,"compute":59.3,"read":3.1,"extract":17.2,"delivery":0.7,"reused":0,"readBytes":1096000,"checkpointBytes":1602280},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":127,"compute":82.8,"read":2.2,"extract":16.6,"delivery":0.4,"reused":0,"readBytes":1265792,"checkpointBytes":2868072},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":24.3,"compute":0,"read":0,"extract":15.5,"delivery":0.3,"reused":124200,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":20.5,"compute":0,"read":0,"extract":14.2,"delivery":0.1,"reused":110768,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":53.8,"compute":32.8,"read":0.7,"extract":4.2,"delivery":0.3,"reused":0,"readBytes":227536,"checkpointBytes":2884456},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":74.4,"compute":47.3,"read":0.8,"extract":17.7,"delivery":0.2,"reused":0,"readBytes":227536,"checkpointBytes":2816864},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":37.1,"compute":20.4,"read":0.8,"extract":3.2,"delivery":0.4,"reused":0,"readBytes":227536,"checkpointBytes":1948400},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":66.9,"compute":18.2,"read":1.1,"extract":4.8,"delivery":0.6,"reused":20250,"readBytes":159104,"checkpointBytes":2074736},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":23.3,"compute":11.6,"read":0.4,"extract":4.7,"delivery":0.4,"reused":20250,"readBytes":173952,"checkpointBytes":2215920},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":48.5,"compute":10.6,"read":24.7,"extract":4.1,"delivery":0.7,"reused":20250,"readBytes":171264,"checkpointBytes":2362608},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":43.2,"compute":29.7,"read":0.2,"extract":3.8,"delivery":0.3,"reused":20250,"readBytes":36864,"checkpointBytes":2274864},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":49.7,"compute":36.1,"read":0.5,"extract":4.4,"delivery":0.4,"reused":20250,"readBytes":61440,"checkpointBytes":2196080},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":87.1,"compute":68.8,"read":0.5,"extract":6.6,"delivery":0.6,"reused":20250,"readBytes":36864,"checkpointBytes":2094064}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    },
+    {
+      "version": "revised",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":189.1,"compute":31.3,"read":0.9,"extract":13.7,"delivery":0.5,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":65.1,"compute":32.6,"read":0.8,"extract":13.4,"delivery":0.2,"reused":0,"readBytes":295128,"checkpointBytes":506280},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":12.3,"compute":0,"read":0,"extract":8.6,"delivery":0.1,"reused":20250,"readBytes":0,"checkpointBytes":506280},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":11.4,"compute":0,"read":0,"extract":7,"delivery":0.1,"reused":22275,"readBytes":0,"checkpointBytes":506280},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":119.3,"compute":56.1,"read":3.5,"extract":17.3,"delivery":0.4,"reused":0,"readBytes":1096000,"checkpointBytes":1602280},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":148.3,"compute":98.4,"read":2.4,"extract":16.5,"delivery":0.3,"reused":0,"readBytes":1265792,"checkpointBytes":2868072},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":25.7,"compute":0,"read":0,"extract":17.8,"delivery":0.1,"reused":124200,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":21.1,"compute":0,"read":0,"extract":14.1,"delivery":0.2,"reused":110768,"readBytes":0,"checkpointBytes":2868072},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":50.3,"compute":38,"read":0.8,"extract":3.3,"delivery":0.1,"reused":0,"readBytes":227536,"checkpointBytes":2884456},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":56.7,"compute":31.5,"read":0.4,"extract":15.6,"delivery":0.2,"reused":0,"readBytes":227536,"checkpointBytes":2816864},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":46.9,"compute":32.6,"read":0.7,"extract":3,"delivery":0.3,"reused":0,"readBytes":227536,"checkpointBytes":1948400},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":28.3,"compute":18.9,"read":0.6,"extract":3.5,"delivery":0.3,"reused":20250,"readBytes":159104,"checkpointBytes":2074736},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":13.9,"compute":2.1,"read":0.3,"extract":4.5,"delivery":0.1,"reused":20250,"readBytes":173952,"checkpointBytes":2215920},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":19.3,"compute":8.5,"read":0.3,"extract":2.5,"delivery":0.2,"reused":20250,"readBytes":171264,"checkpointBytes":2362608},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":12.4,"compute":2.2,"read":0.1,"extract":4.1,"delivery":0.2,"reused":20250,"readBytes":36864,"checkpointBytes":2274864},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":21.4,"compute":10.9,"read":0.1,"extract":2.8,"delivery":0.1,"reused":20250,"readBytes":61440,"checkpointBytes":2196080},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":31.1,"compute":21,"read":0.4,"extract":3.1,"delivery":0.1,"reused":20250,"readBytes":36864,"checkpointBytes":2094064}
+      ],
+      "cpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":432.4,"compute":413.4,"read":0,"extract":12.1,"delivery":3.2,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":407.2,"compute":399.4,"read":0,"extract":2.9,"delivery":3.5,"reused":0,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":14.9,"compute":3.1,"read":0,"extract":4.1,"delivery":5.3,"reused":20250,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":30.5,"compute":4.1,"read":0,"extract":16.9,"delivery":5.6,"reused":22275,"readBytes":0,"checkpointBytes":1012560},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":2137.3,"compute":2081.8,"read":0,"extract":44.2,"delivery":5.5,"reused":0,"readBytes":0,"checkpointBytes":3204560},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":1694,"compute":1669.8,"read":0,"extract":17,"delivery":3.4,"reused":0,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":31.4,"compute":5,"read":0,"extract":16.7,"delivery":3.8,"reused":124200,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":29.1,"compute":3.1,"read":0,"extract":17.7,"delivery":3.9,"reused":110768,"readBytes":0,"checkpointBytes":5736144},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":334.3,"compute":320.7,"read":0,"extract":4.9,"delivery":4.9,"reused":0,"readBytes":0,"checkpointBytes":5768912},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":342.6,"compute":335,"read":0,"extract":3.4,"delivery":2.7,"reused":0,"readBytes":0,"checkpointBytes":5633728},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":333.6,"compute":325.1,"read":0,"extract":3.7,"delivery":3,"reused":0,"readBytes":0,"checkpointBytes":3896800},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":35.9,"compute":20.1,"read":0,"extract":8.8,"delivery":4.5,"reused":20250,"readBytes":0,"checkpointBytes":4075872},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":24.3,"compute":14.2,"read":0,"extract":2.6,"delivery":4.4,"reused":20250,"readBytes":0,"checkpointBytes":4278496},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":37.4,"compute":10.2,"read":0,"extract":4.9,"delivery":4.2,"reused":20250,"readBytes":0,"checkpointBytes":4490976},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":13,"compute":4.4,"read":0,"extract":2.3,"delivery":4.7,"reused":20250,"readBytes":0,"checkpointBytes":4310752},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":11.3,"compute":4,"read":0,"extract":2.9,"delivery":3.3,"reused":20250,"readBytes":0,"checkpointBytes":4153184},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":18.8,"compute":7,"read":0,"extract":4.4,"delivery":5.1,"reused":20250,"readBytes":0,"checkpointBytes":3961440}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    },
+    {
+      "version": "b2aea77",
+      "backend": "WebGPU sculpt + CPU surface extraction",
+      "gpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":215.8,"compute":40,"read":19.8,"extract":13.8,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":102.9,"compute":66.1,"read":3.6,"extract":13.6,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":44,"compute":23.8,"read":2.7,"extract":6.9,"delivery":null,"reused":0,"readBytes":211152,"checkpointBytes":211152},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":388.8,"compute":280.2,"read":82.6,"extract":8.9,"delivery":null,"reused":0,"readBytes":409648,"checkpointBytes":409648},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":522.6,"compute":392.1,"read":67.5,"extract":20.4,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":411.3,"compute":339.9,"read":25.5,"extract":14.8,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":231.9,"compute":180,"read":4.8,"extract":17.5,"delivery":null,"reused":0,"readBytes":1096000,"checkpointBytes":1096000},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":264.3,"compute":191,"read":24.5,"extract":14.8,"delivery":null,"reused":0,"readBytes":1911552,"checkpointBytes":1911552},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":92.2,"compute":56.7,"read":22,"extract":4,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":88.7,"compute":60,"read":3.4,"extract":14.9,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":55.8,"compute":40.7,"read":3,"extract":4.2,"delivery":null,"reused":0,"readBytes":373152,"checkpointBytes":373152},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":84,"compute":52.8,"read":21.2,"extract":3.6,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":74.4,"compute":61.2,"read":4.1,"extract":3.5,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":130.1,"compute":116.9,"read":3.2,"extract":3,"delivery":null,"reused":0,"readBytes":510576,"checkpointBytes":510576},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":75.4,"compute":62.8,"read":3.3,"extract":3.6,"delivery":null,"reused":0,"readBytes":336288,"checkpointBytes":336288},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":86,"compute":73.8,"read":3.2,"extract":2.6,"delivery":null,"reused":0,"readBytes":348576,"checkpointBytes":348576},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":74.2,"compute":61.9,"read":3.6,"extract":2.6,"delivery":null,"reused":0,"readBytes":340384,"checkpointBytes":340384}
+      ],
+      "cpu": [
+        {"label":"open","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":1419.7,"compute":1398.4,"read":0,"extract":12.4,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":1406.1,"compute":1398.1,"read":0,"extract":3.3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":819296},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.093,"h":0.093,"samples":20250,"ms":1342.7,"compute":1334.7,"read":0,"extract":3.3,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":422304},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.093,"h":0.093,"samples":22275,"ms":1417.3,"compute":1389.8,"read":0,"extract":14.9,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":819296},
+        {"label":"open","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":5003.6,"compute":4956.3,"read":0,"extract":39.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":2192000},
+        {"label":"grow low","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":4480.2,"compute":4456,"read":0,"extract":15.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":3823104},
+        {"label":"undo","key":"vase","marks":2048,"spacing":0.05,"h":0.05,"samples":124200,"ms":5071.5,"compute":5048.4,"read":0,"extract":15.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":2192000},
+        {"label":"redo","key":"vase","marks":2049,"spacing":0.05,"h":0.054000000000000006,"samples":110768,"ms":4797.6,"compute":4721.7,"read":0,"extract":62.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":3823104},
+        {"label":"select","key":"part0","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1351.1,"compute":1339.9,"read":0,"extract":5.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"select","key":"part1","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1260.2,"compute":1252.4,"read":0,"extract":2.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"select","key":"part2","marks":2049,"spacing":0.093,"h":0.093,"samples":20250,"ms":1232.2,"compute":1225.3,"read":0,"extract":2.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":746304},
+        {"label":"smear","key":"part0","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1199,"compute":1192,"read":0,"extract":2.5,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"smear","key":"part1","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1251.1,"compute":1243.8,"read":0,"extract":2.1,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"smear","key":"part2","marks":2145,"spacing":0.093,"h":0.093,"samples":20250,"ms":1374.9,"compute":1366.7,"read":0,"extract":3.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":1021152},
+        {"label":"paint","key":"part0","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1297.1,"compute":1288,"read":0,"extract":2.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":672576},
+        {"label":"paint","key":"part1","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1315.2,"compute":1304.5,"read":0,"extract":3.6,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":697152},
+        {"label":"paint","key":"part2","marks":2241,"spacing":0.093,"h":0.093,"samples":20250,"ms":1189.5,"compute":1180.7,"read":0,"extract":3.8,"delivery":null,"reused":0,"readBytes":0,"checkpointBytes":680768}
+      ],
+      "validation": {
+        "maximumError": 8.940696716308594e-8,
+        "materialErrors": 0,
+        "points": 3993
+      }
+    }
+  ]
+}
