@@ -1,6 +1,6 @@
 import {updateRings} from './island-shore/timber-sections.js';
 import {woodFuel,burningPatch} from './island-shore/fibre-heat.js';
-import {stockFuel} from './island-shore/stock-heat.js';
+import {stockFuel,stockPoint} from './island-shore/stock-heat.js';
 import {Vector3} from 'three';
 import {REED_TILE} from './wetland.js';
 import {coastalPropsForTile,wrackSize} from './coastal-props.js';
@@ -59,8 +59,9 @@ export function nearbyFuel(sim,x,z){
   else for(const p of coastalPropsForTile(land,i,j,()=>crowns).items)litter(p);
  }
  if(live){
+  sim.shore.stones?.includeSources?.(tiles,x,z,pad);
   for(const [id,edit] of props.settledEdits.nearby(x,z,pad)){
-   if((edit.wrack||edit.rings||edit.fibres||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
+   if((edit.wrack||edit.rings||edit.fibres||edit.coral||edit.cord||edit.fuel)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
   }
   for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.timber||st.g.blade||st.g.sections)&&
     Math.hypot(st.g.x+st.dx-x,st.g.z+st.dz-z)<=pad)tiles.add(st.key.split(':')[0]);
@@ -75,7 +76,8 @@ export function nearbyFuel(sim,x,z){
     const wood=woodFuel(sim,key,tile,p.anchor,new Vector3(x,p.y,z));
     if(wood)found.push(wood);
    }else if(p.anchor?.sections){
-    if(!p.anchor.fixed&&p.y>water(sim,p.x,p.z)&&Math.hypot(p.x-x,p.z-z)<reach+p.r)
+    const q=p.anchor.grain?stockPoint(sim,tile,p,pos):p;
+    if(!p.anchor.fixed&&q.y>water(sim,q.x,q.z)&&Math.hypot(q.x-x,q.z-z)<reach+p.r)
      found.push(stockFuel(sim,key,tile,index));
    }else if(p.anchor?.wrackSector){
     const r=locateWrack(sim,tile,index,pos);
@@ -242,10 +244,10 @@ export class LightningHeat {
   if(sim.shore?.props&&sim.materialWorld?.fire)updateRings(sim);
   for(const s of this.sites.values()){
    if(s.stock){
-    const {key,index}=s.stock,p=sim.shore.props.tiles.get(key)?.items[index];
+    const {key,index}=s.stock,tile=sim.shore.props.tiles.get(key),p=tile?.items[index];
     if(p){
-     if(s.stock.timber)burningPatch(s,sim.shore.props.tiles.get(key),p.anchor);
-     else s.position.set(p.x,p.y+(p.anchor.shift??0),p.z);
+     if(s.stock.timber)burningPatch(s,tile,p.anchor);
+     else stockPoint(sim,tile,p,s.position);
      s.offset=s.position.y-bed(sim,s.position.x,s.position.z);
     }
    }

@@ -81,8 +81,16 @@ export function bindCase(s,g,rows,st){
  const carried=wash?(wash.dy??0)-(wash.bedRise??0)-(wash.lift??0):0;
  cases.set(s,{parts,pivot,height,rest,carried,turnReach,wide:parts.length>1&&2*turnReach>=CELL});
 }
+// A hollow vessel carries the mass of its walls and floor. Refit their
+// surviving sections on the same moving body after material is lost.
+export function bindWalls(s,g){
+ if(g.spent){s.dormant=true;cases.delete(s);return;}
+ s.invMass=1/g.mass;
+ bindCase(s,g,g.walls,g.manual);
+}
 export function bindHandled(s,st){
- if(st.g.openings||st.g.whorl)bindCase(s,st.g,st.g.indices.map(i=>st.tile.ellipsoids[i]),st);
+ if(st.g.walls)bindWalls(s,st.g);
+ else if(st.g.openings||st.g.whorl)bindCase(s,st.g,st.g.indices.map(i=>st.tile.ellipsoids[i]),st);
 }
 
 function bodyTree(s,q=s.rotation){

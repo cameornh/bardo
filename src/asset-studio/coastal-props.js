@@ -2,6 +2,8 @@ import {projectionGLSL} from './vertex-wobble.js';
 import {weatheredTree,seatTree,strandTree} from './island-shore/weathered-tree.js';
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
+import {furnishYards} from './island-shore/mound-yard.js';
+import {sitesNear} from './island-shore/mound-survey.js';
 import {drawHuts,pickHut} from './island-shore/mound-huts.js';
 import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
 import {CarvedBoundaries} from './island-shore/carved-boundary.js';
@@ -1663,6 +1665,9 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    if(deposited)place(deposited,random);
   }
  }
+ // Use the original summit for the inventory. Later changes to support
+ // act on the same loose bodies, even across tile boundaries.
+ if(liveShore&&land.barrierRunup&&maxH>12.5-.59*REED_TILE*.5)furnishYards(tile,land,x0,z0,REED_TILE,appendProp);
  return tile;
 }
 
@@ -1813,6 +1818,13 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
   vec3 A=propAxisA,B=propAxisB,C=propAxisC;
   applyPropEco(centerW,A,B,C,length(propAxisC));
+  // A fitted wall carries physical contact axes. Convert once to the
+  // opaque Gaussian contour, including when the body rolls in the wash.
+  bool measured=propEco.x==.125&&propEco.y>0.;
+  if(measured){
+   float unit=inversesqrt(${propRadiusSquared});
+   A*=unit;B*=unit;C*=unit;
+  }
   if(!frond&&!rootedBlade)A*=fade;
   B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
@@ -1884,13 +1896,14 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
-   if(propEco.x==.25)vFinish=.25;
-   if(propEco.x==.375){
+   float finish=measured?propEco.y:propEco.x;
+   if(finish==.25)vFinish=.25;
+   if(finish==.375){
     vFinish=.75;
     woodBottom=centerW.y-sqrt(${propRadiusSquared})*length(vec3(A.y,B.y,C.y));
    }
    vTimber=propEco.y>=2.&&propEco.x>=0.&&propEco.x<.5?int(propEco.y)-2:-1;
-   useRay=useRay||vFinish>4.5||vTimber>=0;
+   useRay=useRay||measured||vFinish>4.5||vTimber>=0;
   #endif
   if(useRay){
    if(abs(determinant(basis))<=max(1.e-28,1.e-7*lA*lB*lC)){
@@ -1988,7 +2001,7 @@ const propsShadowVertex = spongeFrame + benthicPoseGLSL + propEcoGLSL + /* glsl 
   uniform vec3 propEye;
  #endif
  void main(){
-  if(propCenter.w < 0.0 || (length(propAxisC) < 0.014 && benthicStroke.w!=.5 && propColor.a> -10.)){
+  if(propCenter.w < 0.0 || (length(propAxisC) < 0.014 && benthicStroke.w!=.5 && propColor.a> -10. && !(propEco.x==.125&&propEco.y>0.))){
    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
    vG = vec2(9.0);
    return;
@@ -2083,9 +2096,10 @@ function uploadPropRows(mesh, rows) {
   const white=film?.white??0;
   const char=e.char??0,albedo=char?1-.058*char:1;
   colAttr.setXYZW(idx, (e.r*albedo+fade*(.64-e.r))*(1-white)+.92*white, (e.g*albedo+fade*(.53-e.g))*(1-white)+.895*white, (e.b*albedo+fade*(.24-e.b))*(1-white)+.81*white, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  // The first channel below .5 is unused on dry stock. The second
-  // belongs to joins, mineral facets, and holdfast heights.
+  // .125 marks measured wall patches. The second channel then
+  // supplies the surface finish instead of a join or facet index.
   if(e.etch)ecoAttr.setXY(idx,e.etch[0],e.etch[1]);
+  else if(e.anchor?.walls)ecoAttr.setXY(idx,.125,e.ecoKind);
   else if(e.anchor?.wrackSurface)ecoAttr.setXY(idx,e.ecoKind||1,e.anchor.wrackSurface);
   else ecoAttr.setXY(idx,e.anchor?.timber ? .375 : (e.anchor?.footprint?.r??e.ecoKind??0),e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
@@ -2886,7 +2900,7 @@ export class CoastalPropsView {
     return {idx, x: it.x, y: it.y, z: it.z};
    }),
   };
-  if(this.view?.islandShore&&tile.items[g.itemIndices[0]]?.materialId==='driftwood')st.wood=true;
+  if(this.view?.islandShore&&(g.timber||tile.items[g.itemIndices[0]]?.materialId==='driftwood'))st.wood=true;
   const settled = this.settledEdits.get(key);
   if (settled) {
    if(g.coral){
@@ -3796,12 +3810,15 @@ export class CoastalPropsView {
     const tile=this._loadTile(key,land,sandTerrain);
     if (tile.ellipsoids.length || tile.items.length) keep.push({key, tile});
   };
+  // A tile on a summit can be wholly above the old 8 m canopy box.
+  const mounds=this.view.islandShore?sitesNear(land,ex,ez,PROP_MAX_DIST+60):[];
   if (ey < 140 && ey > -40) {
    for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
     const x = cx + i, z = cz + j;
     const pad=this.view.islandShore&&shelfRandom(land,x,z)?Math.max(SHELF_REACH,tilePad):tilePad;
     this.bounds.min.set(x * REED_TILE - pad, this.view.islandShore?-13:-7, z * REED_TILE - pad);
-    this.bounds.max.set((x + 1) * REED_TILE + pad, 8, (z + 1) * REED_TILE + pad);
+    const onTop=mounds.some(s=>Math.abs(s.x-(x+.5)*REED_TILE)<46&&Math.abs(s.z-(z+.5)*REED_TILE)<46);
+    this.bounds.max.set((x + 1) * REED_TILE + pad, onTop?20:8, (z + 1) * REED_TILE + pad);
     if (this.bounds.distanceToPoint(eye) > PROP_MAX_DIST || !this.frustum.intersectsBox(this.bounds)) continue;
     if(!displaced.has(x+','+z))includeTile(x,z);
    }

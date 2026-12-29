@@ -1,4 +1,4 @@
-import {bindHandled} from './case-contact.js';
+import {bindWalls,bindHandled} from './case-contact.js';
 import {bearingHeight} from './loose-impact.js';
 import {GelLayers} from './gel-layers.js';
 import {boundaryFilm} from './gels.js';
@@ -58,6 +58,9 @@ export class RollingStones{
   })));
  }
  background(g,field){
+  // An explicit deposition has its own pose and momentum. It has not
+  // travelled in the intertidal shingle represented by these profiles.
+  if(g.release)return 0;
   const h=g.grain.thickness*(g.grain.relativeDensity-1)/1.6;
   const f=clamp((g.baseH-minimum)/depthStep,0,levels-1);
   const j=Math.floor(f),u=f-j;
@@ -80,6 +83,7 @@ export class RollingStones{
    s=background?makeBody(g,this.background(g,'travel'),this.background(g,'speed'),tile,
     this.rollingDistance(g),this.background(g,'rollingSpeed')):makeBody(g,0,0,tile);
    if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
+   if(g.walls)bindWalls(s,g);
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
    if(s.gel){

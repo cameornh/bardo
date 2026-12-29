@@ -15,35 +15,85 @@ const materials={
 
 export function hutPlan(s){
  const rand=randomSequence(s.seed),round=rand()<(s.side?.58:.26);
- const angle=Math.atan2(ALONG_DIR_Z,ALONG_DIR_X)+.50*(rand()-.5);
- const length=s.r*(round?.67+.10*rand():.83+.09*rand());
- const depth=length*(round?.86+.12*rand():.57+.13*rand());
- const eave=2.65+.58*rand(),rise=depth*(.83+.25*rand());
- const ridge=round?0:length*(.33+.18*rand());
- return {round,angle,length,depth,eave,rise,ridge,door:1.44+.50*rand()};
+ const angle=(s.facing??Math.atan2(ALONG_DIR_Z,ALONG_DIR_X))+.50*(rand()-.5);
+ const length=s.span??s.r*(round?.67+.10*rand():.76+.15*rand());
+ const depth=Math.max(2.72,length*(round?.80+.19*rand():.52+.22*rand()));
+ const scale=Math.min(1,length/11);
+ // Shorten rafters and eaves with the span, but keep room for a person.
+ const eave=2.36+.29*scale+.58*rand(),rise=depth*(.75+.39*rand());
+ const ridge=round?0:length*(.24+.37*rand());
+ const door=Math.min(.68+.76*scale+.50*scale*rand(),length*.31);
+ const overhang=.33+.99*scale;
+ const hip=rand(),swell=.28*rand()**2;
+ return {round,angle,length,depth,eave,rise,ridge,door,overhang,hip,swell,scale};
+}
+
+// Lay out buildable plots before fitting the frame. A single large roof
+// uses the inscribed summit. Divided plots face into an open court.
+// Reserve the eaves, projecting gables and a clear path between houses.
+export function houseLots(site){
+ const {x,z,h,r,seed,division,extension}=site;
+ const rand=randomSequence(seed^0x1cfa83),lots=[];
+ function small(u,v,room,facing){
+  const span=3.04+rand()*(Math.min(7.6,room/1.14-.86)-3.04);
+  const plot={x:x+u,z:z+v,h,span,facing,side:1,seed:Math.floor(rand()*0x1000000)};
+  lots.push({...plot,...hutPlan(plot)});
+ }
+ const along=Math.atan2(ALONG_DIR_Z,ALONG_DIR_X);
+ if(division>.46){
+  const n=1+Math.floor(rand()*4);
+  const reach=n===1?0:.53*(r-1),phase=along+rand()*tau;
+  const room=n===1?r-1:Math.min(r-1-reach,reach*Math.sin(Math.PI/n)-.3);
+  for(let i=0;i<n;i++){
+   const a=phase+tau*i/n;
+   small(reach*Math.cos(a),reach*Math.sin(a),room,n===1?along:a-Math.PI/2);
+  }
+ }else{
+  const plan=hutPlan(site);
+  lots.push({x,z,h,seed,...plan});
+  const gap=r+extension-1-plan.length*(1+plan.swell*.5);
+  if(gap>11.6){
+   const side=rand()<.5?-1:1,d=side*(r+extension-1-gap/2);
+   small(ALONG_DIR_X*d,ALONG_DIR_Z*d,gap/2-.55,along);
+  }
+ }
+ return lots;
 }
 
 // A bent rafter from the drip edge up to the ridge. Cover each successive
 // ring with overlapping sheaves, their long axis on the roof tangent.
 // A zero ridge length closes the same construction at a single crown.
 function ring(plan,t){
- const {length,depth,eave,rise,ridge,round}=plan;
- const f=round?Math.cos(t*Math.PI/2):1-t*(.16+t*(2.01-1.17*t));
- const h=round?Math.sin(t*Math.PI/2):t;
- return {x:ridge+(length-ridge)*f,z:depth*f,y:eave+rise*h};
+ const {length,depth,eave,rise,ridge,round,hip,swell}=plan;
+ const bent=round?Math.cos(t*Math.PI/2):1-t*(.16+t*(2.01-1.17*t));
+ const f=bent+hip*(1-t-bent);
+ const h=round?t+(1-hip)*(Math.sin(t*Math.PI/2)-t):t;
+ return {x:ridge+(length-ridge)*f,z:depth*f,y:eave+rise*h,swell};
 }
-function point(r,a){return new Vector3(r.x*Math.sin(a),r.y,-r.z*Math.cos(a));}
+function point(r,a){
+ const s=Math.sin(a),c=Math.cos(a);
+ return new Vector3(r.x*s*(1+r.swell*c*c),r.y,-r.z*c*(1+r.swell*s*s));
+}
+function tangentAt(r,a){
+ const s=Math.sin(a),c=Math.cos(a);
+ return new Vector3(r.x*c*(1+r.swell*(1-3*s*s)),0,r.z*s*(1+r.swell*(1-3*c*c)));
+}
 function circumference(x,z){return Math.PI*(3*(x+z)-Math.sqrt((3*x+z)*(x+3*z)));}
 
 // These are real dimensions in metres. Only the final conversion divides by
 // the opaque Gaussian isosurface radius. Keep pieces in the surveyed frame,
 // never on an independently resampled bed under each end of a roof.
 export function hutStock(site,coarse=false){
- const plan=hutPlan(site),rand=randomSequence(site.seed^0x214ae4);
- const {length,depth,rise,eave,ridge,angle,door}=plan;
- const center=new Vector3(site.x,site.h,site.z),parts=[];
+ const anchor={x:site.x,z:site.z,baseH:site.h,footing:true,fixed:true},parts=[];
+ for(const lot of houseLots(site))buildHut(lot,coarse,anchor,parts);
+ return parts;
+}
+function buildHut(plan,coarse,anchor,parts){
+ const rand=randomSequence(plan.seed^0x214ae4);
+ const {length,depth,rise,eave,ridge,angle,door,overhang,swell,scale}=plan;
+ const center=new Vector3(plan.x,plan.h,plan.z);
  const rotate=p=>p.applyAxisAngle(up,-angle);
- const anchor={x:site.x,z:site.z,baseH:site.h,footing:true,fixed:true};
+ const gauge=.46+.54*scale;
  const straw=.83+.25*rand(),wood=.47+.26*rand();
  function add(id,p,a,b,c,tone){
   rotate(p).add(center);
@@ -53,10 +103,11 @@ export function hutStock(site,coarse=false){
    maxRange:890,ecoKind:id==='wood'?.375:.25};
   // Coating coordinates for the prop shader. Both sides of the same
   // sheet use the actual covariance gradient, including from indoors.
-  e.deposit=[a.y,b.y,c.y,-2-(p.y-site.h)];
+  e.deposit=[a.y,b.y,c.y,-2-(p.y-plan.h)];
   parts.push(e);
  }
  function pole(p,q,r,tone=wood){
+  r*=gauge;
   const a=q.clone().sub(p),b=a.clone().cross(up),span=a.length();
   if(b.lengthSq()<1e-8)b.set(1,0,0);
   const c=a.clone().cross(b);
@@ -65,22 +116,24 @@ export function hutStock(site,coarse=false){
   const n=coarse?1:Math.ceil(span/1.25);
   const half=span/(2*n);
   for(let i=0;i<n;i++){
-   const along=half+Math.min(half*1.6,r*3.4);
+   const along=half+Math.min(half*1.6,r*(i===0||i===n-1?1.43:2.7));
    add('wood',p.clone().lerp(q,(i+.5)/n),a.clone().setLength(along),
     b.clone().setLength(r),c.clone().setLength(r),tone);
   }
  }
- const wall={x:length-1.32,z:depth-1.32,y:eave+.36};
+ const wall={x:length-overhang,z:depth-overhang,y:eave+.36,swell};
  const perimeter=circumference(wall.x,wall.z);
- const uprights=2*Math.ceil(perimeter/4),step=tau/uprights;
+ const uprights=2*Math.ceil(perimeter/(2.7+1.3*scale)),step=tau/uprights;
  const panels=Math.ceil(perimeter/(coarse?1.35:.39));
  for(let i=0;i<panels;i++){
   const a=i*tau/panels,p=point(wall,a);
   if(Math.abs(p.x)<door)continue;
-  const tangent=new Vector3(wall.x*Math.cos(a),0,wall.z*Math.sin(a));
+  const tangent=tangentAt(wall,a);
   const normal=up.clone().cross(tangent).normalize();
   const w=tangent.length()*tau/panels;
-  add('palm-thatch',p.setY(wall.y*.46),up.clone().multiplyScalar(.78*wall.y),
+  // Fasten the mat inside the posts, ending just above the eave
+  // beam. Tall panel tips otherwise poke through a shallow hip.
+  add('palm-thatch',p.addScaledVector(normal,-.044).setY(wall.y*.38),up.clone().multiplyScalar(.66*wall.y),
    tangent.setLength(.99*w),normal.multiplyScalar(.108),straw*(.40+.17*rand()));
  }
  for(let i=0;i<uprights;i++){
@@ -88,12 +141,6 @@ export function hutStock(site,coarse=false){
   pole(p,q,.14);
   if(Math.abs(p.x)>door+.3) pole(p.clone().setY(-1.45),p,.16+.055*rand());
   if(!coarse){
-   if(Math.abs(p.x)>door&&Math.abs(q.x)>door&&p.x*q.x>0){
-    for(const h of [.68,1.97]){
-     const tie=v=>v.clone().multiplyScalar(1+.13/depth).setY(h);
-     pole(tie(p),tie(q),.067);
-    }
-   }
    let foot=p;
    for(let j=1;j<=5;j++){
     const top=point(ring(plan,j/5),a);
@@ -104,36 +151,56 @@ export function hutStock(site,coarse=false){
   }
  }
  // Door jambs and projecting lintels. Approach either side of the hall.
+ let lo=0,hi=Math.PI/2;
+ for(let i=0;i<15;i++){
+  const a=(lo+hi)/2;
+  if(point(wall,a).x<door)lo=a;else hi=a;
+ }
+ // Bend the two horizontal battens around the actual wall between
+ // jambs. Straight chords between posts cut into tighter corner turns.
+ if(!coarse)for(const hand of [0,Math.PI]){
+  const n=Math.ceil(perimeter/.96);
+  let prev;
+  for(let j=0;j<=n;j++){
+   const a=hand+lo+(Math.PI-2*lo)*j/n;
+   const outer=up.clone().cross(tangentAt(wall,a)).normalize();
+   const here=point(wall,a).addScaledVector(outer,.111);
+   if(prev)for(const y of [.68,1.97])pole(prev.clone().setY(y),here.clone().setY(y),.065);
+   prev=here;
+  }
+ }
  for(const side of [-1,1]){
-  const z=side*wall.z*Math.sqrt(1-(door/wall.x)**2);
+  const z=side*Math.abs(point(wall,lo).z);
   for(const x of [-door,door])pole(new Vector3(x,-1.4,z),new Vector3(x,wall.y,z),.205);
   pole(new Vector3(-door-.42,eave-.08,z),new Vector3(door+.42,eave-.08,z),.175);
-  // A short gable straddles the entrance and sheds rain clear of it.
-  const front=z+side*2.64,crest=eave+1.25;
+  // Small houses shelter the entrance facing the court. Both openings
+  // stay clear. Large halls have room to shelter both approaches.
+  if(plan.span&&side>0)continue;
+  const front=z+side*2.64*gauge,crest=eave+1.25*gauge;
   pole(new Vector3(0,crest,z),new Vector3(0,crest-.32,front),.115);
   for(const hand of [-1,1]){
-   const x=hand*(door+.52),edge=new Vector3(x,eave-.12,front);
+   const x=hand*(door+.52*gauge),edge=new Vector3(x,eave-.12,front);
    pole(new Vector3(0,crest-.32,front),edge,.135);
    pole(new Vector3(hand*door,1.75,z),edge,.104);
    const runs=coarse?3:13;
    for(let j=0;j<runs;j++){
     const f=(j+.5)/runs;
-    const p=new Vector3(x*f,crest+.09-1.05*f,z+side*1.55);
-    const a=new Vector3(0,-.34,side*3.1).normalize();
-    const n=a.clone().cross(new Vector3(x,-1.05,0)).normalize().multiplyScalar(side*hand);
-    const b=n.clone().cross(a).setLength(2.65/runs);
-    add('palm-thatch',p,a.multiplyScalar(2.08),b,n.multiplyScalar(.10),straw*(.82+.19*rand()));
+    const p=new Vector3(x*f,crest+.09-1.05*f*gauge,z+side*1.55*gauge);
+    const a=new Vector3(0,-.34,side*3.1*gauge).normalize();
+    const n=a.clone().cross(new Vector3(x,-1.05*gauge,0)).normalize().multiplyScalar(side*hand);
+    const b=n.clone().cross(a).setLength(2.65*gauge/runs);
+    add('palm-thatch',p,a.multiplyScalar(2.08*gauge),b,n.multiplyScalar(.10),straw*(.82+.19*rand()));
    }
   }
  }
- const courses=coarse?8:Math.ceil((rise+depth)*.76);
+ const courses=coarse?(scale<1?5:8):Math.max(9,Math.ceil((rise+depth)*.88));
  for(let row=0;row<courses;row++){
   const base=ring(plan,row/courses),end=ring(plan,(row+1)/courses),r=ring(plan,(row+.5)/courses);
   const count=Math.max(12,Math.ceil(circumference(r.x,r.z)/(coarse?2.15:.59)));
   const pitch=tau/count,offset=rand(),courseTint=straw*(.91+.16*rand());
   for(let i=0;i<count;i++){
    const a=(i+offset)*pitch;
-   const tangent=new Vector3(r.x*Math.cos(a),0,r.z*Math.sin(a));
+   const tangent=tangentAt(r,a);
    const p=point(r,a),slope=point(end,a).sub(point(base,a));
    const normal=slope.clone().cross(tangent).normalize(),meridian=tangent.clone().cross(normal).normalize();
    const w=tangent.length()*pitch,span=slope.dot(meridian);
@@ -145,7 +212,7 @@ export function hutStock(site,coarse=false){
    const axis=meridian.clone().addScaledVector(normal,-tilt);
    const face=normal.clone().addScaledVector(meridian,tilt);
    const shade=courseTint*(.86+.25*rand());
-   add('palm-thatch',p.clone(),axis.setLength(Math.max(.3,span*1.06)),tangent.clone().setLength(w*1.1+.05),face.setLength(height),shade);
+   add('palm-thatch',p.clone(),axis.setLength(Math.max(.27*gauge,span*1.01)),tangent.clone().setLength(w*1.1+.05),face.setLength(height),shade);
    if(coarse)continue;
    for(let j=0;j<(row?2:5);j++){
     const v=p.clone().addScaledVector(tangent,(rand()-.5)*pitch).addScaledVector(normal,height*.91);
@@ -169,8 +236,7 @@ export function hutStock(site,coarse=false){
    pole(new Vector3(x,peak-.23,-.42),new Vector3(x,peak+.35,.37),.094);
    pole(new Vector3(x,peak-.23,.42),new Vector3(x,peak+.35,-.37),.094);
   }
- }else pole(new Vector3(0,-1.6,0),new Vector3(0,peak+.57,0),.29);
- return parts;
+ }else pole(new Vector3(0,-1.6,0),new Vector3(0,peak+.42*gauge,0),.29);
 }
 
 function hall(land,site){
@@ -233,7 +299,7 @@ function blocks(entry){
 
 export function nearbyStock(land,x,y,z,r,visit){
  if(!land?.barrierRunup||y+r<9)return;
- for(const site of sitesNear(land,x,z,26+r)){
+ for(const site of sitesNear(land,x,z,36+r)){
   if(y+r<site.h-3||y-r>site.h+26)continue;
   for(const b of blocks(hall(land,site))){
    if((b.a.x-x)**2+(b.a.y-y)**2+(b.a.z-z)**2<=(b.reach+r)**2)visit(b);
@@ -283,9 +349,9 @@ export function sweepHuts(land,from,to,eye,height,r){
 
 export function pickHut(land,ray,nearest){
  const eye=ray.origin;
- for(const site of sitesNear(land,eye.x,eye.z,Math.min(890,nearest?.distance??Infinity)+26)){
+ for(const site of sitesNear(land,eye.x,eye.z,Math.min(890,nearest?.distance??Infinity)+36)){
   const cap=new Vector3(site.x,site.h+8,site.z);
-  if(ray.distanceSqToPoint(cap)>26**2)continue;
+  if(ray.distanceSqToPoint(cap)>36**2)continue;
   const local=ray.clone(),transform=new Matrix4(),inverse=new Matrix4();
   const hit=new Vector3(),sphere=new Sphere(new Vector3(),radius);
   for(const b of blocks(hall(land,site))){

@@ -35,7 +35,16 @@ export function district(profile,i){
   // Keep even the foot of the fill above the wash. Allow an oblique
   // approach on either hand, facing the beach.
   const b=Math.max(r+h/.59+15,17+profile[0]+34*draw(k+4));
-  sites.push({a,b,h,r,hand:draw(k+5)<.5?-1:1,seed:draw(k+6)*16777216,side});
+  // Expand an inscribed circle into a rounded oblong. The corner
+  // radius, long axis and optional intermediate terrace vary separately.
+  // Keep the old grade, ramp landing, sand datum and survey addresses.
+  const lot=34+side*4;
+  const extension=12*draw(lot),flat=.74*r*draw(lot+1);
+  const width=Math.min(b-r-h/.59-10.5,Math.max(0,14*draw(lot+2)-6));
+  const step=h*(.31+.33*draw(lot+3))/.59;
+  // The local demand for floor space is correlated within a settlement.
+  const division=.7*draw(k+7)+.3*draw(3);
+  sites.push({a,b,h,r,hand:draw(k+5)<.5?-1:1,seed:draw(k+6)*16777216,side,extension,flat,width,step,division});
  }
  return sites;
 }
@@ -50,12 +59,17 @@ export function fillSurface(profile,a,b){
  let top=-Infinity;
  for(let i=0;i<sites.length;i++){
   const s=sites[i],u=(a-s.a)*s.hand,v=s.b-b;
-  if(Math.abs(u)>72||Math.abs(v)>65)continue;
-  const edge=Math.sqrt(.7744*u*u+v*v)-s.r;
+  if(Math.abs(u)>76||Math.abs(v)>65)continue;
+  const dx=Math.max(0,Math.abs(u)-s.flat-s.extension),dz=Math.max(0,Math.abs(v)-s.flat);
+  const edge=Math.sqrt(dx*dx+dz*dz)+s.flat-s.r;
   const y=v-s.r,t=.86*u+.51*y,w=.86*y-.51*u;
-  const shoulder=.59*rounded(edge);
-  const ramp=.29*Math.max(0,t)+.53*Math.hypot(rounded(Math.abs(w)-2.5),Math.min(0,t));
-  top=Math.max(top,s.h-Math.min(shoulder,ramp));
+  // Pausing the descent for a bench never steepens either adjoining bank.
+  const shoulder=.59*(rounded(edge)-(s.width?rounded(edge-s.step)-rounded(edge-s.step-s.width):0));
+  // Grade through a terrace as well as filling over a steeper bank.
+  // The .29 / .53 longitudinal and transverse grades combine below repose.
+  const path=.29*Math.max(0,t),side=.53*Math.hypot(rounded(Math.abs(w)-2.5),Math.min(0,t));
+  const cut=Math.min(.59*rounded(y),path-side);
+  top=Math.max(top,s.h-Math.min(Math.max(shoulder,cut),path+side));
  }
  return top;
 }
@@ -111,21 +125,28 @@ export const moundGLSL=/* glsl */`
   if(landHash(key)>=${frequency})return -100.;
   float lo=surveyCenters(cell,period).x+200.,hi=(cell+1.)*period-200.;
   float center=mix(lo,hi,landHash(key+ivec2(0,1))),top=-100.;
-  if(abs(a-center)>194.)return top;
+  if(abs(a-center)>198.)return top;
   for(int j=-1;j<=1;j++){
    ivec2 k=key+ivec2(0,16+j*8);
    if(j!=0&&landHash(k)>=${neighbor})continue;
    float u=a-center-float(j)*(96.+26.*landHash(k+ivec2(0,1)));
-   if(abs(u)>72.)continue;
+   if(abs(u)>76.)continue;
    float h=12.5+6.*landHash(k+ivec2(0,2));
    float r=16.+.32*(h-12.5)+4.*landHash(k+ivec2(0,3));
-   float v=max(r+h/.59+15.,17.+coastProfile.x+34.*landHash(k+ivec2(0,4)))-b;
+   float centerB=max(r+h/.59+15.,17.+coastProfile.x+34.*landHash(k+ivec2(0,4)));
+   float v=centerB-b;
    if(abs(v)>65.)continue;
    if(landHash(k+ivec2(0,5))<.5)u=-u;
    float y=v-r,t=.86*u+.51*y,w=.86*y-.51*u;
-   float bank=.59*roundBank(length(vec2(.88*u,v))-r);
-   float ramp=.29*max(0.,t)+.53*length(vec2(roundBank(abs(w)-2.5),min(0.,t)));
-   top=max(top,h-min(bank,ramp));
+   ivec2 lot=key+ivec2(0,34+j*4);
+   float ext=12.*landHash(lot),sideLen=.74*r*landHash(lot+ivec2(0,1));
+   float edge=length(max(abs(vec2(u,v))-vec2(sideLen+ext,sideLen),vec2(0.)))+sideLen-r;
+   float width=min(centerB-r-h/.59-10.5,max(0.,14.*landHash(lot+ivec2(0,2))-6.));
+   float shelf=h*(.31+.33*landHash(lot+ivec2(0,3)))/.59;
+   float bank=.59*(roundBank(edge)-(roundBank(edge-shelf)-roundBank(edge-shelf-width)));
+   float path=.29*max(0.,t),side=.53*length(vec2(roundBank(abs(w)-2.5),min(0.,t)));
+   float cut=min(.59*roundBank(y),path-side);
+   top=max(top,h-min(max(bank,cut),path+side));
   }
   return top;
  }

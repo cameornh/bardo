@@ -1,3 +1,4 @@
+import {bindWalls} from './case-contact.js';
 import {layerFails} from '../thermal-strength.js';
 import {noteColony} from './reef-feeding.js';
 import {patchLoads} from '../particle-heat.js';
@@ -15,14 +16,21 @@ export function nearestFuel(tile,g,hit){
  return index;
 }
 
+// Released stock can still be aloft or moving with the water. The
+// anchor records the hand displacement but not the subsequent drift.
+export function stockPoint(sim,tile,p,out=new Vector3()){
+ const g=p.anchor,pose=g.grain&&sim.shore.props.grainPose(g,tile,sim.shore.land,sim.sandTerrain);
+ return out.set(p.x+(pose?.dx??0),p.y+(pose?.dy??0)+(g.shift??0),p.z+(pose?.dz??0));
+}
+
 // Store the section index rather than a reference to a streamed tile.
 export function stockFuel(sim,key,tile,index){
  const p=tile.items[index],g=p.anchor,material=sim.materialWorld.palette.get(p.materialId);
- const position=new Vector3(p.x,p.y,p.z),ground=sim.matter.groundHeight(sim,p.x,p.z);
+ const position=stockPoint(sim,tile,p),ground=sim.matter.groundHeight(sim,position.x,position.z);
  const k=g.sections.find(k=>k.index===index);
  // Lateral area of a strand with known gauge, including curved stock.
  const area=k.area??(g.cord?.radius?2*k.mass/(material.density*g.cord.radius):undefined);
- return {key:'stock/'+key+'/'+index,position,material,r:p.r,offset:p.y-ground,
+ return {key:'stock/'+key+'/'+index,position,material,r:p.r,offset:position.y-ground,
   stock:{key,index,group:g.id,mass:k.mass,area,moisture:k.moisture,fuel:k.fuel??1,charFuel:k.charFuel??0}};
 }
 
@@ -57,16 +65,20 @@ export function wear(tile,g,k,fuel,charFuel,shed=false,moisture){
  const was=k.fuel??1;
  const loss=(was-fuel)*k.mass;
  g.mass=Math.max(0,g.mass-loss);
- if(g.cord)for(const h of g.manual?.handles??[]){
+ if(g.cord||g.walls)for(const h of g.manual?.handles??[]){
   if(h.grip.mass!=null)h.grip.mass=Math.max(.001,h.grip.mass-loss);
  }
  k.fuel=fuel;k.charFuel=charFuel;
  const band=Math.ceil(100*fuel),char=Math.round(15*Math.min(1,(1-fuel)*2+charFuel));
  const spent=fuel<.0001;
- // A moving cord uses the residual section for its particle masses.
- // A display colour band alone cannot describe the lost material.
- if(band===k.band&&char===k.char&&spent===k.spent&&(!g.cord||fuel===was))return false;
+ // Mobile cords and hollow bodies also use the residual section for
+ // mass and contact. Colour bands alone cannot describe lost material.
+ if(band===k.band&&char===k.char&&spent===k.spent&&(!(g.cord||g.walls)||fuel===was))return false;
  k.spent=spent;
+ if(g.walls){
+  g.spent=g.sections.every(part=>part.spent);
+  if(g.load)g.load.projection=null;
+ }
  k.band=band;k.char=char;
  const scale=Math.sqrt(fuel);
  for(const [j,i] of g.indices.entries()){
@@ -222,10 +234,13 @@ export function finishStock(sim,s){
   props.signature=undefined;
  }
  k.moisture=s.water/s.mass;
- if(s.fuel<1&&wear(tile,g,k,s.fuel,s.charFuel)){
+ const changed=s.fuel<1&&wear(tile,g,k,s.fuel,s.charFuel);
+ const body=g.walls&&sim.shore.stones?.body(g);
+ if(body&&changed){bindWalls(body,g);body.revision++;}
+ if(changed){
   props.signature=undefined;
   if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
-  if(g.cord||k.parent<0)g.manual.sleeping=false;
+  if(!g.grain&&(g.cord||k.parent<0))g.manual.sleeping=false;
   if(k.spent&&g.shaft)splitStock(tile,{group,joint:k.id},props,key);
  }
  const id=key+':'+group;
