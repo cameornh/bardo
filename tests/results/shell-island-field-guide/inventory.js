@@ -521,7 +521,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six pale stripes on the adult as its back bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -769,7 +769,7 @@ const inventory=[
   "id": "forktail",
   "name": "Forkneck",
   "latin": "Imagined species",
-  "note": "Eight feet skitter between stops. A flexible neck sweeps a forked sensory tip over the ground ahead of its silver-striped back. Crawls over litter at night and retreats after a grab.",
+  "note": "Two faint blue-gray stripes run along the dark back. Eight feet skitter between stops as the flexible neck sweeps a forked sensory tip over the ground. Crawls over litter at night and retreats after a grab.",
   "group": "Night decomposers",
   "animal": true
  },

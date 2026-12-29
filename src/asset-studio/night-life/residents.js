@@ -22,7 +22,7 @@ export const decomposers=[
  {id:'coal-grub',name:'Coal grub',form:'grub',length:.071,width:.04,height:.042,color:[.047,.042,.054],pace:.043,pairs:3,
   note:'A charcoal scavenger with a high, arched back. Feels its way through scraps on six small feet.'},
  {id:'forktail',name:'Forkneck',form:'fork',length:.196,width:.044,height:.035,color:ink,pace:.142,pairs:4,
-  note:'Eight feet skitter between stops. A flexible neck sweeps a forked sensory tip over the ground ahead of its silver-striped back.'},
+  note:'Two faint blue-gray stripes run along the dark back. Eight feet skitter between stops as the flexible neck sweeps a forked sensory tip over the ground.'},
  {id:'wedge',name:'Wedge',form:'peak',length:.84,width:.405,height:1.52,color:[.028,.018,.032],pace:.30,
   hip:.232,shoulder:.48,brow:.782,bill:[.336,-.143,.041,.031,.036,-.65],crown:.224,arm:.295,leg:.02,
   note:'A triangular brow projects over the open throat. Short legs carry it in a rolling walk. It stoops low to reach carrion.'},

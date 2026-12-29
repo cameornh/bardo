@@ -23,6 +23,7 @@ export function drawRacerunner(a,out,segment,oval,density,wet,detail,fine){
  const {head,base,nose,yaw}=reptileHead(a);
  const brown=a.color??[.22,.17,.12],cream=a.accent??[.84,.78,.56];
  const back=[.185,.152,.083],leg=[.207,.157,.083];
+ const stripe=detail&&back.map((v,i)=>v+.18*(cream[i]-v));
  const join=(p,q,r,color,flat=.85,overlap=0)=>stroke(out,segment,p,q,r*L,color,density,wet,flat,overlap);
  const cross=(f,y=0,z=0)=>axisPoint(a,f*L,y*L,z*L);
  const sections=[[-.175,.036],[-.105,.054],[-.035,.061],[.045,.059],[.112,.045]];
@@ -33,7 +34,7 @@ export function drawRacerunner(a,out,segment,oval,density,wet,detail,fine){
   join(last,p,(r+r0)*.51,back,.78,.24);
   if(detail)for(const side of [-1,1])for(const angle of fine?[.28,.82,1.38]:[.68]){
    const h=.83*Math.cos(angle),z=1.07*side*Math.sin(angle);
-   join(cross(f0,r0*h,r0*z),cross(f,r*h,r*z),.005,cream,.92,.24);
+   join(cross(f0,r0*h,r0*z),cross(f,r*h,r*z),.005,stripe,.92,.24);
   }
   last=p;
  }

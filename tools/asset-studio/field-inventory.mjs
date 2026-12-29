@@ -209,7 +209,7 @@ const handling=[
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
  [['grass-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
- [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six pale stripes on the adult as its back bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
+ [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],
  [['sand-gnat','kelp-fly','dragonlet'],'Flies away from a grab and becomes quicker to dodge subsequent reaches.'],
  [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],

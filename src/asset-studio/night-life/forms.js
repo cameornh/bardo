@@ -132,8 +132,9 @@ export function nightShape(a,oval,link,detail=true,surface=false){
   const shell=worm?chalk:c;
   const y=worm?.068:.023;
   oval(trunk(0,.5),H*(fork?1.2:worm?.493:.767),H*(fork?.31:worm?.237:.416),a.width*.46,worm?soot:c,a.yaw);
-  if(fork)for(const side of [-1,1]){
-   oval(trunk(0,.707,side*.215),1.013*H,.132*H,.093*H,steel,a.yaw);
+  if(fork){
+   const stripe=mix(c,steel,.22);
+   for(const side of [-1,1])oval(trunk(0,.707,side*.215),1.013*H,.132*H,.093*H,stripe,a.yaw);
   }
   const p=worm?.39:.635;
   const skull=face(p,y);
