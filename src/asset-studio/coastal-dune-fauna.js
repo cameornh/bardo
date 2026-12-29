@@ -9,7 +9,7 @@ import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,power,observeDanger,respondToCue} from './wildlife-defence.js';
 import {localStock,reserve} from './coastal-food.js';
 import {racerunnerExposed} from './coastal-dune-hunters.js';
-import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
+import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight,pursuitCost} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {REED_TILE} from './wetland.js';
@@ -276,7 +276,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
      const seen=observeDanger(b,'predator',a.id,eyes?.eye??a,1-d/1.2,ctx.time);
      respondToCue(b,seen,ctx.time,.35);
     }
-    if(d<best){best=d;target=b;}
+    // Reach limits detection, not the price of pursuing the only prey.
+    const cost=pursuitCost(d,true);
+    if(!target||cost<best){best=cost;target=b;}
    }
   }
   const hunt=mouse && mouseCricketReady(eco,key) && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,

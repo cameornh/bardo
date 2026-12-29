@@ -56,7 +56,26 @@ This is a [stand estimate](SOURCES.md#dune-light-local-losses-and-fish-schools).
 
 Spacing is mean nearest-neighbour distance in three dimensions. Radius is root mean square distance from the school centre. Both are ratios to the matching control. Compare each frame before taking extremes over the first six seconds, then average the four trials. Late radius compares means over the last two seconds. Depth is water column height at the fish positions. On a flat bottom the alarm still spreads but the depth advantage disappears.
 
-A central pass broke sensory contact between groups in two trials. All four central passes ended with one connected school and no fish still fleeing. Two quiet controls also separated briefly, so a split by itself is weak evidence. The [checks](../../tests/studio-school-pass.test.js) also compare spacing and recovery. There were no breaches. The current depth solver constrains the fish below the surface, so it cannot predict a breach rate.
+A central pass broke sensory contact between groups in two trials. All four central passes ended with one connected school and no fish still fleeing. Two quiet controls also separated briefly, so a split by itself is weak evidence. The [checks](../../tests/studio-school-pass.test.js) also compare spacing and recovery. This original comparison retains the old submerged depth limit.
+
+## Surface escapes
+
+On the live beach a fish can break the surface when the escape bearing points upward. Proximity and apparent approach determine urgency. The school can pass on the direction of a fast start. A swimmer divides its available speed between climbing and horizontal travel. The preferred depth guides routine swimming. It no longer stops a rising fish.
+
+The [column calculation](../../src/asset-studio/island-shore/surface-swimming.js) assumes a neutrally buoyant ellipsoid. Height, length and pitch set the radius normal to the local water plane. Displaced volume sets buoyancy and scales propulsion, drag and turning. Gravity acts throughout and a fully airborne fish carries its horizontal velocity. Feeding on plankton and spawn requires immersion. Strong alarms and active saves retain the stroke, pitch and velocity. Away populations still use the existing travel census, which does not resolve individual escapes.
+
+Run `node tools/asset-studio/school-pass.mjs --surface` for paired quiet and central passes through each of the same four schools. Each row counts distinct fish out of 48. A crossing means the body centre rose through the waterline. Clearance means the entire displacement ellipsoid left the water. These are sampled at the indicated simulation rates. The CPU comparison uses the same 1.8 m/s hunter and 12-second interval as the original study.
+
+| Water depth at centre | Bottom | Hunter depth | Crossings at 30 Hz | Crossings at 60 Hz | Clear at 30 / 60 Hz |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 m | 1 in 10 slope | 0.10 m | 0 | 0 | 0 / 0 |
+| 1 m | 1 in 10 slope | 0.75 m | 22 | 23 | 0 / 0 |
+| 0.75 m | Flat | 0.68 m | 28 | 29 | 1 / 1 |
+| 2 m | Flat | 1.90 m | 0 | 0 | 0 / 0 |
+
+All quiet runs had zero crossings. At the end of every pass the fish were submerged in one connected group with no alarm. In a separate [close encounter](../../tests/studio-surface-swimming.test.js), a 64 mm fish started 30 cm down with the hunter 12 cm behind and 28 cm below. Its centre peaked 3.94, 4.37 and 4.55 cm above water at 30, 60 and 120 Hz respectively. It re-entered moving downward. A hunter overhead and a deeper escape both prevented clearance.
+
+The CPU solver samples the local surface once per movement step and integrates vertical motion in steps of at most 1/120 second. The ambient water takes the reaction. The model does not return individual impulses to the waves, resolve displaced spray, or include air drag. [Silverside observations](SOURCES.md#coachwhip-prey-and-school-escapes) motivate the comparison. These controlled passes do not establish a natural Gulf breach rate.
 
 ## Seasonal shorebirds
 

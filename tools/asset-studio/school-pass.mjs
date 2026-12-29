@@ -6,6 +6,7 @@ import {StimulusField,updateAgentAI} from '../../src/asset-studio/coastal-ai.js'
 import {CoastalFaunaSim} from '../../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../../src/asset-studio/wetland.js';
 import {FishNeighborhood} from '../../src/asset-studio/fish-swimming.js';
+import {verticalRadius} from '../../src/asset-studio/island-shore/surface-swimming.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz,ALONG_DIR_X as ax,ALONG_DIR_Z as az} from '../../src/asset-studio/coastal-climate.js';
 
 const cross=(x,z)=>x*ix+z*iz;
@@ -36,12 +37,12 @@ function measure(fish,land,parts){
 
 // Use the actual school spawn geometry, sizes and initial headings. Translate
 // the school onto a known slope, with the shoreline ten metres inland.
-export function schoolPass(seed,offset=null,{slope=.1,hz=30}={}){
+export function schoolPass(seed,offset=null,{slope=.1,hz=30,surface=false,depth=1,hunterY=-.75}={}){
  const sim=new CoastalFaunaSim(seed);
  sim.spawnSector(0,new Wetland(seed),'gulf');
  const fish=sim.agents.filter(a=>a.speciesId==='baitfish'&&a.podId===0);
  assert.ok(fish.length>1);
- const land={height:(x,z)=>-1+slope*cross(x,z),shoreDistance:(x,z)=>cross(x,z)-10};
+ const land={height:(x,z)=>-depth+slope*cross(x,z),shoreDistance:(x,z)=>cross(x,z)-10};
  const cx=mean(fish,a=>a.x),cz=mean(fish,a=>a.z);
  for(const a of fish){
   const fraction=a.y/a.bedY;
@@ -51,12 +52,17 @@ export function schoolPass(seed,offset=null,{slope=.1,hz=30}={}){
   a.podObj.worldX=0;a.podObj.worldZ=0;
  }
  const speed=-fish[0].podObj.driftSign*1.8;
- const hunter={id:'pass',y:-.75,width:.09,len:.45,vx:speed*ax,vz:speed*az};
+ const hunter={id:'pass',y:hunterY,width:.09,len:.45,vx:speed*ax,vz:speed*az};
  const stimuli=new StimulusField();
  stimuli.land=land;
  const ctx={land,seaLevel:0,stimuli,predatorsSea:offset===null?[]:[hunter],
   waterHeightAtFn:()=>0,fishNeighborhood:new FishNeighborhood(),time:0};
- const rows=[],breaches=new Set();
+ if(surface){
+  ctx.habitatTravel=true;
+  ctx.resolveThreat=id=>id===hunter.id?hunter:null;
+ }
+ const rows=[],breaches=new Set(),cleared=new Set();
+ let peak=0;
  for(let i=0;i<12*hz;i++){
   const t=ctx.time=(i+1)/hz;
   hunter.x=(t-3)*hunter.vx+(offset??0)*ix;
@@ -69,10 +75,16 @@ export function schoolPass(seed,offset=null,{slope=.1,hz=30}={}){
    const below=a.y<=0;
    updateAgentAI(a,1/hz,ctx);
    if(below&&a.y>0)breaches.add(a.id);
+   if(surface){
+    if(a.y>verticalRadius(a))cleared.add(a.id);
+    peak=Math.max(peak,a.y);
+   }
    assert.ok(a.alive!==false&&a.y>land.height(a.x,a.z));
   }
  }
- return {size:fish.length,rows,breaches:breaches.size};
+ const result={size:fish.length,rows,breaches:breaches.size};
+ if(surface)Object.assign(result,{peak,cleared:cleared.size,stillOut:fish.filter(a=>a.y+verticalRadius(a)>0).length});
+ return result;
 }
 
 export function response(control,pass){
@@ -92,6 +104,18 @@ export function response(control,pass){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  for(const seed of [733,3191,842,4253]){
+  if(process.argv.includes('--surface')){
+   for(const hz of [30,60]){
+    for(const [depth,hunterY,slope] of [[1,-.1,.1],[1,-.75,.1],[.75,-.68,0],[2,-1.9,0]]){
+     const trial={surface:true,hz,depth,hunterY,slope};
+     const quiet=schoolPass(seed,null,trial),pass=schoolPass(seed,0,trial);
+     const {size,breaches,cleared,stillOut,peak,rows}=pass;
+     console.log(JSON.stringify({seed,hz,depth,hunterY,slope,size,quiet:quiet.breaches,
+      breaches,cleared,stillOut,peak,alarmed:rows.at(-1).alarmed,groups:rows.at(-1).parts}));
+    }
+   }
+   continue;
+  }
   const control=schoolPass(seed);
   for(const offset of [-6,-.95,0,.95]){
    console.log(JSON.stringify({seed,offset,...response(control,schoolPass(seed,offset))}));

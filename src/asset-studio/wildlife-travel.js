@@ -181,6 +181,14 @@ function restoreLimbs(limbs,keys,saved){
 export function restoreCheckpointPose(sim,a,pose){
  if(pose.recoil){sim.hasRecoil=true;pose={...pose,recoil:{...pose.recoil}};}
  else delete a.recoil;
+ if(pose.fishSpine){
+  const saved=structuredClone(pose);
+  for(const key of ['shape','offsets']){
+   const values=saved.fishSpine[key];
+   if(values)saved.fishSpine[key]=new Float64Array(values);
+  }
+  return Object.assign(a,saved);
+ }
  if(pose.mantle||pose.bell)return Object.assign(a,structuredClone(pose));
  if(a.clubbed||a.stride?.biped||pose.stride?.biped){
   Object.assign(a,structuredClone(pose));
@@ -220,6 +228,17 @@ export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
  if(a.recoil)pose.recoil={...a.recoil};
+ if(a.speciesId==='baitfish'){
+  // Pitch determines the displaced volume. Restore the turn and the
+  // alarm that caused it, even when the fish is between strokes in air.
+  const {fishSpine,speed,pitch,roll,yawVel,yawRate,smoothYawRate,phase,cStartTimer,cStartDir,
+   lastFastStart,lastStartRelayed,fishAlarmAt,panicTimer,escapeX,escapeY,escapeZ,
+   attention,gazeYaw,gazePitch,gazeWeight,state,stateLabel,fear,stamina,fatigue}=a;
+  Object.assign(pose,structuredClone({fishSpine,speed,pitch,roll,yawVel,yawRate,smoothYawRate,phase,cStartTimer,cStartDir,
+   lastFastStart,lastStartRelayed,fishAlarmAt,panicTimer,escapeX,escapeY,escapeZ,
+   attention,gazeYaw,gazePitch,gazeWeight,state,stateLabel,fear,stamina,fatigue}));
+  for(const key of ['shape','offsets'])if(fishSpine?.[key])pose.fishSpine[key]=Array.from(fishSpine[key]);
+ }
  if(a.mantle){
   const {mantle,gait,grounded,ashore,footPace,swimY,speed,state,stateLabel,attention,gazeYaw,gazePitch,gazeWeight,
    outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}=a;

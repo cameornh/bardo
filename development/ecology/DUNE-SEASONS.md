@@ -12,7 +12,31 @@ A successful flower visit takes nectar and a limited pollen load. Pollen draws f
 
 **Eastern coachwhips.** Previously, the only prey were mice, active mostly while snakes rested. The [Florida Museum](https://www.floridamuseum.ufl.edu/florida-snake-id/snake/eastern-coachwhip/) describes a daytime hunter that eats lizards and small mammals. A hunting coachwhip can now encounter exposed racerunners during warm daylight. Air temperature, hot sand and activity limit that opportunity. Mice still overlap the hunt at dawn and dusk. Rooted dry ground offers nearby burrows, and vegetation screens prey. Egg survival depends on shelter and disturbance.
 
-A snake has one search budget. A visible catch requires perception, a clear approach and a strike within reach. A racerunner can see the snake and flee. A catch debits the local prey once and offsets further background demand for up to 48 hours. The model estimates one racerunner meal at half a mouse meal by tissue. Over the final five years, racerunners supplied **93.8%** of modeled coachwhip prey mass. That share needs calibration. The food web currently has only these two prey choices.
+A snake has one search budget. A visible catch requires perception, a clear approach and a strike within reach. A racerunner can see the snake and flee. A catch debits the local prey once and offsets further background demand for up to 48 hours. The first seasonal comparison put the racerunner share of prey mass at 93.8%. The [matched comparison](#prey-choice) uses the later seed and canopy history.
+
+## Prey choice
+
+An exposed mouse can be worth a longer chase than a racerunner. The snake compares clear pursuit distance per unit of assimilated tissue. An initial estimate puts a lizard meal at half the mass of a mouse meal with equal assimilation and pursuit speed. A lizard 35 cm away wins against a mouse at 90 cm. At 65 cm the lizard loses to that same mouse. Cover can rule out either candidate. [Florida scrub observations](SOURCES.md#coachwhip-prey-and-school-escapes) support both prey groups. They give us no local target for their mass ratio.
+
+Previously, the regional estimate gave the lizard first claim on each search, while a visible snake chased the nearest accessible prey. Now the region estimates the same contest that the snake faces. In the absence of coordinates, model one sighting of each kind as two independent uniform points in the visible disc. Squared distance is uniform, so the chance of the lizard being less than half as far away is one eighth. Only simultaneous sightings compete. The two chances of an encounter still depend on local activity, available prey and refuge. The [tests](../../tests/studio-coachwhip-choice.test.js) check 10,000 distance pairs, a mixed interval, shelter and a save after a meal.
+
+For a warm quarter hour centred at 06:30 on day 170, adding lizards reduced mouse intake from 2.831 to 2.589 millionths of a regional tissue unit. Adding mice reduced lizard intake from 1.465 to 0.620. At noon the mice were unavailable and the full lizard intake returned. Neither contributed at 23:00.
+
+### Five years on four coasts
+
+Use the [regional generator](../../tools/asset-studio/build-coastal-history.mjs) on the CPU with automatic weather and no local observer. Compare each coast with [the preceding build](https://github.com/cameornh/bardo/tree/6d6e8a7) at identical calendar and tidal phases. Each build uses its own 15-year history. Subtract the day-zero `duneBudgets.snakes.background` from day 1825 in [dune-years](../../tools/asset-studio/dune-years.mjs). For the preceding build we resumed its archived day zero with the same weather sequence. The table reports mass shares over the five years, pooled by mass in the last row.
+
+| Seed | Previous lizard share | Revised lizard share | Lizard tissue | Mouse tissue |
+| --- | ---: | ---: | ---: | ---: |
+| 733 | 91.815% | 91.797% | 0.053590 | 0.004789 |
+| 3191 | 92.247% | 92.229% | 0.055586 | 0.004684 |
+| 842 | 91.488% | 91.470% | 0.053427 | 0.004982 |
+| 4253 | 91.732% | 91.713% | 0.056309 | 0.005088 |
+| Combined | 91.823% | 91.804% | 0.218913 | 0.019543 |
+
+Prey choice has little effect on annual diet here. The mouse window overlaps only two of thirteen warm hunting hours, and the lizard must also be active for a contest. The two-prey diet, shelter rates and relative meal size still need local field data.
+
+The 96 adjacent 15-day archive replays agreed to within 3.65 × 10⁻¹¹. The largest sampled accounting residual over 20 years was 1.08 × 10⁻⁷ or less. January coachwhip stock averaged 0.549 ± 0.027 at year 15 and 0.640 ± 0.013 at year 20 (population standard deviations across four coasts). The correlation with mouse stock shifted from 0.79 to −0.98, nearly identical to the previous build at both dates. Four coasts give a noisy estimate. The later years still show drift, so the exact handoff does not establish a stationary population.
 
 ## Does a depleted coast recover?
 

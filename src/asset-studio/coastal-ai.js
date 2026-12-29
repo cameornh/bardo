@@ -7,7 +7,8 @@ import {stepBedAnimal} from './coastal-bed-animals.js';
 import {shoreSketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
 import {feedingContact} from './sketch-fauna/posture.js';
-import {observeDanger,respondToCue} from './wildlife-defence.js';
+import {observeDanger,respondToCue,advanceAlarm,power} from './wildlife-defence.js';
+import {immersion,swimColumn,verticalRadius} from './island-shore/surface-swimming.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
@@ -2143,10 +2144,20 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
 }
 
 // ---------------- SCHOOLING BAITFISH (Anchoa mitchilli) ----------------
+function schoolDepth(a,top,bed,time,school,inspecting,grain,chop){
+ if(inspecting)return Math.min(top-.07,grain?grain.y+.12:(a.inspectY??top)-.14);
+ const band=.55+.17*Math.sin(time*.42+(a.podObj?.id??0)*1.7)+.10*Math.sin(time*.72+(a.rank??.5)*7);
+ return bed+Math.max(0,top-bed)*band+(school?.y??0)*.68-chop*.12;
+}
+
 function aiBaitfish(a, dt, ctx, isPlaced, s) {
  const {time, land, sea, ecology, stimuli, seaLevel, worldAtShoreFn, waterHeightAtFn, baitPodLists, baitPods} = ctx;
- const {prevYaw} = s;
+ const {prevYaw,bedRaw} = s;
  const localW = _localW;
+ const free=ctx.habitatTravel&&!isPlaced;
+ const waterY0=waterHeightAtFn(sea,land,a.x,a.z);
+ const wet=free?immersion(a.y,waterY0,verticalRadius(a)):1;
+ const alarm=free&&a.releaseAlarm;
  const localPredatorsSea = ctx.nearList ? ctx.nearList('predatorsSea', a) : ctx.predatorsSea;
   const school = ctx.fishNeighborhood?.observe(a, time);
   let podX = a.anchorX ?? a.x, podZ = a.anchorZ ?? a.z;
@@ -2162,14 +2173,20 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   let ax = clamp((podX-a.x)*homeGain, -.8, .8) + (school?.x ?? 0);
   let az = clamp((podZ-a.z)*homeGain, -.8, .8) + (school?.z ?? 0);
   const sense = stimuli?.senseThreat(a, localPredatorsSea, seaLevel);
-  const direct = sense && (sense.threat > .36 || (sense.kind === 'predator' && sense.nearDist < 2.2));
+  if(alarm&&sense&&dt>0)respondToCue(a,a.attention,time);
+  // Use apparent approach and proximity together. A distant, receding
+  // predator inside the sensory radius need not exhaust the fast start.
+  const direct = sense && (sense.threat > .36 || (!free && sense.kind === 'predator' && sense.nearDist < 2.2));
   const relayed = school && school.alarmAt > (a.fishAlarmAt ?? -Infinity);
   const wasFleeing = (a.panicTimer || 0) > 0;
   if (direct || relayed) {
    if (direct) {
     const dx = a.x-sense.threatX, dz = a.z-sense.threatZ;
     const d = Math.hypot(dx,dz);
-    a.escapeY = sense.kind === 'predator' && sense.threatY < a.y-.12 ? 1 : -1;
+    if(free){
+     const dy=a.y-(sense.threatY??a.y);
+     a.escapeY=dy/Math.max(.001,Math.hypot(d,dy));
+    }else a.escapeY = sense.kind === 'predator' && sense.threatY < a.y-.12 ? 1 : -1;
     a.escapeX = d > .001 ? dx/d : Math.cos(prevYaw);
     a.escapeZ = d > .001 ? dz/d : Math.sin(prevYaw);
    } else {
@@ -2219,8 +2236,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
    else if (dCurr < -26.5) { ax += INLAND_DIR_X * 2.2; az += INLAND_DIR_Z * 2.2; }
   }
 
-  const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
-  if(a.state==='schooling' && waterY0-a.bedY>=.11){
+  if(a.state==='schooling' && wet===1 && waterY0-a.bedY>=.11){
    const stage=youngStage(ecology,a);
    if(stage){
     // The patch solver pays larval intake. An additional adult bite would
@@ -2249,32 +2265,50 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   // Keep normal following speed below the sustained escape pace.
   const cruise = Math.min(.64,.32 + .11*stroke*stroke + (school?.pace ?? 0));
   const pace=a.panicTimer>0 ? .70+1.15*Math.sin(Math.PI*a.cStartTimer/.24) : (inspecting?.30:cruise+.4*warning);
-  const targetSpeed=pace*(1-.65*sting);
-  smoothSteer(a,tgtYaw,dt,{maxYawRate:a.cStartTimer > 0 ? 13 : 3.5, yawAccel:14,
-   kp:a.cStartTimer > 0 ? 12 : 3.4, targetSpeed, speedRate:a.cStartTimer > 0 ? 14 : 4.0,
-   rollGain:.14, maxRoll:.36});
-  a.vx = Math.cos(a.yaw) * a.speed;
-  a.vz = Math.sin(a.yaw) * a.speed;
+  const speedRate=a.cStartTimer>0?14:4;
+  let targetSpeed=pace*(1-.65*sting),steering=dt;
+  if(free){
+   const top=Math.min(seaLevel,waterY0)-.065;
+   const target=schoolDepth(a,top,bedRaw,time,school,inspecting,grain,localW.surfChop);
+   // Follow the vertical component of an observed attack or a relayed
+   // fast start. Once the threat passes, swim back toward the school.
+   const flee=a.panicTimer>0&&(direct||relayed||a.cStartTimer>0);
+   const swim=swimColumn(a,dt,bedRaw,waterY0,target,targetSpeed*power(a),speedRate,flee?a.escapeY:null);
+   targetSpeed=swim.horizontal;
+   steering=swim.wetTime;
+  }
+  if(!free||steering>0){
+   smoothSteer(a,tgtYaw,steering,{maxYawRate:a.cStartTimer > 0 ? 13 : 3.5, yawAccel:14,
+    kp:a.cStartTimer > 0 ? 12 : 3.4, targetSpeed, speedRate,rollGain:.14, maxRoll:.36});
+   a.vx = Math.cos(a.yaw) * a.speed;
+   a.vz = Math.sin(a.yaw) * a.speed;
+  }else{
+   a.vx??=0;a.vz??=0;
+   a.speed??=Math.hypot(a.vx,a.vz);
+  }
   a.x += a.vx * dt; a.z += a.vz * dt;
 
   const bed = cachedLandHeight(a, land);
   a.bedY = bed;
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);
-  if (!isPlaced && waterY - bed < 0.11) {
+  if(free){
+   const floor=bed+verticalRadius(a);
+   if(a.y<floor){a.y=floor;a.vy=Math.max(0,a.vy);}
+   if(waterY-bed<.11&&a.y<=floor)outsideHabitat(a);
+   if(alarm&&dt>0)advanceAlarm(a,dt,steering/dt);
+  } else if (!isPlaced && waterY - bed < 0.11) {
    outsideHabitat(a); a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
    const top = Math.min(seaLevel,waterY) - .065;
    const depth = Math.max(0,top-bed);
-   const band = .55 + .17*Math.sin(time*.42 + (a.podObj?.id ?? 0)*1.7)
-     + .10*Math.sin(time*.72 + (a.rank ?? .5)*7);
-   let target = bed + depth*band + (school?.y ?? 0)*.68 - localW.surfChop*.12;
-   if (inspecting) target = Math.min(top-.07,grain?grain.y+.12:(a.inspectY ?? top)-.14);
+   let target=schoolDepth(a,top,bed,time,school,inspecting,grain,localW.surfChop);
    if (a.panicTimer > 0) target = bed + depth*(a.escapeY > 0 ? .85 : .16);
    swimDepth(a,dt,bed,top,target);
   } else {
    a.y = bed + 0.03;
   }
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
+  const swimSpeed=free&&dt>0?Math.hypot(a.speed,a.vy)*steering/dt:a.speed;
+  solveFishSpine(a,dt,swimSpeed,a.smoothYawRate||0,a.cStartTimer,a.cStartDir,time,ctx.wildlife);
 }
 
 const huntingGrounds=['forageFish','shrimp','swimmingCrabs','moleCrabs'];
@@ -4141,6 +4175,12 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  }
  if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
  if(a.releaseAlarm){
+  // Keep tracking a school swimmer through a strong alarm. Only defer
+  // to the general stranding response once it lands out of the water.
+  if(sp==='baitfish'&&ctx.habitatTravel&&!isPlaced&&ctx.waterHeightAtFn&&
+     (a.y>bedRaw+verticalRadius(a)||ctx.waterHeightAtFn(ctx.sea,land,a.x,a.z)>bedRaw+verticalRadius(a))){
+   aiBaitfish(a,dt,ctx,false,{prevYaw,bedRaw});return;
+  }
   if(ctx.resolveThreat&&ctx.stimuli&&dt>0){
    const r=a.releaseAlarm,p=r.kind==='predator'&&ctx.resolveThreat(r.sourceId,r);
    ctx.stimuli.senseThreat(a,p?[p]:null,ctx.seaLevel);

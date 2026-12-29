@@ -44,7 +44,7 @@ const habitats={
  'Dune scrub':['racerunner']
 };
 const fieldNotes={
- racerunner:'Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot.',
+ racerunner:'Watch for this lizard hunting on warm sand in daylight. A short dash into cover can put it beyond a coachwhip’s reach. In the open, a nearby lizard can draw a strike even when the snake spots a larger meal farther off. It hides when the sand gets too hot.',
  'laughing-gull':'Look for a red bill and two pale arcs around each eye. Pairs favor a gap among low plants on raised ground. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also see over low grass and raid an exposed nest to feed its brood.',
  'royal-tern':'Look for a bright orange bill, a narrow dark crest and black webbed feet. Pairs favor level, open sand above the wash. Both parents incubate a single egg and defend it against gulls and crabs. A sand ridge can hide the egg from an approaching crab. Chicks gather with nearby broods. Each pair brings fish to its own young, even after first flight. Watch for a plunge after a small tide nautilus near the surface.',
  'ghost-crab':'Hungry crabs can take exposed eggs and small downy chicks. At eye-stalk height, a few stems between crab and nest can interrupt the search. Watch them retreat toward cover when a parent swoops.',
@@ -89,9 +89,9 @@ function group(status,kind,place,rows){
 }
 group('Beach','Animals','Foredune',[
  ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
- ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Burrows in dry, rooted sand give mice a better chance of escaping a coachwhip.'],
+ ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
- ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots.'],
+ ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts racerunners on warm days and beach mice at dawn and dusk. When both are in view, the larger meal can be worth a longer chase. A nearby racerunner can still be the better catch. Summer meals help fund clutches in dry sand sheltered by roots.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[
@@ -244,7 +244,7 @@ const ecologyNotes={
  'gulf-lupine':'Spring flowers offer more nectar in bright light. Bee visits help replenish the seed supply that mice collect and bury.',
  bees:'After adults disappear, young can still emerge from surviving nests. Nearby bees can also move in to forage.',
  snakes:'After a local loss, adults can move in from nearby dunes before the next clutch hatches.',
- baitfish:'A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it.'
+ baitfish:'A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. Watch for silver backs breaking the surface when a hunter comes from below. A close escape can carry a fish clear of the water.'
 };
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];

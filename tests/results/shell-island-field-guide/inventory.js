@@ -406,7 +406,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry. A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. Watch for silver backs breaking the surface when a hunter comes from below. A close escape can carry a fish clear of the water. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -521,7 +521,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Watch for this lizard hunting on warm sand in daylight. It can spot an approaching coachwhip and dash for cover. It hides when the sand gets too hot. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Watch for this lizard hunting on warm sand in daylight. A short dash into cover can put it beyond a coachwhip’s reach. In the open, a nearby lizard can draw a strike even when the snake spots a larger meal farther off. It hides when the sand gets too hot. Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -997,7 +997,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Burrows in dry, rooted sand give mice a better chance of escaping a coachwhip. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -1015,7 +1015,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts racerunners on warm days and beach mice at dawn and dusk. Both prey can dodge a strike by slipping beyond the reach of its head. Summer meals help fund clutches in dry sand sheltered by roots. After a local loss, adults can move in from nearby dunes before the next clutch hatches. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts racerunners on warm days and beach mice at dawn and dusk. When both are in view, the larger meal can be worth a longer chase. A nearby racerunner can still be the better catch. Summer meals help fund clutches in dry sand sheltered by roots. After a local loss, adults can move in from nearby dunes before the next clutch hatches. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",

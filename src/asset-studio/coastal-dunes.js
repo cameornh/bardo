@@ -294,18 +294,18 @@ function snakeCatch(eco,key,food,portion){
  return eaten*mass[food];
 }
 
-function huntOffset(cell,potential,lizardRate,activity,h,hour,duration,temp){
+function huntOffset(cell,demand,rates,h,hour,duration,temp){
  if(!cell?.paid)return 0;
  let used=0;
  for(const meal of huntQueue(cell)){
   // Each deadline covers a prefix of the same interval. Earlier catches
   // have first claim on that prefix, even if expiry cuts through a hunt.
-  let eligible=potential*activity.overlap+lizardRate*activity.snakes;
+  let eligible=demand;
   if(meal.remaining<h){
    const fraction=meal.remaining/h;
    const midpoint=hour-duration*(1-fraction)/2;
    const part=duneActivity(midpoint,temp,duration*fraction);
-   eligible=Math.min(eligible,fraction*(potential*part.overlap+lizardRate*part.snakes));
+   eligible=Math.min(eligible,fraction*huntDemand(rates,part));
   }
   const paid=Math.min(meal.paid,Math.max(0,eligible-used));
   meal.paid-=paid;
@@ -531,6 +531,28 @@ export function duneExposure(p,vigor){
 
 // Relative to a mouse meal. The lizard guild includes smaller juveniles.
 const lizardSize=.5;
+// Equal pursuit speed on clear sand. Minimize distance per unit of
+// assimilated tissue. Visibility and access are checked before comparing.
+const relativeYield=lizardSize*meals.lizard[2]/meals.snakes[2];
+export const pursuitCost=(distance,isLizard)=>distance/(isLizard?relativeYield:1);
+
+// At most one visible candidate of each kind per search. On unresolved
+// ground take their positions as independent uniform points in the same
+// search disc. P(r1 < k*r2) = k²/2 for k <= 1. Only simultaneous sightings
+// compete, and only during the part of the step with both prey active.
+const lizardWins=relativeYield<=1?relativeYield**2/2:1-.5/relativeYield**2;
+function huntRates(search,mouse,lizard){
+ const both=mouse*lizard;
+ return {mouse:search*(mouse-both*lizardWins),alone:search*lizard*lizardSize,
+  shared:search*(lizard-both*(1-lizardWins))*lizardSize};
+}
+function lizardDemand(rates,activity){
+ return rates.alone*(activity.snakes-activity.overlap)+rates.shared*activity.overlap;
+}
+function huntDemand(rates,activity){
+ return rates.mouse*activity.overlap+lizardDemand(rates,activity);
+}
+
 function recordLizardMeal(eco,observed,eaten,gain,waste,returned){
  recordSwashMeal(eco.duneHunterBudgets.racerunners.audit,'snakes',observed,eaten,gain,
   eaten*feedingCost.snakes,0,returned,0,waste-returned);
@@ -685,15 +707,15 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // Nearby burrows interrupt a pursuit. Refuge competition increases
   // with the number of active mice sharing the same dry rooted sand.
   const exposed=island?r[mice]/Math.max(1e-12,r[mice]+.2*burrowSpace(p,r[cover],dry)):1;
-  const potential=island?searchRate*sat(2*r[mice])*exposed*(1-lizardChance):
-   dt*.205*warm*r[snakes]*sat(2*r[mice])*visibility;
-  const lizardRate=searchRate*lizardChance*lizardSize;
+  const rates=island?huntRates(searchRate,sat(2*r[mice])*exposed,lizardChance):
+   {mouse:dt*.205*warm*r[snakes]*sat(2*r[mice])*visibility,alone:0,shared:0};
   const credit=key && eco.foodPatches[sources[mice]].cells[key];
-  const demand=potential*activity.overlap+lizardRate*activity.snakes;
-  const offset=huntOffset(credit,potential,lizardRate,activity,h,hour,duration,f.airTemperature);
+  const mouseDemandMass=rates.mouse*activity.overlap;
+  const demand=huntDemand(rates,activity);
+  const offset=huntOffset(credit,demand,rates,h,hour,duration,f.airTemperature);
   const paid=demand>0?sat(offset/demand):0;
-  feed('snakes',potential*activity.overlap,lizardRate?paid*potential*activity.overlap:offset);
-  const lizardMass=lizardRate*activity.snakes*mass[mice];
+  feed('snakes',mouseDemandMass,rates.alone?paid*mouseDemandMass:offset);
+  const lizardMass=lizardDemand(rates,activity)*mass[mice];
   const caught=lizardMass>0?feed('lizard',lizardMass,paid*lizardMass):0;
   // Overwintering cohorts persist through short gaps in food supply.
   // Searching on a warm day without flowers consumes reserves. Dormant
