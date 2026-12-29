@@ -13,6 +13,13 @@ export function grainMass(length,thickness,relativeDensity){
  return Math.PI/6*length*length*.75*thickness*relativeDensity*1000;
 }
 
+// A flat grain skids farther per turn. Express the background rotation
+// as a signed rolling distance so differently shaped stones can share it.
+export const rollingFraction=(length,thickness)=>Math.min(1,2.1*(thickness/length)**1.3);
+export function grainRoll({length,thickness,roll},distance=1){
+ return distance*(roll??rollingFraction(length,thickness))/(.5*Math.sqrt(length*thickness));
+}
+
 export function looseGrain(length, thickness, relativeDensity, normal, bay) {
  const side=bay?-1:1;
  const slopeX=-normal.nx/normal.ny,slopeZ=-normal.nz/normal.ny;
@@ -127,7 +134,11 @@ function freeTravel(g,sea,land,sand,manual,recordRelease){
  return travel;
 }
 
-// The whole shell (including its spire) has one pivot and one bed contact.
+// A reversal can bring the centre back to its origin while the grain
+// is still turning. Drawing, collision and footing need the same pose.
+export const hasBedPose=p=>!!(p?.travel||p?.rotation||p?.angle);
+
+// The whole shell (including its spire) has one pivot.
 const upright={x:0,y:0,z:0,w:1};
 export function bedloadPose(load,sea,land,sand,manual,stock){
  const {group:g,grain,parts,pose}=load;
@@ -144,8 +155,9 @@ export function bedloadPose(load,sea,land,sand,manual,stock){
  pose.revision=body?.revision;
  pose.lift=body?.lift??0;
  pose.skipper=body?.skipper;
- if(!q&&!travel)return pose.identity();
- const angle=body?.angle??travel*(grain.roll??Math.min(1,2.1*(thickness/length)**1.3))/(.5*Math.sqrt(length*thickness));
+ const rolled=!body&&!manual&&grain.stone?sea?.stones?.rollingDistance?.(g):undefined;
+ const angle=body?.angle??grainRoll(grain,rolled??travel);
+ if(!q&&!travel&&!angle)return pose.identity();
  // bindBedload owns the source lobes for the lifetime of this shape.
  // Position, bed and lift can change independently of orientation. Keep
  // covariance axes in the pivot frame until that frame actually rotates.
@@ -219,7 +231,7 @@ export function writeMovingPart(geometry,index,load,part){
   a.propAxisA.setXYZ(index,0,0,0);a.propAxisB.setXYZ(index,0,0,0);a.propAxisC.setXYZ(index,0,0,0);
   return;
  }
- if(p.travel||p.rotation){
+ if(hasBedPose(p)){
   if(part.proxy){
    // Use the original load's pivot and contact lift, even for merged strokes.
    const {ux,uz}=load.grain,c=Math.cos(p.angle),s=Math.sin(p.angle),q=p.rotation;

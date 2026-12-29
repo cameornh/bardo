@@ -34,9 +34,9 @@ export class SandBearing{
   if(owner)this.contacts.set(owner,row);
   return row;
  }
- column(x,z,bed,surface,owner){
+ column(x,z,bed,surface,owner,site=owner){
   const land=this.sim.sandTerrain.base.landscape;
-  const row=this.profile(x,z,owner);
+  const row=this.profile(x,z,site);
   // The stable substrate stays at the bottom of the original deposit.
   // Digging can remove it. Newly poured granular fill can add to it.
   const edit=this.sim.sandTerrain.offset?.(x,z)??0;
@@ -87,6 +87,11 @@ export class SandBearing{
   const column=this.column(x,z,bed,this.sim.pondSea.height(x,z));
   if(column)this.disturb(x,z,radius,.32*force/(pi*radius*radius),column);
  }
+ pulse(c,radius,stress,previous,slip){
+  const compression=Math.max(0,stress-previous);
+  const shear=Math.min(1,Math.abs(slip)/radius)*Math.min(stress,c.confinement);
+  return .25*compression+.42*shear;
+ }
  // Stress increments and shear strain cause a pressure pulse. A sustained
  // dead load does not inject a new pulse on every solver iteration.
  load(owner,x,z,bed,surface,radius,stress,slip=0,seated=false){
@@ -94,9 +99,7 @@ export class SandBearing{
   if(!c){this.loads.delete(owner);return null;}
   const old=this.loads.get(owner);
   const previous=old&&this.time-old.time<.24?old.stress:seated?stress:0;
-  const compression=Math.max(0,stress-previous);
-  const shear=Math.min(1,Math.abs(slip)/radius)*Math.min(stress,c.confinement);
-  const pulse=.25*compression+.42*shear;
+  const pulse=this.pulse(c,radius,stress,previous,slip);
   if(old){old.time=this.time;old.stress=stress;}
   else this.loads.set(owner,{time:this.time,stress});
   if(pulse>.5){
@@ -210,12 +213,13 @@ export class SandBearing{
  }
  // A patch can push a buried neighbour up. Its corrected altitude
  // removes penetration first. Flight begins only above the sediment.
- reseat(s){
+ reseat(s,bearing){
   if(!(s.lift>0))return;
   const drop=Math.min(s.embed,s.bedDrop||0),up=Math.min(s.embed-drop,s.lift);
   s.embed-=up;s.lift-=up;s.floor+=up;
   if(s.embed<=drop)s.sinkSpeed=0;
   else if(s.vy){s.sinkSpeed=-s.vy;s.vy=0;}
+  if(bearing)return this.displaceSites(s,bearing);
   const seat=this.loads.get(s);
   if(seat?.area)this.displace(s,s.px,s.pz,seat.area,s.thickness,s.embed-drop);
  }
@@ -227,6 +231,19 @@ export class SandBearing{
   const {sandTerrain,pondSea}=this.sim;
   const c=this.column(x,z,sandTerrain.height(x,z),pondSea.height(x,z));
   if(c)this.disturb(x,z,Math.sqrt(seat.area/pi),.25*(force-previous)/seat.area,c);
+ }
+ transmitPads(pads,dt,previous){
+  const {sandTerrain,pondSea}=this.sim;
+  for(const [id,p] of pads){
+   const x=p.x/p.j,z=p.z/p.j,area=p.area/p.j;
+   const radius=Math.sqrt(area/pi);
+   p.force=p.j/dt;
+   const prior=previous?(previous.get(id)?.force??0):p.own/dt;
+   const c=this.column(x,z,sandTerrain.height(x,z),pondSea.height(x,z));
+   if(!c)continue;
+   const pulse=this.pulse(c,radius,p.force/area,prior/area,p.slip);
+   if(pulse>.5)this.disturb(x,z,radius,pulse,c);
+  }
  }
  // The hand solver feeds position corrections back to the grip. Resolve
  // attempted motion through a buried patch before the usual swept contacts.
@@ -253,6 +270,17 @@ export class SandBearing{
  // The mixture displaced by an immersed solid raises a rim. The annular
  // kernel u exp(-u) integrates to pi R². Removal lets the grains flow back
  // into the vacated volume, without depositing new material or saving edits.
+ // Integrate one reversible rim at the volume centroid. Reuse the
+ // landing samples if a contact projection lifts the case this step.
+ displaceSites(s,{area,sites}){
+  let volume=0,x=0,z=0;
+  for(const a of sites){
+   const buried=a.p.top-s.floor-s.lift-(a.column?.drop??0);
+   const v=area*a.p.area*Math.min(s.thickness,Math.max(0,buried));
+   volume+=v;x+=v*a.x;z+=v*a.z;
+  }
+  this.displace(s,volume?x/volume:s.px,volume?z/volume:s.pz,area,s.thickness,volume/area);
+ }
  displace(owner,x,z,area,height,depth){
   const volume=area*Math.min(height,Math.max(0,depth));
   if(!volume){this.displaced.delete(owner);return;}

@@ -4,15 +4,15 @@ import {GelLayers} from './gel-layers.js';
 import {boundaryFilm} from './gels.js';
 import {faceNormal} from './water-entry.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
-import {makeBody,SwashBodies} from './rigid-swash.js';
-import {MAX_SWASH_TRAVEL} from '../shore-bedload.js';
+import {makeBody,rollingResponse,SwashBodies} from './rigid-swash.js';
+import {grainRoll,MAX_SWASH_TRAVEL} from '../shore-bedload.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const levels=49,depthStep=.05,minimum=-1.2;
 const sizes=[.012,.035,.075,.16,.32];
 const stoneId=g=>g.stoneId??=g.x+','+g.z;
 
-// No-slip rolling about a transverse axis. Drag is proportional to the
+// Rolling about a transverse axis. Drag is proportional to the
 // submerged projected area, gravity to the buoyancy-reduced weight.
 // Static friction holds the last contact position once motion dies away.
 export function rollStone(s,dt,depth,current,slope){
@@ -26,12 +26,18 @@ export function rollStone(s,dt,depth,current,slope){
  const dv=s.speed-step*gravity*slope-current;
  const friction=step*resistance;
  const trial=step*drag*Math.abs(current)*current+s.speed-step*gravity*slope;
- if(Math.abs(trial)<=friction){s.speed=0;return;}
- const slip=dv-Math.sign(trial)*friction;
- const v=current+2*slip/(1+Math.sqrt(1+4*drag*step*Math.abs(slip)));
- const next=s.travel+dt*v;
- s.travel=clamp(next,-MAX_SWASH_TRAVEL,MAX_SWASH_TRAVEL);
- s.speed=s.travel===next?v:0;
+ if(Math.abs(trial)<=friction)s.speed=0;
+ else{
+  const slip=dv-Math.sign(trial)*friction;
+  const v=current+2*slip/(1+Math.sqrt(1+4*drag*step*Math.abs(slip)));
+  const next=s.travel+dt*v;
+  s.travel=clamp(next,-MAX_SWASH_TRAVEL,MAX_SWASH_TRAVEL);
+  s.speed=s.travel===next?v:0;
+ }
+ const before=s.rollingSpeed??0;
+ const speed=before+(s.speed-before)*rollingResponse(dt,wet);
+ s.rollingSpeed=Math.abs(grainRoll(s,speed))<.015?0:speed;
+ s.rolled=(s.rolled??0)+dt*s.rollingSpeed;
 }
 
 function bore(velocity,level,datum,depth){
@@ -48,7 +54,7 @@ export class RollingStones{
   // submerged weight. Interacted stones have their own local current,
   // slope, position and velocity, independent of prop streaming.
   this.profiles=sizes.flatMap(h=>Array.from({length:levels},(_,i)=>({
-   height:minimum+i*depthStep,thickness:h,length:h*1.5,relativeDensity:2.6,travel:0,speed:0
+   height:minimum+i*depthStep,thickness:h,length:h*1.5,relativeDensity:2.6,travel:0,speed:0,rolled:0,rollingSpeed:0
   })));
  }
  background(g,field){
@@ -65,12 +71,14 @@ export class RollingStones{
  }
  body(g){return g.grain&&this.local.get(stoneId(g));}
  distance(g){return this.body(g)?.travel??this.background(g,'travel');}
+ rollingDistance(g){return this.background(g,this.profiles[0].rolled===undefined?'travel':'rolled');}
  track(g,tile,stock=this.motion.props?.ecology?.gelStock){
   const id=stoneId(g);
   let s=this.local.get(id);
   if(!s){
    const background=g.grain.stone&&!g.grain.generation;
-   s=makeBody(g,background?this.background(g,'travel'):0,background?this.background(g,'speed'):0,tile);
+   s=background?makeBody(g,this.background(g,'travel'),this.background(g,'speed'),tile,
+    this.rollingDistance(g),this.background(g,'rollingSpeed')):makeBody(g,0,0,tile);
    if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
@@ -184,7 +192,7 @@ export class RollingStones{
   const local=new Map();
   for(const [id,s] of this.local)local.set(id,{travel:s.travel,px:s.px,pz:s.pz,floor:s.floor,
    wet:s.wet,speed:s.speed,lift:s.lift,held:s.held,skipper:s.skipper,invMass:s.invMass});
-  return {profiles:this.profiles.map(s=>({travel:s.travel})),local};
+  return {profiles:this.profiles.map(s=>({travel:s.travel,rolled:s.rolled})),local};
  }
  static fromSnapshot(data){return Object.assign(Object.create(RollingStones.prototype),data);}
 }

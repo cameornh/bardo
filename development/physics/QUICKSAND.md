@@ -26,7 +26,7 @@ Excavation removes the corresponding fraction of the worked layer at each pressu
 
 ## Resolution and limits
 
-First person uses a single equivalent footprint of radius 11.8 cm, mass 73 kg and body volume 74 L. Drag and the work of lifting the foot limit travel. Rolling shoreline solids use an equivalent section and logs use distributed contacts. Individual animal feet and arbitrary rigid bodies outside the shoreline contact solvers still use their existing support. The GPU draws up to 16 nearby rims within 24 m. This display limit does not affect pressure or support.
+First person uses a single equivalent footprint of radius 11.8 cm, mass 73 kg and body volume 74 L. Drag and the work of lifting the foot limit travel. Compact rolling solids use an equivalent section. Logs and [wide fitted shells](SHORELINE.md#wide-shell-supports-and-stone-motion) distribute loads across their supports. Individual animal feet and arbitrary rigid bodies outside the shoreline contact solvers still use their existing support. The GPU draws up to 16 nearby rims within 24 m. This display limit does not affect pressure or support.
 
 Groundwater and the tide supply boundary pressures. The solid base absorbs reaction impulses. Drag and yielding dissipate mechanical energy without a heat calculation. This is a CPU approximation with vertical drainage, one mixed working layer and one pressure time per sample. It does not solve a finite groundwater reservoir, individual grain paths, deep cyclic consolidation or dry compaction. Coefficients are estimates for the sandbox.
 

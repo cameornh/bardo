@@ -54,7 +54,7 @@ import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settl
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
-import {looseGrain,bindBedload,bedloadHeight,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
+import {looseGrain,bindBedload,bedloadHeight,bedloadPose,hasBedPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
 import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
 import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
@@ -2099,7 +2099,7 @@ function uploadPropRows(mesh, rows) {
 // Top of the actual tilted ellipsoid, including its horizontal offset.
 function perchTop(e){
  const part=e.movingPart,p=part?.load.pose;
- if(p?.travel||p?.rotation){
+ if(hasBedPose(p)){
   const v=part.rotated,pivot=part.load.parts[0].source,h=Math.hypot(v[4],v[7],v[10]);
   return {x:pivot.cx+p.dx+v[0]+(v[3]*v[4]+v[6]*v[7]+v[9]*v[10])/h,
    y:pivot.cy+p.dy+v[1]+h,z:pivot.cz+p.dz+v[2]+(v[5]*v[4]+v[8]*v[7]+v[11]*v[10])/h};
@@ -2111,7 +2111,7 @@ function perchTop(e){
 // axes onto xz gives the footprint and the slope of its central plane.
 export {propRadiusSquared};
 export function perchSurface(e){
- const part=e.movingPart, pose=part?.load.pose, rolling=!!(pose?.travel||pose?.rotation);
+ const part=e.movingPart, pose=part?.load.pose, rolling=hasBedPose(pose);
  const v=rolling?part.rotated:null, pivot=rolling?part.load.parts[0].source:e;
  const x=rolling?pivot.cx+pose.dx+v[0]:e.cx, y=rolling?pivot.cy+pose.dy+v[1]:e.cy, z=rolling?pivot.cz+pose.dz+v[2]:e.cz;
  const ax=v?.[3]??e.ax,ay=v?.[4]??e.ay,az=v?.[5]??e.az;
@@ -2139,7 +2139,7 @@ export function unpackPerchSurface(shape){
 // Send a point to the decision worker, just as for a dragonlet on a twig.
 function stoneSeat(e,side){
  const part=e.movingPart,p=part?.load.pose;
- if(p?.travel||p?.rotation){
+ if(hasBedPose(p)){
   const v=part.rotated,pivot=part.load.parts[0].source;
   e={planes:e.planes,cx:pivot.cx+p.dx+v[0],cy:pivot.cy+p.dy+v[1],cz:pivot.cz+p.dz+v[2],
    ax:v[3],ay:v[4],az:v[5],bx:v[6],by:v[7],bz:v[8],nx:v[9],ny:v[10],nz:v[11]};

@@ -1,7 +1,8 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
-import {grainMass} from '../shore-bedload.js';
-import {bindHandled,collideCases,fittedPair,rememberStart,solveCases} from './case-contact.js';
+import {grainMass,grainRoll,rollingFraction} from '../shore-bedload.js';
+import {bindHandled,caseFootprint,collideCases,fittedPair,rememberStart,solveCases} from './case-contact.js';
+import {bearingTop,restingOnFirmBed,startBearing} from './case-bearing.js';
 import {advanceRotation} from './patch-load.js';
 import {animalContacts} from './loose-impact.js';
 import {contactWork} from './contact-work.js';
@@ -17,14 +18,17 @@ const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const axis=new Vector3();
 const bucket=.42;
 
-export function makeBody(g,travel,speed,tile){
+export const rollingResponse=(dt,wet)=>1-Math.exp(-dt*(wet?24:42));
+
+export function makeBody(g,travel,speed,tile,rolled=travel,rollingSpeed=speed){
  const {ux,uz,length:l,thickness:h,relativeDensity:rho}=g.grain;
  const radius=.45*l,rollRadius=.5*Math.sqrt(l*h);
- const dx=ux*travel,dz=uz*travel,angle=travel/rollRadius;
+ const spin=grainRoll(g.grain,rollingSpeed);
+ const dx=ux*travel,dz=uz*travel,angle=grainRoll(g.grain,rolled);
  const mass=grainMass(l,h,rho);
  return {...g.grain,tile,radius,rollRadius,invMass:1/mass,
-  birthX:g.x,birthZ:g.z,x:g.x,z:g.z,dx,dz,px:g.x+dx,pz:g.z+dz,travel,speed,
-  vx:speed*ux,vz:speed*uz,vy:0,lift:0,wx:0,wy:0,wz:0,
+  birthX:g.x,birthZ:g.z,x:g.x,z:g.z,dx,dz,px:g.x+dx,pz:g.z+dz,travel,speed:Math.abs(speed),
+  vx:speed*ux,vz:speed*uz,vy:0,lift:0,wx:uz*spin,wy:0,wz:-ux*spin,
   angle,rotation:new Quaternion().setFromAxisAngle(axis.set(uz,0,-ux),angle),
   revision:0,held:false,wet:0,indexX:g.x,indexZ:g.z};
 }
@@ -39,15 +43,15 @@ function ground(s,bed,changed){
   s.i=i;s.j=j;
  }
  const u=x-i,v=z-j,du=s.h10-s.h00,dv=s.h01-s.h00,c=s.h11-s.h10-dv;
- s.top=s.h00+du*u+dv*v+c*u*v;
- s.floor=s.top-(s.embed||0);
  s.sx=(du+c*v)/CELL;s.sz=(dv+c*u)/CELL;
+ s.top=s.wideBed?bearingTop(s,caseFootprint(s),bed,changed):s.h00+du*u+dv*v+c*u*v;
+ s.floor=s.top-(s.embed||0);
 }
 
 function accelerate(s,dt,sea,props,pores,soil){
  const h=s.thickness,density=s.relativeDensity;
  const level=sea.height(s.px,s.pz);
- const yielding=soil&&!s.lift&&(!s.matKey||s.peeled)&&soil.support(s,level,dt);
+ const yielding=soil&&!s.lift&&(!s.matKey||s.peeled)&&(s.wideBed||soil.support(s,level,dt));
  const burial=Math.max(0,(s.embed||0)-(s.bedDrop||0)),depth=level-s.floor-s.lift-burial;
  if(s.dropped&&s.vy<-.12&&s.wet===0&&depth>0&&level>s.floor+.01){
   entrain(sea,s.px,s.pz,Math.min(1.6,-s.vy*s.radius),.12*s.vx,.12*s.vz);
@@ -63,7 +67,7 @@ function accelerate(s,dt,sea,props,pores,soil){
  const gravity=9.81*(1-wet/density);
  const slope=Math.sqrt(1+s.sx*s.sx+s.sz*s.sz);
  let contact=s.lift<=0&&s.vy<=0;
- if(contact&&s.vy<0)s.vy=0;
+ if(contact&&s.vy<0&&!s.wideBed)s.vy=0;
  if(s.matKey&&!s.peeled){
   // An intact film wets the substrate. It can be torn off by contact,
   // excavation, or brisk surf. Tide level alone never sweeps it away.
@@ -91,10 +95,13 @@ function accelerate(s,dt,sea,props,pores,soil){
   }
  }
  const normal=gravity/slope;
- const step=dt*(contact?1/1.4:1);
+ // The resolved contacts supply rolling inertia and grip themselves.
+ // Only the single-foot approximation needs the effective mass here.
+ const rolling=contact&&!s.wideBed;
+ const step=dt*(rolling?1/1.4:1);
  const drag=(s.gel?.84+.16*gels[s.gel].viscosity:.84)*wet/(density*h);
  const ax=contact?-normal*s.sx:0,az=contact?-normal*s.sz:0;
- let friction=contact?normal*gripFactor(s)*((s.generation?.46:.14)+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
+ let friction=rolling?normal*gripFactor(s)*((s.generation?.46:.14)+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
  if(contact&&s.speed>0&&!wet&&pores?.contacts.length)
   friction*=1+.32*pores.suction(s.px,s.pz);
  const head=drag*Math.hypot(ux,uz);
@@ -111,9 +118,11 @@ function accelerate(s,dt,sea,props,pores,soil){
  }
  if(contact){
   // Friction spins a sliding body up to no-slip. A flat valve mostly skids.
-  const roll=(s.generation?.42:1)*Math.min(1,2.1*(h/s.length)**1.3)/s.rollRadius;
-  const coupling=1-Math.exp(-dt*(wet?24:42));
-  s.wx+=(roll*s.vz-s.wx)*coupling;s.wz+=(-roll*s.vx-s.wz)*coupling;
+  if(rolling){
+   const roll=(s.generation?.42:1)*rollingFraction(s.length,h)/s.rollRadius;
+   const coupling=rollingResponse(dt,wet);
+   s.wx+=(roll*s.vz-s.wx)*coupling;s.wz+=(-roll*s.vx-s.wz)*coupling;
+  }
   s.wy*=Math.exp(-dt*(s.generation?16:wet?4:10));
  }else{
   s.vy=(s.vy-dt*gravity)/(1+dt*drag*Math.abs(s.vy));
@@ -233,8 +242,23 @@ function candidate(a,b,world,dt,steps,connected){
  return Math.max(steps,Math.min(48,Math.ceil(dt*travel)));
 }
 
-function move(s,dt,props,pores,soil,animals,elapsed){
+function move(s,dt,props,pores,soil,animals,elapsed,bed){
  if(animals)dt=animals.sweep(s,dt,elapsed);
+ if(s.wideBed&&!s.lift&&s.vy<=0){
+  const seat=startBearing(s,caseFootprint(s),soil,bed,dt);
+  if(seat){
+   // Only the sweep needs the unconstrained pose. Integrating the
+   // horizontal prediction permanently would bypass static friction.
+   if(s.precise){
+    seat.start=s.rotation.clone();seat.angle=s.angle;
+    seat.x=s.px;seat.z=s.pz;
+    s.px+=dt*s.vx;s.pz+=dt*s.vz;
+    advanceRotation(s,dt);
+   }
+   return seat;
+  }
+  s.vy=0;
+ }
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
  if(s.caseReach)advanceRotation(s,dt);
@@ -256,7 +280,10 @@ function move(s,dt,props,pores,soil,animals,elapsed){
    // Resolve the remaining part of the crossing against the bearing
    // surface before returning any restitution impulse from a firm bed.
    const after=s.vy<0?Math.min(dt,s.lift/s.vy):0;
-   if(soil&&after>0&&(!s.matKey||s.peeled))soil.support(s,soil.sim.pondSea.height(s.px,s.pz),after,true);
+   if(s.wideBed){
+    const seat=startBearing(s,caseFootprint(s),soil,bed,after,true);
+    if(seat){s.dropped=false;s.lift=0;return seat;}
+   }else if(soil&&after>0&&(!s.matKey||s.peeled))soil.support(s,soil.sim.pondSea.height(s.px,s.pz),after,true);
    s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(s.gel?gelRebound(s):.12):0;
   }
  }
@@ -295,8 +322,11 @@ export class SwashBodies{
     }
     continue;
    }
-   if(!sweptHand&&(changed||s.i==null)){
-    const prev=s.i==null?undefined:s.floor;
+   const shape=this.soil&&s.caseReach&&caseFootprint(s);
+   const firstSeat=shape&&!s.wideBed;
+   s.wideBed=!!shape;
+   if(!sweptHand&&(changed||s.i==null||firstSeat)){
+    const prev=s.i==null&&!(shape&&s.dropped)?undefined:s.floor;
     ground(s,bed,true);
     // Lowering the sand removes support. Preserve altitude until gravity
     // closes the gap, ignoring sub-millimetre changes from wind ripples.
@@ -304,10 +334,10 @@ export class SwashBodies{
    }
    s.flight=0;
    if(!sweptHand){
-    if((s.lift>0||s.sinkSpeed)&&!s.gel&&!s.matKey){
+    if((s.lift>0||s.sinkSpeed||s.wideBed)&&!s.gel&&!s.matKey){
      const travel=dt*(Math.abs(s.vy)+Math.abs(s.sinkSpeed||0)+9.81*dt+.25*s.speed);
-     s.flight=Math.min(32,Math.max(1,Math.ceil(travel/Math.max(.004,.4*s.thickness))));
-     s.awake=true;
+     s.flight=s.lift||s.sinkSpeed||s.vy?Math.min(32,Math.max(1,Math.ceil(travel/Math.max(.004,.4*s.thickness)))):1;
+     s.awake=!shape||!restingOnFirmBed(s,caseFootprint(s),this.soil);
     }else s.awake=accelerate(s,dt,sea,props,bedPores,this.soil);
    }
    s.precise=false;s.paired=false;s.scanned=false;s.order=bodies.length;bodies.push(s);
@@ -371,7 +401,7 @@ export class SwashBodies{
    trace.precise=fitted.length;
   }
   const sub=dt/steps,contacts=[];
-  let loads;
+  let loads,bearings;
   for(let step=0;step<steps;step++){
    if(this.mats.live.length)this.mats.solve(sub,step);
    for(const s of fitted)rememberStart(s);
@@ -380,10 +410,10 @@ export class SwashBodies{
     // schedule in body order on the first pass, including sleepers
     // that a neighbour, gel link, shelf or timber might wake later.
     if(!step&&s.paired)repeated.push(s);
-    if(!s.awake)continue;
+    if(!s.awake&&!(s.paired&&s.wideBed))continue;
     const interval=s.paired?sub:dt;
     if(!s.flight){
-     move(s,interval,props,bedPores,this.soil,animals,step*sub);
+     move(s,interval,props,bedPores,this.soil,animals,step*sub,bed);
      if(s.precise&&!s.caseReach)advanceRotation(s,interval);
      continue;
     }
@@ -393,20 +423,26 @@ export class SwashBodies{
     const h=interval/count;
     for(let i=0;i<count;i++){
      accelerate(s,h,sea,props,bedPores,this.soil);
-     move(s,h,props,bedPores,this.soil,animals,step*sub+i*h);
+     const seat=move(s,h,props,bedPores,this.soil,animals,step*sub+i*h,bed);
+     if(seat){
+      loads??=new Map();
+      if(!s.paired||i<count-1)solveCases([],h,loads,this.soil,null,new Map([[s,seat]]));
+      else (bearings??=new Map()).set(s,seat);
+     }
      if(!s.caseReach)advanceRotation(s,h);
     }
    }
    contacts.length=0;
    for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels,sub,contacts,trace,ranges[k/2]);
-   if(contacts.length){
+   if(contacts.length||bearings?.size){
     if(trace)trace.patches+=contacts.length;
     if(bedPores||this.soil)loads??=new Map();
-    solveCases(contacts,sub,loads,this.soil,pairs);
+    solveCases(contacts,sub,loads,this.soil,pairs,bearings);
     if(this.soil)for(const s of fitted)if(s.embed&&!s.held){
-     this.soil.reseat(s);
+     this.soil.reseat(s,bearings?.get(s));
      if(s.sinkSpeed&&!s.flight)s.flight=1;
     }
+    bearings?.clear();
    }
    rocks?.solve(trace);
    this.timber?.solve((step+1)/steps,dt,trace);
@@ -417,10 +453,13 @@ export class SwashBodies{
    this.observeContacts(trace);
   }
   if(loads&&dt>0)for(const [s,p] of loads){
-   const x=p.x/p.j,z=p.z/p.j;
+   const old=previous?.get(s);
+   if(p.pads)this.soil.transmitPads(p.pads,dt,old?.pads);
    p.force=p.j/dt;
+   if(!p.j)continue;
+   const x=p.x/p.j,z=p.z/p.j;
    bedPores?.press(x,z,s.radius,p.force);
-   this.soil?.transmit(s,x,z,p.force,previous?.get(s)?.force??0);
+   if(!p.pads)this.soil?.transmit(s,x,z,p.force,old?.force??0);
   }
   if(this.soil)this.bearingLoads=loads;
   for(const s of bodies){

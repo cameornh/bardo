@@ -3,6 +3,8 @@
 // Do not convexify the union. The throat, spines and gaps are significant.
 import {Vector3 as V,Quaternion} from 'three';
 import {advanceRotation,balanceLoads,separate,spinSpeed} from './patch-load.js';
+import {CELL,key} from './hydraulic-grid.js';
+import {applyBearing,finishBearing,recordBearing} from './case-bearing.js';
 export {inertia,spinSpeed,torque} from './patch-load.js';
 
 const epsilon=1e-7;
@@ -77,7 +79,7 @@ export function bindCase(s,g,rows,st){
  s.caseReach=reach+Math.hypot(pivot.x,pivot.z);
  const wash=st?.swashHeld;
  const carried=wash?(wash.dy??0)-(wash.bedRise??0)-(wash.lift??0):0;
- cases.set(s,{parts,pivot,height,rest,carried,turnReach});
+ cases.set(s,{parts,pivot,height,rest,carried,turnReach,wide:parts.length>1&&2*turnReach>=CELL});
 }
 export function bindHandled(s,st){
  if(st.g.openings||st.g.whorl)bindCase(s,st.g,st.g.indices.map(i=>st.tile.ellipsoids[i]),st);
@@ -91,6 +93,7 @@ function bodyTree(s,q=s.rotation){
  }
  const {height,pivot,parts,rest}=src;
  if(src.q?.equals(q)&&src.held===s.held)return src.tree;
+ src.footprint=null;
  (src.q??=q.clone()).copy(q);src.held=s.held;
  let bottom=Infinity;
  for(const e of parts){
@@ -114,6 +117,41 @@ function product(a,n,p){
  return Math.sqrt(Math.max(0,p.dot(n)));
 }
 const pa=new V(),pb=new V(),normal=new V(),diff=new V();
+
+// Keep the bottom envelope, not the number of overlapping surface splats.
+// Half-cell bins follow the pivot so that sliding across a grid line does
+// not replace the entire footprint. Preserve the actual contact levers.
+export function caseFootprint(s){
+ const src=cases.get(s);
+ if(!src?.wide||s.held)return;
+ bodyTree(s);
+ const sx=s.sx??s.slopeX,sz=s.sz??s.slopeZ;
+ if(src.footprint?.sx===sx&&src.footprint?.sz===sz)return src.footprint;
+ const ground=axis.set(-sx,1,-sz);
+ const bottom=src.height(src.pivot)+src.rest;
+ const bins=new Map(),step=CELL/2;
+ for(const {row} of src.parts){
+  const h=product(row,ground,pa);
+  if(!(h>0))continue;
+  const dx=row.c.x-pa.x/h,dz=row.c.z-pa.z/h;
+  const id=key(Math.round((dx-src.pivot.x)/step),Math.round((dz-src.pivot.z)/step));
+  const y=row.c.y-pa.y/h-bottom;
+  const gap=y-sx*dx-sz*dz;
+  // Horizontal projection of the patch ellipse, limited by the bin.
+  const area=Math.min(step*step,Math.PI*Math.sqrt(Math.max(0,row.xx*row.zz-row.xz*row.xz)));
+  let p=bins.get(id);
+  if(!p)bins.set(id,p={id,gap:Infinity,area:0,arm:new V()});
+  p.area=Math.max(p.area,area);
+  if(p.gap<=gap)continue;
+  p.gap=gap;p.dx=dx;p.dz=dz;p.y=y;
+  p.arm.copy(row.c).sub(src.center).addScaledVector(pa,-1/h);
+ }
+ const points=Array.from(bins.values()).filter(p=>p.area>0);
+ const total=points.reduce((sum,p)=>sum+p.area,0);
+ if(!total)return;
+ for(const p of points)p.area/=total;
+ return src.footprint={points,height:src.center.y,sx,sz};
+}
 // Perram-Wertheim contact function. The optimum gives the common
 // support normal of two uniformly scaled, just touching ellipsoids.
 // Even away from contact, the two support planes bound safe advance.
@@ -344,7 +382,7 @@ function follow(path,arm,anchor,sign){
 }
 // A load on one lip can rock a shell. Let the patches that actually
 // reach the bed oppose that moment, using the same bottom projection
-// as the moving geometry. All patches on one seat share its bed response.
+// as the moving geometry. Subcell cases share one vertical bed response.
 const fixed={held:true,invMass:0,vx:0,vy:0,vz:0},up=new V(0,1,0),origin=new V();
 function support(s,contacts,dt){
  const src=cases.get(s);
@@ -386,12 +424,13 @@ function bedReaction(contacts,first,dt,loads){
   p.j+=load;
  }
 }
-export function solveCases(contacts,dt,loads,soil,pairs){
- if(!contacts.length)return;
+export function solveCases(contacts,dt,loads,soil,pairs,bearings){
+ if(!contacts.length&&!bearings?.size)return;
  const bodies=new Set(),count=contacts.length;
  for(const {a,b} of contacts){bodies.add(a);bodies.add(b);}
  let seats;
  for(const s of bodies){
+  if(bearings?.has(s))continue;
   const first=contacts.length;
   support(s,contacts,dt);
   if(soil&&contacts.length>first){
@@ -401,7 +440,10 @@ export function solveCases(contacts,dt,loads,soil,pairs){
    (seats??=new Map()).set(s,foot);
   }
  }
+ const narrow=contacts.length;
+ if(bearings)for(const [s,seat] of bearings)applyBearing(s,seat,contacts,fixed,up,origin);
  balanceLoads(contacts);
+ contacts.length=narrow;
  bedReaction(contacts,count,dt,loads);
  let moved=false;
  if(seats)for(const [s,foot] of seats){
@@ -417,13 +459,19 @@ export function solveCases(contacts,dt,loads,soil,pairs){
   turns??=new Map();
   if(!turns.has(s)||turns.get(s).time>path.time)turns.set(s,path);
  }
- if(turns){
-  for(const [s,path] of turns){
-   const left=dt-path.time;
-   s.rotation.copy(path.q);
-   s.angle=(s.angle??path.rate*dt)-path.rate*left;
-   advanceRotation(s,left);
-  }
+ if(turns)for(const [s,path] of turns){
+  const left=dt-path.time;
+  s.rotation.copy(path.q);
+  s.angle=(s.angle??path.rate*dt)-path.rate*left;
+  advanceRotation(s,left);
+ }
+ if(bearings)for(const [s,seat] of bearings){
+  recordBearing(s,seat,loads,bodies.has(s));
+  finishBearing(s,seat,caseFootprint,turns?.has(s));
+  if(bodies.has(s))moved=true;
+ }
+ if(!count)return;
+ if(turns||moved){
   for(const s of bodies)if(cases.has(s))bodyTree(s);
   for(const c of contacts){
    follow(c.turnA,c.armA,c.anchor,-1);
