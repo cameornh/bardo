@@ -135,6 +135,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
+import {earwigSites,stepEarwigs,drawEarwigs} from './beach-earwig.js';
 import {isopodSites,stepIsopods,drawIsopods} from './wrack-isopod.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
@@ -1607,6 +1608,10 @@ export class CoastalFaunaSim {
     rec[group]=returnSites(this,land,secKey,saved,group,swaleWater(this));
     stepFlowerBees(rec[group],0,edgeField(this,land));
    }
+   if(saved?.earwigs){
+    rec.earwigs=returnSites(this,land,secKey,saved,'earwigs',seaLevel);
+    stepEarwigs(rec.earwigs,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
+   }
    if(saved?.isopods){
     rec.isopods=returnSites(this,land,secKey,saved,'isopods',seaLevel);
     stepIsopods(rec.isopods,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
@@ -2318,11 +2323,12 @@ export class CoastalFaunaSim {
       survey(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)));
      stepFlowerBees(sector[group],0,field);
     }
-    if(!saved||saved.isopods||saved.awaySince!=null){
-     const along=alongWorld(land,0,0);
-     sector.isopods=returnSites(this,land,secKey,saved,'isopods',seaLevel)??
-      isopodSites(land,aStart+along,aEnd+along,wrackCenter,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1511)));
-     stepIsopods(sector.isopods,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
+    const along=alongWorld(land,0,0);
+    for(const [group,survey,step,salt] of [['isopods',isopodSites,stepIsopods,1511],['earwigs',earwigSites,stepEarwigs,1607]]){
+     if(saved&&!saved[group]&&saved.awaySince==null)continue;
+     sector[group]=returnSites(this,land,secKey,saved,group,seaLevel)??
+      survey(land,aStart+along,aEnd+along,wrackCenter,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)));
+     step(sector[group],0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
     }
     if(!saved||saved.sandWasps||saved.awaySince!=null){
      const field={...edgeField(this,land),prey:this.agents};
@@ -2777,6 +2783,7 @@ export class CoastalFaunaSim {
      if(sector.blueberryBees)stepFlowerBees(sector.blueberryBees,dt,field);
      if(sector.miningBees)stepFlowerBees(sector.miningBees,dt,field);
     }
+    if(sector.earwigs?.length)stepEarwigs(sector.earwigs,dt,{...insectCtx,elapsedHours});
     if(sector.isopods?.length){
      stepIsopods(sector.isopods,dt,insectCtx);
      for(const a of sector.isopods)if(a.present&&a.alive!==false&&!a.carried&&a.y-a.bed<a.size){
@@ -3478,6 +3485,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.isopods)drawIsopods(rec.isopods,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
+  if(rec.earwigs)drawEarwigs(rec.earwigs,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
@@ -5611,7 +5619,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.earwigs,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

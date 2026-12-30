@@ -372,6 +372,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Open beach",
+  "id": "seabeach-amaranth",
+  "name": "Seabeach amaranth",
+  "latin": "Amaranthus pumilus",
+  "note": "Look for a flat mat of red stems on open sand above the wash. Rounded, dark green leaves bunch at the tips in spring and summer. Tiny flowers sit in the leaf axils. The annual dies back after setting seed. This plant comes from the Atlantic part of the island’s range of coastal models."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Foredune",
   "id": "seaside-goldenrod",
   "name": "Seaside goldenrod",
@@ -1148,6 +1157,15 @@ const inventory=[
   "note": "A drifting swimmer with two dark, bronze-rimmed eyes above a narrow mouth. Pale canals fork down a pleated blue skirt. The gills show through the thin folds and soften behind the thicker hood. Each contraction expels water, leaving two feelers trailing as it coasts toward sinking carrion. Active after dark in the gulf and bay.",
   "group": "Night decomposers",
   "animal": true
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "beach-earwig",
+  "name": "Beach earwig",
+  "latin": "Anisolabis maritima",
+  "note": "Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -2043,17 +2061,6 @@ const inventory=[
  {
   "status": "Planned",
   "kind": "Plants & algae",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Seabeach amaranth",
-  "latin": "",
-  "note": "Salt spray, burial and wrack nutrients govern establishment.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
   "habitat": "Foredune",
   "id": null,
   "name": "Dune sandspur",
@@ -2893,17 +2900,6 @@ const inventory=[
   "habitat": "Open beach",
   "id": null,
   "name": "Shore fly",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Beach earwig",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
   "item": 19,

@@ -37,6 +37,23 @@ export function beetleFrame(a){
   contactTolerance:.26*L,turnResponse:22,variableCadence:true};
 }
 
+// Three short thoracic segments carry the legs. The heavier abdomen
+// trails behind them and transfers drag and contact back to the thorax.
+export function earwigFrame(a){
+ const L=a.size*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(let i=-1;i<=1;i++){
+  feet.push({hip:(.092+.095*i)*L,up:-.036*L,hipZ:.056*L*side,
+   f:(.076+.216*i)*L,z:(.246-.031*i*i)*side*L,
+   l1:.14*L,l2:.163*L,pole:.74*i-.14,outward:side*.36,pair:i?side:-side,side});
+ }
+ return {walker:'earwig',feet,length:L,span:.25*L,root:-.048*L,lift:-.01*L,tailSpan:.43*L,
+  links:6,massFraction:.37,tailRadius:.063*L,tailProfile:t=>L*(.056+.012*Math.sin(Math.PI*t)),
+  bend:.42,stiffness:56,drag:18,friction:12,
+  base:.103*L,reach:.17*L,bodyRadius:.089*L,inertia:.089*L*L,
+  stride:.157*L,clearance:.056*L,stepTime:.035,solverHz:180,maxTurn:9,sole:.009*L,
+  contactTolerance:.127*L,turnResponse:23,variableCadence:true};
+}
+
 // Seven pairs under the thoracic plates. Opposite feet in each row
 // alternate loads, with the next row already bracing as a foot lifts.
 export function isopodFrame(a){

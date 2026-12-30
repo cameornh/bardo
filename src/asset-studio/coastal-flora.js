@@ -116,6 +116,7 @@ export function installCoastalMaterials(library,live=false) {
   ...live?[
    ['star-grass','Star grass','shoal-grass','#6ca03e'],
    ['widgeon-grass','Widgeon grass','shoal-grass','#639832'],
+   ['red-stem','Red succulent stem','vine-stem','#ae4041'],
    ['herb-stem','Green herb stem','vine-stem','#84a343'],
    ['berry-pulp','Berry pulp','cactus-fruit','#ee8722']
   ]:[]
@@ -2657,6 +2658,50 @@ export function growSpurge(spec,seed){
   const yaw=turn+GOLDEN*i;
   const stem=shoot(root,yaw,1.26+5.4*rng(),.42+.34*rng(),false);
   for(const side of [-1,1])shoot(stem,yaw+side*(.28+.44*rng()),.75+3.6*rng(),.4+.31*rng(),true);
+ }
+ return asset;
+}
+
+// Spreading, reddish stems turn upwards near the ends. Alternate leaves
+// crowd into small fans there. Reproductive clusters occupy the axils.
+export function growAmaranth(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:75,naturalScale:.184,
+   conform:.86,canopyTint:[.29,.44,.19]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.21,0),UP,.243,.047,
+  'ground','vine-stem',159,4,1230);
+ asset.parts.push(root.section);
+ function branch(parent,yaw,slope,len,terminal){
+  const dir=axisVec(yaw,slope),local=v=>worldDirToLocal(dir,v);
+  const stem=makeSegment('shoot-'+asset.parts.length,'Spreading stem',parent.tip,dir,len,terminal?.025:.031,
+   parent.section.id,'red-stem',62,3,640);
+  const part=stem.section,up=local(UP),count=terminal?9:5;
+  asset.parts.push(part);
+  for(let i=0;i<count;i++){
+   const t=i/count,fraction=1-(1-t)**1.35;
+   const az=yaw+(i%2?1:-1)*(1.95-1.58*t+.28*centered(rng));
+   const leaf=local(axisVec(az,1.5+3.6*(1-t)*rng()));
+   const node=mountOnCapsule(part,len*(.095+.89*fraction),Math.atan2(leaf.z,leaf.x));
+   const l=(.16+.036*rng())*(1-.45*t**4);
+   addRibbon(part,'leaf-'+i,node,leaf,up,l,.75,.14+.13*rng(),.22,'succulent-leaf',1.48,.21,.36*centered(rng));
+   part.marks.at(-1).color=t>.8?'#779643':rng()<.5?'#345929':'#426d36';
+   if(!terminal||i<3||i>7)continue;
+   for(let k=0;k<3;k++){
+    const axis=local(axisVec(az+2.1*k,.32+.59*rng()));
+    addDab(part,'bloom-'+i+'-'+k,node,axis,UP,.049,.35,.08,.1,'succulent-leaf');
+    part.marks.at(-1).color=k?'#a3ae47':'#c5b966';
+    addDab(part,'fruit-'+i+'-'+k,node,axis,UP,.043,.31,0,.09,'succulent-leaf');
+    part.marks.at(-1).color=k?'#81602d':'#58321c';
+   }
+  }
+  return stem;
+ }
+ for(let i=0;i<6;i++){
+  const yaw=turn+GOLDEN*i;
+  const stem=branch(root,yaw,4+7*rng(),.34+.28*rng(),false);
+  branch(stem,yaw+.46*centered(rng),1.4+3.5*rng(),.32+.21*rng(),true);
+  if(i%3===0)branch(stem,yaw+.98,2+.73*rng(),.295+.116*rng(),true);
  }
  return asset;
 }

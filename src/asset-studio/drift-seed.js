@@ -73,6 +73,22 @@ export function spurgeRates(e,datum){
  const fit=site.fit*light*exposed;
  return {arrival:1.86*e.pioneerCover*fit,loss:site.loss+.9*(1-light*exposed),fit};
 }
+// The persistent unit of an annual is a patch of viable seed. It can
+// be lost to scour or burial and replenished by seed carried up the beach.
+// A low plant tolerates spray better than salt in its rooting zone.
+export const seabeachAmaranth={
+ id:'seabeach-amaranth',name:'Seabeach amaranth',scientificName:'Amaranthus pumilus',
+ note:'Look for a flat mat of red stems on open sand above the wash. Rounded, dark green leaves bunch at the tips in spring and summer. Tiny flowers sit in the leaf axils. The annual dies back after setting seed. This plant comes from the Atlantic part of the island’s range of coastal models.',
+ rates:amaranthRates,gap:.32,scale:[.13,.117],survey:'amaranth',buds:0
+};
+export function amaranthRates(e,datum){
+ const {fit:strand,loss}=strandSite(e,datum);
+ const light=1-ramp((e.duneCover-.10)/.45);
+ const clear=ramp((.091-e.burial)/.068)*ramp((.56-e.salinity)/.34);
+ const fit=strand*light*clear;
+ const supply=.81*e.strand+.19*e.pioneerCover;
+ return {arrival:3.6*supply*fit,loss:loss+.51+1.2*(1-light*clear),fit};
+}
 // Short-lived, sun-loving composite. Bare gaps can receive seed from
 // both the strand and the foredune. Dense cover limits establishment.
 export const blanketflower={

@@ -679,3 +679,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Epler, Identification Manual for the Aquatic and Semi-Aquatic Heteroptera of Florida, Notonectidae](https://johnepler.com/FL%20Water%20Bugs.pdf#page=131) · Chat · Regional family and distinguishing traits.
 - [UF/IFAS, Common backswimmer](https://ask.ifas.ufl.edu/publication/in1262) · Chat · Adult Notonecta proportions, eyes, rowing legs, air stores and prey handling. The European species illustrates the anatomy. The island entry covers the family.
 - [Buoyancy Regulation in Insects](https://journals.physiology.org/doi/10.1152/physiol.00017.2024) · Chat · Paired ventral air grooves, surface renewal and the work of diving against positive buoyancy.
+
+### Life above the wash
+
+- [US Fish and Wildlife Service, Seabeach amaranth](https://www.fws.gov/species/seabeach-amaranth-amaranthus-pumilus) · Chat · Atlantic barrier beaches, open sand, competition and wind pollination.
+- [National Park Service, Seabeach amaranth](https://www.nps.gov/asis/learn/nature/resource-brief-seabeach-amaranth.htm) · Chat · Spreading red stems, clusters of rounded leaves, flowers and seasonal timing.
+- [Smithsonian Environmental Research Center, Anisolabis maritima](https://invasions.si.edu/nemesis/calnemo/species_summary/186048) · Chat · Coastal records, wingless body, colour and shelter beneath beach debris.
+- [Iyengar Lab, Maritime earwigs](https://viyengar.clasit.org/earwig-projects-anisolabis-maritima/) · Chat · Nocturnal activity, small arthropod prey and variation in the shape and symmetry of the forceps.

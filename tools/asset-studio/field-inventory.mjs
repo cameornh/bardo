@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -39,7 +39,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
-for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
+for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmaranth])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 for(const s of [goldenrod,blanketflower,beachPrimrose])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
@@ -98,6 +98,7 @@ for(const s of nightCommunity.values()){
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
+add('Beach','Animals','Open beach','beach-earwig','Beach earwig','Anisolabis maritima','Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae.');
 add('Beach','Animals','Open beach','wrack-isopod','Wrack isopod','Tylos sp.','Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze.');
 add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
 add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern blueberry bee','Habropoda laboriosa','In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a blueberry flower and vibrates her flight muscles to shake pollen through tiny pores. Mining bees collect exposed pollen without this buzz. She carries the load on her hind legs to a nest in well-drained sand.');
@@ -261,6 +262,7 @@ const handling=[
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
+ [['beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
  [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],

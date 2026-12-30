@@ -9,9 +9,9 @@ import {REED_TILE} from './wetland.js';
 
 const rad=Math.PI/180;
 export const MAX_ACTIVE_CROWNS=12;
-// One full exposure for every live plant currently takes 420 parts.
+// One full exposure for every live plant currently takes 435 parts.
 // Physics and the wind worker use this same bound, separate from previews.
-export const MAX_WIND_REFERENCE_PARTS=420;
+export const MAX_WIND_REFERENCE_PARTS=435;
 export function reedFamily(library,regional=false){
  const members=library.families.find(f=>f.id==='example-rushes')?.members??[];
  const assets=members.map(m=>library.assets.find(a=>a.id===m.assetId));
@@ -30,7 +30,7 @@ export function reedFamily(library,regional=false){
   const membersOf=id=>library.families.find(f=>f.id===id)?.members??[];
   const herbs=membersOf('example-dune-herbs'),swale=membersOf('example-swale'),scrub=membersOf('example-dune-scrub'),strand=membersOf('example-strand');
   for(const m of [...membersOf('example-salt-marsh'),...scrub.slice(0,1),
-   ...strand.slice(0,1),...swale.slice(0,1),...herbs.slice(0,2),...swale.slice(1,2),...scrub.slice(1,2),...membersOf('example-woodland'),...strand.slice(1,2),...swale.slice(2,3),...herbs.slice(2,3),...scrub.slice(2),...swale.slice(3,4),...strand.slice(2),...herbs.slice(3),...swale.slice(4)]){
+   ...strand.slice(0,1),...swale.slice(0,1),...herbs.slice(0,2),...swale.slice(1,2),...scrub.slice(1,2),...membersOf('example-woodland'),...strand.slice(1,2),...swale.slice(2,3),...herbs.slice(2,3),...scrub.slice(2),...swale.slice(3,4),...strand.slice(2,3),...herbs.slice(3),...swale.slice(4),...strand.slice(3)]){
    const a=library.assets.find(a=>a.id===m.assetId);
    if(a&&!assets.includes(a))assets.push(a);
   }

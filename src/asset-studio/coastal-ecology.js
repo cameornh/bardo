@@ -34,6 +34,7 @@ import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
 import {startInsectAudit} from './coastal-insect-audit.js';
+import {advanceWrackHunt} from './wrack-hunt.js';
 import {advanceSurfaceHunt} from './swale-emergence.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside,darkling} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
@@ -823,6 +824,7 @@ export class CoastalEcologySim {
    // holds the chosen hour. Legacy callers supply midpoint weather.
    const end=duneClock.endHour??(f2.solarHour+duration/2);
    const duneHour=duneClock.fixed||dated?f2.solarHour:end-remaining+h/2;
+   advanceWrackHunt(this,h,duneHour);
    advanceDunes(this,h,f2,duneHour,duneClock.fixed?0:h,q);
    advanceDrifters(this,h,f2);
    advanceMigration(this,h,f2);

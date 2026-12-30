@@ -11,6 +11,8 @@ import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {stepBuckeyes} from '../src/asset-studio/buckeye.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
+import {stepBackswimmers} from '../src/asset-studio/backswimmer.js';
+import {stepEarwigs} from '../src/asset-studio/beach-earwig.js';
 import {stepIsopods} from '../src/asset-studio/wrack-isopod.js';
 import {stepDarklings} from '../src/asset-studio/beach-darkling.js';
 import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
@@ -112,11 +114,30 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const isopod=nightShore.sectorRecords.get('gulf:0').isopods.find(a=>a.present);
  assert.ok(isopod);
  forms.set(isopod.kind,{a:isopod,group:'isopods'});
+ nightShore.spawnSector(4,strand,'gulf');
+ const earwig=nightShore.sectorRecords.get('gulf:4').earwigs.find(a=>a.present);
+ assert.ok(earwig);
+ forms.set(earwig.kind,{a:earwig,group:'earwigs'});
+ // Include the spring flight and freshwater hunters in the guide-wide
+ // carry test alongside their dedicated travel and contact tests.
+ const morning=new Wetland(2187,undefined,null,1,initialRunup);
+ Object.assign(morning.climate,{dayOfYear:115,solarHour:8.2,airTemperature:24});
+ const miners=Object.assign(new CoastalFaunaSim(2187),{habitatTravel:true,land:morning,
+  ecology:new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true})});
  const spring=new Wetland(2187,{...land.climate,dayOfYear:78},null,1,initialRunup);
  const flowers=exampleWorlds.find(w=>w.id==='wetland').create(null,2187,{live:true});
  const early=new CoastalFaunaSim(2187);
  early.habitatTravel=true;
  early.marshAssets=reedFamily(flowers,true);
+ miners.marshAssets=early.marshAssets;
+ miners.ecology.reset(2187,morning.climate);
+ miners.spawnSector(1,morning,'gulf');
+ const miner=miners.sectorRecords.get('gulf:1').miningBees.find(a=>a.present);
+ assert.ok(miner);
+ forms.set(miner.kind,{a:miner,group:'miningBees'});
+ const swimmer=coastal.sectorRecords.get('gulf:0').backswimmers.find(a=>a.present);
+ assert.ok(swimmer);
+ forms.set(swimmer.kind,{a:swimmer,group:'backswimmers'});
  early.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  early.ecology.reset(spring.seed,spring.climate);
  early.spawnSector(0,spring,'gulf');
@@ -241,12 +262,31 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
    continue;
   }
-  if(group==='pondhawks'||group==='sandWasps'||group==='blueberryBees'){
-   const step=group==='pondhawks'?stepPondhawks:group==='blueberryBees'?stepBlueberryBees:stepSandWasps;
+  if(group==='backswimmers'){
+   assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
+   const y=a.y;
+   stepBackswimmers([a],1/60,{land:world.land,ecology:coastal.ecology,time:1/60,seaLevel:.1});
+   assert.ok(a.y<y);
+   continue;
+  }
+  if(group==='pondhawks'||group==='sandWasps'||group==='blueberryBees'||group==='miningBees'){
+   const step=group==='pondhawks'?stepPondhawks:group==='sandWasps'?stepSandWasps:stepBlueberryBees;
    const start=a.x;
    assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
    for(let i=1;i<=18;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
+   continue;
+  }
+  if(group==='earwigs'){
+   assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
+   assert.ok(a.stride.feet.length===6&&a.stride.feet.every(f=>!f.plant));
+   const {y}=a;
+   // The articulated abdomen drags during the four metre fall.
+   for(let i=1;i<=210&&!a.stride.contacts;i++){
+    stepEarwigs([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
+    if(i===1)assert.ok(a.y<y&&a.stride.contacts===0&&a.state==='evading');
+   }
+   assert.ok(a.stride.contacts>0&&a.y<a.size);
    continue;
   }
   if(group==='isopods'){

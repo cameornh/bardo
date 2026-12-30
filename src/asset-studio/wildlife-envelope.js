@@ -2,6 +2,7 @@ import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
 import {amphipodShape} from './amphipod-form.js';
+import {earwigShape} from './earwig-form.js';
 import {isopodShape} from './wrack-isopod-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {backswimmerShape} from './backswimmer-form.js';
@@ -121,9 +122,10 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   amphipodShape(a,parts,span);
   return parts;
  }
- if(a.kind==='wrack-isopod'){
+ if(a.kind==='wrack-isopod'||a.kind==='beach-earwig'){
   const parts=[];
-  isopodShape(a,parts,span);
+  const shape=a.kind==='beach-earwig'?earwigShape:isopodShape;
+  shape(a,parts,span);
   return parts;
  }
  if(a.frog){

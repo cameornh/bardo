@@ -11,6 +11,7 @@ const plants={
  'beach-evening-primrose':[91,305,352,'capsule'],
  blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
+ 'seabeach-amaranth':[164,247,320,'seed'],
  'seaside-spurge':[60,248,351,'capsule'],
  'beach-croton':[94,242,336,'capsule',.038],
  'coastal-groundcherry':[72,217,332,'fruit'],
@@ -46,12 +47,17 @@ const plants={
 const ripening={'dune-blueberry':142,'yaupon-holly':282,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
+const foliageWindows={'seabeach-amaranth':[95,325]};
 function organFor(id){
  if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
  if(id.startsWith('fruit-'))return 'fruit';
  return null;
 }
 export function plantWindow(species,id){
+ // An annual patch keeps its old stem framework through winter. The
+ // fresh leaves, flowers and seed all use the same local phase offset.
+ const foliage=foliageWindows[species];
+ if(foliage&&id.startsWith('leaf-'))return foliage[0]*512+foliage[1]-foliage[0];
  const p=plants[species],organ=organFor(id);
  if(!p||!organ)return 0;
  const [start,end,finish]=p;
@@ -113,7 +119,7 @@ export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
  // Explicit fruit geometry can share the terminal flower attachment.
- if(ripening[species]||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
+ if(ripening[species]||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');
