@@ -798,7 +798,7 @@ export class WetlandReeds{
    rootSandColor:view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)},
    reedWindTime:{value:0},
    reedWindAmp:{value:0},
-   coastalDay:{value:155},
+   coastalDay:{value:155},coastalHour:{value:12},
    continuousCanopy:{value:!!this.detail},minCrownRange:{value:0},lodSpeedScale:{value:1},
    horizonWind:{value:new T.Vector4(0,0,0,1)},
    leafNutrients:{value:new T.Vector2(.65,.55)},
@@ -1273,6 +1273,7 @@ export class WetlandReeds{
   const activeSand=sandTerrain!==undefined?sandTerrain:(view.activePhysics?.sandTerrain||null);
   if(!view.activePhysics&&this.disturbedSites.size>0)this.resetDisturbances();
   this.uniforms.coastalDay.value=land.climate?.dayOfYear??155;
+  this.uniforms.coastalHour.value=land.climate?.solarHour??12;
   const now=typeof performance!=='undefined'?performance.now():0;
   const rawDt=this.lastFrameMs!==undefined?Math.min(0.12,Math.max(0.004,(now-this.lastFrameMs)*0.001)):0.016;
   const dt=extDt!==undefined?extDt:rawDt;
@@ -1717,7 +1718,7 @@ export class WetlandReeds{
     let pose=matrix;
     const transform=v=>v.applyMatrix4(pose);
     for(const mark of part.marks){
-     if(growthOnDay(plantWindow(asset.speciesId??asset.id?.replace(/^example-/,''),mark.id),this.uniforms.coastalDay.value,effSite.x,effSite.z)<.04)continue;
+     if(growthOnDay(plantWindow(asset.speciesId??asset.id?.replace(/^example-/,''),mark.id),this.uniforms.coastalDay.value,effSite.x,effSite.z,this.uniforms.coastalHour.value)<.04)continue;
      const hinge=hinges?.find(h=>h.mark.id===mark.id);
      if(hinge?.severed)continue;
      const owner=r?.sawn?hinge?.owner:sim?.stand?.parked.get(effSite.id)?.records?.get(hinge?.owner);

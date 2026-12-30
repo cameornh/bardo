@@ -380,6 +380,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Foredune",
+  "id": "beach-evening-primrose",
+  "name": "Beach evening primrose",
+  "latin": "Oenothera humifusa",
+  "note": "Look for reddish runners with alternating silvery leaves on open dunes. Four pale yellow petals unfold near sunset. Early visitors can reach the flowers before they fade in the morning. The flowers can also pollinate themselves. Slender capsules hold the seeds."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Woodland",
   "id": "yaupon-holly",
   "name": "Yaupon holly",
@@ -1155,7 +1164,16 @@ const inventory=[
   "id": "southeastern-blueberry-bee",
   "name": "Southeastern blueberry bee",
   "latin": "Habropoda laboriosa",
-  "note": "In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a flower and vibrates her flight muscles to shake pollen loose. She carries the load on her hind legs to a nest in well-drained sand. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
+  "note": "In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a blueberry flower and vibrates her flight muscles to shake pollen through tiny pores. Mining bees collect exposed pollen without this buzz. She carries the load on her hind legs to a nest in well-drained sand. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
+  "id": "mining-bee",
+  "name": "Mining bee",
+  "latin": "Andrena spp.",
+  "note": "On warm spring mornings, watch the open sand for a small bee with a rusty back and bands of fine pale hairs. Females brush pollen onto the hind legs and carry it underground. Look for them on different kinds of flowers, including evening primroses still open after sunrise. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
  },
  {
   "status": "Beach",
@@ -1164,7 +1182,7 @@ const inventory=[
   "id": "american-sand-wasp",
   "name": "American sand wasp",
   "latin": "Bembix americana",
-  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
+  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close while the flower is open. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
  },
  {
   "status": "Beach",
@@ -1173,7 +1191,7 @@ const inventory=[
   "id": "common-buckeye",
   "name": "Common buckeye",
   "latin": "Junonia coenia",
-  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
+  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults share nectar with bees. A flower open in the morning can disappear from the search by midday. Visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
  },
  {
   "status": "Beach",
@@ -1182,7 +1200,7 @@ const inventory=[
   "id": "sweat-bee",
   "name": "Sweat bee",
   "latin": "Agapostemon sp.",
-  "note": "Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and nest in sand. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
+  "note": "Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and spring mining bees. They nest in sand. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
  },
  {
   "status": "Beach",
@@ -2021,17 +2039,6 @@ const inventory=[
   "name": "Seabeach amaranth",
   "latin": "",
   "note": "Salt spray, burial and wrack nutrients govern establishment.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Beach evening primrose",
-  "latin": "",
-  "note": "Flowering time and seed set change insect and mouse food.",
   "item": 18,
   "category": "Plants"
  },
@@ -2912,17 +2919,6 @@ const inventory=[
   "name": "Carrion beetle",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Mining bee",
-  "latin": "",
-  "note": "Track flowering windows, nesting substrate and prey provisioning.",
   "item": 19,
   "category": "Invertebrates"
  },

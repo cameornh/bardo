@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from './salt-marsh.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,duneBlueberry} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,duneBlueberry,beachPrimrose} from './drift-seed.js';
 import {yaupon} from './woodland-edge.js';
 import {myrtleOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
@@ -11,7 +11,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growYaupon, growGopherApple, growDuneBlueberry, growBeachBean, growGroundcherry, growGoldenrod, growCroton, growSpurge, growBlanketflower,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growYaupon, growGopherApple, growDuneBlueberry, growBeachBean, growGroundcherry, growGoldenrod, growCroton, growSpurge, growBlanketflower, growBeachPrimrose,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -108,8 +108,9 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   const blanket=growBlanketflower(blanketflower,seed^0x32b876d);
   const blueberry=growDuneBlueberry(duneBlueberry,seed^0x54d90ec);
   const spurge=growSpurge(seasideSpurge,seed^0x5ab82fb);
-  library.assets.push(...herbs,...hollies,croton,blanket,blueberry,spurge);
-  herbs.push(blanket);
+  const primrose=growBeachPrimrose(beachPrimrose,seed^0x24abe27);
+  library.assets.push(...herbs,...hollies,croton,blanket,blueberry,spurge,primrose);
+  herbs.push(blanket,primrose);
   library.families.push({id:'example-woodland',name:'Woodland edge',members:hollies.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-dune-herbs',name:'Dune herbs',members:herbs.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-swale',name:'Freshwater swale',members:swale});

@@ -2470,6 +2470,74 @@ export function growBeachBean(spec,seed){
  return asset;
 }
 
+// Alternating leaves follow low branching axes. A short upright floral
+// tube at a leaf axil supports the four petals, stamens and later capsule.
+export function growBeachPrimrose(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:83,naturalScale:.18,
+   conform:.82,canopyTint:[.37,.47,.29]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.24,0),UP,.279,.042,'ground','vine-stem',190,4,1200);
+ asset.parts.push(root.section);
+ function blossom(stem,yaw,open){
+  const dir=axisVec(yaw,.14+.31*rng());
+  const tube=makeSegment('tube-'+asset.parts.length,'Flower tube',stem.tip,dir,.135+.051*rng(),.025,
+   stem.section.id,'herb-stem',64,3,690);
+  const p=tube.section,L=tube.length;
+  asset.parts.push(p);
+  const tip=mountOnCapsule(p,L,0,.01);
+  const across=new Vector3(1,0,0);
+  if(open){
+   addDab(p,'bloom-throat',tip,UP,across,.048,.84,0,.14,'dune-bloom-gold');
+   const length=.094+.022*rng();
+   for(let k=0;k<4;k++){
+    const a=yaw+TAU*k/4;
+    addRibbon(p,'petal-'+k,tip,axisVec(a,2.57+.62*rng()),UP,length,.88,-.42,.19,'dune-bloom-gold',1.24,.31,.09*centered(rng));
+    p.marks.at(-1).color=k%2?'#ffed80':'#ffe774';
+    for(let j=0;j<2;j++){
+     addDab(p,'bloom-stamen-'+k+'-'+j,tip,axisVec(a+j*.785,.47),UP,.047,.084,0,.22,'dune-bloom-gold');
+     p.marks.at(-1).color='#eeb333';
+    }
+   }
+   addDab(p,'bloom-style',tip,UP,across,.055,.088,0,.15,'dune-bloom-gold');
+   p.marks.at(-1).color='#fff4a4';
+  }else{
+   addDab(p,'bud',tip,UP,across,.081,.32,0,.21,'woolly-leaf');
+   p.marks.at(-1).color='#91a65d';
+  }
+  addDab(p,'fruit-capsule',tip,UP,across,.125,.21,.18,.14,'woolly-leaf');
+  p.marks.at(-1).color='#9e7340';
+ }
+ function branch(parent,yaw,L,slope){
+  const dir=axisVec(yaw,slope),up=worldDirToLocal(dir,UP);
+  const stem=makeSegment('runner-'+asset.parts.length,'Trailing stem',parent.tip,dir,L,.025,
+   parent.section.id,'vine-stem',71,3,728);
+  const p=stem.section;
+  asset.parts.push(p);
+  const count=Math.ceil(L/.093);
+  for(let j=0;j<count;j++){
+   const t=(j+.81)/count,side=j%2?1:-1;
+   const angle=yaw+side*(1.36-.37*t+.18*centered(rng));
+   const leaf=worldDirToLocal(dir,axisVec(angle,1.28+2.48*rng()));
+   const node=mountOnCapsule(p,t*L,Math.atan2(leaf.z,leaf.x));
+   addRibbon(p,'leaf-'+j,node,leaf,up,(.211-.061*t)*(.8+.4*rng()),.34+.071*rng(),-.35-.5*rng(),.33,
+    'woolly-leaf',1.23,.43,side*(.13+.34*rng()));
+   p.marks.at(-1).color=rng()<.45?'#82996d':'#94a880';
+  }
+  return stem;
+ }
+ for(let i=0;i<5;i++){
+  const yaw=turn+TAU*i/5+.57*centered(rng);
+  const runner=branch(root,yaw,.51+.36*rng(),6+7*rng());
+  const bend=yaw+.85*centered(rng);
+  const fork=branch(runner,bend,.43+.27*rng(),4+5*rng());
+  blossom(fork,bend,i!==2);
+  branch(fork,bend-.61,.35+.38*rng(),2.8+3.9*rng());
+  if(i%2)branch(runner,yaw+.88,.56+.24*rng(),3.1+2*rng());
+ }
+ return asset;
+}
+
 // One composite head per stem. The red bases and flared yellow tips
 // grow from the same receptacle as the disc and eventual seed head.
 export function growBlanketflower(spec,seed){

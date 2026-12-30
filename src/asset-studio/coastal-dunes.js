@@ -14,17 +14,27 @@ export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const oats=plantWindow('sea-oats','spikelet-');
 const blueberry=plantWindow('dune-blueberry','bloom-');
+const primrose=plantWindow('beach-evening-primrose','bloom-');
 const blanket=plantWindow('blanketflower','bloom-');
 const autumn=plantWindow('seaside-goldenrod','bloom-');
-function flowering(day,barrier=false){
- let pioneer=0,foredune=0,lowPioneer=0,lowForedune=0,vine=0;
+function flowering(day,barrier=false,hour){
+ let pioneer=0,foredune=0,lowPioneer=0,lowForedune=0,vine=0,selfing=0;
  for(const f of flowers){
   // Share both composite stands between their species. Equal
   // vegetated area still has the same maximum nectar production.
   let open=growthOnDay(f.window,day);
   if(barrier&&f.species==='goldenaster')open=.66*open+.34*growthOnDay(autumn,day);
   if(barrier&&f.species==='dune-sunflower')open=.76*open+.24*growthOnDay(blanket,day);
-  if(f.species==='railroad-vine')vine=open;
+  if(f.species==='railroad-vine'){
+   // Low pioneers share space. Keep the share of the crop that
+   // actually bears floating vine seeds separate from dry capsules.
+   const share=barrier?.14:0;
+   vine=(1-share)*open;
+   if(share){
+    selfing=share*growthOnDay(primrose,day,0,0,hour);
+    open=vine+selfing;
+   }
+  }
   if(f.guild==='pioneer'){
    pioneer+=open;
    if(f.height<=huntingHeight)lowPioneer+=open;
@@ -36,9 +46,9 @@ function flowering(day,barrier=false){
  // The scrub canopy is a separate source, shaded and lost with that
  // layer. Its short spring crop draws from the same vegetation reserves.
  const scrub=barrier?.32*growthOnDay(blueberry,day):0;
- return {pioneer,foredune,scrub,lowPioneer,lowForedune,vine,bloom:sat((pioneer+foredune+scrub)/flowers.length)};
+ return {pioneer,foredune,scrub,lowPioneer,lowForedune,vine,selfing,bloom:sat((pioneer+foredune+scrub)/flowers.length)};
 }
-export const bloomAt=(day,barrier=false)=>flowering(day,barrier).bloom;
+export const bloomAt=(day,barrier=false,hour)=>flowering(day,barrier,hour).bloom;
 export function initialDunes(day){
  const bloom=bloomAt(day);
  return {nectar:.45*bloom,fruit:.12+.45*bloom,seeds:.64,bees:.45,mice:.47,spiders:.41,snakes:.22};
@@ -532,9 +542,9 @@ function exportSugar(eco,amount,observed,consumer='buckeyes'){
 
 // The migrating consumer leaves the regional inventory with its ration.
 // Prepay only its own background demand, independently of both bees.
-export function butterflyVisit(eco,key,day,flight){
+export function butterflyVisit(eco,key,day,flight,hour){
  if(!eco?.groundNest||!flight||eco.foodPatches?.['dune.nectar']?.cells[key]?.buckeyeVisits?.paid)return 0;
- const open=flowering(day,true),patch=eco.succession.patches[key]??eco.succession.background;
+ const open=flowering(day,true,hour),patch=eco.succession.patches[key]??eco.succession.background;
  const effort=flight*sat(localFlowers(open,patch).blossoms);
  const stock=localStock(eco,'dune.nectar',key);
  const portion=passingDemand(day,effort/24,stock)*nectarMass/PATCH_COUNT;
@@ -545,25 +555,25 @@ export function butterflyVisit(eco,key,day,flight){
 // Only resolved visits draw this ration. They receive no credit against
 // the butterflies’ migration or either resident brood.
 export const nectarDose=.00031*nectarMass/PATCH_COUNT;
-function flowerRation(eco,key,day,effort,history,consumer,transfer,recipient){
+function flowerRation(eco,key,day,effort,history,consumer,transfer,recipient,hour){
  if(!eco?.groundNest||!(effort>0))return 0;
- const open=flowering(day,true),patch=eco.succession.patches[key]??eco.succession.background;
+ const open=flowering(day,true,hour),patch=eco.succession.patches[key]??eco.succession.background;
  const stock=localStock(eco,'dune.nectar',key);
  const portion=nectarDose*effort*sat(localFlowers(open,patch).blossoms)*stock/(stock+.075);
  if(!portion||history)return portion;
  const taken=-changeFood(eco,'dune.nectar',key,-portion/nectarMass);
  return visitingPollinator(eco,key,open,patch,consumer,taken*nectarMass,transfer,recipient);
 }
-export function waspVisit(eco,key,day,effort,history=false){
- return flowerRation(eco,key,day,effort,history,'sandWasps',1);
+export function waspVisit(eco,key,day,effort,history=false,hour){
+ return flowerRation(eco,key,day,effort,history,'sandWasps',1,null,hour);
 }
 
 // An outside pollinator exports both sugar and the pollen it gathers.
 // Its carryover determines fertilization independently of its own meal.
 // Historic flights estimate a load against the current boundary, without
 // spending today's reserves. Return regional dry-mass units in both cases.
-export function pollenVisit(eco,key,day,effort,history,release,transfer,recipient){
- const sugar=flowerRation(eco,key,day,effort,history,'blueberryBees',sat(transfer),recipient);
+export function pollenVisit(eco,key,day,effort,history,release,transfer,recipient,consumer='blueberryBees',hour){
+ const sugar=flowerRation(eco,key,day,effort,history,consumer,sat(transfer),recipient,hour);
  if(!sugar||!release)return {sugar,pollen:0};
  const available=Math.max(0,localStock(eco,plants,key)-.15)/PATCH_COUNT;
  const requested=Math.min(available,sugar*sat(release));
@@ -580,7 +590,7 @@ function visitingPollinator(eco,key,open,patch,consumer,amount,transfer=1,recipi
  return amount;
 }
 
-export function duneMeal(eco,key,kind,day,temp=26){
+export function duneMeal(eco,key,kind,day,temp=26,hour){
  const meal=meals[kind], [food,consumer]=meal;
  const island=!!eco.origins;
  if(food===lizards&&!island)return 0;
@@ -595,7 +605,7 @@ export function duneMeal(eco,key,kind,day,temp=26){
   if(fed)return 0;
  }
  const row=(eco.groundNest?pollinatorSources:island?mealSources:sources).map(k=>localStock(eco,k,key));
- if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day,!!eco.groundNest)))return 0;
+ if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day,!!eco.groundNest,hour)))return 0;
  if(food===lizards&&!availableLizards(row))return 0;
  let portion=(food===seeds?.00025:.002)/PATCH_COUNT;
  if(food===lizards)portion*=mass[mice]*lizardSize;
@@ -606,7 +616,7 @@ export function duneMeal(eco,key,kind,day,temp=26){
   // Bound an encounter by one productive hour. Actual light, weather and
   // prey activity determine how quickly background demand absorbs it.
   const p=eco.succession.patches[key]??eco.succession.background;
-  const {blossoms,exposure}=localFlowers(flowering(day,!!eco.groundNest),p);
+  const {blossoms,exposure}=localFlowers(flowering(day,!!eco.groundNest,hour),p);
   const visits=sat(blossoms)*sat((temp-10)/15);
   const hourly=food===nectar?nectarDemand(row,visits/24,consumer):
    spiderDemand(row,food,food===bees?visits*exposure/24:1/24);
@@ -630,7 +640,7 @@ export function duneMeal(eco,key,kind,day,temp=26){
  const stored=nest?changeFood(eco,pollinatorSources[offspring[consumer]],key,nest/mass[consumer])*mass[consumer]:0;
  const retained=food===nectar?growth*.28:growth-nest;
  const gain=stored+changeFood(eco,pollinatorSources[consumer],key,retained/mass[consumer])*mass[consumer];
- if(food===nectar)setFruit(eco,key,row,flowering(day,!!eco.groundNest),patch,eaten);
+ if(food===nectar)setFruit(eco,key,row,flowering(day,!!eco.groundNest,hour),patch,eaten);
  const waste=settleMeal(eco,meal,eaten,gain,stored,1,true,pollen);
  const returned=changeFood(eco,'detritusPool',key,waste);
  if(food===lizards)recordLizardMeal(eco,true,eaten,gain,waste,returned);
@@ -692,7 +702,7 @@ function recordLizardMeal(eco,observed,eaten,gain,waste,returned){
 
 export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),duration=h,flux){
  const activity=duneActivity(hour,f.airTemperature,duration);
- const dt=h/24,day=f.season.day,open=flowering(day,!!eco.groundNest),grain=growthOnDay(oats,day);
+ const dt=h/24,day=f.season.day,open=flowering(day,!!eco.groundNest,hour),grain=growthOnDay(oats,day);
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
@@ -812,6 +822,10 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   allocate(nectar,dt*.0028*green*sun*lit/flowers.length*sat(1-r[nectar]));
   allocate(fruit,dt*.0011*green*grain*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
    island?lots.fruit[1]:fruit);
+  // Self-compatible flowers have pollen against the stigma at opening.
+  // Use the same dry-mass rate as filling grain, paid by the low canopy.
+  // Capsules join the mixed seed supply rather than the buoyant vine lot.
+  if(open.selfing)allocate(fruit,dt*.0011*green*open.selfing*pioneer*(light?.pioneer??1)*sat(1-sumLots(r,bank.fruit)/1.6));
   // Bees concentrate on open flowers. Half the potential visits succeed
   // at an estimated 0.075 nectar stock, falling to zero at depletion.
   // Divide a scarce crop in proportion to simultaneous demand.

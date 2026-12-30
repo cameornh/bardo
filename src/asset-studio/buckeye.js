@@ -147,7 +147,7 @@ function forage(a,dt,ctx,t,day,flight,alarm,history){
     b.flower=null;b.scan=0;b.feet=[];b.dwell=0;return;
    }
   }
-  if(!b.dwell&&!history&&butterflyVisit(ctx.ecology,gulfSector(q),day,flight)>0){
+  if(!b.dwell&&!history&&butterflyVisit(ctx.ecology,gulfSector(q),day,flight,ctx.land.climate?.solarHour)>0){
    a.visits++;a.lastVisit=t;
   }
   b.dwell+=dt;

@@ -1,13 +1,14 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub'
+ 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub'
 };
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
+ 'beach-evening-primrose':[91,305,352,'capsule'],
  blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
  'seaside-spurge':[60,248,351,'capsule'],
@@ -56,26 +57,62 @@ export function plantWindow(species,id){
  const ripe=ripening[species];
  if(ripe&&id.startsWith('fruit-green-'))return end*512+ripe+10-end;
  if(ripe&&id.startsWith('fruit-ripe-'))return ripe*512+finish-ripe;
- return organ==='flower'?start*512+end-start:end*512+finish-end;
+ return organ==='flower'?start*512+end-start+(species==='beach-evening-primrose'?night:0):end*512+finish-end;
 }
-export function growthOnDay(code,day,x=0,z=0){
+// A high bit above all packed annual windows marks night-opening organs.
+// Culling whole days uses the seasonal envelope. Picking, foraging and
+// the two renderers additionally evaluate the current solar hour.
+const night=262144;
+export function nightOpening(hour,phase=.5){
+ const t=(hour+24-17.5+.84*(phase-.5))%24;
+ return Math.max(0,Math.min(1,t/1.5,(17-t)/2));
+}
+export function growthOnDay(code,day,x=0,z=0,hour){
  if(!code)return 1;
  const offset=(x*.073+z*.113)%1;
- const t=(day-Math.floor(code/512)+8*(offset<0?offset+1:offset)-4+365)%365;
- return Math.max(0,Math.min(1,t/9,((code%512)-t)/12));
+ const phase=offset<0?offset+1:offset;
+ let open=1;
+ if(code>=night){
+  code-=night;
+  if(hour!=null)open=nightOpening(hour,phase);
+ }
+ const t=(day-Math.floor(code/512)+8*phase-4+365)%365;
+ return open*Math.max(0,Math.min(1,t/9,((code%512)-t)/12));
 }
 export const seasonVertex= `
- uniform float coastalDay;
+ uniform float coastalDay,coastalHour;
  float organGrowth(float code,vec2 xz){
   if(code<=1.)return 1.;
-  float age=mod(coastalDay-floor(code/512.)+8.*fract(dot(xz,vec2(.073,.113)))-4.,365.);
-  return clamp(min(age/9.,(mod(code,512.)-age)/12.),0.,1.);
+  float phase=fract(dot(xz,vec2(.073,.113)));
+  float opening=1.;
+  if(code>=${night}.){
+   code-=${night}.;
+   float t=mod(coastalHour-17.5+.84*(phase-.5),24.);
+   opening=clamp(min(t/1.5,(17.-t)/2.),0.,1.);
+  }
+  float age=mod(coastalDay-floor(code/512.)+8.*phase-4.,365.);
+  return opening*clamp(min(age/9.,(mod(code,512.)-age)/12.),0.,1.);
  }`;
+export const seasonCompute=`
+fn organGrowth(window:f32,xz:vec2f,day:f32,hour:f32)->f32{
+ if(window<=1.){return 1.;}
+ var code=window;
+ let phase=fract(dot(xz,vec2f(.073,.113)));
+ var opening=1.;
+ if(code>=${night}.){
+  code-=${night}.;
+  let t=(hour+24.-17.5+.84*(phase-.5))%24.;
+  opening=clamp(min(t/1.5,(17.-t)/2.),0.,1.);
+ }
+ let d=day-floor(code/512.)+8.*phase-4.;
+ let age=d-floor(d/365.)*365.;
+ return opening*clamp(min(age/9.,(code%512.-age)/12.),0.,1.);
+}`;
 export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
  // Explicit fruit geometry can share the terminal flower attachment.
- if(ripening[species]||species==='blanketflower'||species==='southern-cattail')return marks;
+ if(ripening[species]||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');

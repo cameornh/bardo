@@ -162,7 +162,7 @@ export function stepSweatBees(sites,dt,ctx,firstSurvey=false){
    const p=a.flowers.find(p=>p.id===a.blossom.id);
    if(!p||!flowerPoint(ctx,p,day)){a.blossom=null;continue;}
    a.state='visiting';
-   const eaten=duneMeal(eco,key,'sweatBees',day,temp);
+   const eaten=duneMeal(eco,key,'sweatBees',day,temp,hour);
    if(eaten>0){a.visits++;a.lastVisit=time;}
   }
  }

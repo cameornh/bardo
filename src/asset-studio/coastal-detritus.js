@@ -43,10 +43,10 @@ export const litterLabels = Object.fromEntries(Object.values(litter).map(spec =>
 
 const sourceForms = new Map([
  ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail'].map(id=>[id,'grass']),
- ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seaside-spurge','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','yaupon-holly'].map(id=>[id,'leaf']),
+ ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','yaupon-holly'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);
-const leafMaterials = {'dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
+const leafMaterials = {'dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','beach-evening-primrose':'woolly-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
 
 // Each stroke has a lifted middle and ends sampled on the local bed. Long
 // ribbons curve in plan, and fallen leaves turn up at one end.

@@ -664,3 +664,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Texas A&M at Galveston, star grass](https://txmarspecies.tamug.edu/vegdetails.cfm?scinameID=Halophila+engelmannii) · Chat · Blade dimensions and form, alongside the Florida Museum species profiles above.
 - [Smithsonian Environmental Research Center, Ampelisca abdita](https://invasions.si.edu/nemesis/species_summary/93329) · Chat · Eye pairs, antennae, body proportions, feeding and the narrow mouth of the sediment tube.
 - [US EPA, marine amphipods, p. 69 of the PDF](https://archive.epa.gov/water/archive/polwaste/web/pdf/marinemethod.pdf#page=69) · Chat · Gulf occurrence and feeding in soft sediment.
+
+### Morning visitors on the foredune
+
+- [UF/IFAS, Seabeach Evening Primrose](https://ask.ifas.ufl.edu/publication/sg177) · Chat · Trailing stems, silky leaves, yellow flowers and dry capsules in coastal sand.
+- [Flora of North America, Oenothera humifusa](https://www.efloras.org/florataxon.aspx?flora_id=1&taxon_id=250130370) · Chat · Flowering season, opening near sunset, stigma position and self-pollination.
+- [University of Florida, Andrena](https://entnemdept.ufl.edu/HallG/Melitto/floridabees/andrena.htm) · Chat · Florida mining bee diversity and identification.
+- [Florida Wildflower Foundation, Mining bees](https://www.flawildflowers.org/know-your-native-pollinators-mining-bees/) · Chat · Ground nests, spring emergence and foraging across different flowers.

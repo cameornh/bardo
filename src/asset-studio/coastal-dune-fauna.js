@@ -21,7 +21,7 @@ const profiles={
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
 // A new nectar site draws on the existing regional pioneer allowance.
-const heights={...flowerHeights,'beach-bean':.14,'beach-croton':.85,'seaside-spurge':.55,blanketflower:1.12,'coastal-groundcherry':.15,'seaside-goldenrod':2.7,'gopher-apple':1.2,'dune-blueberry':1.62};
+const heights={...flowerHeights,'beach-bean':.14,'beach-croton':.85,'seaside-spurge':.55,'beach-evening-primrose':.46,blanketflower:1.12,'coastal-groundcherry':.15,'seaside-goldenrod':2.7,'gopher-apple':1.2,'dune-blueberry':1.62};
 // Retain only low, dense plant bases within a mouse's usual run. The
 // entrance sits just outside the roots. No additional tile generation.
 function mouseRefuge(a,plants,sites,land){
@@ -244,11 +244,11 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(bee&&!a.releaseAlarm){
    for(let i=0;i<a.flowers.length;i++){
     const f=a.flowers[a.index];
-    if(growthOnDay(f.window,day,f.x,f.z)>.05)break;
+    if(growthOnDay(f.window,day,f.x,f.z,hour)>.05)break;
     a.index=(a.index+1)%a.flowers.length;
    }
    const f=a.flowers[a.index];
-   if(!growthOnDay(f.window,day,f.x,f.z)){a.present=false;continue;}
+   if(!growthOnDay(f.window,day,f.x,f.z,hour)){a.present=false;continue;}
    a.homeX=f.x;a.homeZ=f.z;
    if(a.height===undefined)a.y=a.bed+f.height+.012;
    a.height=f.height;
@@ -308,7 +308,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    if(target||bee||mouse){
     const lizard=target?.guild==='racerunners';
     const kind=lizard?'lizard':target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind;
-    const eaten=duneMeal(eco,key,kind,day,temp);
+    const eaten=duneMeal(eco,key,kind,day,temp,hour);
     if(eaten){
      a.state=bee?'pollinating':mouse?(target?'eating cricket':'eating seeds'):'feeding';
      if(lizard){target.alive=false;target.visibility=0;target.deathCause='predation';}

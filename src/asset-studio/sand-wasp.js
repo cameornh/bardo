@@ -129,7 +129,7 @@ function steer(a,ctx,t,dt,flight,prey,q,day,history,elapsed){
   if(hypot(x-q.x,y-q.y,z-q.z)>q.r)return;
   a.state='visiting';
   if(ctx.elapsedHours===0||ctx.paused)return;
-  const paid=waspVisit(ctx.ecology,gulfSector(q),day,dt,history);
+  const paid=waspVisit(ctx.ecology,gulfSector(q),day,dt,history,ctx.land.climate?.solarHour);
   a.energy=min(1,a.energy+paid/nectarDose);
  }
 }

@@ -1,3 +1,4 @@
+import {seasonCompute} from './coastal-phenology.js';
 import {windblownSandOpacity} from './coastal-brush.js';
 
 // The two articulated LODs share one copy of each prototype. A workgroup
@@ -12,7 +13,8 @@ struct Mark { p:vec4f, a:vec4f, b:vec4f, color:vec4f }
 @group(0) @binding(3) var<storage,read> frames:array<mat4x4f>;
 @group(0) @binding(4) var<storage,read> angles:array<f32>;
 @group(0) @binding(5) var<storage,read_write> marks:array<Mark>;
-struct Conditions { wind:vec4f, sand:vec4f }
+${seasonCompute}
+struct Conditions { wind:vec4f, sand:vec4f, sun:vec4f }
 @group(0) @binding(6) var<uniform> climate:Conditions;
 fn dustIntegral(h:f32,a:f32,b:f32)->f32{
  let t=clamp((h-a)/(b-a),0.,1.);
@@ -33,12 +35,7 @@ fn rotate(v:vec3f,n:vec3f,t:f32)->vec3f{
  let run=runs[group.x];
  if(lane>=run.w){return;}
  let m=local[run.x+lane];let s=sites[run.y];
- var growth=1.;
- if(m.p.w>1.){
-  let day=wind.z-floor(m.p.w/512.)+8.*fract(dot(s.root.xz,vec2f(.073,.113)))-4.;
-  let age=day-floor(day/365.)*365.;
-  growth=clamp(min(age/9.,(m.p.w%512.-age)/12.),0.,1.);
- }
+ let growth=organGrowth(m.p.w,s.root.xz,wind.z,climate.sun.x);
  var blend=s.detail.x;
  var widen=mix(1.,m.b.w,s.detail.y);
  if(s.detail.w==0. && m.a.w>.005){
@@ -144,7 +141,7 @@ export function plantMotion(device,pass){
   }
   const {reedWindTime,reedWindAmp,coastalDay}=reeds.uniforms;
   upload(1,new Float32Array(sites));upload(3,reeds.poses.image.data);upload(4,reeds.angles.image.data);
-  upload(6,new Float32Array([reedWindTime.value,reedWindAmp.value,coastalDay.value,reeds.angles.image.width,...reeds.uniforms.rootSandColor.value.toArray(),seaLevel]));
+  upload(6,new Float32Array([reedWindTime.value,reedWindAmp.value,coastalDay.value,reeds.angles.image.width,...reeds.uniforms.rootSandColor.value.toArray(),seaLevel,reeds.uniforms.coastalHour?.value??12,0,0,0]));
   bind??=device.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Array.from({length:7},(_,binding)=>({binding,resource:{buffer:binding===5?pass.marks:buffers[binding]}}))});
   const p=encoder.beginComputePass();p.setPipeline(pipe);p.setBindGroup(0,bind);p.dispatchWorkgroups(groups);p.end();
   return count;

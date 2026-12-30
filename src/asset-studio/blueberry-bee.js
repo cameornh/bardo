@@ -15,7 +15,20 @@ import {approach,stepHuntingVisits} from './flight-hunter.js';
 
 const {min,max,hypot,sin,PI}=Math;
 const sat=x=>max(0,min(1,x));
-const kind='southeastern-blueberry-bee';
+// Two regional flights. A generalist can collect loose pollen but does
+// not sonicate a pore. Sizes, search radius and dates are model ranges.
+const blueberry={kind:'southeastern-blueberry-bee',commonName:'Southeastern blueberry bee',
+ scientific:'Habropoda laboriosa',from:62,span:89,length:.0155,spread:.001,strokeHz:182,pace:2.14,
+ vibrate:true,consumer:'blueberryBees'};
+const mining={kind:'mining-bee',commonName:'Mining bee',scientific:'Andrena spp.',
+ from:17,span:49,length:.0107,spread:.0024,strokeHz:206,pace:1.72,
+ vibrate:false,consumer:'miningBees',spring:[36,80,153,179]};
+function traits(a){return a.kind===mining.kind?mining:blueberry;}
+
+function adultFlight(profile,day){
+ const s=profile.spring;
+ return s?sat((day-s[0])/(s[1]-s[0]))*sat((s[3]-day)/(s[3]-s[2])):1;
+}
 const radius=10;
 
 // Solitary ground nests. Low litter, drainage and a stable entrance
@@ -25,9 +38,13 @@ export function nestFit(e,water){
   sat((.97-e.sandMobility)/.46);
 }
 
-// Survey the scrub margin independently of the age or season of the
+// Survey the coast independently of the age or season of the
 // visit. Store only crown references, never the open state of a flower.
-export function blueberryBeeSites(ctx,atShore,mid,key,rng){
+export const blueberryBeeSites=(...args)=>sitesFor(blueberry,...args);
+export const miningBeeSites=(...args)=>sitesFor(mining,...args);
+
+function sitesFor(profile,ctx,atShore,mid,key,rng){
+ const {kind,commonName,scientific}=profile;
  const {land,plantAssets}=ctx,sites=[],cache=new Map();
  for(let i=0;i<4;i++){
   const along=mid+12*(i-1.5)+8*(rng()-.5);
@@ -35,7 +52,7 @@ export function blueberryBeeSites(ctx,atShore,mid,key,rng){
   // flowers alone cannot turn a marsh or mobile dune into a burrow.
   let homeX,homeZ,best=-1;
   for(let j=0;j<3;j++){
-   const [x,z]=atShore(land,62+89*(j+rng())/3,along);
+   const [x,z]=atShore(land,profile.from+profile.span*(j+rng())/3,along);
    const fit=nestFit(land.environment(x,z),levelAt(ctx,x,z));
    if(fit>best){best=fit;homeX=x;homeZ=z;}
   }
@@ -53,7 +70,7 @@ export function blueberryBeeSites(ctx,atShore,mid,key,rng){
   }
   const range=p=>hypot(p.x-homeX,p.z-homeZ);
   patch.sort((a,b)=>range(a)-range(b));
-  sites.push({kind,commonName:'Southeastern blueberry bee',scientific:'Habropoda laboriosa',
+  sites.push({kind,commonName,scientific,
    site:key+'/'+kind+'/'+i,seed:rng()*4294967296>>>0,interval:1.72+.83*rng(),offset:rng(),
    homeX,homeZ,forage:{flowers:flowerPatch(patch,homeX,homeZ,radius,18)},present:false});
  }
@@ -69,19 +86,19 @@ function arrival(site,ctx,cycle,age){
  if(rank>=fit)return a;
  // Adult visits overlap the local spring crop. No invented pollinators
  // or food in a survey with absent, flooded or cut flowering shoots.
- const day=ctx.land.climate?.dayOfYear??155;
+ const day=ctx.land.climate?.dayOfYear??155,profile=traits(a);
  let resource=0;
  for(const p of a.forage.flowers){
-  if(!poreFlowers.has(p.speciesId))continue;
-  const q=flowerPoint(ctx,p,day,.6);
+  if(poreFlowers.has(p.speciesId)!==profile.vibrate)continue;
+  const q=flowerPoint(ctx,p,day,profile.vibrate?.6:0);
   if(!q||q.y<=levelAt(ctx,q.x,q.z))continue;
   const sugar=max(0,localStock(ctx.ecology,'dune.nectar',gulfSector(q))-reserve('dune.nectar'));
   resource+=sugar/(sugar+.035)*sat(1-hypot(x-q.x,z-q.z)/radius);
  }
- if(rank>=fit*-Math.expm1(-resource))return a;
- const size=.015+.001*rng(),phase=2*PI*rng();
+ if(rank>=fit*adultFlight(profile,day)*-Math.expm1(-resource))return a;
+ const size=profile.length+profile.spread*(rng()-.5),phase=2*PI*rng();
  Object.assign(a,{size,phase,wingSpan:size*1.55,adult:true,present:true,densityKgM3:610,
-  strokeHz:182,strokeLength:.0155,pace:2.14,vx:0,vy:0,vz:0,y:bed+.222*size,yaw:2*PI*rng(),
+  strokeHz:profile.strokeHz,strokeLength:profile.length,pace:profile.pace,vx:0,vy:0,vz:0,y:bed+.222*size,yaw:2*PI*rng(),
   stamina:1,energy:.73+.24*rng(),state:'resting',buzz:{feet:[],coupled:true,phase,
    amplitude:0,tilt:0,spin:0,swing:0,sideRate:0,elevation:.048,riseRate:0,vibration:0}});
  // Warm the elapsed part of this visit with exactly the live motor and
@@ -102,7 +119,8 @@ function findFlower(a,ctx,day,t){
  for(const p of a.forage.flowers){
   if(!scan&&a.focusId!==p.id)continue;
   const pore=poreFlowers.has(p.speciesId);
-  if(!pore&&a.energy>.45)continue;
+  const preferred=pore===traits(a).vibrate;
+  if(!preferred&&a.energy>.45)continue;
   const d=hypot(p.x-x,p.z-z);
   if(d>radius)continue;
   const q=flowerPoint(ctx,p,day,pore?.6:0);
@@ -111,7 +129,7 @@ function findFlower(a,ctx,day,t){
   // separately from this short-lived estimate of the remaining reward.
   const used=a.drain?.[p.id];
   const reward=used?1-used.share*Math.exp(-max(0,t-used.at)/9):1;
-  const gain=reward*(pore?1:.34)/(1+.19*d);
+  const gain=reward*(preferred?1:.34)/(1+.19*d);
   if(gain<=score||!visibleTarget(ctx.land,{x,y,z},q))continue;
   score=gain;
   flower={...q,pore,species:p.speciesId,reward};
@@ -130,19 +148,22 @@ function gather(a,q,ctx,day,t,dt,history){
  // dust. Compact pollen on the legs is carried away from the flowering
  // stand and contributes to inertia, drag and displaced water.
  const release=q.pore?b.vibration**2:1;
- const {sugar,pollen}=pollenVisit(ctx.ecology,gulfSector(q),day,dt,history,release*q.reward,incoming,q.species);
- a.energy=sat(a.energy+sugar/nectarDose);
+ const profile=traits(a),capacity=(profile.length/blueberry.length)**3;
+ const dose=nectarDose*capacity,effort=dt*capacity;
+ const {sugar,pollen}=pollenVisit(ctx.ecology,gulfSector(q),day,effort,history,release*q.reward,incoming,q.species,
+  profile.consumer,ctx.land.climate?.solarHour);
+ a.energy=sat(a.energy+sugar/dose);
  a.drain??={};
- a.drain[q.id]={at:t,share:sat(1-q.reward+2.6*pollen/nectarDose)};
+ a.drain[q.id]={at:t,share:sat(1-q.reward+2.6*pollen/dose)};
  if(!(pollen>0))return;
- const coat=sat(4*pollen/nectarDose);
+ const coat=sat(4*pollen/dose);
  if(!prior||prior.id===q.id||prior.cover<=coat){
   a.dust={id:q.id,species:q.species,cover:sat((prior?.id===q.id?prior.cover:0)+coat)};
  }else prior.cover-=coat;
  // Relative food units have no universal kg conversion. Calibrate a
  // full pair of brushes to 18% of unloaded mass at this size.
  const mass=animalMass(a)-(a.provision?.mass??0);
- const load=(a.provision?.mass??0)+pollen/nectarDose*.18*mass;
+ const load=(a.provision?.mass??0)+pollen/dose*.18*mass;
  const volume=load/740;
  const w=Math.sqrt(2*volume/(PI*.17*bodySize(a)));
  const share=animalMass(a)/(mass+load);
@@ -168,7 +189,7 @@ function advance(a,seconds,ctx,history){
   // A small gust may restart the wings before the legs let go.
   const touch=q&&b.feet.some(Boolean)&&hypot(x-q.x,y-q.y,z-q.z)<=q.r;
   // The flight muscles vibrate against a flower with the wings folded.
-  b.vibration+=((touch&&q.pore?1:0)-b.vibration)*-Math.expm1(-dt*23);
+  b.vibration+=((touch&&q.pore&&traits(a).vibrate?1:0)-b.vibration)*-Math.expm1(-dt*23);
   a.energy=max(0,a.energy-dt*(.041*b.amplitude**2+.018*b.vibration**2));
   a.state=alarm?'evading':!a.airborne?'resting':q?'foraging':a.provision?'provisioning':'returning';
   if(touch)gather(a,q,ctx,day,t,dt,history);
@@ -179,6 +200,7 @@ function advance(a,seconds,ctx,history){
  }
 }
 
-export function stepBlueberryBees(sites,dt,ctx){
+export function stepFlowerBees(sites,dt,ctx){
  stepHuntingVisits(sites,dt,ctx,arrival,advance,ecologyHoursPerSecond);
 }
+export {stepFlowerBees as stepBlueberryBees};

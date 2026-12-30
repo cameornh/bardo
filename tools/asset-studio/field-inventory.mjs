@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -40,7 +40,7 @@ for(const s of COASTAL_SPECIES){
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
-for(const s of [goldenrod,blanketflower])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
+for(const s of [goldenrod,blanketflower,beachPrimrose])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -100,11 +100,12 @@ function group(status,kind,place,rows){
 }
 add('Beach','Animals','Open beach','wrack-isopod','Wrack isopod','Tylos sp.','Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze.');
 add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
-add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern blueberry bee','Habropoda laboriosa','In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a flower and vibrates her flight muscles to shake pollen loose. She carries the load on her hind legs to a nest in well-drained sand.');
+add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern blueberry bee','Habropoda laboriosa','In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a blueberry flower and vibrates her flight muscles to shake pollen through tiny pores. Mining bees collect exposed pollen without this buzz. She carries the load on her hind legs to a nest in well-drained sand.');
 group('Beach','Animals','Foredune',[
- ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close.'],
- ['common-buckeye','Common buckeye','Junonia coenia','Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed.'],
- ['sweat-bee','Sweat bee','Agapostemon sp.','Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and nest in sand. Floods and deep burial can destroy the brood.'],
+ ['mining-bee','Mining bee','Andrena spp.','On warm spring mornings, watch the open sand for a small bee with a rusty back and bands of fine pale hairs. Females brush pollen onto the hind legs and carry it underground. Look for them on different kinds of flowers, including evening primroses still open after sunrise.'],
+ ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close while the flower is open.'],
+ ['common-buckeye','Common buckeye','Junonia coenia','Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults share nectar with bees. A flower open in the morning can disappear from the search by midday. Visits help the dunes set seed.'],
+ ['sweat-bee','Sweat bee','Agapostemon sp.','Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and spring mining bees. They nest in sand. Floods and deep burial can destroy the brood.'],
  ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
  ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
@@ -256,7 +257,7 @@ const handling=[
  [['blue-winged-teal'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
- [['southeastern-blueberry-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
+ [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
  [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
@@ -329,7 +330,7 @@ for(const r of records){
    r.id==='sargassum-crab'?'You can catch a paddle or claw beyond the edge of its shell.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
-   r.id==='southeastern-blueberry-bee'?'Watch the wings fold as the feet take hold of a blossom.':
+   r.id==='mining-bee'||r.id==='southeastern-blueberry-bee'?'Watch the wings fold as the feet take hold of a blossom.':
    r.id==='american-sand-wasp'?'A heavy fly makes the wings work harder on the return trip.':
    r.id==='eastern-pondhawk'?'The legs fold forward into a basket in flight. A fly has to pass between them to be caught.':
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':

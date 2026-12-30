@@ -119,7 +119,7 @@ export function flowerPoint(ctx,p,day,along=0){
  const asset=ctx.plantAssets?.[p.variant];
  if(!asset)return null;
  const season=plantWindow(p.speciesId,'bloom-');
- if(!season||growthOnDay(season,day,p.x,p.z)<.25)return null;
+ if(!season||growthOnDay(season,day,p.x,p.z,ctx.land.climate?.solarHour??12)<.25)return null;
  const shape=plantScreen(asset);
  const placed=ctx.placedPlants?.some(q=>q.id===p.id);
  const size=p.size*(placed?1:crownScale(ctx.ecology?.succession,shape.guild,p.x,p.z));
@@ -183,7 +183,7 @@ export function plantBlocks(ctx,eye,point){
     missing.add(part.id);continue;
    }
    for(const s of part.segments){
-    if(s.season&&growthOnDay(s.season,day,p.x,p.z)<.04)continue;
+    if(s.season&&growthOnDay(s.season,day,p.x,p.z,ctx.land.climate?.solarHour??12)<.04)continue;
     line.set(s.a,s.b);
     if(ray.distanceSqToSegment(line.start,line.end,hit)>s.r*s.r)continue;
     if(ray.origin.distanceToSquared(hit)<=length2||

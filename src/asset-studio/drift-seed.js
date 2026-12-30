@@ -86,6 +86,21 @@ export function blanketRates(e,datum){
  const fit=site.fit*sun*ramp((.54-e.salinity)/.32);
  return {arrival:2.65*(e.pioneerCover+e.duneCover)*fit,loss:site.loss+.89+.61*(1-sun),fit};
 }
+// A low perennial has little clearance under fresh sand. The same
+// overwash and salinity filters apply to its dispersed seeds.
+export const beachPrimrose={
+ id:'beach-evening-primrose',name:'Beach evening primrose',scientificName:'Oenothera humifusa',
+ note:'Look for reddish runners with alternating silvery leaves on open dunes. Four pale yellow petals unfold near sunset. Early visitors can reach the flowers before they fade in the morning. The flowers can also pollinate themselves. Slender capsules hold the seeds.',
+ rates:primroseRates,gap:.37,scale:[.113,.095],survey:'oenothera',buds:0
+};
+export function primroseRates(e,datum){
+ const site=strandSite(e,datum);
+ const light=ramp((.54-e.organicMatter)/.38)*ramp((.93-e.duneCover)/.54);
+ const exposed=ramp((.095-e.burial)/.067);
+ const fit=site.fit*light*exposed*ramp((.61-e.salinity)/.32);
+ return {arrival:2.9*(e.pioneerCover+.4*e.duneCover)*fit,loss:site.loss+.46+.84*(1-light*exposed),fit};
+}
+
 function ageAtSurvey(u,loss){
  return -Math.log1p(-u)/loss;
 }
