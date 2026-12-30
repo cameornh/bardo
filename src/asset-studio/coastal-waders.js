@@ -5,6 +5,8 @@ import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
 // of the oystercatchers use distant breeding grounds. The timing, turnover
 // and relative densities are model parameters, not survey counts.
 export const waders={
+ greatBlueHerons:{diet:{baitfish:1},length:1.16,flat:-.22,minDepth:.025,wade:.356,
+  winter:1,summer:.82,spring:70,autumn:240,search:.017,maintenance:.00031,crowding:.005},
  willets:{diet:{fiddlerCrabs:1},length:.36,flat:.12,minDepth:-.23,wade:.16,
   winter:1,summer:.62,spring:65,autumn:211,search:.115,maintenance:.0011,crowding:.014},
  snowyEgrets:{diet:{seagrassShrimp:1},length:.61,flat:-.10,minDepth:.012,wade:.32,
@@ -81,9 +83,12 @@ export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
    intake+=meal;
    const amount=meal*area;
    if(!amount)continue;
-   const prey=source==='seagrassShrimp'?eco.shrimpBudget:eco.molluskBudgets[source]??strandBudget(eco,source);
-   const catches=source==='beachHoppers'?prey.background:prey.catches;
-   catches[k]=(catches[k]??0)+amount;
+   const prey=source==='baitfish'?eco.baitfishBudget:source==='seagrassShrimp'?eco.shrimpBudget:eco.molluskBudgets[source]??strandBudget(eco,source);
+   if(source==='baitfish')prey.residentMeals+=amount;
+   else {
+    const catches=source==='beachHoppers'?prey.background:prey.catches;
+    catches[k]=(catches[k]??0)+amount;
+   }
    b.background[source]=(b.background[source]??0)+amount;
    const gain=amount*yieldShare,waste=amount-gain;
    const guano=Math.min(waste*guanoShare,area*Math.max(0,3.2-row[nutrients]));
@@ -92,7 +97,7 @@ export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
    row[debrisPool]+=litter/area;row[nutrients]+=guano/area;
    b.litter+=litter;b.guano+=guano;b.overflow+=overflow;b.waste+=waste;
    eco.shoreBudget.mealWaste+=litter;
-   if(source==='bayScallops'||source==='seagrassShrimp')recordMeal(prey.audit,k,false,amount,gain,0,guano+litter,overflow);
+   if(source==='baitfish'||source==='bayScallops'||source==='seagrassShrimp')recordMeal(prey.audit,k,false,amount,gain,0,guano+litter,overflow);
    else recordSwashMeal(prey.audit,k,false,amount,gain,0,0,litter,guano,overflow);
   }
   row[0]+=yieldShare*intake-cost-loss;

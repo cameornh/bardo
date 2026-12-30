@@ -774,11 +774,11 @@ export function advanceHabitat(eco,sources,step,prepare,drivers){
 // flier field in snapshots and keep each grazer's prepayment independent.
 const channels={raccoons:'raccoonMeal',racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
- sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',snowyPlovers:'snowyPloverMeal',wilsonsPlovers:'ploverMeal',oystercatchers:'oystercatcherMeal',snowyEgrets:'egretMeal',willets:'willetMeal',
+ sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',snowyPlovers:'snowyPloverMeal',wilsonsPlovers:'ploverMeal',oystercatchers:'oystercatcherMeal',snowyEgrets:'egretMeal',greatBlueHerons:'heronMeal',willets:'willetMeal',
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
- rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal',
+ rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','gulf-flounder':'gulfFlounderMeal','brief-squid':'squidMeal',
  'gulf-menhaden':'menhadenMeal','striped-mullet':'mulletMeal',spot:'spotMeal','atlantic-croaker':'croakerMeal'};
 const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
 const localChannels=[...Object.values(channels),...lossChannels,'squidCatch','surfaceHunt','dabbling'];

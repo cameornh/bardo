@@ -3,6 +3,7 @@ import {basketContact} from './pondhawk-body.js';
 import {billLandmarks} from './beach-birds.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
+import {fishHead} from './fish-form.js';
 import {probeTarget} from './bottom-probe.js';
 import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
@@ -1033,6 +1034,12 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
  const route=gulfPassages[predator.guild],bottom=route&&bottomFood(ecology,route);
+ if(route?.ambush){
+  const {eye,lip,radius}=fishHead(predator);
+  const edge=.5*(prey.width??prey.height??0)*(prey.sizeScale??1);
+  if(Math.hypot(lip.x-prey.x,lip.y-prey.y,lip.z-prey.z)>radius+edge||
+     obscured(ctx.land,eye,prey.x,prey.y,prey.z))return false;
+ }
  if(route?.probing&&!probeTarget(predator,prey,route.probing,ctx)?.contact)return false;
  if(bottom&&Math.abs(predator.y-prey.y)>=.22)return false;
  if(prey.guild==='bayScallops'||(bottom&&!route.probing&&prey.guild===bottom.prey)){

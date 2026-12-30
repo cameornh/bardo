@@ -10,7 +10,11 @@ export const willet={id:'willet',guild:'willets',commonName:'Willet',
  scientific:'Tringa semipalmata',group:'Tidal flat shorebird',scaleRangeCm:[33,39],
  bodyHeight:.28,width:.292,span:1.99,legs:.23,color:[.42,.373,.304],accent:[.155,.181,.189],
  surveySalt:61987,bayOnly:true,searchLengths:9,bucket:'fiddlers',food:'fiddler crab',submerged:false,watch:'searching the exposed flat'};
-export const tidalHunters={[egret.guild]:egret,[willet.guild]:willet};
+export const heron={id:'great-blue-heron',guild:'greatBlueHerons',commonName:'Great blue heron',
+ scientific:'Ardea herodias',group:'Shallow-water wader',scaleRangeCm:[103,129],
+ bodyHeight:.233,width:.22,span:1.64,legs:.38,color:[.222,.292,.366],accent:[.91,.476,.049],
+ surveySalt:71909,searchLengths:4.6,stride:.23,bucket:'forageFish',food:'fish',submerged:true,watch:'waiting for fish'};
+export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet};
 export const wadingBirds=Object.fromEntries(Object.values(tidalHunters).map(b=>[b.id,b]));
 const water=(ctx,x,z)=>ctx.waterHeightAtFn?.(ctx.sea,ctx.land,x,z)??ctx.seaLevel;
 const reach=a=>waders[a.guild].wade*a.len*(a.sizeScale??1);
@@ -132,7 +136,7 @@ export function huntShallows(a,dt,ctx,placed,consume,exposure){
  if(prey)a.strikeY=(a.strikeY??a.bedY)+(prey.y-(a.strikeY??a.bedY))*(-Math.expm1(-dt*14));
  const dx=tx-a.x,dz=tz-a.z,r=Math.hypot(dx,dz);
  const flight=flee||flooded||(!prey&&r>(a.airborne?1.1:5));
- const strideLimit=.53*L;
+ const strideLimit=(bird.stride??.53)*L;
  const speed=Math.min(flight?3.8:strideLimit,2*r);
  intent.order={heading:r>.02?Math.atan2(dz,dx):a.yaw,speed,flight,strideLimit,
   vx:speed*dx/(r||1),vz:speed*dz/(r||1),vy:Math.max(-1.5,Math.min(1.5,2*(seaLevel+1.15-a.y)))};

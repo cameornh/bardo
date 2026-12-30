@@ -10,10 +10,12 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 61 | 14 |
 | Invertebrates | 130–180 | 156 | 69 | 87 |
-| Vertebrates | 50–70 | 64 | 36 | 28 |
-| Total | 245–335 | 295 | 166 | 129 |
+| Vertebrates | 50–70 | 64 | 38 | 26 |
+| Total | 245–335 | 295 | 168 | 127 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Great blue herons and Gulf flounder](FOOD-WEB-CHECKS.md#two-hunters-in-the-shallows) hunt baitfish from opposite sides of the water surface.
 
 [Dune sandspur and American bird grasshoppers](FOOD-WEB-CHECKS.md#grass-and-burs-on-the-foredune) share open gaps among taller grasses. Look for bristly spikes near the sand and a pale stripe between speckled wings.
 
@@ -111,9 +113,9 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
-| 20 | Vertebrates | Shallows | Gulf flounder, Bluefish | Compare buried prey and pursuit. |
+| 20 | Vertebrates | Shallows | Bluefish | Compare pursuit in open water with attacks from the bed. |
 | 20 | Vertebrates | Seagrass & seabed | Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
-| 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
+| 21 | Vertebrates | Shallows | Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |
 | 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |

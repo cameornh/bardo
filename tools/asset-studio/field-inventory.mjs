@@ -233,6 +233,8 @@ add('Beach','Animals','Marsh & swale','blue-winged-teal','Blue-winged teal','Spa
 add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla cinerea','Look for round toe pads, gold eyes and a pale stripe along the jaw. These small green frogs cling to sturdy stems above fresh ponds and hunt flying insects on warm nights. Froglets arrive after several weeks of uninterrupted fresh water.');
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
+add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea herodias','Look for a dark stripe leading from the eye into the crest, a long ochre bill and blue-grey wings. Watch the neck unfold as it reaches for a fish. Its long legs let it hunt beyond the shallower water used by snowy egrets.');
+add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots form a triangle on the mottled upper side. Both eyes face up. Look for a motionless outline on sand, then a burst from the tail when a small fish passes within reach.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Open beach','snowy-plover','Snowy plover','Anarhynchus nivosus','Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves.');
 add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back.');
@@ -252,6 +254,8 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
+ [['great-blue-heron'],'A startled bird can push off, fold its neck and fly to another stretch of shore.'],
+ [['gulf-flounder'],'Follow the tail as it twists free. After a short escape it settles back onto the sand.'],
  [['willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
  [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
@@ -345,6 +349,8 @@ for(const r of records){
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
    r.id==='lined-seahorse'?'Watch the tail flex as the fish turns or drifts in a current.':
+   r.id==='gulf-flounder'?'Look down on shallow Gulf sand during a warm feeding visit.':
+   r.id==='great-blue-heron'?'Look for a solitary bird in ankle-deep water, or on a dry bank after dark.':
    r.id==='spot'?'Watch the bottom of the Gulf shallows in warm weather.':
    r.id==='crested-oyster'?'Compare the scalloped edges of neighbouring shells at low tide.':
    r.id==='gulf-menhaden'?'Look just below the Gulf surface in the warmer months.':

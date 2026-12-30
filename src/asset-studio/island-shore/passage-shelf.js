@@ -6,6 +6,7 @@ import {gulfPassages} from '../gulf-cohorts.js';
 // away are sensitivity parameters, not estimates of Gulf population size.
 const grounds=4;
 const rates={
+ 'gulf-flounder':{ration:.058,maintenance:.0047,days:740},
  'cownose-ray':{ration:.06,maintenance:.0048,days:900},
  'spanish-mackerel':{ration:.06,maintenance:.0053,days:365},
  'brief-squid':{ration:.12,maintenance:.009,days:90},

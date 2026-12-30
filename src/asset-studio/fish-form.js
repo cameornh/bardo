@@ -90,8 +90,16 @@ export const spotProfile={
  lower:[-.06,-.085,-.112,-.131,-.137,-.132,-.118,-.094,-.069,-.049,-.042,-.046,.004],
  back:[.081,.148,.154],flank:[.659,.675,.613],fin:[.502,.372,.125],tail:[.12,.948,.916,.993]
 };
-const drawingProfiles={...fishProfiles,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile];
+// The paired long fin fringes follow the flat body. A tapered caudal
+// fan and the three pigment rings distinguish this species at a distance.
+export const gulfFlounderProfile={
+ id:13,ratio:.207,eye:[.099,.014,.019],gill:.216,jaw:[.084,-.045],flat:true,
+ upper:[.009,.037,.078,.124,.155,.19,.181,.153,.099,.059,.04,.048,.001],
+ lower:[.009,-.031,-.067,-.11,-.141,-.16,-.163,-.144,-.088,-.058,-.041,-.048,.001],
+ back:[.139,.089,.052],flank:[.362,.266,.136],fin:[.36,.263,.149],tail:[.112,1.006,.868,.941]
+};
+const drawingProfiles={...fishProfiles,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile,gulfFlounderProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -162,7 +170,7 @@ function finPlan(p){
     }
    }
    break;
-  case 2:
+  case 2:case 13:
    longitudinal('dorsal-fin',.042,.79,[.04,.149,.142,.036],[.045,.326,.326,.047]);
    longitudinal('anal-fin',.177,.786,[-.099,-.14,-.115,-.033],[-.114,-.303,-.27,-.044]);
    break;
@@ -287,7 +295,8 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
   const [u,h,r]=p.eye, y=h+(p.flat?s*.029:0), [m,radius]=fishSection(p,u);
   const lateral=Math.sqrt(Math.max(0,radius**2-(y-m)**2))*p.ratio;
   make(at(u,y,(p.flat?1:s)*(lateral-(p.flat?.1:.21)*r)),scale(aft,-r*L),scale(up,r*.93*L),
-   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],p.id>=9?
+   r*L*(p.flat?.74:.6),[.41,.266,.082],[p.id,p.flat?1:s,0,-7],p.flat&&p.id>=9?
+    [.32*Math.cos(a.gazeYaw??0)*Math.cos(a.gazePitch??0)*(a.gazeWeight??0),-.32*Math.sin(a.gazeYaw??0)*(a.gazeWeight??0),0,0]:p.id>=9?
     [.24*Math.cos(a.gazeYaw??0)*(a.gazeWeight??0),.28*Math.sin(a.gazePitch??0)*(a.gazeWeight??0),0,0]:[0,0,0,0],[0,0,0,0],'eye');
  }
 }

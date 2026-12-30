@@ -100,15 +100,16 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   }
   return {sample:true,subject,target:[x,y+.02*len,z],position:[x+.47*u-1.12*v,y+1.18*len,z+.47*v+1.12*u]};
  }
- if(key==='spot'||key==='gulf-menhaden'){
+ if(key==='spot'||key==='gulf-menhaden'||key==='gulf-flounder'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='spot'?rec.spots:rec.menhaden)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='spot'?rec.spots:key==='gulf-flounder'?rec.gulfFlounders:rec.menhaden)??[]){
    if(a.carried||!visitorPresent(a,sim.ecology))continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
   }
   if(!subject)return null;
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
+  if(key==='gulf-flounder')return {subject,target:[x,y,z],position:[x+.83*u-1.19*v,y+3.14*size,z+.83*v+1.19*u]};
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
  if(key==='gulf-marsh-fiddler'){

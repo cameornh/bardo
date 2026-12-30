@@ -2071,6 +2071,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "great-blue-heron",
+  "name": "Great blue heron",
+  "latin": "Ardea herodias",
+  "note": "Look for a dark stripe leading from the eye into the crest, a long ochre bill and blue-grey wings. Watch the neck unfold as it reaches for a fish. Its long legs let it hunt beyond the shallower water used by snowy egrets. A startled bird can push off, fold its neck and fly to another stretch of shore. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. Look for a solitary bird in ankle-deep water, or on a dry bank after dark."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "gulf-flounder",
+  "name": "Gulf flounder",
+  "latin": "Paralichthys albigutta",
+  "note": "Three ringed spots form a triangle on the mottled upper side. Both eyes face up. Look for a motionless outline on sand, then a burst from the tail when a small fish passes within reach. Follow the tail as it twists free. After a short escape it settles back onto the sand. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look down on shallow Gulf sand during a warm feeding visit."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "willet",
   "name": "Willet",
   "latin": "Tringa semipalmata",
@@ -3342,20 +3360,9 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Shallows",
   "id": null,
-  "name": "Gulf flounder",
-  "latin": "",
-  "note": "Compare buried prey and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
   "name": "Bluefish",
   "latin": "",
-  "note": "Compare buried prey and pursuit.",
+  "note": "Compare pursuit in open water with attacks from the bed.",
   "item": 20,
   "category": "Vertebrates"
  },
@@ -3368,17 +3375,6 @@ const inventory=[
   "latin": "",
   "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Great blue heron",
-  "latin": "",
-  "note": "Match hunting depths and seasonal stopovers to exposed prey.",
-  "item": 21,
   "category": "Vertebrates"
  },
  {

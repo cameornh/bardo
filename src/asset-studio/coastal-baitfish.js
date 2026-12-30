@@ -1,3 +1,4 @@
+import {gulfPassages} from './gulf-cohorts.js';
 import {recordMeal,mealError} from './coastal-meal-audit.js';
 // Regional nutrient equivalents. The .02 solver reserve is never a fish.
 // Rates are accelerated model parameters, shared by all streamed sectors.
@@ -113,7 +114,7 @@ export function settleBaitfish(eco,h,f,q){
 
 // Open at the current counters after seasonal warmup or when loading a
 // pre-audit save. Historical totals cannot tell us where waste was deposited.
-const visitingFishHunters=['spanish-mackerel','brief-squid'];
+const visitingFishHunters=Object.keys(gulfPassages).filter(id=>gulfPassages[id].prey==='baitfish');
 const visitorTotal=eco=>visitingFishHunters.reduce((sum,id)=>sum+(eco.migration?.[id]?.meals??0),0);
 export function startBaitAudit(eco,b={}){
  const opening={};

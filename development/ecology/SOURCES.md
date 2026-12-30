@@ -701,3 +701,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [UF/IFAS, Common grasshoppers in Florida](https://ask.ifas.ufl.edu/publication/IN010) · Chat · Adult winter survival, two annual generations and wing markings.
 - [UF/IFAS, American grasshopper](https://ask.ifas.ufl.edu/publication/IN130) · Chat · Body length, nymphs, laying in soil and a mixed diet.
 - [Missouri Department of Conservation, American bird grasshopper](https://mdc.mo.gov/discover-nature/field-guide/american-bird-grasshopper) · Chat · Dorsal stripe, immature colours and escape flight.
+
+### Two hunters in the shallows
+
+- [Florida Fish and Wildlife Conservation Commission, Gulf flounder](https://myfwc.com/wildlifehabitats/profiles/saltwater/flounder/gulf-flounder/) · Chat · Left-eyed flatfish with three prominent ringed spots. It takes small fish and crustaceans over sand and mud.
+- [Gulf States Marine Fisheries Commission, Flounder management plan, p. 63](https://www.gsmfc.org/publications/GSMFC%20Number%20247.pdf#page=63) · Chat · Seasonal exchange between inshore grounds and offshore spawning habitat. Timing varies among locations.
+- [Cornell Lab of Ornithology, Great blue heron identification](https://www.allaboutbirds.org/guide/Great_Blue_Heron/id) · Chat · Long legs, contrasting wing feathers, eye stripe and folded neck in flight.
+- [Cornell Lab of Ornithology, Great blue heron life history](https://www.allaboutbirds.org/guide/Great_Blue_Heron/lifehistory) · Chat · Coastal feeding habitat and the range of prey beyond fish.
+- [Audubon, Great blue heron](https://www.audubon.org/field-guide/bird/great-blue-heron) · Chat · An active strike can follow either a slow approach or a long wait.

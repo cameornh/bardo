@@ -56,14 +56,23 @@ export const fishGLSL=/* glsl */`
    float field=smoothstep(.175,.29,u)*(1.-smoothstep(.64,.768,u))*(1.-smoothstep(.41,.707,abs(y)));
    color=mix(color,vec3(.86,.441,.045),field*fishSpots(uv*vec2(22.,34.)+vec2(.16*cos(84.*uv.y),.21*sin(u*19.))+seed,.252));
    line=.019-.025*smoothstep(.34,.59,u);
-  }else if(id==2){
-   // Ragged patches and pale speckling across the eye side, no ringed ocelli.
+  }else if(id==2||id==13){
+   // Ragged patches and pale speckling on the eyed side of flatfish.
    vec2 q=uv+seed+.009*grain;
    q+=.031*vec2(fishNoise(q*21.),fishNoise(q*18.+4.3));
    float sand=.46*fishNoise(q*13.)+.32*fishNoise(q*32.)+.22*fishNoise(q*85.)+.12*grain;
    color=mix(vec3(.048,.031,.014),vec3(.462,.342,.181),smoothstep(.23,.76,sand));
    color*=.66+.60*fishNoise(q*164.);
    color+=vec3(.24,.205,.17)*smoothstep(.76,.95,fishNoise(q*98.));
+   if(id==13){
+    // Ocelli lie on the same flexible surface as the background scales.
+    // The pair straddles the lateral line ahead of the unpaired spot.
+    vec2 mark=uv+.0028*vec2(grain,fishNoise(q*77.)-.5);
+    float rim=min(length(vec2(mark.x-.392,abs(mark.y-.009)-.104)),length(mark-vec2(.651,.011)));
+    float aa=.0018+.57*fwidth(u);
+    color=mix(color,vec3(.67,.54,.313),.85*(1.-smoothstep(.038-aa,.038+aa,rim)));
+    color=mix(color,vec3(.037,.022,.013),.94*(1.-smoothstep(.028-aa,.028+aa,rim)));
+   }
    color=mix(vec3(.78,.73,.63),color,smoothstep(-.24,.065,side));
    if(side<0.)return color;
    line=0.;
@@ -161,7 +170,7 @@ export const fishGLSL=/* glsl */`
   vec3 scale=size*vec3(-1.,1./bodyDepth,1.)/data.y;
   vec3 o=closest*scale+vec3(.433,0.,0.),v=eye*scale;
   vec2 stretch=vec2(1.,1./ratio);
-  vec2 lateral=id==2?vec2(1.,0.):vec2(0.,1.);
+  vec2 lateral=(id==2||id==13)?vec2(1.,0.):vec2(0.,1.);
   vec3 hit=vec3(0.),grad=vec3(0.);
   float radius=0.,midline=0.;
   depth=-4.;
@@ -240,7 +249,7 @@ export const fishGLSL=/* glsl */`
   if(fan) pigment*=.75+.49*smoothstep(.01,.9,s);
   if(pec) pigment*=.76+.46*t;
   if(data.x==0.&&(fan||data.z>19.))pigment*=1.-.83*fishSpots(q.xy*vec2(5.,3.),.216);
-  if(data.x==2.)pigment*=.52+.82*fishNoise(q.xy*vec2(21.,8.))+.48*coastalMark(q.xy*.109);
+  if(data.x==2.||data.x==13.)pigment*=.52+.82*fishNoise(q.xy*vec2(21.,8.))+.48*coastalMark(q.xy*.109);
   if(data.x==1.&&data.y==4.&&data.z>13.)pigment+=vec3(.19,.258,.27)*smoothstep(.32,.6,t);
   pigment*=1.-.39*smoothstep(.914,.997,s);
  }

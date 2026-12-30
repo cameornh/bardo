@@ -176,7 +176,7 @@ export class CoastalEcologySim {
    coastalSharks: 1.0
   };
   if(this.sketchWildlife)for(const s of shoreSketches)this.guilds[s.guild]=.51;
-  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{snowyEgrets:.18,willets:.21,snowyPlovers:.154});
+  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{greatBlueHerons:.13,snowyEgrets:.18,willets:.21,snowyPlovers:.154});
   if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,
@@ -1409,7 +1409,7 @@ export class CoastalEcologySim {
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
   const insect=stage&&this.insects[preyGuild];
   const fraction = waders[predGuild]&&this.seabirdBudgets[predGuild]&&sector
-   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort??.125)
+   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort??.125,crabId,preyGuild==='baitfish'?stage:undefined)
    :(isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&acceptsPrey(predGuild,preyGuild)
    ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort,crabId,preyGuild==='baitfish'?stage:undefined)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
@@ -1536,6 +1536,20 @@ export class CoastalEcologySim {
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  // Fill only absent populations from the same dated observation. The
+  // restored prey stock already has a history of its own. Historical meals
+  // of a missing visitor belong on the opening side of the transfer audit.
+  let regional;
+  const prior=()=>regional??=this.priorHistory?.(this.seed,this.season.day);
+  const live=this.barrierWildlife&&this.origins;
+  if(live&&snapshot.guilds?.greatBlueHerons==null&&prior()){
+   this.guilds.greatBlueHerons=regional.guilds.greatBlueHerons;
+  }
+  if(live&&!snapshot.migration?.['gulf-flounder']&&prior()){
+   const fish=regional.migration['gulf-flounder'];
+   this.migration['gulf-flounder']=fish;
+   if(snapshot.baitfishBudget?.audit)this.baitfishBudget.audit.visitor+=fish.meals;
+  }
   // Older saves have no local squid or historic squid imports.
   this.migration={...initialMigration(this.briefSquid,this.barrierWildlife&&'origins' in this),...this.migration};
   if('origins' in this)openPassages(this.migration);
@@ -1564,7 +1578,7 @@ export class CoastalEcologySim {
   if(!snapshot.shoreCrabBudgets)this.shoreCrabBudgets=startShoreCrabs(this);
   if(!snapshot.fishBudgets)this.fishBudgets=startFish(this);
   if(!snapshot.molluskBudgets)this.molluskBudgets=startMollusks(this);
-  this.seabirdBudgets={...startSeabirds(this),...structuredClone(snapshot.seabirdBudgets)};
+  this.seabirdBudgets={...startSeabirds(this,regional?.seabirdBudgets),...structuredClone(snapshot.seabirdBudgets)};
   for(const b of Object.values(this.seabirdBudgets)){b.carcasses??=0;b.sediment??=0;}
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
@@ -1604,6 +1618,7 @@ export class CoastalEcologySim {
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
   if('origins' in this&&!this.baitfishBudget.young)openNursery(this.baitfishBudget);
   this.baitfishBudget.audit??=startBaitAudit(this,this.baitfishBudget);
+  if(live)this.baitfishBudget.audit.opening.greatBlueHerons??={observed:0,background:0};
   if(!snapshot.shoreBudget)this.startShoreBudget();
   if(!snapshot.shrimpBudget)this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   if(!snapshot.swimmingCrabBudget)this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
@@ -1628,11 +1643,9 @@ export class CoastalEcologySim {
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   // On a legacy beach only the missing cohort receives a seasonal prior.
-  let prior;
-  if(this.barrierWildlife&&this.origins)for(const id of [seaside,darkling,birdHopper]){
+  if(live)for(const id of [seaside,darkling,birdHopper]){
    if(this.insects[id])continue;
-   prior??=this.insectHistory?.(this.seed,this.season.day)??initialInsects(this.season.day,true);
-   this.insects[id]=prior[id]??initialInsects(this.season.day,true)[id];
+   this.insects[id]=prior()?.insects[id]??initialInsects(this.season.day,true)[id];
    if(snapshot.insectBudgets)this.insectBudgets[id]=startInsectBudgets(this)[id];
   }
   if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);

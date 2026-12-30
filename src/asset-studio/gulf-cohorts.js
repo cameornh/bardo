@@ -16,6 +16,8 @@ export function bottomFood(eco,route){
 export const secondaryFood=(eco,r)=>r.suspension??bottomFood(eco,r);
 export const gulfPassages={
  ...passages,
+ 'gulf-flounder':{prey:'baitfish',start:54,end:309,temp:16,stay:264,gap:60,size:.013,typical:.21,
+  ambush:{length:.32,gape:.36}},
  'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25},
  'gulf-menhaden':{prey:'phytoplankton',start:57,end:319,temp:16,stay:260,gap:52,size:.011,typical:.21,
   suspension:{prey:'plankton',typical:.39,effort:.46}},

@@ -21,7 +21,7 @@ function regionalState(seed,index){
 
 // A legacy save may lack an entire population. Use its own regional
 // trajectory at the closest calendar phase, without replaying its past.
-function insectHistory(seed,day){
+function priorHistory(seed,day){
  const {first,spacing,samples}=archive;
  let best=0,error=Infinity;
  for(let i=0;i<samples[0].length;i++){
@@ -29,7 +29,7 @@ function insectHistory(seed,day){
   const distance=Math.min(offset,365-offset);
   if(distance<error){error=distance;best=i;}
  }
- return regionalState(seed,best).insects;
+ return regionalState(seed,best);
 }
 
 export function regionalSample(seed,dayOfYear){
@@ -43,7 +43,7 @@ export function regionalSample(seed,dayOfYear){
 // Called only when creating the live beach. A save or a worker transfer
 // already has these stocks, including any subsequent local disturbances.
 export function establishEcology(eco,seed,climate,wind,weather,history=visitShoreWeather,tissue){
- eco.insectHistory=insectHistory;
+ eco.priorHistory=priorHistory;
  const arrival=normalizeClimate(climate);
  arrival.lunarHours=lunarClockHours(arrival);
  const {state,days}=regionalSample(seed,arrival.dayOfYear);

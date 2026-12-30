@@ -11,7 +11,7 @@ import {bedById} from './coastal-bed-stocks.js';
 const flies=new Set(['eastern-pondhawk','american-sand-wasp','southeastern-blueberry-bee','mining-bee','dragonlet','kelp-fly','sand-gnat','bees','sweat-bee','common-buckeye']);
 const swash=new Set(['water-strider','green-treefrog','mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','gulf-marsh-fiddler','marsh-conehead']);
 const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
-const bottom=new Set(['southern-quahog','lightning-whelk','dwarf-sea-hare','flatback-mud-crab','double-crab','green-porcelain-crab','atlantic-oyster-drill','southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
+const bottom=new Set(['southern-quahog','lightning-whelk','dwarf-sea-hare','flatback-mud-crab','double-crab','green-porcelain-crab','atlantic-oyster-drill','southern-flounder','gulf-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
 const pace={
  'southern-quahog':0,'lightning-whelk':.006,'dwarf-sea-hare':.0013,'naked-goby':.14,'flatback-mud-crab':.036,'green-porcelain-crab':.038,'atlantic-oyster-drill':.0004,'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
  'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,

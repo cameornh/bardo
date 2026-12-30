@@ -691,9 +691,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     ['blue-winged-teal','Blue-winged teal'],['gulf-marsh-fiddler','Gulf marsh fiddler crab'],
     ['hooked-mussel','Hooked mussel'],['lined-seahorse','Lined seahorse'],['tube-amphipod','Tube-building amphipod'],
     ['star-grass','Star grass'],['widgeon-grass','Widgeon grass'],['gulf-pipefish','Gulf pipefish'],
-    ['ribbed-mussel','Ribbed mussel'],['gulf-menhaden','Gulf menhaden'],['spot','Spot'],
+    ['ribbed-mussel','Ribbed mussel'],['gulf-menhaden','Gulf menhaden'],['spot','Spot'],['gulf-flounder','Gulf flounder'],
     ['flatback-mud-crab','Flatback mud crab'],['naked-goby','Naked goby'],
-    ['snowy-plover','Snowy plover'],['green-porcelain-crab','Green porcelain crab'],['atlantic-oyster-drill','Atlantic oyster drill'],['dwarf-sea-hare','Dwarf sea hare'],['southern-quahog','Southern quahog'],['lightning-whelk','Lightning whelk'],['snowy-egret','Snowy egret'],['willet','Willet'],
+    ['snowy-plover','Snowy plover'],['green-porcelain-crab','Green porcelain crab'],['atlantic-oyster-drill','Atlantic oyster drill'],['dwarf-sea-hare','Dwarf sea hare'],['southern-quahog','Southern quahog'],['lightning-whelk','Lightning whelk'],['great-blue-heron','Great blue heron'],['snowy-egret','Snowy egret'],['willet','Willet'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
     ...[...swimmerViews].map(([key,v])=>[key,v.name]),
     ['coquina-clam','Variable coquina clam'],['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
@@ -718,7 +718,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['blue-winged-teal','gulf-marsh-fiddler','northern-mockingbird','green-anole','green-treefrog','water-strider','backswimmer','eastern-pondhawk','southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye','spionid','ivory-barnacle','eastern-oyster','crested-oyster','ribbed-mussel','hooked-mussel','lined-seahorse','tube-amphipod','gulf-pipefish','gulf-menhaden','spot','flatback-mud-crab','naked-goby','green-porcelain-crab','atlantic-oyster-drill','dwarf-sea-hare','southern-quahog','lightning-whelk','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['blue-winged-teal','gulf-marsh-fiddler','northern-mockingbird','green-anole','green-treefrog','water-strider','backswimmer','eastern-pondhawk','southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye','spionid','ivory-barnacle','eastern-oyster','crested-oyster','ribbed-mussel','hooked-mussel','lined-seahorse','tube-amphipod','gulf-pipefish','gulf-menhaden','gulf-flounder','spot','flatback-mud-crab','naked-goby','green-porcelain-crab','atlantic-oyster-drill','dwarf-sea-hare','southern-quahog','lightning-whelk','great-blue-heron','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -753,7 +753,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    if(sketch&&nightCommunity.has(key)&&!darkness(land.climate))return notice('Night decomposers are dormant. Try setting the solar hour to 22.');
    const micro=live&&microLife.find(s=>s.id===key);
-   if(views&&liveBeach&&(key==='blue-winged-teal'||key==='gulf-marsh-fiddler'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='mining-bee'||key==='american-sand-wasp'||key==='common-buckeye'||key==='sweat-bee'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='wrack-isopod'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||key==='ribbed-mussel'||key==='hooked-mussel'||key==='tube-amphipod'||key==='lined-seahorse'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='spot'||key==='flatback-mud-crab'||key==='naked-goby'||key==='green-porcelain-crab'||key==='southern-quahog'||key==='lightning-whelk'||key==='dwarf-sea-hare'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
+   if(views&&liveBeach&&(key==='blue-winged-teal'||key==='gulf-marsh-fiddler'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='mining-bee'||key==='american-sand-wasp'||key==='common-buckeye'||key==='sweat-bee'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='wrack-isopod'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||key==='ribbed-mussel'||key==='hooked-mussel'||key==='tube-amphipod'||key==='lined-seahorse'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='gulf-flounder'||key==='spot'||key==='flatback-mud-crab'||key==='naked-goby'||key==='green-porcelain-crab'||key==='southern-quahog'||key==='lightning-whelk'||key==='dwarf-sea-hare'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
     const {sim}=view.garden.fauna;
     const find=()=>smallWildlifeView(sim,land,key,view.camera.position,view.garden.fauna.groundContact);
     vp=find();
@@ -787,13 +787,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!vp&&key==='tube-amphipod')return notice('No tube-building amphipods in the nearby meadows.');
     if(!vp&&key==='lined-seahorse')return notice('No lined seahorses in the nearby lagoon meadows.');
     if(!vp&&key==='gulf-pipefish')return notice('No Gulf pipefish in the nearby meadows.');
+    if(!vp&&key==='gulf-flounder')return notice('No Gulf flounder nearby. Look on the sandy bottom in warmer months.');
     if(!vp&&key==='spot')return notice('No schools of spot nearby. Try the Gulf shallows in warmer months.');
     if(!vp&&key==='crested-oyster')return notice('No crested oysters visible on nearby rock.');
     if(!vp&&key==='gulf-menhaden')return notice('No menhaden schools nearby. Look during the warmer months.');
     if(!vp)return notice(key==='green-porcelain-crab'?'No green porcelain crabs on this stretch.':key==='southern-quahog'?'No exposed southern quahogs nearby.':key==='lightning-whelk'?'No lightning whelks nearby.':key==='dwarf-sea-hare'?'No dwarf sea hares visible nearby.':key==='atlantic-oyster-drill'?'No oyster drills visible nearby.':key==='raccoon'?'No raccoons nearby.':key==='snakes'?'No coachwhips active nearby.':key==='eastern-oyster'?'No exposed oysters on this stretch.':'No exposed barnacles on this stretch.');
    }
    const residentBed=micro?.animal||micro?.swale&&view.garden.fauna.sim.articulatedWorms;
-   if(views&&(sketch||residentBed||['minnows','gnats','drifters','squid','beetle','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','snowy-egret','willet','diamondback-terrapin'].includes(key))){
+   if(views&&(sketch||residentBed||['minnows','gnats','drifters','squid','beetle','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','great-blue-heron','snowy-egret','willet','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
     if(sketch||residentBed){
      const {x,z}=view.camera.position;
@@ -814,8 +815,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       vp=smallWildlifeView(sim,land,key,site,surface);
      }
     }
-    if(!vp && ['giant-clam','double-crab','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','snowy-egret','willet','diamondback-terrapin'].includes(key)){
-     const [x,,z]=(key==='diamondback-terrapin'||key==='snowy-egret'||key==='willet'?land.regionalView('lagoon'):views.beach).target;
+    if(!vp && ['giant-clam','double-crab','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','great-blue-heron','snowy-egret','willet','diamondback-terrapin'].includes(key)){
+     const [x,,z]=(key==='diamondback-terrapin'||key==='great-blue-heron'||key==='snowy-egret'||key==='willet'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,sim.smallBedWildlife?(sim.land??land):land);
      vp=smallWildlifeView(sim,land,key,{x,z},surface,nextShellForm);

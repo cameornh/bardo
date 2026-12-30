@@ -95,7 +95,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const snowy=coastal.agents.find(a=>a.speciesId==='snowy-plover'&&a.lifeStage==='adult');
  assert.ok(snowy);
  forms.set(snowy.speciesId,{a:snowy});
- for(const group of ['darklings','grasshoppers','croakers','spots','raccoons','mullet','menhaden','sweatBees','buckeyes']){
+ for(const group of ['darklings','grasshoppers','croakers','spots','gulfFlounders','raccoons','mullet','menhaden','sweatBees','buckeyes']){
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
@@ -170,6 +170,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
  assert.ok(wader);
  forms.set(wader.speciesId,{a:wader});
+ forms.set('great-blue-heron',{a:coastal.agents.find(a=>a.speciesId==='great-blue-heron')});
  forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
@@ -346,7 +347,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(a.airborne&&a.bipedRig.motion.lift>0&&a.x<start-.1,id+' takes flight on release');
    continue;
   }
-  if(['anoles','darklings','grasshoppers','croakers','spots','raccoons','sweatBees','buckeyes','mullet','menhaden'].includes(group)){
+  if(['anoles','darklings','grasshoppers','croakers','spots','gulfFlounders','raccoons','sweatBees','buckeyes','mullet','menhaden'].includes(group)){
    const jumping=group==='grasshoppers',beetle=group==='darklings',start=a.x;
    assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
    if(group==='raccoons'||group==='anoles')assert.ok(animated&&a.stride.feet.every(f=>!f.plant));

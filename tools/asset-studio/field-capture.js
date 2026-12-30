@@ -148,7 +148,7 @@ export async function openField(){
  for(let i=0;i<5;i++){
   coastal.spawnSector(i,land,'gulf');
   const survey=coastal.sectorRecords.get('gulf:'+i);
-  for(const key of ['darklings','grasshoppers','croakers','spots','raccoons','sweatBees','buckeyes','treefrogs','striders','backswimmers','pondhawks','sandWasps','anoles','mockingbirds','mullet','menhaden'])for(const a of survey[key]??[]){
+  for(const key of ['darklings','grasshoppers','croakers','spots','gulfFlounders','raccoons','sweatBees','buckeyes','treefrogs','striders','backswimmers','pondhawks','sandWasps','anoles','mockingbirds','mullet','menhaden'])for(const a of survey[key]??[]){
    if((key==='treefrogs'||key==='sandWasps'||key==='pondhawks'||key==='striders'||key==='backswimmers'||key==='mockingbirds'||key==='anoles')&&!a.present)continue;
    if(key==='treefrogs'&&a.adult&&a.stripe>.4&&a.tint<.72)animals.set(a.kind,{a,key});
    if(key==='anoles'&&a.tint<.48&&a.len>.165)animals.set(a.kind,{a,key});
@@ -195,7 +195,7 @@ export async function openField(){
  const miner=foragers.sectorRecords.get('gulf:1').miningBees.find(a=>a.present);
  if(miner)animals.set(miner.kind,{a:miner,key:'miningBees'});
  coastal.spawnSector(0,land,'bay');
- for(const id of ['snowy-egret','willet','gulf-pipefish','lined-seahorse','tube-amphipod','snowy-plover']){
+ for(const id of ['great-blue-heron','snowy-egret','willet','gulf-pipefish','lined-seahorse','tube-amphipod','snowy-plover']){
   const a=coastal.agents.find(a=>a.speciesId===id&&(id!=='lined-seahorse'||a.sectorKey==='bay:0'));
   if(a)animals.set(id,{a,pockets:coastal.sectorRecords.get(a.sectorKey)?.pockets});
  }
@@ -453,7 +453,7 @@ export async function openField(){
   setAntialias(view,(id==='tube-amphipod'||id==='star-grass'||id==='double-crab'||id==='lined-seahorse'||id==='common-buckeye'||id==='seaside-spurge'||id==='seabeach-amaranth'||id==='dune-sandspur'||id==='american-bird-grasshopper'||id==='beach-earwig'||id==='wrack-isopod'||id==='sea-lettuce'||id==='dwarf-sea-hare'||id==='southern-quahog'||id==='lightning-whelk'||id==='gulf-coast-spikerush'||id==='water-strider'||id==='backswimmer'||id==='maidencane'||id==='duck-potato'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
-  const wader=id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='snowy-plover'||id==='american-oystercatcher';
+  const wader=id==='great-blue-heron'||id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='snowy-plover'||id==='american-oystercatcher';
   const light=land.climate;
   if(id==='beach-evening-primrose')land.setClimate({...light,solarHour:exposure.solarHour??8.9},view.groundSurface);
   // Winter plumage for the sanderling, nesting season for the plover.
@@ -628,7 +628,7 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=dorsalRig(a)||nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','spots','mullet','menhaden'].includes(key);
+   const wet=dorsalRig(a)||nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','spots','gulfFlounders','mullet','menhaden'].includes(key);
    const [x,z]=a.skate||a.oars||id==='tube-amphipod'||dorsalRig(a)||(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
@@ -637,12 +637,13 @@ export async function openField(){
     wildlife.land=props.contact;
    }
    const bed=wildlife.land.height(x,z);
-   const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
+   const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','gulf-flounder','atlantic-stingray'].includes(id);
    let y=(a.onPerch||a.underTimber)&&timber?a.y:bed+(a.height??.02)*(shoreSketchById.has(id)?.5:.75);
    if(a.vault){
     y=bed+.5*a.height;
     Object.assign(a,{phase:0,energy:.5,emerged:true,sizeScale:1,alive:true,vault:{...a.vault}});
    }
+   if(id==='gulf-flounder')y=bed+.0785*a.size;
    if(wet&&!flat&&!bask)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
    if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
@@ -748,9 +749,9 @@ export async function openField(){
    }
    if(wader){
     a.yaw=1.38;
-    a.y=bed+(id==='snowy-egret'||id==='willet'?a.bipedRig.legH+.38*a.height:id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
+    a.y=bed+(id==='great-blue-heron'||id==='snowy-egret'||id==='willet'?a.bipedRig.legH+.38*a.height:id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
-    if(id!=='american-oystercatcher'&&id!=='snowy-egret'){
+    if(id!=='american-oystercatcher'&&id!=='snowy-egret'&&id!=='great-blue-heron'){
      notice(a,'shore','prey',x+.15,bed,z+.32,.8,0,1.5);
      for(let i=1;i<=15;i++)advanceGaze(a,1/60,i/60);
     }
@@ -996,6 +997,8 @@ export async function openField(){
   if(id==='green-anole')dir.set(.09,.58,1);
   if(id==='gopher-apple'||id==='dune-blueberry')dir.set(-.58,.38,1);
   if(id==='raccoon')dir.set(1,.26,.69);
+  if(id==='great-blue-heron')dir.set(1,.142,.194);
+  if(id==='gulf-flounder')dir.set(.22,3.43,1);
   if(id==='snowy-egret')dir.set(1,.12,.05);
   if(id==='willet')dir.set(-.91,.37,.64);
   if(id==='backswimmer')dir.set(.48,1.27,.76);
@@ -1118,7 +1121,7 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=id==='american-bird-grasshopper'||id==='dune-sandspur'||id==='blue-winged-teal'||id==='gulf-marsh-fiddler'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='duck-potato'||id==='dwarf-sea-hare'||id==='sea-lettuce'||id==='yaupon-holly'||id==='northern-mockingbird'||id==='gopher-apple'||id==='green-anole'||subject?.skate||subject?.oars||subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-earwig'||id==='wrack-isopod'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=id==='great-blue-heron'||id==='american-bird-grasshopper'||id==='dune-sandspur'||id==='blue-winged-teal'||id==='gulf-marsh-fiddler'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='duck-potato'||id==='dwarf-sea-hare'||id==='sea-lettuce'||id==='yaupon-holly'||id==='northern-mockingbird'||id==='gopher-apple'||id==='green-anole'||subject?.skate||subject?.oars||subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-earwig'||id==='wrack-isopod'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='dune-sandspur'?13.3:id==='american-bird-grasshopper'?12.5:id==='seabeach-amaranth'?12.5:id==='beach-evening-primrose'?8.9:id==='mining-bee'?12.6:id==='green-treefrog'?10.3:id==='southern-cattail'?14:id==='duck-potato'?14.5:id==='snowy-egret'?15.5:id==='northern-mockingbird'?15.2:wader?10.9:id==='sweat-bee'?11.6:autumn?12.2:10.6),cloudCover:.03},view.groundSurface);

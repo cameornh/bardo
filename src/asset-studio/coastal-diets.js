@@ -1,5 +1,5 @@
 import {sketchById,sketchDiets} from './sketch-fauna/residents.js';
-import {schoolTurnover,youngStage} from './coastal-fish-nursery.js';
+import {schoolTurnover,youngStage,fishLength} from './coastal-fish-nursery.js';
 import {bedExposure,bottomEncounter} from './coastal-bed-life.js';
 import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {barrierDiets} from './barrier-residents.js';
@@ -82,6 +82,7 @@ diets['atlantic-croaker']={clamWorms:1};
 diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
 diets['brief-squid']={baitfish:1};
+diets['gulf-flounder']={baitfish:1};
 export const dietFor=(guild,id)=>sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const gnatTurnover=.0005;
@@ -552,5 +553,6 @@ export function canHunt(a,p,eco){
   return available&&!p.ashore&&p.width*(p.sizeScale??1)<.175*a.len*(a.sizeScale??1);
  if(a.guild==='laughingGulls' && prey==='baitfish')return available && !!gullDiet(eco,p.foodSector??a.foodSector)?.baitfish;
  const route=gulfPassages[a.guild];
+ if(route?.ambush&&!(fishLength(p)<=2*a.size*(a.sizeScale??1)*route.ambush.gape))return false;
  return available&&(!!dietFor(a.guild,a.speciesId)?.[prey]||!!route&&bottomFood(eco,route)?.prey===prey);
 }

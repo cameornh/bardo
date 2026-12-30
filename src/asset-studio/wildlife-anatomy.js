@@ -14,7 +14,7 @@ const sites={
 // Visitors carry a radius or half-length. These are equivalent body axes
 // per unit size, excluding thin fins, arms, tails and trailing filaments.
 const visitors={
- 'gulf-menhaden':[2,.248,.576],'striped-mullet':[2,.28,.38],spot:[2,.267,.59],'atlantic-croaker':[2,.246,.49],'cownose-ray':[.91,1.94,.191],'spanish-mackerel':[2,.22,.34],'brief-squid':[1.64,.44,.40],
+ 'gulf-menhaden':[2,.248,.576],'striped-mullet':[2,.28,.38],spot:[2,.267,.59],'gulf-flounder':[2,.893,.157],'atlantic-croaker':[2,.246,.49],'cownose-ray':[.91,1.94,.191],'spanish-mackerel':[2,.22,.34],'brief-squid':[1.64,.44,.40],
  'moon-jelly':[1.92,1.92,.34],'sea-nettle':[1.92,1.92,.64],'portuguese-man-o-war':[1.96,.63,.64]
 };
 

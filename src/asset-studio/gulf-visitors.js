@@ -1,5 +1,6 @@
 import {menhadenLane,menhadenPace,swimMenhaden} from './gulf-menhaden.js';
 import {mulletPace,swimMullet,shoalIntent} from './striped-mullet.js';
+import {ambush} from './gulf-flounder.js';
 import {spotLane,spotPace} from './spot.js';
 import {swimCroaker,croakerPace} from './atlantic-croaker.js';
 import {pitchFishLobes} from './fish-swimming.js';
@@ -359,7 +360,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
     lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
    }
-  }else if(v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
+  }else if(v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
    drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
    if(close&&v.speciesId==='atlantic-croaker')for(const side of [-1,1])for(let j=0;j<4;j++){
     const f=.784-.036*j,b=side*(.028+.009*j),y=-.16-.008*j;
@@ -732,11 +733,13 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   const squid=v.speciesId==='brief-squid';
   if(squid&&eco?.migration?.['brief-squid']?.shelf)v.schoolSize??=school.length;
   const croaker=v.speciesId==='atlantic-croaker';
-  v.route+=dt*(squid?.041:straining?menhadenPace:spot?spotPace:shoal?mulletPace:croaker?croakerPace:.085);
+  const bottom=gulfPassages[v.speciesId]?.ambush;
+  if(!bottom)v.route+=dt*(squid?.041:straining?menhadenPace:spot?spotPace:shoal?mulletPace:croaker?croakerPace:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
   const hunting=!ctx.paused && !escape && target && inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 &&
-   ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
+   ctx.time>=v.digestUntil && (bottom||hypot(v.x-v.homeX,v.z-v.homeZ)<19);
+  if(bottom){ambush(v,dt,ctx,escape,hunting,consumePrey);continue;}
   if(straining){swimMenhaden(v,dt,ctx,escape,hunting,shoal[i]);continue;}
   if(croaker||spot){swimCroaker(v,dt,ctx,escape,hunting,consumePrey,shoal?.[i]);continue;}
   if(shoal){swimMullet(v,dt,ctx,escape,hunting,shoal[i]);continue;}

@@ -413,6 +413,16 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return out;
  }
+ if(a.speciesId==='gulf-flounder'){
+  const {at}=fishPose(a);
+  // Broad horizontal trunk, then two narrow spans along the moving tail.
+  const axis=t=>new V().copy(at(t));
+  out.push(oval(axis(.365),forward,vertical,side,.368*l,.5*h,.48*w));
+  segment(out,axis(.572),axis(.808),.37*h);
+  const tail=axis(.816).sub(axis(.97)).normalize(),cross=tail.clone().cross(vertical).normalize();
+  out.push(oval(axis(.89),tail,cross.clone().cross(tail),cross,.114*l,.16*h,.215*w));
+  return out;
+ }
  if(a.speciesId==='spot'||a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'||a.speciesId==='gulf-menhaden'){
   const {at}=fishPose(a);
   const axis=t=>new V().copy(at(t));
