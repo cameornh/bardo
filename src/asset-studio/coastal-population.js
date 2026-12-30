@@ -179,7 +179,7 @@ export function rememberSector(sim, key, away=false) {
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
  const pelagic=rec.raftAnimals&&rememberSwimmers(rec,sim.land,sim.ecology,away);
- return {...pelagic,bases,encrusters,biodeposits,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
+ return {...pelagic,bases,encrusters,biodeposits,sandBed:rec.sandBed,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
   snowyPloverSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyPlovers||undefined,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
   marshSlots:rec.marshSlots,teal:rec.teal,isopods:rec.isopods,earwigs:rec.earwigs,
@@ -244,10 +244,10 @@ export function archiveSector(sim,key) {
   // The stem survey includes empty and broken anchors. A carried shell
   // may now belong to a reef far from the culm where it settled.
   // Keep each reef's resident bodies and partially spent arrival clocks together.
-  const shore=old.marshBed||old.bases?.some(b=>b.openReef||b.grazers)||old.encrusters?.some(a=>a.byssus||a.reefMobile||a.speciesId==='dwarf-sea-hare');
+  const shore=old.sandBed||old.marshBed||old.bases?.some(b=>b.openReef||b.grazers)||old.encrusters?.some(a=>a.byssus||a.reefMobile||a.speciesId==='dwarf-sea-hare');
   if(old.shellBed||shore){
    const {shellTime,shellBed,marshBed,bases,encrusters,biodeposits}=old;
-   sim.shellArchive.set(oldest,{shellTime,shellBed,...(shore?{marshBed,bases,encrusters,biodeposits}:null)});
+   sim.shellArchive.set(oldest,{shellTime,shellBed,...(shore?{marshBed,bases,encrusters,biodeposits,sandBed:old.sandBed}:null)});
   }
   if(old.tidalFlat)sim.tidalFlats.set(oldest,{
    hour:old.hour,bedAwaySince:old.bedAwaySince,bedHatches:old.bedHatches,

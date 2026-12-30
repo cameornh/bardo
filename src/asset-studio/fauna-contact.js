@@ -42,6 +42,14 @@ export function displayBedOffset(floor,physicalHeight,gap,radius){
  return (floor-physicalHeight)*weight;
 }
 
+// Map the whole shell as one body. The pointer applies the inverse
+// translation for occlusion and the hand. Burial stays physical.
+export function shellBedOffset(a,physical,bed){
+ if(!(a.sandShell||a.byssus&&!a.hostShell)||a.carried||!physical||!bed||physical===bed)return 0;
+ const y=physical.height(a.x,a.z);
+ return displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);
+}
+
 export function seatPose(out,start,a,physical,bed,position=a,dimensions=a,incubating=false){
  if(start===out.length||!bed||!physical)return;
  const floor=bed.height(position.x,position.z);

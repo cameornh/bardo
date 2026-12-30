@@ -47,6 +47,15 @@ function opening(n=8,changes={}){
  return {env,sites,a:sites.find(v=>v.present)};
 }
 
+test('vacant pond visits retain their water height across a restored survey',()=>{
+ const {env,sites}=opening(9,{land:{...pond,environment:()=>({...soil,salinity:.47})},seaLevel:.16});
+ assert.ok(sites.every(a=>!a.present&&Number.isFinite(a.y)&&a.y===a.surface));
+ const restored=json(sites);
+ for(const a of restored)delete a.y;
+ stepBackswimmers(restored,0,env);
+ assert.deepEqual(restored,sites);
+});
+
 test('fresh, saturated sand supports maidencane with a history of root growth and loss',t=>{
  for(const change of [{waterTable:.65},{waterTable:-.1},{salinity:.18},{burial:.23},{moisture:.64},{sandMobility:1}]){
   const r=maidencaneRates({...soil,...change});

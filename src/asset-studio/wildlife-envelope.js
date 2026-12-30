@@ -11,6 +11,7 @@ import {pondhawkPose} from './pondhawk-body.js';
 import {wingChords} from './buckeye-wing.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
+import {sandShellParts} from './sand-shell-form.js';
 import {reefParts} from './reef-form.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
@@ -148,6 +149,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return parts;
  }
+ if(a.sandShell)return sandShellParts(a);
  if(a.reefMobile||a.speciesId==='dwarf-sea-hare')return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
  if(dorsalRig(a)){

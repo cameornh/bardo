@@ -11,7 +11,7 @@ import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {plantWindow,growthOnDay,seasonalMarks} from '../src/asset-studio/coastal-phenology.js';
 import {seedDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {coastalDatum,gulfTideState} from '../src/asset-studio/coastal-climate.js';
-import {beachBean,driftRates,recruitDrift} from '../src/asset-studio/drift-seed.js';
+import {beachBean,driftRates,recruitDrift,seabeachAmaranth} from '../src/asset-studio/drift-seed.js';
 import {CoastalFaunaSim,CoastalFaunaView,worldAtShore} from '../src/asset-studio/coastal-fauna.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {seedEncrusters,stepEncrusters} from '../src/asset-studio/ivory-barnacle.js';
@@ -54,16 +54,27 @@ test('beach bean has supported trifoliate runners, seasonal flowers and pods in 
  const assets=reedFamily(lib,true);
  // Keep the indices of later plant assets identical across the two surveys.
  const old=assets.map(a=>a.speciesId===id?null:a);
+ const strand=assets.map(a=>a.speciesId===seabeachAmaranth.id?null:a);
+ const withoutRunner=strand.map(a=>a?.speciesId===id?null:a);
  const meta=assets.map(({id,speciesId,ecology})=>({id,speciesId,ecology:{palmRole:ecology.palmRole}}));
  const view=land.crownView(assets,land.transectViewpoints().beach.target,id);
  assert.ok(view?.position.every(Number.isFinite));
- let n=0,nectar=false;
+ let n=0,nectar=false,competed=0;
  for(let along=-320;along<=320;along+=18){
   const [i,j]=worldAtShore(land,18,along).map(x=>Math.floor(x/REED_TILE));
   const sites=land.crowns(i,j,assets);
   assert.deepEqual(worker.crowns(i,j,meta),sites);
-  assert.deepEqual(sites.filter(p=>p.speciesId!==id),land.crowns(i,j,old));
-  for(const p of sites.filter(p=>p.speciesId===id)){
+  // Retain the original strand control before adding amaranth.
+  assert.deepEqual(land.crowns(i,j,strand).filter(p=>p.speciesId!==id),land.crowns(i,j,withoutRunner));
+  // Later seed rain can use the gap left by an absent runner. Every
+  // other crown must still match, including nearby unblocked amaranth.
+  const beans=sites.filter(p=>p.speciesId===id);
+  const open=land.crowns(i,j,old);
+  const crowded=p=>p.speciesId===seabeachAmaranth.id&&
+   beans.some(b=>Math.hypot(p.x-b.x,p.z-b.z)<seabeachAmaranth.gap);
+  competed+=open.filter(crowded).length;
+  assert.deepEqual(sites.filter(p=>p.speciesId!==id),open.filter(p=>!crowded(p)));
+  for(const p of beans){
    const e=land.environment(p.x,p.z);
    assert.ok(driftRates(e,0).arrival>0&&p.years>0);
    for(const change of [{strand:0},{salinity:.95},{burial:.16},{elevation:0},{sandMobility:1.5}])
@@ -76,6 +87,7 @@ test('beach bean has supported trifoliate runners, seasonal flowers and pods in 
   }
  }
  assert.ok(n>12&&nectar);
+ assert.ok(competed>0);
 });
 
 test('the strand survey agrees with 40 years of arrival and loss on independent open gaps',()=>{

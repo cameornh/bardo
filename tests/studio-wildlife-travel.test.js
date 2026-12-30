@@ -18,10 +18,10 @@ const crawlers=['live-sand-dollar','live-sea-star'];
 const animals=inventory.filter(r=>r.kind==='Animals'&&r.status==='Beach').map(r=>r.id);
 const mobile=animals.filter(k=>!bedById.get(k)?.sessile&&![...fixed,...waterSamples,...crawlers].includes(k));
 const snapshot=s=>JSON.parse(JSON.stringify(s.populationSnapshot()));
-function beach(day){
+function beach(day,sketchWildlife=false){
  const land=new Wetland(2187,undefined,null,1,initialRunup);
  if(day)land.climate.dayOfYear=day;
- const eco=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
+ const eco=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife});
  eco.reset(2187,land.climate);
  const sim=new CoastalFaunaSim(2187);
  Object.assign(sim,{spectralWildlife:true,sketchWildlife:true,smallBedWildlife:true,habitatTravel:true,ecology:eco});
@@ -38,7 +38,8 @@ const census=list=>list.map(id).sort();
 test('active checkpoints are exact, away censuses discard poses and regenerate every mobile animal',()=>{
  const seen=new Set();
  for(const [along,day] of [[12],[492],[-468],[685,12]]){
-  const {sim,land,eco,load:visit}=beach(day);
+  // The live reef, like the fauna survey, includes imagined residents.
+  const {sim,land,eco,load:visit}=beach(day,true);
   // Include the live bird rig and the reef census in this round trip.
   // Older travel snapshots predate the reef survey.
   sim.articulatedBirds=true;
@@ -54,7 +55,13 @@ test('active checkpoints are exact, away censuses discard poses and regenerate e
    for(const k of groups)for(const site of entry[k]??[]){
     for(const p of ['x','y','z','vx','vz','yaw','bed'])assert.ok(!(p in site),id(site)+' '+p);
    }
-   for(const row of entry.rows)if(row[24])assert.deepEqual(Object.keys(row[24]),['pocket']);
+   for(const row of entry.rows)if(row[24]){
+    if(row[0]==='tube-amphipod'){
+     // The builder stays with its physical sediment pocket across travel.
+     assert.equal(row[24].stride.walker,'amphipod');
+     assert.ok(Number.isFinite(row[24].x+row[24].y+row[24].z)&&entry.pockets?.length);
+    }else assert.deepEqual(Object.keys(row[24]),['pocket']);
+   }
   }
   for(const key of ['dragonletColonies','gnatColonies','flyColonies','pinfishColonies','racerunnerColonies'])
    for(const [,colony] of away[key])for(const a of colony.residents){

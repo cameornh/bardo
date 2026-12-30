@@ -1,6 +1,6 @@
 import {dorsalRig} from './lined-seahorse.js';
 import {wavePose} from './raft-motion.js';
-import {displayBedOffset} from './fauna-contact.js';
+import {displayBedOffset,shellBedOffset} from './fauna-contact.js';
 
 // Follow one existing individual. The worker publishes in place. A replacement
 // in the same habitat slot, including a later school visit, is a new subject.
@@ -24,6 +24,7 @@ export function poseLag(a,lag){
 // observation. The camera sees the rendered sand while the animal walks on
 // the physical bed. Never add either displacement to the simulation.
 export function subjectHeight(a,p,physical,bed){
+ if(a.sandShell)return p.y+shellBedOffset(a,physical,bed)+(a.siphons?.19*a.len:0);
  if(a.carried||a.falling||dorsalRig(a))return p.y;
  if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
  const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;

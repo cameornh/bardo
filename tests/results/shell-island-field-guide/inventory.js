@@ -740,6 +740,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "southern-quahog",
+  "name": "Southern quahog",
+  "latin": "Mercenaria campechiensis",
+  "note": "Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "lightning-whelk",
+  "name": "Lightning whelk",
+  "latin": "Sinistrofulgur sinistrum",
+  "note": "Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "bead-hermit",
   "name": "Bead Hermit",
   "latin": "Imagined species",
@@ -1301,7 +1319,7 @@ const inventory=[
   "id": "backswimmer",
   "name": "Backswimmer",
   "latin": "Notonectidae",
-  "note": "Look just below the surface of a fresh dune pond. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply. Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings.",
+  "note": "Look just below the surface of fresh dune ponds with room to dive. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply. Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings.",
   "group": "Freshwater swale"
  },
  {
@@ -2382,17 +2400,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Lightning whelk",
-  "latin": "",
-  "note": "Route snail feeding and mortality into recognizable empty shells.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Pear whelk",
   "latin": "",
   "note": "Route snail feeding and mortality into recognizable empty shells.",
@@ -2451,17 +2458,6 @@ const inventory=[
   "name": "Banded tulip",
   "latin": "",
   "note": "Route snail feeding and mortality into recognizable empty shells.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Southern quahog",
-  "latin": "",
-  "note": "Match burial, filtration or symbiosis to sediment and oxygen.",
   "item": 16,
   "category": "Invertebrates"
  },

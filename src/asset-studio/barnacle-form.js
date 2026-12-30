@@ -1,6 +1,7 @@
+import {drawSandShell} from './sand-shell-form.js';
 import {drawResident} from './reef-form.js';
 import {porcelainId,drawPorcelain} from './porcelain-form.js';
-import {displayBedOffset} from './fauna-contact.js';
+import {shellBedOffset} from './fauna-contact.js';
 import {Vector3 as V} from 'three';
 
 const {sin,cos,min,max}=Math;
@@ -81,7 +82,7 @@ function drawFan(a,frame,width,out,span){
 
 export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,outside,drawOyster,drawDrill,physical,bed){
  for(const a of list){
-  if(!a.alive)continue;
+  if(!a.alive&&!a.emptyShell)continue;
   const distance=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
@@ -99,17 +100,15 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
    record?.(a,first,out.length);
    continue;
   }
-  if(a.speciesId==='eastern-oyster'||a.crested||a.byssus){
+  if(a.sandShell||a.speciesId==='eastern-oyster'||a.crested||a.byssus){
    const first=out.length;
-   drawOyster(a,width,out,oval);
+   if(a.sandShell)drawSandShell(a,width,out,oval);
+   else drawOyster(a,width,out,oval);
    // On soft sediment the displayed triangle can be several centimetres
    // away from the physical footing. Keep both valves together at the
    // plant base, preserving any actual burial and release height.
-   if(a.byssus&&!a.hostShell&&!a.carried&&physical&&bed&&physical!==bed){
-    const y=physical.height(a.x,a.z);
-    const dy=displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);
-    for(let i=first;i<out.length;i++)out[i].cy+=dy;
-   }
+   const dy=shellBedOffset(a,physical,bed);
+   if(dy)for(let i=first;i<out.length;i++)out[i].cy+=dy;
    record?.(a,first,out.length);
    continue;
   }

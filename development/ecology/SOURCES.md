@@ -686,3 +686,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [National Park Service, Seabeach amaranth](https://www.nps.gov/asis/learn/nature/resource-brief-seabeach-amaranth.htm) · Chat · Spreading red stems, clusters of rounded leaves, flowers and seasonal timing.
 - [Smithsonian Environmental Research Center, Anisolabis maritima](https://invasions.si.edu/nemesis/calnemo/species_summary/186048) · Chat · Coastal records, wingless body, colour and shelter beneath beach debris.
 - [Iyengar Lab, Maritime earwigs](https://viyengar.clasit.org/earwig-projects-anisolabis-maritima/) · Chat · Nocturnal activity, small arthropod prey and variation in the shape and symmetry of the forceps.
+
+### Shells in the shallows
+
+- [Florida Fish and Wildlife Conservation Commission, Hard clam](https://myfwc.com/wildlifehabitats/profiles/invertebrates/hard-clam/) · Chat · Habitat in shallow sand, soft mud and seagrass, and feeding on phytoplankton.
+- [Texas A&M, Southern quahog](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Mercenaria+campechiensis) · Chat · Inflated valves, concentric ridges and preference for higher salinity.
+- [Bailey-Matthews National Shell Museum, Sinistrofulgur sinistrum](https://shells.shellmuseum.org/shell/sinistrofulgur-sinistrum/) · Chat · Florida identification, left-handed coil, low spire, shoulder knobs, streaks and dark foot.
+- [Texas Parks and Wildlife, Lightning whelk](https://tpwd.texas.gov/huntwild/wild/species/lwhelk/) · Chat · A Gulf relative illustrates chemical detection of prey and the use of the shell lip to wedge bivalves open.

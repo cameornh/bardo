@@ -62,6 +62,20 @@ export const oysterGLSL=/* glsl */`
  vec4 oysterField(vec3 p,vec3 tag,float fine){
   float a=tag.y;
   vec2 q=p.xy;
+  if(tag.x<0.){
+   // Quahog. Each growth front expands away from the offset beak.
+   // The two inner planes meet on closure, independent of relief.
+   q.x+=.105*q.y;
+   q.y-=.062*(1.-q.x*q.x)*sin(3.1*q.x+a*.09);
+   float margin=length(q);
+   float layer=length(q+vec2(.27,-.82))+.12*margin;
+   float ring=layer*(62.+4.*a)+.65*sin(16.*layer)+.13*sin(8.*q.x);
+   float ridge=pow(.5+.5*cos(ring),3.)*fine;
+   float z=sign(tag.z)*p.z;
+   float shell=length(vec2(margin,.514*(z+.92-.041*ridge)))-.94;
+   float inner=length(vec2(margin,.535*(z+1.17)))-.819;
+   return vec4(max(max(shell,-inner),-z-.92),margin,ring,ridge);
+  }
   if(abs(tag.z)==1.5||abs(tag.z)==1.75){
    // A narrow umbo, rounded growing edge, radial cords and much finer
    // transverse growth lines. Fade closely spaced ribs at the hinge.
@@ -141,6 +155,16 @@ export const oysterGLSL=/* glsl */`
   vec3 grain=texture2D(grainMap,uv*.54).rgb*2.-1.;
   float mark=coastalMark(uv*.17)+.21*grain.x;
   float band=sin(sampleAt.z+.64*mark)+.36*sin(sampleAt.z*2.31);
+  if(tag.x<0.){
+   float line=sampleAt.z;
+   float edge=smoothstep(.61,.95,sampleAt.y+.05*mark);
+   vec3 coat=mix(vec3(.832,.751,.614),vec3(.414,.259,.128),
+     clamp(.17+.122*sin(.22*line+mark)+.089*mark+.62*edge,0.,1.));
+   if(n.z*sign(tag.z)<0.)coat=vec3(.788,.711,.619);
+   color*=coat*(1.+.102*mark+fine*(.087*band+.084*grain.y))/vec3(.72,.618,.478);
+   normal=normalize(axes*((n+fine*grain*.036)/size));
+   return;
+  }
   if(abs(tag.z)==1.5||abs(tag.z)==1.75){
    float lip=smoothstep(.76,.95,length(vec2(p.x,p.y/max(.43,.88+.35*p.x))));
    float tint=.42+.17*band+.22*mark+.17*tag.x+.07*sampleAt.w;

@@ -6,6 +6,7 @@ import {randomSequence} from './family.js';
 import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
 import {settlementSites,sinkOnShelf,undercut} from './intertidal-settlement.js';
+import {sandSurvey,prepareSand,feedSand} from './sand-mollusks.js';
 import {seaHare,algalStock,hareArrival,browse,assimilateHare} from './sea-hare.js';
 import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
 import {carryStride} from './ground-stride.js';
@@ -92,7 +93,11 @@ export function releaseEncruster(a,sim,sector){
  const target=sim.sectorRecords.get(key);
  if(!target)return;
  const src=sim.sectorRecords.get(sector)?.encrusters,i=src?.indexOf(a);
- if(i>=0){src.splice(i,1);target.bases??=[];(target.encrusters??=[]).push(a);}
+ if(i>=0){
+  src.splice(i,1);target.bases??=[];
+  if(a.sandShell)target.sandBed??=sandSurvey();
+  (target.encrusters??=[]).push(a);
+ }
 }
 
 // Each pair of cirri sweeps with a delay along the opercular slit. The
@@ -225,8 +230,11 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const m=settleBivalve(site);
   lids.set(site.host,m);rec.encrusters.push(m);
  }
+ const sand=rec.sandBed&&prepareSand(rec,land,water??=e?.foodPatches?waterFood(e,key):{oxygen:0,algae:0},surface,h,dt,cuts);
+ if(sand)total+=sand.demand;
  let keep=0;
  for(const a of rec.encrusters){
+  if(a.sandShell){rec.encrusters[keep++]=a;continue;}
   const base=a.cement&&sites.get(a.baseId);
   if(a.hostShell)seatOnValve(a,base);
   if(base?.broken){a.cement=false;a.falling=true;}
@@ -296,6 +304,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  }
  const ration=total>0?filter(e,key,total,'phytoplankton')/total:0;
  for(const {a,buried,demand} of valves)waste+=assimilate(a,h,ration*demand,buried);
+ if(sand)waste+=feedSand(sand,land,water,h,dt,cuts,ration,valves);
  for(const {a,demand} of crabs){
   waste+=nourishPorcelain(a,h,ration*demand);
   if(!a.alive)deaths++;
@@ -337,7 +346,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   if(base&&a.cement)base.empty=true;
   deaths++;
  }
- if(deaths)rec.encrusters=rec.encrusters.filter(a=>a.alive);
+ if(deaths)rec.encrusters=rec.encrusters.filter(a=>a.alive||a.emptyShell);
  const intake=sum>0?filter(e,key,sum):0;
  for(const {a,demand} of requests){
   const share=intake*demand/sum;

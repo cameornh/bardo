@@ -56,6 +56,7 @@ import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {buckeyeWingGLSL,wingBoundaryGLSL} from './buckeye-wing.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedMarshBed} from './ribbed-mussel.js';
+import {seedSand} from './sand-mollusks.js';
 import {seedHares} from './sea-hare.js';
 import {gulfOysterMix} from './eastern-oyster.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
@@ -1458,7 +1459,11 @@ export class CoastalFaunaSim {
     const bed=this.sectorRecords.get(secKey);
     if(band==='gulf'||old?.bases)Object.assign(bed,
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel,gulfOysterMix));
-    if(band==='gulf'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife)seedHares(bed,land,this.ecology,secKey);
+    if(old?.sandBed)bed.sandBed=old.sandBed;
+    if(band==='gulf'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
+     seedHares(bed,land,this.ecology,secKey);
+     if(!bed.sandBed)seedSand(bed,land,this.ecology,secKey);
+    }
     if(band==='bay'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
      bed.marshBed=true;
      if(!old?.marshBed)seedMarshBed(bed,shelf,sectorIdx,worldAtShore,this,
@@ -3074,7 +3079,7 @@ export class CoastalFaunaSim {
    }
    const raftMeals=new Map();
    if(dt>0)for(const [key,sector] of this.sectorRecords){
-    if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
+    if(sector.sandBed||sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
     if(!sector.raftAnimals&&this.smallBedWildlife&&ecology?.origins&&sector.visitors)openRaftHabitat(sector,ctx);
     if(sector.raftAnimals)swimPatch(sector,ctx,dt,raftMeals);
     if(sector.raccoons?.length){
@@ -5512,7 +5517,7 @@ export class CoastalFaunaView {
  }
 
  pickGrab(ray,nearest,limit){
-  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics,this.view.sea);
+  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics,this.view.sea,this.groundContact);
  }
 
  beginGrab(point,radius,aimed){
@@ -5522,7 +5527,7 @@ export class CoastalFaunaView {
    this.endGrab();
    const hand=[];
    const physics=this.view.activePhysics;
-   collectHand(this.sim,point,radius,hand,aimed,physics,this.view.sea);
+   collectHand(this.sim,point,radius,hand,aimed,physics,this.view.sea,this.groundContact);
    const caught=hand.length>0||!!physics?.sphereGrip?.items?.some(i=>i.record?.asset?.fauna);
    alertSculpts(physics?.shore,this.sim.placedLinks,point,radius,caught);
    if(!hand.length){

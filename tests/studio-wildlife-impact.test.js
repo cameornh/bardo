@@ -1,3 +1,5 @@
+import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
+import {reedFamily} from '../src/asset-studio/reed-stand.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalFaunaSim,findVault,REGIONAL_FAUNA} from '../src/asset-studio/coastal-fauna.js';
@@ -102,7 +104,10 @@ test('the shared collision shape receives an impulse across the resident, site a
  const sim=new CoastalFaunaSim(2187),forms=new Map();
  sim.spectralWildlife=true;
  for(let i=-12;i<12;i++)for(const band of ['gulf','bay'])sim.spawnSector(i,land,band);
- const add=a=>forms.set(a.kind??a.speciesId,a);
+ const add=a=>{
+  // A vacant survey point has no physical body to hit.
+  if(!a.emptyShell&&(!a.kind||a.present||a.voice!=null))forms.set(a.kind??a.speciesId,a);
+ };
  forEachAnimal(sim,add);
  const live=new CoastalFaunaSim(2187);
  live.smallBedWildlife=live.sketchWildlife=live.habitatTravel=live.articulatedBirds=true;
@@ -110,14 +115,25 @@ test('the shared collision shape receives an impulse across the resident, site a
  live.ecology.reset(land.seed,land.climate);
  for(let i=0;i<6;i++)for(const band of ['gulf','bay'])live.spawnSector(i,land,band);
  // The offshore visit can unload the bay flats and every reef in the live survey.
- for(const a of live.agents)if(a.speciesId==='willet')add(a);
+ forEachAnimal(live,add);
+ // Seasonal flights and nocturnal strand visitors can be absent from
+ // the daylight survey. Use occupied sites under their own forcing.
+ const plants=reedFamily(exampleWorlds.find(w=>w.id==='wetland').create(null,2187,{live:true}),true);
+ for(const [weather,count] of [[{dayOfYear:78},1],[{dayOfYear:115,solarHour:8.2,airTemperature:24},2],[{dayOfYear:200,solarHour:0},5]]){
+  const shore=new Wetland(2187,{...land.climate,...weather},null,1,initialRunup);
+  const local=Object.assign(new CoastalFaunaSim(2187),{habitatTravel:true,land:shore,marshAssets:plants,
+   ecology:new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true})});
+  local.ecology.reset(2187,shore.climate);
+  for(let i=0;i<count;i++)local.spawnSector(i,shore,'gulf');
+  forEachAnimal(local,a=>{if(!forms.has(a.kind??a.speciesId))add(a);});
+ }
  for(const rec of live.sectorRecords.values())for(const a of rec.encrusters??[]){
   // Count attached species too, but keep any loose specimen for the impulse check.
   if(!a.cement||!forms.has(a.speciesId))add(a);
  }
  const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
  live.ensureSectorsAround(site.x,site.z,land);
- forEachAnimal(live,add);
+ forEachAnimal(live,a=>{if(!forms.has(a.kind??a.speciesId))add(a);});
  for(const {id} of REGIONAL_FAUNA)assert.ok(forms.has(id),id);
  const other=new Set(['white-coral','crown-coral','live-sand-dollar','live-sea-star','sea-whip','sea-sponge','pore-sponge','pen-shell',
   'spionid','zooplankton','swale-larvae']);

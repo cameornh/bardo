@@ -78,6 +78,10 @@ for(const s of REGIONAL_FAUNA){
 }
 add('Beach','Animals','Marsh & swale','ribbed-mussel','Ribbed mussel','Geukensia granosissima',
  'Look for clusters of brown shells at the base of cordgrass and black needlerush. Fine ridges fan out from each narrow hinge. The valves part on the flood tide to filter phytoplankton. A tug closes the shell and a stronger pull can break its anchoring threads.');
+add('Beach','Animals','Shallows','southern-quahog','Southern quahog','Mercenaria campechiensis',
+ 'Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply.');
+add('Beach','Animals','Seagrass & seabed','lightning-whelk','Lightning whelk','Sinistrofulgur sinistrum',
+ 'Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed.');
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
@@ -116,7 +120,7 @@ group('Beach','Animals','Foredune',[
 ]);
 group('Beach','Animals','Marsh & swale',[
  ['eastern-pondhawk','Eastern pondhawk','Erythemis simplicicollis','Look low over a sunny pond edge for four clear wings held out to the sides. A mature male has a powder-blue body and green face. A female is green with dark bands. Watch the head turn before a short flight to intercept a gnat.'],
- ['backswimmer','Backswimmer','Notonectidae','Look just below the surface of a fresh dune pond. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply.'],
+ ['backswimmer','Backswimmer','Notonectidae','Look just below the surface of fresh dune ponds with room to dive. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply.'],
  ['water-strider','Water strider','Gerridae','A slender dark insect with pale stripes along its sides. Look across quiet dune ponds for the long middle legs sweeping back in pairs. The short front legs catch emerging insects at the surface.'],
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);

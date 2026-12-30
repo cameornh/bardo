@@ -3,6 +3,7 @@ import {Vector3} from 'three';
 import {holdSwimmer,wavePose} from '../raft-motion.js';
 import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,contactReach} from '../wildlife-anatomy.js';
+import {shellBedOffset} from '../fauna-contact.js';
 import {poseLag} from '../wildlife-follow.js';
 import {sampleBird} from '../shorebird-motion.js';
 import {sampleStride} from '../ground-stride.js';
@@ -43,7 +44,7 @@ function containingMouth(parts,a){
  }
 }
 
-function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
+function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed){
  let geo;
  const land=sim.land;
  forEachAnimal(sim,(a,key)=>{
@@ -51,13 +52,14 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
   const x=a.x-p.x,z=a.z-p.z;
   if(a.motor&&!ray&&x*x+z*z>(radius+2*a.width+2*a.len)**2)return;
   const current=a.motor?wavePose(a,sea):a;
-  const y=current.y-p.y;
+  const shift=displayBed?.land&&(ray||sample===a)?shellBedOffset(a,land,displayBed):0;
+  const y=current.y+shift-p.y;
   const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
   const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
   // Reject distant slots before resolving local stock or touching scenery.
   const extent=contactReach(a);
   if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||
-     !(a.loose?!a.carried&&occupied(a,sim.ecology):available(a,sim.ecology)))return;
+     !(a.loose?!a.carried&&(a.emptyShell||occupied(a,sim.ecology)):available(a,sim.ecology)))return;
   const size=dimensions(a);
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
@@ -78,6 +80,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
   let hit,dist=ray?limit:radius+1e-9;
   const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):current;
   for(const e of envelope(pose,size,land,mouth)){
+   if(shift)e.center.y+=shift;
    let q,d;
    if(ray){
     d=rayDistance(e,ray);
@@ -88,7 +91,10 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
     d=q.distanceTo(p);
     if(!(d<dist))continue;
    }
-   if(geo&&!clear(geo,p,q,0,parts,mouth))continue;
+   if(geo){
+    const physical=v=>shift?{x:v.x,y:v.y-shift,z:v.z}:v;
+    if(!clear(geo,physical(p),physical(q),0,parts,mouth))continue;
+   }
    hit=q;dist=d;
    if(!ray)break;
   }
@@ -102,14 +108,14 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
  });
 }
 
-export function pickAnimal(sim,ray,nearest,limit,physics,sea){
+export function pickAnimal(sim,ray,nearest,limit,physics,sea,displayBed){
  query(sim,ray.origin,0,physics,ray,Math.min(limit,nearest?.distance??Infinity),(animal,key,size,point,distance)=>{
   nearest={animal,point,distance};
- },null,sea);
+ },null,sea,displayBed);
  return nearest;
 }
 
-export function collectHand(sim,point,radius,hand,sample,physics,sea){
+export function collectHand(sim,point,radius,hand,sample,physics,sea,displayBed){
  query(sim,point,radius,physics,null,0,(a,sector,size,hit,dist,y)=>{
   if(a.motor)a.y=y;
   const offset=new Vector3(a.x-point.x,a.y-point.y,a.z-point.z);
@@ -132,5 +138,5 @@ export function collectHand(sim,point,radius,hand,sample,physics,sea){
   if(a.motor)holdSwimmer(a,0);
   if(a.baseId!=null||a.hinge)a.alarm=1;
   hand.push({animal:a,offset,size,mass:animalMass(a,size),sector});
- },sample,sea);
+ },sample,sea,displayBed);
 }
