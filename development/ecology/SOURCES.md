@@ -624,3 +624,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Florida Museum, Spot](https://www.floridamuseum.ufl.edu/discover-fish/florida-fishes-gallery/spot/) · Chat · Downturned mouth, deep body, oblique bars, fin colours and shoulder mark.
 - [Atlantic States Marine Fisheries Commission, Spot](https://asmfc.org/species/spot/) · Chat · Seasonal use of estuaries and movement offshore in colder water.
 - [South Carolina Department of Natural Resources, Spot](https://www.dnr.sc.gov/marine/species/spot.html) · Chat · Schooling, shallow feeding grounds, worms and small crustaceans.
+
+### Spring pollination in dune scrub
+
+- [Florida Wildflower Foundation, Darrow’s blueberry](https://www.flawildflowers.org/flower-friday-vaccinium-darrowii/) · Chat · Evergreen scrub habit, blue-green leaves, nodding pink-white flowers and summer fruit.
+- [Florida Museum, Darrow’s blueberry](https://www.floridamuseum.ufl.edu/shops/plant/mayapple/) · Chat · Low stature and preference for well-drained acidic sand.
+- [UF/IFAS Extension, Southeastern blueberry bee](https://ask.ifas.ufl.edu/publication/IN1474) · Chat · Female size and markings, solitary nesting in soil, spring activity, floral hosts and pollen release by vibration.
+- [UF/IFAS Extension, Blueberry bee](https://blogs.ifas.ufl.edu/escambiaco/2023/03/29/weekly-what-is-it-blueberry-bee/) · Chat · Florida Panhandle observations and limited wind transfer of blueberry pollen.

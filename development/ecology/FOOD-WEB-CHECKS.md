@@ -1004,3 +1004,32 @@ A ten-second approach resolves the fins and steering with the regional meal budg
 The [interaction checks](../../tests/studio-saltwater-shoals.test.js) cover a deep worm, an exposed worm, a turned or raised snout, loss of prey, winter departure, opposite water impulses, a fall through air and changes in viewing detail. Live grabs exercise a single fish and the edge of a cemented shell. Active saves keep the poses and the broken bond. Unloaded schools retain identity and advance the route clock. Offshore reproduction and survival remain population estimates. The movement and food web run on the CPU. The renderer resolves the shell relief and fish pigment on the GPU.
 
 [Species references](SOURCES.md#saltwater-reefs-and-schools-of-spot)
+
+## Spring pollination in dune scrub
+
+On seed 2187, use day 78 in daylight and the **Dune blueberry** or **Southeastern blueberry bee** views. Try day 165 on the same ridge for ripe berries.
+
+| Spring flowers | Summer berries | Visiting female |
+| --- | --- | --- |
+| ![Pink-white bells on low scrub](dune-blueberry-spring.webp) | ![Dusty blue fruit on the same stems](../../tests/results/shell-island-field-guide/dune-blueberry.webp) | ![Yellow-backed bee with pollen brushes on the hind legs](../../tests/results/shell-island-field-guide/southeastern-blueberry-bee.webp) |
+
+### Shrubs
+
+The [Darrow’s blueberry survey](../../src/asset-studio/drift-seed.js) samples a gap alternating between seed arrival and shrub loss. The probability of occupancy is the arrival rate divided by the sum of both rates. Age given occupancy is exponential at the loss rate. Canes grow with age and site quality. Waterlogging, mobile sand and exposure to salt limit establishment. The model uses organic matter and drainage as habitat cues. It has no soil pH field, individual bird seed deliveries or continuing census of every root. Season changes the organs on a shoot. The patch food budget accounts for fruit set separately from the appearance of individual berries.
+
+In 6,000 widely spaced trials per soil, the independent control started on bare sand and followed those two hazards for 100 years with the same seed supply. The table reports mean age and standard deviation in years among occupied sites.
+
+| Organic matter index | Occupied at generation | After 100 years | Age at generation | Age after 100 years |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.250 | 65.0% | 63.8% | 7.48 ± 7.25 | 7.67 ± 7.61 |
+| 0.146 | 45.4% | 45.5% | 7.84 ± 7.65 | 7.63 ± 7.46 |
+
+### Bee visits
+
+The [spring survey](../../src/asset-studio/blueberry-bee.js) compares three possible nest sites in each of four strips per 48 m Gulf sector. Each entrance samples up to 18 nearby flowering crowns within 10 m. Arrival depends on dry, stable sand, live pore-bearing flowers and available nectar. The survey covers adult females visiting from an external population. The nest entrance is the boundary for pollen delivery. There are no underground tunnels, larvae or local brood survival estimates.
+
+At a flower, planted feet and mouth contact allow collection. Vibration releases pore pollen. A trace on the body can fertilize a different shrub of the same species. Carrying pollen changes the mass and displacement of the bee. A full load is about 18% of unloaded mass. The model uses relative food units, with nectar and pollen leaving the plant budget once, and fruit drawing separately on plant reserves. When two species flower together, an identified recipient retains its own seed type. The CPU integrates flight and contact at up to 1/60 second per step and averages the force of individual wingbeats and the intensity of vibration.
+
+Fresh visits replay the elapsed fraction of a staggered trip under the current weather and flower conditions. This estimates position and load without charging the present food budget again. It cannot reconstruct a previous storm or an earlier cut to a stem. In a three-shrub trial with a fixed food supply and 40 possible visitors, the 68-second continuous run and the fresh survey both held 34 bees. Mean distance from home was 1.18 ± 0.58 m in the continuous run and 1.19 ± 0.59 m in the survey. Mean pollen load was 8.27% and 8.23% of loaded mass respectively. The [checks](../../tests/studio-scrub-pollination.test.js) compare the spread and covariance of distance and load, wing effort and the next step. They also cover wet sand, cut stems, a single donor, still flowers, changing detail, a grab by the wing, travel, release, save and worker replay.
+
+[Species references](SOURCES.md#spring-pollination-in-dune-scrub)

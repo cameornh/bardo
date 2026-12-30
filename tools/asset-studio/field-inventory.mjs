@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,blanketflower} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,blanketflower,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -41,7 +41,7 @@ for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Mar
 for(const s of [beachBean,groundcherry,beachCroton])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 for(const s of [goldenrod,blanketflower])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
-for(const s of [myrtleOak,gopherApple])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
+for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -98,6 +98,7 @@ function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
 add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
+add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern blueberry bee','Habropoda laboriosa','In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a flower and vibrates her flight muscles to shake pollen loose. She carries the load on her hind legs to a nest in well-drained sand.');
 group('Beach','Animals','Foredune',[
  ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. The adults feed on nectar.'],
  ['common-buckeye','Common buckeye','Junonia coenia','Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed.'],
@@ -245,7 +246,7 @@ const handling=[
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
- [['american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
+ [['southeastern-blueberry-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
@@ -316,6 +317,7 @@ for(const r of records){
    r.id==='sargassum-crab'?'You can catch a paddle or claw beyond the edge of its shell.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':
+   r.id==='southeastern-blueberry-bee'?'Watch the wings fold as the feet take hold of a blossom.':
    r.id==='american-sand-wasp'?'A heavy fly makes the wings work harder on the return trip.':
    r.id==='eastern-pondhawk'?'The legs fold forward into a basket in flight. A fly has to pass between them to be caught.':
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':

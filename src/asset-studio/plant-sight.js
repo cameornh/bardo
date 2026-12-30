@@ -115,7 +115,7 @@ export function nearestRoot(ctx,a,radius,species){
 // Nectar is on a reproductive organ, often well off the root axis. Reuse
 // the authored rest frame and cut tree from sight. An insect can remember
 // the location between scans, but recheck the flower on contact.
-export function flowerPoint(ctx,p,day){
+export function flowerPoint(ctx,p,day,along=0){
  const asset=ctx.plantAssets?.[p.variant];
  if(!asset)return null;
  const season=plantWindow(p.speciesId,'bloom-');
@@ -135,7 +135,9 @@ export function flowerPoint(ctx,p,day){
  for(const part of shape.parts){
   const ray=part.segments.find(q=>q.season===season);
   if(!ray||!attached(part))continue;
-  const q=new Vector3().copy(ray.a).applyMatrix4(crownTransform({...p,size,y}));
+  const q=new Vector3().copy(ray.a);
+  if(along&&ray.b)q.lerp(ray.b,along);
+  q.applyMatrix4(crownTransform({...p,size,y}));
   if(q.y>y)return {id:p.id,x:q.x,y:q.y,z:q.z,r:Math.max(.002,ray.r*size)};
  }
  return null;

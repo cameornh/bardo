@@ -2,15 +2,15 @@ import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {fluidImpulse,pressure} from './animal-water.js';
 import {gulfSector,surveySite,visitDue} from './wildlife-presence.js';
 import {canHunt} from './coastal-diets.js';
-import {visibleTarget} from './animal-attention.js';
+import {advanceGaze,notice,visibleTarget} from './animal-attention.js';
 import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.js';
 import {levelAt} from './swale-surface.js';
 import {watchHandler} from './island-shore/handling-memory.js';
-import {wingFlight,insectFooting} from './dune-flight.js';
+import {wingFlight,insectFooting,approachRate} from './dune-flight.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {hawkFrame,bodySize,footTarget,trailAbdomen} from './pondhawk-body.js';
 
-const {hypot,min,max}=Math;
+const {hypot,min,max,atan2,sin,cos}=Math;
 const sat=x=>max(0,min(1,x));
 
 export function quarry(a,ctx,taken,accept){
@@ -24,6 +24,33 @@ export function quarry(a,ctx,taken,accept){
   nearest=d;choice=p;
  }
  return choice;
+}
+
+// Approach a perch, a flower or a moving target with the same inertial
+// turn and lift limits. The last body length uses the actual mouth.
+export function approach(a,ctx,t,dt,flight,prey,q,history,elapsed,aim,home,water,mouth){
+ const L=bodySize(a),b=a.buzz,alarm=a.releaseAlarm;
+ if(!alarm)notice(a,aim.id??(home?'nest':'strand'),home?'shelter':'food',aim.x,aim.y,aim.z,prey?.85:.5,t,.28);
+ advanceGaze(a,dt,t);
+ // Match the fly's velocity even at short range. The position servo
+ // applies approachRate * error, so a lead of 1/approachRate gives
+ // the target speed when both bodies are already in contact.
+ const lead=prey&&!history?elapsed+max(1/approachRate,min(.12,hypot(aim.x-a.x,aim.z-a.z)/a.pace)):0;
+ const dx=alarm?alarm.x:aim.x-a.x+lead*(aim.vx??0);
+ const dz=alarm?alarm.z:aim.z-a.z+lead*(aim.vz??0);
+ const range=hypot(dx,dz),delta=atan2(dz,dx)-a.yaw;
+ b.spin+=((range>.4*L?atan2(sin(delta),cos(delta))*11:0)-b.spin)*-Math.expm1(-dt*19);
+ a.yaw+=dt*b.spin;
+ const target=aim.y+(prey?.18:.222)*L+lead*(b.track?.vy??0);
+ const dy=alarm?.36:max(target,water+min(.21,range),a.bed+min(.26,range*.49))-a.y;
+ // Centre the mouth on a small flower. Keep turning
+ // toward the flower while the wings correct the last few millimetres.
+ const tip=q&&range<2*L?mouth(a):null;
+ const sx=tip?q.x-tip[0]:dx,sz=tip?q.z-tip[2]:dz;
+ const reach=q?.68*q.r:.32*L;
+ const landing=!alarm&&(home||q)&&hypot(sx,sz)<reach&&Math.abs(dy)<.12*L&&water<aim.y;
+ moveHunter(a,ctx,dt,t,history,sx,dy,sz,alarm?.speed??a.pace*(home?1:flight),landing,water,q);
+ return {landing,range};
 }
 
 // Shared airborne pursuit, water entry, foot planting and the

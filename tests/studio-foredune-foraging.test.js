@@ -98,7 +98,8 @@ test('seed rain and loss predict occupancy and age spread after forty years in o
 });
 
 test('blanketflowers append a live crown, retain supported rays and exchange their blooms for seed heads',()=>{
- const assets=plants(),plant=assets.at(-1),palette=new Map(library.materials.map(m=>[m.id,m]));
+ const all=plants(),assets=all.slice(0,1+all.findIndex(p=>p.speciesId===id));
+ const plant=assets.at(-1),palette=new Map(library.materials.map(m=>[m.id,m]));
  validateLibrary(json(library));
  assert.ok(!reedFamily(scene.create(null,seed),true).some(p=>p.speciesId===id));
  assert.equal(plant.speciesId,id);

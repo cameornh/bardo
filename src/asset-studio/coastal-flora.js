@@ -2618,6 +2618,55 @@ export function growGoldenrod(spec,seed){
  return asset;
 }
 
+// Darrow's blueberry. Each cane forks below its terminal raceme.
+// Suspended flowers and the two stages of fruit share the same mounts.
+export function growDuneBlueberry(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'scrub',scientificName:spec.scientificName,maxRenderDist:120,conform:.42,
+   naturalScale:.28,canopyTint:[.16,.31,.22]}};
+ const leaf=['#4b836e','#659783','#8bad98','#548471','#80a798'];
+ for(let i=0;i<9;i++){
+  const az=turn+i*GOLDEN,spread=Math.sqrt(i/8);
+  const ray=new Vector3(Math.cos(az),0,Math.sin(az));
+  const base=ray.clone().multiplyScalar(.18*spread);
+  const axis=ray.multiplyScalar(1.03*spread).addScaledVector(UP,1.68+.24*rng()-.76*spread);
+  const {section:s,length:L,dir}=makeSegment('cane-'+i,'Cane '+(i+1),base,axis,axis.length(),
+   .025,'ground','scrub-bark',690,42,1750);
+  asset.parts.push(s);
+  for(let j=0;j<31;j++){
+   const t=.19+.8*j/30,phi=az+j*GOLDEN+.19*centered(rng);
+   const node=mountOnCapsule(s,L*t,phi);
+   const v=new Vector3(Math.cos(phi),.34+.7*t,Math.sin(phi));
+   const len=(.159+.084*Math.sin(Math.PI*t))*(.8+.28*rng());
+   addRibbon(s,'leaf-'+j,node,v,UP,len,.398,-.18,.27,'myrtle-leaf',1.46,.38,.48*centered(rng));
+   s.marks.at(-1).color=t>.88&&rng()<.46?'#b78367':leaf[Math.floor(leaf.length*rng())];
+   if(j%3!==0||j>21)continue;
+   addRibbon(s,'twig-'+j,node,v,UP,.37,.046,.1,.16,'scrub-bark');
+   for(let k=-2;k<=2;k++){
+    const blade=new Vector3(Math.cos(phi+k*.27),v.y+.12*k,Math.sin(phi+k*.27));
+    addRibbon(s,'spray-'+j+'-'+k,node,blade,UP,.37+.084*rng(),.158,.18,.32,'myrtle-leaf',3.2,.44,.38*k);
+    s.marks.at(-1).color=leaf[Math.floor(leaf.length*rng())];
+   }
+  }
+  for(let j=0;j<14;j++){
+   const phi=az+GOLDEN*j,node=mountOnCapsule(s,L*(.765+.018*j),phi);
+   const down=worldDirToLocal(dir,new Vector3(Math.cos(phi),-1.06-.4*rng(),Math.sin(phi)));
+   const stalk=.061+.026*rng();
+   addDab(s,'bloom-bell-'+j,node,down,UP,stalk,.429,.07,.14,'sea-rocket-bloom');
+   s.marks.at(-1).color=j%3?'#fff1e6':'#f4ced2';
+   addDab(s,'bloom-calyx-'+j,node,down,UP,.037,.54,.04,.14,'sea-rocket-bloom');
+   s.marks.at(-1).color='#c27880';
+   if(j%3===2)continue;
+   for(const stage of ['green','ripe']){
+    addDab(s,'fruit-'+stage+'-'+j,node,down,UP,stalk,.584,.05,.14,'berry-pulp');
+    s.marks.at(-1).color=stage==='green'?'#8caa69':j%2?'#485381':'#384470';
+   }
+  }
+ }
+ return asset;
+}
+
 // Short upright shoots, with stiff alternate blades and a terminal spray.
 // Both reproductive stages share the same sites on the stem.
 export function growGopherApple(spec,seed){

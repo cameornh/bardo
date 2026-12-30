@@ -43,7 +43,7 @@ async function capture(base,port,micro,requested){
    return value.result.value;
   }
   await command('Page.navigate',{url:target.href});
-  for(let i=0;i<150;i++){
+  for(let i=0;i<540;i++){
    await new Promise(resolve=>setTimeout(resolve,400));
    if(await evaluate('!!window.field || !!window.problem'))break;
   }
@@ -53,6 +53,11 @@ async function capture(base,port,micro,requested){
   assert.deepEqual([...order].sort(),ids.filter(id=>closeups.includes(id)===micro),'Reconcile the capture list with field-inventory.mjs');
   for(const id of order){
    if(!requested.includes(id))continue;
+   if(id==='dune-blueberry'){
+    const spring=await evaluate('field.take("dune-blueberry",null,{spring:true,solarHour:12.2})');
+    assert.ok(spring.data.startsWith('data:image/webp;base64,'));
+    await writeFile(new URL('../../../development/ecology/dune-blueberry-spring.webp',dir),Buffer.from(spring.data.split(',')[1],'base64'));
+   }
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));

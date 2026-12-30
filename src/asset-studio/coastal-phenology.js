@@ -1,8 +1,10 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune'
+ 'sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub'
 };
+// Anthers that shed through small pores reward flower vibration.
+export const poreFlowers=new Set(['dune-blueberry']);
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
@@ -26,6 +28,7 @@ const plants={
  'prickly-pear':[97,163,270,'fruit'], 'saw-palmetto':[95,199,296,'berry'],
  rosemary:[38,101,211,'berry'], 'sand-live-oak':[60,241,336,'acorn'],
  'yaupon-holly':[72,128,428,'fruit'],
+ 'dune-blueberry':[48,116,218,'berry'],
  'gopher-apple':[85,210,300,'fruit'],
  'myrtle-oak':[76,264,350,'acorn'],
  'wax-myrtle':[44,242,410,'berry'], 'cabbage-palm':[139,220,375,'berry'],
@@ -36,7 +39,7 @@ const plants={
  'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
 };
 // The first drupes are green. Ripe pigment crosses in as these same clusters mature.
-const ripening={'yaupon-holly':282,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
+const ripening={'dune-blueberry':142,'yaupon-holly':282,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
 function organFor(id){

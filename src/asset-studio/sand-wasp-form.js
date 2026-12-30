@@ -1,8 +1,9 @@
+import {pairedWings} from './paired-wings.js';
 import {bodySize,pondhawkPose} from './pondhawk-body.js';
 import {waspMouth} from './sand-wasp.js';
 
 const black=[.019,.017,.013],brown=[.089,.055,.019],eye=[.057,.176,.095];
-const ivory=[.84,.792,.546],yellow=[.84,.59,.144],wingVein=[.128,.069,.032];
+const ivory=[.84,.792,.546],yellow=[.84,.59,.144];
 const {hypot,min,max}=Math;
 export function drawSandWasps(sites,camera,limit,out,ellipse,span,record,outside,focalPixels){
  for(const a of sites){
@@ -35,28 +36,7 @@ export function drawSandWasps(sites,camera,limit,out,ellipse,span,record,outside
     line(p(-.056,-.006,.143*s),p(.044,.032,.136*s),.012,yellow);
     line(p(-.102,.088,.054*s),p(-.124,.072,.002*s),.018,ivory);
    }
-   for(const rear of [true,false]){
-    const r=rear?.49:.68;
-    const at=(t,y)=>wing(s,rear,(rear?-.055:0)+.042*t+y*(rear?.079:.09)*Math.sqrt(max(0,4*t*(1-t))),t*r);
-    // A continuous membrane spans each pair of veins. Its two
-    // covariance axes follow the stroke, including on a folded wing.
-    const q=at(.5,0),u=at(1,0),v=at(.5,1);
-    const e=ellipse(out,...q,...u.map((x,i)=>x-q[i]),...v.map((x,i)=>x-q[i]),.05,
-     .116,.091,.068,.62,.46,0,.2,0,.21);
-    if(e){e.micro=true;e.materialId='insect-wing';}
-    if(marked)for(const f of fine?[-1,.12,1]:[1]){
-     let last=at(0,0);
-     for(let k=1;k<=8;k++){
-      const end=at(k/8,f);
-      line(last,end,f===1?.0048:.0024,wingVein,.63);last=end;
-     }
-    }
-    if(fine){
-     line(at(.36,.12),at(.56,-1),.003,wingVein);
-     line(at(.56,.12),at(.65,1),.003,wingVein);
-     line(at(.67,.12),at(.8,-1),.003,wingVein);
-    }
-   }
+   pairedWings(s,wing,ellipse,out,line,marked,fine);
   }
   if(marked)for(const {root,knee,foot} of legs){
    line(root,knee,.021,black);

@@ -387,6 +387,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "dune-blueberry",
+  "name": "Dune blueberry",
+  "latin": "Vaccinium darrowii",
+  "note": "Look for low bushes with small blue-green leaves on sheltered sand behind the dunes. Clusters of pink and white bells hang near the shoot tips in spring. The berries turn from green to dusty blue in summer."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -1110,6 +1119,15 @@ const inventory=[
   "name": "Beach darkling beetle",
   "latin": "Phaleria testacea",
   "note": "Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line. Walks on alternating sets of three feet and runs from a disturbance. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Dune scrub",
+  "id": "southeastern-blueberry-bee",
+  "name": "Southeastern blueberry bee",
+  "latin": "Habropoda laboriosa",
+  "note": "In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a flower and vibrates her flight muscles to shake pollen loose. She carries the load on her hind legs to a nest in well-drained sand. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
  },
  {
   "status": "Beach",
@@ -2048,17 +2066,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": null,
-  "name": "Dune blueberry",
-  "latin": "",
-  "note": "Stagger the nectar supply across scrub openings.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
   "name": "Coastalplain honeycombhead",
   "latin": "",
   "note": "Stagger the nectar supply across scrub openings.",
@@ -2887,17 +2894,6 @@ const inventory=[
   "name": "Carrion beetle",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Southeastern blueberry bee",
-  "latin": "",
-  "note": "Track flowering windows, nesting substrate and prey provisioning.",
   "item": 19,
   "category": "Invertebrates"
  },

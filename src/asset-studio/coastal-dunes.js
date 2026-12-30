@@ -13,6 +13,7 @@ export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster
 export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const oats=plantWindow('sea-oats','spikelet-');
+const blueberry=plantWindow('dune-blueberry','bloom-');
 const blanket=plantWindow('blanketflower','bloom-');
 const autumn=plantWindow('seaside-goldenrod','bloom-');
 function flowering(day,barrier=false){
@@ -32,7 +33,10 @@ function flowering(day,barrier=false){
    if(f.height<=huntingHeight)lowForedune+=open;
   }
  }
- return {pioneer,foredune,lowPioneer,lowForedune,vine,bloom:(pioneer+foredune)/flowers.length};
+ // The scrub canopy is a separate source, shaded and lost with that
+ // layer. Its short spring crop draws from the same vegetation reserves.
+ const scrub=barrier?.32*growthOnDay(blueberry,day):0;
+ return {pioneer,foredune,scrub,lowPioneer,lowForedune,vine,bloom:sat((pioneer+foredune+scrub)/flowers.length)};
 }
 export const bloomAt=(day,barrier=false)=>flowering(day,barrier).bloom;
 export function initialDunes(day){
@@ -406,9 +410,10 @@ export function mouseCricketReady(eco,key){
 function localFlowers(open,p){
  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);
  const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
- const blossoms=open.pioneer*pioneer+open.foredune*foredune;
+ const scrub=open.scrub*Math.min(1.6,(p.scrub??0)/initialCover.scrub);
+ const blossoms=open.pioneer*pioneer+open.foredune*foredune+scrub;
  const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
- return {pioneer,foredune,blossoms,exposure:blossoms?low/blossoms:0,
+ return {pioneer,foredune,scrub,blossoms,exposure:blossoms?low/blossoms:0,
   vineShare:blossoms?open.vine*pioneer/blossoms:0};
 }
 function nectarDemand(row,effort,kind=bees){
@@ -497,10 +502,13 @@ export function spiderReady(eco,key,kind){
  const cell=eco.foodPatches?.[sources[food]]?.cells[key];
  return !(food===adults?cell?.hunts?.paid:cell?.paid);
 }
-function setFruit(eco,key,row,open,patch,eaten){
+function setFruit(eco,key,row,open,patch,eaten,recipient){
  const demand=fertilize(row,eaten*PATCH_COUNT,open.bloom)/PATCH_COUNT;
  const set=-changeFood(eco,plants,key,-Math.min(demand,Math.max(0,5-eco.dunes.fruit)*mass[fruit]));
- const vine=eco.origins?set*localFlowers(open,patch).vineShare:0;
+ // Only unresolved visits sample the stand mix. Known recipients must
+ // retain their seed provenance when multiple crops overlap.
+ const vineShare=recipient?Number(recipient==='railroad-vine'):localFlowers(open,patch).vineShare;
+ const vine=eco.origins?set*vineShare:0;
  changeFood(eco,sources[fruit],key,(set-vine)/mass[fruit]);
  if(vine)changeFood(eco,islandSources[lots.fruit[2]],key,vine/mass[fruit]);
  eco.duneBudgets.fruit.allocated+=set;
@@ -534,23 +542,40 @@ export function butterflyVisit(eco,key,day,flight){
  return visitingPollinator(eco,key,open,patch,'buckeyes',takeStage(eco,'dune.nectar',key,portion,nectarMass,'buckeyes',24));
 }
 
-// Only resolved visits draw this ration. There is no background wasp
-// demand to offset and no credit against the butterflies' migration.
+// Only resolved visits draw this ration. They receive no credit against
+// the butterflies’ migration or either resident brood.
 export const nectarDose=.00031*nectarMass/PATCH_COUNT;
-export function waspVisit(eco,key,day,effort,history=false){
+function flowerRation(eco,key,day,effort,history,consumer,transfer,recipient){
  if(!eco?.groundNest||!(effort>0))return 0;
  const open=flowering(day,true),patch=eco.succession.patches[key]??eco.succession.background;
  const stock=localStock(eco,'dune.nectar',key);
  const portion=nectarDose*effort*sat(localFlowers(open,patch).blossoms)*stock/(stock+.075);
  if(!portion||history)return portion;
  const taken=-changeFood(eco,'dune.nectar',key,-portion/nectarMass);
- return visitingPollinator(eco,key,open,patch,'sandWasps',taken*nectarMass);
+ return visitingPollinator(eco,key,open,patch,consumer,taken*nectarMass,transfer,recipient);
 }
-function visitingPollinator(eco,key,open,patch,consumer,amount){
+export function waspVisit(eco,key,day,effort,history=false){
+ return flowerRation(eco,key,day,effort,history,'sandWasps',1);
+}
+
+// An outside pollinator exports both sugar and the pollen it gathers.
+// Its carryover determines fertilization independently of its own meal.
+// Historic flights estimate a load against the current boundary, without
+// spending today's reserves. Return regional dry-mass units in both cases.
+export function pollenVisit(eco,key,day,effort,history,release,transfer,recipient){
+ const sugar=flowerRation(eco,key,day,effort,history,'blueberryBees',sat(transfer),recipient);
+ if(!sugar||!release)return {sugar,pollen:0};
+ const available=Math.max(0,localStock(eco,plants,key)-.15)/PATCH_COUNT;
+ const requested=Math.min(available,sugar*sat(release));
+ const pollen=history?requested:-changeFood(eco,plants,key,-requested);
+ if(!history)eco.energyFlow.stageExported+=pollen;
+ return {sugar,pollen};
+}
+function visitingPollinator(eco,key,open,patch,consumer,amount,transfer=1,recipient){
  if(amount>0){
   const row=pollinatorSources.map(k=>localStock(eco,k,key));
   exportSugar(eco,amount,true,consumer);
-  setFruit(eco,key,row,open,patch,amount);
+  if(transfer>0)setFruit(eco,key,row,open,patch,amount*transfer,recipient);
  }
  return amount;
 }
@@ -779,11 +804,11 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   }
   const green=sat(r[cover]-.15);
   // Open flowers track the vegetation that actually occupies this patch.
-  const {pioneer,foredune,blossoms,exposure,vineShare}=localFlowers(open,p);
+  const {pioneer,foredune,scrub,blossoms,exposure,vineShare}=localFlowers(open,p);
   const visitsPossible=flight*sat(blossoms);
   // Shade limits sugar production while flowers remain accessible. Grain
   // fills over days from the same grass layer that supports runners.
-  const lit=light?open.pioneer*pioneer*light.pioneer+open.foredune*foredune*light.foredune:blossoms;
+  const lit=light?open.pioneer*pioneer*light.pioneer+open.foredune*foredune*light.foredune+scrub*light.scrub:blossoms;
   allocate(nectar,dt*.0028*green*sun*lit/flowers.length*sat(1-r[nectar]));
   allocate(fruit,dt*.0011*green*grain*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
    island?lots.fruit[1]:fruit);

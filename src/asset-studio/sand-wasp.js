@@ -6,22 +6,21 @@ import {localStock,reserve,changeFood,PATCH_COUNT} from './coastal-food.js';
 import {fliesPerSector,gnatsPerSector} from './coastal-fliers.js';
 import {ecologyHoursPerSecond} from './coastal-origins.js';
 import {levelAt} from './swale-surface.js';
-import {advanceGaze,notice,visibleTarget} from './animal-attention.js';
-import {duneFlowers,flowerPatch,approachRate,canLift} from './dune-flight.js';
+import {visibleTarget} from './animal-attention.js';
+import {drainedSand,duneFlowers,flowerPatch,canLift} from './dune-flight.js';
 import {waspVisit,nectarDose} from './coastal-dunes.js';
 import {flowerPoint} from './plant-sight.js';
-import {quarry,moveHunter,stepHuntingVisits} from './flight-hunter.js';
+import {quarry,approach,stepHuntingVisits} from './flight-hunter.js';
 import {bodySize,basketContact,hawkFrame,trackQuarry} from './pondhawk-body.js';
 
-const {sin,cos,hypot,atan2,PI,min,max}=Math,tau=PI*2;
+const {sin,cos,hypot,PI,min,max}=Math,tau=PI*2;
 const sat=x=>max(0,min(1,x));
 const forageRadius=32;
 
 // Burrows need an exposed, drained surface with enough stability to
 // hold a tunnel. Recheck the same conditions before handing off prey.
 export function nestingSand(e,water){
- return sat((e.elevation-water-.07)/.26)*sat((.5-e.moisture)/.24)*
-  sat((.42-e.slope)/.29)*sat((1.76-e.sandMobility)/.73)*
+ return drainedSand(e,water)*
   sat((.7-e.duneCover-.42*e.pioneerCover)/.55)*sat((.28-e.organicMatter)/.21);
 }
 export function sandWaspSites(ctx,atShore,wrack,mid,key,rng){
@@ -130,26 +129,7 @@ function steer(a,ctx,t,dt,flight,prey,q,day,history,elapsed){
   const x=a.forage.x+ALONG_DIR_X*offset,z=a.forage.z+ALONG_DIR_Z*offset;
   aim={x,z,y:max(ctx.land.height(x,z),levelAt(ctx,x,z))+.18};
  }
- if(!alarm)notice(a,aim.id??(home?'nest':'strand'),home?'shelter':'food',aim.x,aim.y,aim.z,prey?.85:.5,t,.28);
- advanceGaze(a,dt,t);
- // Match the fly's velocity even at short range. The position servo
- // applies approachRate * error, so a lead of 1/approachRate gives
- // the target speed when both bodies are already in contact.
- const lead=prey&&!history?elapsed+max(1/approachRate,min(.12,hypot(aim.x-a.x,aim.z-a.z)/a.pace)):0;
- const dx=alarm?alarm.x:aim.x-a.x+lead*(aim.vx??0);
- const dz=alarm?alarm.z:aim.z-a.z+lead*(aim.vz??0);
- const range=hypot(dx,dz),delta=atan2(dz,dx)-a.yaw;
- b.spin+=((range>.4*L?atan2(sin(delta),cos(delta))*11:0)-b.spin)*-Math.expm1(-dt*19);
- a.yaw+=dt*b.spin;
- const target=aim.y+(prey?.18:.222)*L+lead*(b.track?.vy??0);
- const dy=alarm?.36:max(target,water+min(.21,range),a.bed+min(.26,range*.49))-a.y;
- // Centre the mouth on a small flower. Keep turning
- // toward the flower while the wings correct the last few millimetres.
- const tip=q&&range<2*L?waspMouth(a):null;
- const sx=tip?q.x-tip[0]:dx,sz=tip?q.z-tip[2]:dz;
- const reach=q?.68*q.r:.32*L;
- const landing=!alarm&&(home||q)&&hypot(sx,sz)<reach&&Math.abs(dy)<.12*L&&water<aim.y;
- moveHunter(a,ctx,dt,t,history,sx,dy,sz,alarm?.speed??a.pace*(home?1:flight),landing,water,q);
+ const {landing,range}=approach(a,ctx,t,dt,flight,prey,q,history,elapsed,aim,home,water,waspMouth);
  a.energy=max(0,a.energy-dt*.054*b.amplitude**2);
  a.state=alarm?'evading':a.provision?'provisioning':!a.airborne?'resting':prey?'hunting':q?'foraging':home?'returning':'searching';
  if(alarm)return;

@@ -4,7 +4,7 @@ import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,blanketflower,recruitDrift,recruitStolons} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,blanketflower,duneBlueberry,recruitDrift,recruitStolons} from './drift-seed.js';
 import {yaupon,recruitHolly} from './woodland-edge.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
@@ -679,7 +679,7 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,drift,perennial,autumn,apple,holly,croton,blanket;
+  let marsh,swale,scrub,drift,perennial,autumn,apple,holly,croton,blanket,blueberry;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
@@ -689,6 +689,7 @@ export class Wetland {
      (holly??=[])[stage]=variant;
      continue;
     }
+    if(a.speciesId===duneBlueberry.id){blueberry=variant;continue;}
     if(a.speciesId===blanketflower.id){blanket=variant;continue;}
     if(a.speciesId===beachCroton.id){croton=variant;continue;}
     if(a?.speciesId===gopherApple.id){apple=variant;continue;}
@@ -970,6 +971,7 @@ export class Wetland {
   if(croton!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,croton,randomSequence(salt^0x318c7469),beachCroton);
   if(swale)recruitBank(false);
   if(blanket!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,blanket,randomSequence(salt^0x1b3d657a),blanketflower);
+  if(blueberry!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,blueberry,randomSequence(salt^0x721f33d7),duneBlueberry);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

@@ -7,6 +7,13 @@ import {power} from './wildlife-defence.js';
 
 const {min,max,hypot,sin,cos}=Math,tau=2*Math.PI;
 
+// Substrate limits for soil burrows. Ground cover and litter over
+// the entrance depend separately on the surrounding habitat.
+export function drainedSand(e,water){
+ const sat=x=>max(0,min(1,x));
+ return sat((e.elevation-water-.07)/.26)*sat((.5-e.moisture)/.24)*
+  sat((.42-e.slope)/.29)*sat((1.76-e.sandMobility)/.73);
+}
 export function* duneFlowers(land,atShore,mid,rng,plantSites,terraceFraction=1){
  const seen=new Set();
  const origin=ALONG_DIR_X*land.x+ALONG_DIR_Z*land.z;

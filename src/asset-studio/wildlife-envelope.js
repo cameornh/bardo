@@ -315,7 +315,12 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
     link(wing(side,hind,0,0),wing(side,hind,0,r),.069);
    }
    for(const {root,knee,foot} of legs){link(root,knee,.017);link(knee,foot,.012);}
-   if(a.provision)link(point(-a.provision.l/(2*l),-.18),point(a.provision.l/(2*l),-.18),a.provision.w/(2*l));
+   if(a.provision?.brushes){
+    for(const i of [2,5]){
+     const {foot,knee}=legs[i];
+     link(knee,foot,a.provision.w/(2*l));
+    }
+   }else if(a.provision)link(point(-a.provision.l/(2*l),-.18),point(a.provision.l/(2*l),-.18),a.provision.w/(2*l));
    return out;
   }
   if(a.kind==='eastern-pondhawk'){

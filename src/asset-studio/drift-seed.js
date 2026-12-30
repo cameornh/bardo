@@ -133,6 +133,22 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
  }
 }
 
+// Low evergreen scrub in the lee of stabilized dunes. Root-zone
+// drainage, exposure and humus stand in for a full soil chemistry model.
+export const duneBlueberry={
+ id:'dune-blueberry',name:'Dune blueberry',scientificName:'Vaccinium darrowii',
+ note:'Look for low bushes with small blue-green leaves on sheltered sand behind the dunes. Clusters of pink and white bells hang near the shoot tips in spring. The berries turn from green to dusty blue in summer.',
+ rates:blueberryRates,gap:.52,scale:[.19,.112],survey:'vaccinium',buds:0,understorey:true,reach:205
+};
+export function blueberryRates(e,datum){
+ const drained=ramp((e.elevation-Math.max(datum,e.waterTable)-.18)/.48)*ramp((.62-e.moisture)/.37);
+ const shelter=ramp((.23-e.salinity)/.15)*ramp((.39-e.saltSpray)/.28);
+ const stable=ramp((.66-e.sandMobility)/.43)*ramp((.16-e.burial)/.13)*ramp((.52-e.slope)/.35);
+ const soil=ramp((e.organicMatter-.055)/.19)*ramp((.91-e.organicMatter)/.32)*(1-e.rosemaryInhibition);
+ const fit=drained*shelter*stable*soil*e.duneCover;
+ return {arrival:.24*fit,loss:.133+.96*(1-drained*shelter)+.54*(1-stable),fit};
+}
+
 export const gopherApple={
  id:'gopher-apple',name:'Gopher apple',scientificName:'Geobalanus oblongifolius',
  note:'Look for knee-low patches on sunny, well-drained dunes. Several woody shoots can share one underground runner. Stiff oval leaves alternate up the stems. Cream flowers at their tips give way to pale fruit with a pink blush.',
