@@ -59,6 +59,20 @@ export function crotonRates(e,datum){
  const fit=site.fit*light;
  return {arrival:1.28*e.pioneerCover*fit,loss:site.loss+.47*(1-light),fit};
 }
+// Established strand herbs share seed supply and exposure. Small fleshy
+// shoots need open ground and have less height to survive fresh sand.
+export const seasideSpurge={
+ id:'seaside-spurge',name:'Seaside spurge',scientificName:'Euphorbia mesembryanthemifolia',
+ note:'Look just above the wash for low, forked stems with pairs of fleshy leaves. Some leaves fold up and flush red. Tiny pale flowers form where the leaves meet the stem, followed by three-lobed capsules.',
+ rates:spurgeRates,gap:.23,scale:[.092,.072],survey:'spurge',buds:0
+};
+export function spurgeRates(e,datum){
+ const site=strandSite(e,datum);
+ const light=1-ramp((e.duneCover-.12)/.62);
+ const exposed=ramp((.08-e.burial)/.064);
+ const fit=site.fit*light*exposed;
+ return {arrival:1.86*e.pioneerCover*fit,loss:site.loss+.9*(1-light*exposed),fit};
+}
 // Short-lived, sun-loving composite. Bare gaps can receive seed from
 // both the strand and the foredune. Dense cover limits establishment.
 export const blanketflower={

@@ -8,7 +8,7 @@ export function jointExtent(halfLength, radius) {
 // For a long flexible body the last entry is the span of a folded torso.
 const sites={
  mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'southeastern-blueberry-bee':[.0155,.0056,.0057],'american-sand-wasp':[.018,.0052,.0052],'sweat-bee':[.008,.0027,.0028],'eastern-pondhawk':[.041,.0049,.0058],'water-strider':[.011,.00165,.00143],'common-buckeye':[.021,.0038,.0044],
- 'beach-darkling-beetle':[.0064,.00342,.0024],'seaside-grasshopper':[.035,.008,.010],'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]
+ 'wrack-isopod':[.012,.0056,.0036],'beach-darkling-beetle':[.0064,.00342,.0024],'seaside-grasshopper':[.035,.008,.010],'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]
 };
 
 // Visitors carry a radius or half-length. These are equivalent body axes

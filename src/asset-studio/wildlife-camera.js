@@ -121,10 +121,10 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,width}=subject,d=Math.max(.066,3.3*width*(subject.sizeScale??1));
   return {sample:true,subject,target:[x,y,z],position:[x+d*Math.cos(yaw),y+.74*d,z+d*Math.sin(yaw)]};
  }
- if(key==='blue-winged-teal'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='blue-winged-teal'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='blue-winged-teal'?rec.teal:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
-   if(!a.present||a.carried)continue;
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='blue-winged-teal'?rec.teal:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:key==='wrack-isopod'?rec.isopods:rec.darklings)??[]){
+   if(!a.present||a.alive===false||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
   }
@@ -140,6 +140,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    const k=subject.frog.perched?-1.85:1.45;
    return {sample:true,subject,target:[x,y,z],position:[x+k*u+1.65*v,y+.8*size,z+k*v-1.65*u]};
   }
+  if(key==='wrack-isopod')return {sample:true,subject,target:[x,y,z],position:[x+2*u+2.8*v,y+2.9*size,z+2*v-2.8*u]};
   if(key==='green-anole')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+.46*u+1.35*v,y+.46*size,z+.46*v-1.35*u]};
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }

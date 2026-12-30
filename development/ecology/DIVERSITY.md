@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 55 | 20 |
-| Invertebrates | 130–180 | 156 | 61 | 95 |
+| Plants and algae | 65–85 | 75 | 56 | 19 |
+| Invertebrates | 130–180 | 156 | 62 | 94 |
 | Vertebrates | 50–70 | 64 | 36 | 28 |
-| Total | 245–335 | 295 | 152 | 143 |
+| Total | 245–335 | 295 | 154 | 141 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Seaside spurge and wrack isopods](FOOD-WEB-CHECKS.md#open-beach-plants-and-grazers) occupy the open strand. Look for paired succulent leaves above the wash and small plated crustaceans grazing at damp wrack edges after dark.
 
 [Gulf marsh fiddlers and blue-winged teal](FOOD-WEB-CHECKS.md#marsh-burrows-and-pond-margins) use different sides of the island. Look for waving claws on exposed bay banks and seasonal dabbling on shallow pond margins.
 
@@ -73,7 +75,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
 | 18 | Plants | Marsh & swale | Maidencane | Freshwater swales open and close as the water table changes. |
-| 18 | Plants | Open beach | Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
+| 18 | Plants | Open beach | Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
@@ -89,7 +91,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
-| 19 | Invertebrates | Open beach | Rove beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
+| 19 | Invertebrates | Open beach | Rove beetle, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |

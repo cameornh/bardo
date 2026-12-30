@@ -83,15 +83,18 @@ function collect(a,p,ctx,history){
  return true;
 }
 
-function blossom(a,ctx,day){
- let best=forageRadius,flower;
+export function waspFlower(a,ctx,day){
+ let best=0,flower;
  if(!ctx.plantAssets||a.energy>(a.refueling?.91:.51))return;
  for(const p of a.forage.flowers){
-  const d=hypot(a.x-p.x,a.z-p.z);
-  if(d>=best)continue;
   const q=flowerPoint(ctx,p,day);
-  if(q&&food(ctx.ecology,'dune.nectar',gulfSector(q))>0&&visibleTarget(ctx.land,a,q)){
-   best=d;flower=q;
+  if(!q)continue;
+  // Compare the apparent widths of the open flowers from the insect.
+  // A small flower can dominate at close range, even on a low shoot.
+  const d=hypot(a.x-q.x,a.y-q.y,a.z-q.z);
+  if(d>forageRadius||q.r<=best*d)continue;
+  if(food(ctx.ecology,'dune.nectar',gulfSector(q))>0&&visibleTarget(ctx.land,a,q)){
+   best=q.r/max(d,1e-6);flower=q;
   }
  }
  return flower;
@@ -146,7 +149,7 @@ function advance(a,seconds,ctx,history){
   const t=ctx.time-(steps-i-1)*dt;
   if(i%6===0){
    const free=flight&&!a.provision&&!a.releaseAlarm;
-   q=free?blossom(a,ctx,day):null;
+   q=free?waspFlower(a,ctx,day):null;
    a.refueling=!!q;
    prey=free&&!q?quarry(a,ctx,taken,portable):null;
   }

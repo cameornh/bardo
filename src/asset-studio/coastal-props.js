@@ -1146,8 +1146,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     // leverage to roll them; intact logs and rooted plants stay anchored.
     const normal=surfaceNormalAndSlope(land,x,z,activeGroup.baseH);
     const bay=land.shoreDistance(x,z)>135;
-    activeGroup.wrackSector=wrackSector(x,z,bay);
-    activeGroup.wrackRank=tileHash(Math.floor(x*1000),Math.floor(z*1000),land.seed)/4294967296;
+    assignWrackSlot(activeGroup,x,z,bay,land.seed);
     activeGroup.grain=looseGrain(2*r,Math.max(.004,r*(mat?.23:.07)),1.12,normal,bay);
     activeGroup.grain.roll=0;
     if(mat)activeGroup.grain.mobility=1/(1+6*r);
@@ -1580,7 +1579,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    if(id==='sand-dollar'||id==='sea-star'||id==='pen-nacre'||id==='ribbed-valve'||
      id==='live-sand-dollar'||id==='pen-shell'||id==='live-sea-star')g.origin=id;
    if(!g.origin)continue;
-   g.originRank=tileHash(Math.floor(g.x*1000),Math.floor(g.z*1000),land.seed^0x774ba91)>>>27;
+   g.originRank=originRank(g.x,g.z,land.seed);
    if(it)it.origin=g.origin;
   }
  }
@@ -1723,6 +1722,14 @@ function finishProps(land,sea,liveShore,ellipsoids,groups,items){
 // in a repeatable order, without registering food cells just by looking.
 function wrackSector(x,z,bay){
  return (bay?'bay:':'gulf:')+Math.floor((x*ALONG_DIR_X+z*ALONG_DIR_Z)/FAUNA_SECTOR_M);
+}
+
+const originRank=(x,z,seed)=>tileHash(Math.floor(x*1000),Math.floor(z*1000),seed^0x774ba91)>>>27;
+export function assignWrackSlot(group,x,z,bay,seed){
+ group.wrackSector=wrackSector(x,z,bay);
+ group.wrackRank=tileHash(Math.floor(x*1000),Math.floor(z*1000),seed)/4294967296;
+ if(group.origin)group.originRank=originRank(x,z,seed);
+ return group;
 }
 
 // Mean reference mass of generated wrack over 32 Gulf sectors at unit

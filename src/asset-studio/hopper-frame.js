@@ -36,3 +36,18 @@ export function beetleFrame(a){
   stride:.20*L,clearance:.088*L,stepTime:.032,solverHz:180,maxTurn:10,sole:.016*L,
   contactTolerance:.26*L,turnResponse:22,variableCadence:true};
 }
+
+// Seven pairs under the thoracic plates. Opposite feet in each row
+// alternate loads, with the next row already bracing as a foot lifts.
+export function isopodFrame(a){
+ const L=a.size*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(let i=-3;i<=3;i++){
+  feet.push({hip:(.036+.091*i)*L,up:-.062*L,hipZ:.154*L*side,
+   f:(.02+.131*i)*L,z:(.313-.006*i*i)*L*side,
+   l1:.127*L,l2:.16*L,pole:.23*i-.12,outward:side*.36,pair:i%2?side:-side,side});
+ }
+ return {walker:'isopod',tailless:true,feet,length:L,span:.39*L,root:0,tailSpan:0,
+  massFraction:0,base:.161*L,reach:.217*L,bodyRadius:.233*L,inertia:.124*L*L,
+  stride:.124*L,clearance:.046*L,stepTime:.037,solverHz:180,maxTurn:8,sole:.011*L,
+  contactTolerance:.136*L,turnResponse:19,variableCadence:true};
+}

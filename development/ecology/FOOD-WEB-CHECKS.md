@@ -1084,3 +1084,30 @@ The CPU replays the elapsed part of each visit at 24 Hz, starting with the fract
 Surface hunters and dabblers draw from the same finite larval stock. A resolved feeding bout replaces up to a tenth of an ecological hour of its own regional demand on the reached patch. Up to 28% returns as pond nutrients and the rest leaves the system with the visitors. Seasonal demand and recycling are modeling choices. The regional solver estimates shallow habitat from the freshwater lens and salinity, without simulating every bill or pond contour.
 
 The four regional histories each ran through 15 prior years and the sampled year. The 100 stored checkpoints retain a mean swale larval stock of 2.0101 ± 0.0848 units, compared with 2.0118 ± 0.0846 before this change. Mean fiddler stock remains 0.7148 ± 0.0416. Rebuilding the histories also replaced the assumption that every fresh pond had been continuously suitable for the previous 75 days. The [frog survey checks](../../tests/studio-cattail-treefrog.test.js) cover the intervening interruptions.
+
+## Open beach plants and grazers
+
+[Seaside spurge](../../tests/results/shell-island-field-guide/seaside-spurge.webp) · [Wrack isopod](../../tests/results/shell-island-field-guide/wrack-isopod.webp) · [Habitat references](SOURCES.md#open-beach-plants-and-grazers) · [Numerical checks](../../tests/studio-beach-plants-and-grazers.test.js) · [Hand and release](../../tests/studio-animal-grab.test.js)
+
+### Open gaps above the wash
+
+A perennial can arrive from the regional seed supply or lose an established crown. Each tile tests 20 possible sites, leaving a 23 cm gap to other plants. As for beach croton, the strand supplies nutrients and the local water level, moisture, salt exposure and sand movement limit survival. Low shoots are sensitive to shade and shallow burial. Seaside spurge has no runner recruitment. The crown size depends on site quality and age. Opposite fleshy leaves stay in place as axillary flowers give way to three-lobed capsules. The dune nectar survey found 13 accessible flowering crowns on day 155 and none on day 302 in the same seed 2187 sample. The canopy worker reproduced positions and ages without moving the older species. One shared wind exposure per plant now covers 390 parts.
+
+[American sand wasps](../../src/asset-studio/sand-wasp.js) compare open flower radius divided by distance to the actual bloom. This approximates angular width inside their existing forage radius. Ranking sites by distance to the root had diverted both former blanketflower visitors to spurge. In the [nine-sector survey](../../tests/studio-foredune-foraging.test.js), the same individuals reached blanketflowers again. Wasps also reached spurge, beach croton and railroad vine. Moving a wasp close to the smaller bloom reversed its choice even when we reversed the order of the flowers. Closing both flowers removed the target.
+
+Under a fixed environment the occupied fraction is arrival divided by arrival plus loss. The age of an occupied site is exponential at the loss rate. We compared 12,000 isolated gaps per condition with independent 50-year histories that began empty. Each pair below gives the generated sample followed by the running control.
+
+| Strand enrichment | Occupied | Mean age in years | Root mean square age in years |
+| --- | --- | --- | --- |
+| 0 | 41.5% / 40.6% | 2.59 / 2.62 | 3.66 / 3.70 |
+| 0.9 | 57.5% / 57.9% | 2.64 / 2.71 | 3.73 / 3.84 |
+
+Nine centimetres of burial, continuous dune cover, flooding or loss of seed supply each stopped establishment. This is a conditional survey with an open regional seed source. It does not track the dispersal of every capsule or reconstruct a changing shoreline over those 50 years.
+
+### Small crustaceans on the wrack line
+
+The beach survey samples up to 22 exposed ends per 48 m Gulf stretch. It shares the beach darkling’s landing geometry and the wrack inventory’s local remaining fraction. An isopod can surface where a damp strand is softening and the sand is above water. In the first Gulf stretch of seed 2187 on day 200, four were out at midnight and none at noon. Dry sand, submersion, exhausted wrack or removal of local small crustaceans each yielded no visits. The light response allows some daytime activity.
+
+Each 9–14 mm animal has its own identity, attention and 14 feet. Contact between the mouth and a reachable strand draws from local wrack and replaces part of the shared background grazing demand. A ghost crab must reach the animal to take it. The wrack and small crustacean budgets balanced after feeding and predation. The live hand carried the entire pose. The animal fell after release, found purchase and pushed away. Travel and restore kept a single identity on the receiving stretch. A visitor carried to the bay left after its visit without seeding another survey there. Five wildlife worker steps matched the local CPU path in position, heading, support and attention.
+
+The CPU reconstructs only the elapsed part of a surface visit, in steps of at most 1/30 s. Prior grazing is covered by the regional history. On a flat shore with the same starting food, tide and light, 55 of 80 independent visits were active both at first load and after eight seconds of running through renewals. Mean displacement was 7.88 versus 7.81 cm, root mean square displacement 7.91 versus 7.84 cm, and 85% of active animals were feeding in both. After the next step 57 versus 56 were active. This checks a fixed boundary over short visits. Below-sand residency and reproduction remain part of the shared small-crustacean population. The survey follows the standing windrow supply and does not follow individual scraps carried away by hand.

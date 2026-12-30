@@ -11,6 +11,7 @@ import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {stepBuckeyes} from '../src/asset-studio/buckeye.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
+import {stepIsopods} from '../src/asset-studio/wrack-isopod.js';
 import {stepDarklings} from '../src/asset-studio/beach-darkling.js';
 import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
 import {stepInsects} from '../src/asset-studio/coastal-insects.js';
@@ -105,6 +106,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const wasp=coastal.sectorRecords.get('gulf:0').sandWasps.find(a=>a.present);
  assert.ok(wasp);
  forms.set(wasp.kind,{a:wasp,group:'sandWasps'});
+ const strand=new Wetland(2187,{...land.climate,dayOfYear:200,solarHour:0},null,1,initialRunup);
+ const nightShore=Object.assign(new CoastalFaunaSim(2187),{habitatTravel:true,ecology:coastal.ecology});
+ nightShore.spawnSector(0,strand,'gulf');
+ const isopod=nightShore.sectorRecords.get('gulf:0').isopods.find(a=>a.present);
+ assert.ok(isopod);
+ forms.set(isopod.kind,{a:isopod,group:'isopods'});
  const spring=new Wetland(2187,{...land.climate,dayOfYear:78},null,1,initialRunup);
  const flowers=exampleWorlds.find(w=>w.id==='wetland').create(null,2187,{live:true});
  const early=new CoastalFaunaSim(2187);
@@ -240,6 +247,17 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
    for(let i=1;i<=18;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
+   continue;
+  }
+  if(group==='isopods'){
+   assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
+   assert.ok(a.stride.feet.length===14&&a.stride.feet.every(f=>!f.plant));
+   const {x,y,vx}=a;
+   const tick=i=>stepIsopods([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
+   tick(1);
+   assert.ok(a.y<y&&a.stride.contacts===0&&a.vx===vx);
+   for(let i=2;i<=94;i++)tick(i);
+   assert.ok(a.stride.contacts>0&&a.x<x-.005);
    continue;
   }
   if(group==='treefrogs'){

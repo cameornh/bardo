@@ -1,4 +1,4 @@
-import {visitWrack,wrackEdge} from './coastal-detritus.js';
+import {sampleWrackEdges} from './coastal-detritus.js';
 import {darkling,insectDisplayY} from './coastal-insects.js';
 import {localStock,reserve} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
@@ -17,23 +17,7 @@ export function wrackSuitability(age,moisture){
  return sat(age*5)*sat(2.5*(1-age))*sat(moisture*7)*sat((.85-moisture)*4);
 }
 export function seedDarklings(land,start,end,center,rand){
- const sea=land.climate?.seaLevelOffset??0,sites=[];
- if(!land.environment||!land.shoreDistance)return sites;
- visitWrack(land,start,end,false,sea,center,(along,x,z,form,yaw,scale,age,seed)=>{
-  if(along<start||along>=end)return;
-  const h=land.height(x,z);
-  if(h<sea+.025||h>sea+1.45)return;
-  const patch=wrackEdge(x,z,form,yaw,scale);
-  const y=land.height(patch.x,patch.z);
-  if(y<=sea)return;
-  const quality=wrackSuitability(age,land.environment(patch.x,patch.z,y).moisture);
-  if(!quality)return;
-  // Weighted sampling without replacement. Retain a finite number of
-  // encounter sites per 48 m rather than one actor for every blade.
-  sites.push({edge:{...patch,y,id:'wrack/'+seed},quality,priority:-Math.log1p(-rand())/quality});
- });
- sites.sort((a,b)=>a.priority-b.priority);
- return sites.slice(0,12).map(({edge,quality},i)=>{
+ return sampleWrackEdges(land,start,end,center,rand,wrackSuitability,12).map(({edge,quality},i)=>{
   const size=.005+.0028*rand(),yaw=rand()*2*Math.PI,d=edge.r+.48*size;
   const x=edge.x-d*cos(yaw),z=edge.z-d*sin(yaw),bed=land.height(x,z);
   const perch=.234*size;

@@ -1,6 +1,7 @@
 import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
+import {isopodShape} from './wrack-isopod-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {striderPose} from './surface-stride.js';
 import {pondhawkPose} from './pondhawk-body.js';
@@ -112,6 +113,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return parts;
  }
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.kind==='wrack-isopod'){
+  const parts=[];
+  isopodShape(a,parts,span);
+  return parts;
+ }
  if(a.frog){
   const parts=[];
   frogShape(a,parts,span,ellipsoid);

@@ -130,6 +130,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
+import {isopodSites,stepIsopods,drawIsopods} from './wrack-isopod.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
 import {drawTeal} from './teal-form.js';
@@ -1598,6 +1599,10 @@ export class CoastalFaunaSim {
     rec.blueberryBees=returnSites(this,land,secKey,saved,'blueberryBees',swaleWater(this));
     stepBlueberryBees(rec.blueberryBees,0,edgeField(this,land));
    }
+   if(saved?.isopods){
+    rec.isopods=returnSites(this,land,secKey,saved,'isopods',seaLevel);
+    stepIsopods(rec.isopods,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
+   }
    if(saved?.sandWasps){
     rec.sandWasps=returnSites(this,land,secKey,saved,'sandWasps',swaleWater(this));
     stepSandWasps(rec.sandWasps,0,{...edgeField(this,land),prey:this.agents});
@@ -2300,6 +2305,12 @@ export class CoastalFaunaSim {
       blueberryBeeSites(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1301)));
      stepBlueberryBees(sector.blueberryBees,0,field);
     }
+    if(!saved||saved.isopods||saved.awaySince!=null){
+     const along=alongWorld(land,0,0);
+     sector.isopods=returnSites(this,land,secKey,saved,'isopods',seaLevel)??
+      isopodSites(land,aStart+along,aEnd+along,wrackCenter,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1511)));
+     stepIsopods(sector.isopods,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
+    }
     if(!saved||saved.sandWasps||saved.awaySince!=null){
      const field={...edgeField(this,land),prey:this.agents};
      sector.sandWasps=returnSites(this,land,secKey,saved,'sandWasps',field.seaLevel)??
@@ -2745,6 +2756,13 @@ export class CoastalFaunaSim {
     if(sector.anoles?.length)stepAnoles(sector.anoles,dt,{...insectCtx,weather,sector});
     if(sector.blueberryBees?.length)stepBlueberryBees(sector.blueberryBees,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange});
+    if(sector.isopods?.length){
+     stepIsopods(sector.isopods,dt,insectCtx);
+     for(const a of sector.isopods)if(a.present&&a.alive!==false&&!a.carried&&a.y-a.bed<a.size){
+      pushBucket('hoppers',a.foodSector,a);
+      pushBucket('dunePrey',a.foodSector,a);
+     }
+    }
     if(sector.sandWasps?.length)stepSandWasps(sector.sandWasps,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.teal?.length)stepTeal(sector.teal,dt,{...insectCtx,sea,seaLevel:swaleWater(this),exchange:water.exchange});
@@ -3434,6 +3452,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
+  if(rec.isopods)drawIsopods(rec.isopods,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
@@ -5526,8 +5545,8 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
-   if(!a.present)continue;
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+   if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
    const y=a.bipedRig||a.skate||a.frog||a.lookout||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
@@ -5538,7 +5557,7 @@ export class CoastalFaunaView {
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:a.bipedRig?'bird-plumage':a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.bipedRig?'bird-plumage':this.sim.materialByGuild[a.guild]??(a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin'),propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;

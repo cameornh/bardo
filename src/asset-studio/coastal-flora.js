@@ -2517,6 +2517,54 @@ export function growBlanketflower(spec,seed){
  return asset;
 }
 
+// Paired, folded succulent leaves along a low branching fan. Each fork
+// continues from its parent's tip. A cyathium and its later capsule use
+// the same axil, leaving the leaf pair in place through both seasons.
+export function growSpurge(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:74,naturalScale:.138,
+   conform:.74,canopyTint:[.34,.45,.28]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.16,0),UP,.195,.042,
+  'ground','vine-stem',182,4,1360);
+ asset.parts.push(root.section);
+ function shoot(parent,yaw,slope,L,tip){
+  const dir=axisVec(yaw,slope),local=v=>worldDirToLocal(dir,v),up=local(UP);
+  const stem=makeSegment('shoot-'+asset.parts.length,'Spurge stem',parent.tip,dir,L,.025,
+   parent.section.id,'herb-stem',76,3,790);
+  const p=stem.section,n=Math.round(L/.084);
+  asset.parts.push(p);
+  for(let j=0;j<n;j++){
+   const t=(j+.68)/n,theta=yaw+.19*centered(rng);
+   const len=(.133-.042*t*t)*(.8+.32*rng());
+   const red=rng()<(tip?.13+.24*t:.075);
+   for(const side of [-1,1]){
+    const leaf=local(axisVec(theta+side*(1.19-.44*t),1.3+1.7*rng()));
+    const node=mountOnCapsule(p,L*t,Math.atan2(leaf.z,leaf.x));
+    addRibbon(p,'leaf-'+j+'-'+side,node,leaf,up,len,.48,.24,.18,'succulent-leaf',1.33,.4,side*(.2+.37*rng()));
+    p.marks.at(-1).color=red?'#a56048':t>.74?'#92a956':rng()<.5?'#577c50':'#6a915d';
+   }
+   if(!tip||j<n-3)continue;
+   const node=mountOnCapsule(p,L*t,Math.atan2(up.z,up.x));
+   addDab(p,'bloom-gland-'+j,node,up,UP,.04,.4,0,.12,'dune-bloom-gold');
+   for(let k=0;k<3;k++){
+    const axis=local(axisVec(yaw+TAU*k/3,.8));
+    addDab(p,'bloom-'+j+'-'+k,node,axis,UP,.042,.32,.08,.12,'sea-rocket-bloom');
+    p.marks.at(-1).color='#fff4da';
+    addDab(p,'fruit-'+j+'-'+k,node,axis.clone().lerp(up,.53),UP,.047,.34,0,.14,'succulent-leaf');
+    p.marks.at(-1).color='#948544';
+   }
+  }
+  return stem;
+ }
+ for(let i=0;i<7;i++){
+  const yaw=turn+GOLDEN*i;
+  const stem=shoot(root,yaw,1.26+5.4*rng(),.42+.34*rng(),false);
+  for(const side of [-1,1])shoot(stem,yaw+side*(.28+.44*rng()),.75+3.6*rng(),.4+.31*rng(),true);
+ }
+ return asset;
+}
+
 // Beach croton branches from the root crown. Alternate leaves crowd the
 // shoot tips below the short racemes. Seasonal capsules share their axils.
 export function growCroton(spec,seed){

@@ -353,6 +353,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Open beach",
+  "id": "seaside-spurge",
+  "name": "Seaside spurge",
+  "latin": "Euphorbia mesembryanthemifolia",
+  "note": "Look just above the wash for low, forked stems with pairs of fleshy leaves. Some leaves fold up and flush red. Tiny pale flowers form where the leaves meet the stem, followed by three-lobed capsules."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Foredune",
   "id": "seaside-goldenrod",
   "name": "Seaside goldenrod",
@@ -1125,6 +1134,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
+  "id": "wrack-isopod",
+  "name": "Wrack isopod",
+  "latin": "Tylos sp.",
+  "note": "Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze. After release, seven pairs of legs find purchase and push away from the hand. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
   "id": "beach-darkling-beetle",
   "name": "Beach darkling beetle",
   "latin": "Phaleria testacea",
@@ -1146,7 +1164,7 @@ const inventory=[
   "id": "american-sand-wasp",
   "name": "American sand wasp",
   "latin": "Bembix americana",
-  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. The adults feed on nectar. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
+  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
  },
  {
   "status": "Beach",
@@ -1965,17 +1983,6 @@ const inventory=[
   "name": "Maidencane",
   "latin": "",
   "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Seaside spurge",
-  "latin": "",
-  "note": "Salt spray, burial and wrack nutrients govern establishment.",
   "item": 18,
   "category": "Plants"
  },
@@ -2854,17 +2861,6 @@ const inventory=[
   "habitat": "Open beach",
   "id": null,
   "name": "Rove beetle",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Wrack isopod",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
   "item": 19,

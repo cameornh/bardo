@@ -126,10 +126,11 @@ export function stepHuntingVisits(sites,dt,ctx,arrival,advance,visitRate){
    continue;
   }
   if(!a.present||a.alive===false)continue;
-  const elapsed=a.elapsedHunt??a.elapsedFlight;
-  if(elapsed){
+  const elapsed=a.elapsedHunt??a.elapsedFlight??a.elapsedScrub;
+  if(elapsed!=null){
    const horizon=visitRate?a.interval/visitRate:6;
-   advance(a,min(horizon,elapsed),{...field,exchange:null},true);
+   if(elapsed>0)advance(a,min(horizon,elapsed),{...field,exchange:null},true);
+   delete a.elapsedScrub;
    delete a.elapsedHunt;
    delete a.elapsedFlight;
   }

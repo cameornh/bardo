@@ -73,7 +73,7 @@ test('cattail seed rain, age spread and rhizome reach follow the wet bank across
 });
 
 test('tall emergents use open gaps, keep the old crowns and mature on the stalk below a separate pollen tip',()=>{
- const asset=plantAssets.at(-1),palette=new Map(lib.materials.map(m=>[m.id,m]));
+ const asset=plantAssets.find(p=>p.speciesId===plant.id),palette=new Map(lib.materials.map(m=>[m.id,m]));
  assert.equal(asset.speciesId,plant.id);
  assert.ok(instancedReed(asset)&&!reedFamily(scene.create(null,seed),true).some(a=>a.speciesId===plant.id));
  assert.ok(plantAssets.reduce((n,p)=>n+p.parts.length,0)<=MAX_WIND_REFERENCE_PARTS);
@@ -96,7 +96,7 @@ test('tall emergents use open gaps, keep the old crowns and mature on the stalk 
  land.regionalPalms=land.varyPlantTraits=true;
  const [x,,z]=land.crownView(plantAssets,land.transectViewpoints().swale.target,plant.id).target;
  const i=Math.floor(x/REED_TILE),j=Math.floor(z/REED_TILE);
- const roots=land.crowns(i,j,plantAssets),prior=land.crowns(i,j,plantAssets.slice(0,-1));
+ const roots=land.crowns(i,j,plantAssets),prior=land.crowns(i,j,plantAssets.map(p=>p===asset?null:p));
  assert.deepEqual(roots.filter(p=>p.speciesId!==plant.id),prior);
  assert.ok(roots.some(p=>p.speciesId===plant.id));
  for(const p of roots.filter(p=>p.speciesId===plant.id)){

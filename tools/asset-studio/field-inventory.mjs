@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,blanketflower,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,blanketflower,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -38,7 +38,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
-for(const s of [beachBean,groundcherry,beachCroton])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
+for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 for(const s of [goldenrod,blanketflower])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
@@ -97,10 +97,11 @@ for(const s of nightCommunity.values()){
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
+add('Beach','Animals','Open beach','wrack-isopod','Wrack isopod','Tylos sp.','Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze.');
 add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
 add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern blueberry bee','Habropoda laboriosa','In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a flower and vibrates her flight muscles to shake pollen loose. She carries the load on her hind legs to a nest in well-drained sand.');
 group('Beach','Animals','Foredune',[
- ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. The adults feed on nectar.'],
+ ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close.'],
  ['common-buckeye','Common buckeye','Junonia coenia','Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed.'],
  ['sweat-bee','Sweat bee','Agapostemon sp.','Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and nest in sand. Floods and deep burial can destroy the brood.'],
  ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
@@ -253,6 +254,7 @@ const handling=[
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
+ [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],

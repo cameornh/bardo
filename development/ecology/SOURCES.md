@@ -645,3 +645,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [U.S. Fish and Wildlife Service, Blue-winged teal](https://www.fws.gov/species/blue-winged-teal-anas-discors) · Chat · Fall and spring migrations, winter range and shallow wetlands.
 - [Cornell Lab, Blue-winged teal identification](https://www.allaboutbirds.org/guide/Blue-winged_Teal/id) · Chat · Size, bill, spring male crescent, female eye stripe and the open wing’s blue coverts.
 - [Cornell Lab, Blue-winged teal life history](https://www.allaboutbirds.org/guide/Blue-winged_Teal/lifehistory) · Chat · Groups on shallow water and dabbling for aquatic invertebrates including midges.
+
+### Open beach plants and grazers
+
+- [Institute for Regional Conservation, Seaside spurge](https://regionalconservation.org/beta/nfyn/plantdetail.asp?tx=Euphmese) · Chat · Coastal strand and dunes in peninsular Florida, perennial habit, drought tolerance and limits on flooding.
+- [Leon Levy Native Plant Preserve, Euphorbia mesembryanthemifolia](https://levypreserve.org/plant-listings/euphorbia-mesembryanthemifolia/) · Chat · Opposite fleshy leaves, red coloration, axillary flowers and three-part capsules.
+- [Isopods of North America, Tylos](https://isopods.nhm.org/pdfs/5074/5074-008.pdf#page=34) · Chat · Florida occurrence and body form. The guide identifies the beach animal to genus.
+- [The behavior and life history of a sand-beach isopod](https://esajournals.onlinelibrary.wiley.com/doi/10.2307/1933895) · Chat · Nocturnal foraging, daytime burial and cover under wrack in Californian Tylos punctatus. Used as a behavioral analogue only.
