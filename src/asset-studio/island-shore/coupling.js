@@ -1,4 +1,5 @@
 import {initPores,strength,takeWater,wetMass} from './grain-bridges.js';
+import {surveyFires} from './hearth.js';
 import {SandBearing} from './sand-bearing.js';
 import {BedPores} from './bed-pores.js';
 import {Pools,CELL,key} from './pools.js';
@@ -192,9 +193,13 @@ export class ShoreCoupling{
   // Integrate loose props on the same clock as swash. A slow draw or
   // a paused camera must not accelerate a drop or skip bed contact.
   this.soil?.advance(this.timer);
+  surveyFires(this);
   this.timber?.prepare(this.timer);
   this.props?.canopyWater?.(this.timer);
-  const active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
+  let active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
+  if(!active&&this.props?.tiles)for(const tile of this.props.tiles.values()){
+   if(tile.vessels){active=true;break;}
+  }
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,relief=st.base.aeolian;
@@ -244,6 +249,7 @@ export class ShoreCoupling{
   if(this.sea.parkedHand===this.sim.beachHands?.parked)delete this.sea.parkedHand;
   if(this.sea.stones===this.stones)delete this.sea.stones;
   if(this.sea.pools===this.pools){
+   delete this.sea.openVessels;
    delete this.sea.pools;
    for(const d of this.sea.drops)delete d.poolVolume;
   }

@@ -367,10 +367,10 @@ function finish(b,dt){
 }
 
 function makeCord(st){
- const {points,radius}=st.g.cord;
- const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:st.g.friction??.80});
- // String limit of the rod. Free hinges and finite extension, no memory
- // of a helical rest shape after the contents have slipped out.
+ const {points,radius,bend,twist}=st.g.cord;
+ const rod=new XpbdRod({points,radius,bend,twist,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:st.g.friction??.80});
+ // The string limit uses only the axial links. Set stock also solves
+ // for the relative orientation of adjacent material frames.
  rod.edges.forEach((e,i)=>{
   e.len/=1+(st.g.cord.strain??0);
   rod.arc[i+1]=rod.arc[i]+e.len;
@@ -380,10 +380,31 @@ function makeCord(st){
  for(const {index,t} of st.g.cord.splits??[])cutRod(rod,index,t);
  if(st.savedCord?.length===rod.p.length)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
 
+ if(st.reed?.frames.length===rod.edges.length){
+  st.reed.frames.forEach((q,i)=>rod.edges[i].frame.fromArray(q));
+  st.reed.velocity?.forEach((p,i)=>rod.vel[i].fromArray(p));
+  st.reed.omega?.forEach((p,i)=>rod.edges[i].omega.fromArray(p));
+ }
  return cordContacts(st,rod);
 }
 function cordContacts(st,rod){
- const radius=st.g.cord.radius;
+ const {radius,bend}=st.g.cord;
+ // Local chord bending over several segments resolves long, set curves
+ // that a few sweeps of the frame solver alone leave very soft. For a
+ // bent arc, linearize d(chord)/d(turn) at the manufactured rest shape.
+ if(bend)for(let i=0;i<rod.edges.length;i++){
+  const frame=new Quaternion(),p=v();
+  let span=0;
+  for(let j=i;j<Math.min(i+6,rod.edges.length);j++){
+   const e=rod.edges[j];
+   if(e.cut)break;
+   if(j>i)frame.multiply(rod.joints[j-1].rest);
+   p.add(new Vector3(0,0,e.len).applyQuaternion(frame));span+=e.len;
+   if(j===i||span>22*radius)continue;
+   const length=p.length();
+   rod.tie(i,j+1,length,bend*span**3*Math.max(.001,(1-length/span)/6));
+  }
+ }
  const nodes=rod.p.map((pos,i)=>({st,pos,prev:rod.prev[i],w:rod.w[i]}));
  const contact=new StrandContacts(rod);
  const order=contact.boxes.map((box,index)=>({...box,index}));
@@ -414,6 +435,7 @@ export function refineCord(tile,{group,index,t}){
 
 export function cutCord(st,index,t,props,key,book){
  const rod=st.line.rod;
+ if(st.g.cord.bend)rod.ties=rod.ties.filter(t=>t.b===t.a+1);
  const split={group:st.g.id,index,t:cutRod(rod,index,t,book)};
  refineCord(st.tile,split);
  st.line=cordContacts(st,rod);
@@ -469,7 +491,10 @@ function prepareCord(st){
   c.rod.w[i]=node.w=node.radius?Math.min(2800,1/mass[i]):0;
   if(!node.radius)c.rod.vel[i].setScalar(0);
  }
- if(piece)c.rod.ties=c.rod.ties.filter(t=>!edges[t.a].cut);
+ if(piece)c.rod.ties=c.rod.ties.filter(t=>{
+  for(let i=t.a;i<t.b;i++)if(edges[i].cut)return false;
+  return true;
+ });
  for(const hand of st.handles??[]){
   // A wide grasp can still be bearing on the surviving fibres. Never
   // reattach a lost pinch to whatever material is now closest.
@@ -505,6 +530,9 @@ function solveCord(c,bodies,dt,floor,iteration,probe){
    rod.solveGrab(dt,k);
   }
  }
+ // Set reeds carry curvature and twist along their own material frame.
+ // No constraints join two different reeds. Crossings transmit contact only.
+ if(st.g.cord.bend&&iteration<2)rod.solve(dt,!!iteration);
  rod.solveTies(dt);
  // Leave the last sweeps for tension and collision only. Projecting
  // length after contact can silently invert a tight over/under crossing.
@@ -583,10 +611,11 @@ export function drawCord(st){
   const dir=point.subVectors(b,a);
   mean.add(a);count++;
   e.cx=(a.x+b.x)*.5;e.cy=(a.y+b.y)*.5;e.cz=(a.z+b.z)*.5;
-  e.ax=dir.x*.73;e.ay=dir.y*.73;e.az=dir.z*.73;
+  const length=g.cord.bend?.5+.68*c.radius/Math.max(c.radius,dir.length()):.73;
+  e.ax=dir.x*length;e.ay=dir.y*length;e.az=dir.z*length;
   if(dir.lengthSq()<1e-14)continue;
   dir.normalize();
-  normal.crossVectors(dir,Math.abs(dir.y)>.96?tmp.set(1,0,0):Y).normalize().multiplyScalar(c.radius*.78*(e.remaining??1));
+  normal.crossVectors(dir,Math.abs(dir.y)>.96?tmp.set(1,0,0):Y).normalize().multiplyScalar(c.radius*(g.cord.bend?1:.78)*(e.remaining??1));
   tangent.crossVectors(dir,normal);
   e.bx=normal.x;e.by=normal.y;e.bz=normal.z;e.nx=tangent.x;e.ny=tangent.y;e.nz=tangent.z;
   e.boundR=Math.hypot(e.ax,e.ay,e.az)+2*c.radius;
@@ -752,7 +781,10 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses,resolution
   b.spines??=b.logs.length?b.logs:[b];
   bodies.push(b);
  }
- const hz=cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
+ // At centimetre gauge, a 120 Hz step still sweeps less than one
+ // diameter at ordinary hand speed. Shortening links refine it below.
+ const coarse=cords.length&&cords.every(c=>c.st.g.cord.bend&&c.radius>=.007);
+ const hz=coarse?120:cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
  // A coarse caller can request more than 32 ticks. The winding and
  // its supports must still integrate the entire prescribed motion.
  const ticks=Math.max(1,Math.ceil(dt*hz-1e-6));
@@ -784,7 +816,7 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses,resolution
    }
    c.rod.begin(h,gravity);
   }
-  const passes=cords.length?7+extraPasses:6;
+  const passes=coarse?5+extraPasses:cords.length?7+extraPasses:6;
   for(let k=0;k<passes;k++){
    for(let i=0;i<pairs.length;i+=2){
     const a=pairs[i],b=pairs[i+1];

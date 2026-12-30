@@ -1,3 +1,4 @@
+import {catchWater} from './island-shore/open-water.js';
 import {resolvedFraction} from './island-shore/hydraulic-grid.js';
 import {entrain} from './coastal-bubbles.js';
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
@@ -614,9 +615,11 @@ export class WindSea {
    d.vx+=((local?.x??this.airX*.26)-d.vx)*drag;
    d.vz+=((local?.z??this.airZ*.26)-d.vz)*drag;
    if(local)d.vy+=(local.y-d.vy)*drag;
-   const from=collide?{x:d.x,y:d.y,z:d.z}:null;
+   const finite=this.openVessels?.size&&(d.poolVolume||d.flow);
+   const from=collide||finite?{x:d.x,y:d.y,z:d.z}:null;
    d.vy-=9.81*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
-   if(from)collide(d,from,onHit);
+   if(finite&&catchWater(this,d,from)){this.drops.splice(i,1);continue;}
+   if(collide)collide(d,from,onHit);
    if(this.cavities?.at(d))continue;
    if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){
     onHit?.(d,-d.vy,true);this.drops.splice(i,1);this.returnDrop(d);continue;}

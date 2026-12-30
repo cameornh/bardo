@@ -42,7 +42,7 @@ Follow up on positive leader and charge-reservoir physics, remote storm sources 
 
 ## Regional beach terrain
 
-The [sand mound survey](HISTORY.md#sand-mound-settlements) covers rare single sites and groups, rounded and terraced slopes, sand depth, ramps, walking and loose-object contact. In **Transect → Mound huts**, use seed 17 for small huts around open hearths, baskets, bowls and cups, seed 10 for a fire ring inside a large hall, and 2187 for a solitary hall. The structures assume fixed foundations. Deep excavation under a post is a useful control for any future support and failure model.
+The [sand mound survey](HISTORY.md#sand-mound-settlements) covers rare single sites and groups, rounded and terraced slopes, sand depth, ramps, walking and loose-object contact. In **Transect → Mound huts**, use seed 17 for small huts around open hearths, baskets, bowls and cups, seed 10 for a fire ring inside a large hall, and 2187 for a solitary hall. [Hearths, vessels and baskets](HISTORY.md#hearths-and-household-goods) use finite fuel, water and reed stock. Start physics to see the fire and use the 2.7 cm grip to pull out a reed. Windborne sand can enter through doorways. The structures assume fixed foundations. Deep excavation under a post is a useful control for any future support and failure model.
 
 The [tidal habitat survey](TIDAL-HABITATS.md) covers the new pond sills, forked creeks, coves, marsh platform, inlet shoals and vegetation on both coasts. Test migration, long-term sediment exchange and pond flushing separately. The same deposit thickness and changing groundwater head now drive [sand bearing strength](../physics/QUICKSAND.md). The aquifer still supplies a prescribed head.
 

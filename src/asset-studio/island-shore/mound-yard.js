@@ -1,6 +1,8 @@
 import {randomSequence} from '../family.js';
 import {ALONG_DIR_X as X,ALONG_DIR_Z as Z} from '../coastal-climate.js';
 import {looseGrain} from '../shore-bedload.js';
+import {openCavity} from './open-water.js';
+import {weaveBasket} from './basket.js';
 import {houseLots} from './mound-huts.js';
 import {sitesNear} from './mound-survey.js';
 import {joinedRadiusScale} from './timber-surface.js';
@@ -86,17 +88,17 @@ function inventory(p,put){
   const r=reach*(.59+.34*rand()),u=(reach-r)*(rand()*2-1);
   const h=pitch*(i&&i<sticks-1?.25+.34*rand():.57+.20*rand());
   const angle=phase+(rand()<.5?Math.PI:0)+.15*(rand()-.5);
-  put({kind:'wood',x:p.x+c*u-s*v,z:p.z+s*u+c*v,r,h,angle,seed:Math.floor(rand()*0x1000000)});
+  put({kind:'wood',hearth:p,x:p.x+c*u-s*v,z:p.z+s*u+c*v,r,h,angle,seed:Math.floor(rand()*0x1000000)});
  }
 }
 
-// Physical half axes. The long axis follows each course round the wall,
-// the second follows its slope. Alternate the weft across each upright.
-function vessel(item,emit,rand){
- const {kind,r,h,angle}=item,woven=kind==='basket';
- const n=woven?26:24,rows=woven?12:kind==='cup'?5:7;
- const thick=woven?.010:kind==='cup'?.009:.013;
- const profile=t=>r*(kind==='cup'?.76+.24*t:woven?.72+.36*t-.08*t*t:.46+.54*Math.sin(t*1.36));
+// Physical half axes follow each course around the wall and its slope.
+function vessel(g,item,emit,rand){
+ const {kind,r,h,angle}=item;
+ if(kind==='basket')return weaveBasket(g,item,emit,rand);
+ const n=24,rows=kind==='cup'?5:7;
+ const thick=kind==='cup'?.009:.013;
+ const profile=t=>r*(kind==='cup'?.76+.24*t:.46+.54*Math.sin(t*1.36));
  const foot=profile(0),pitch=tau/n;
  let area=Math.PI*foot*foot;
  // A continuous floor closes the base of the wall. The raised lip and
@@ -113,19 +115,14 @@ function vessel(item,emit,rand){
   const t=(j+.5)/rows,lo=profile(j/rows),hi=profile((j+1)/rows),dy=(h-thick)/rows;
   const dr=hi-lo,radius=profile(t),span=Math.hypot(dr,dy);
   area+=tau*radius*span;
-  const tint=(woven&&(j===2||j===9)?.49:1)*(.91+.16*rand());
+  const tint=.91+.16*rand();
   for(let i=0;i<n;i++){
    const a=angle+pitch*i,y=thick+t*(h-thick);
-   if(woven){
-    band(a,radius,y,pitch*radius*.32,span*.94,thick*.38,dr,dy,warp[i]*.65);
-    const offset=(i+j)%2?thick*.64:-thick*.64;
-    band(a,radius+offset,y,pitch*radius*.84,span*.57,thick*.36,dr,dy,tint*warp[i]);
-   }else{
-    band(a,radius,y,pitch*radius*.91,span*.87,thick*.52,dr,dy,tint*(.6+.4*warp[i]));
-   }
+   band(a,radius,y,pitch*radius*.91,span*.87,thick*.52,dr,dy,tint*(.6+.4*warp[i]));
   }
  }
- const lip=profile(1),bead=thick*(woven?1.18:.68);
+ const lip=profile(1),bead=thick*.68;
+ g.basin=openCavity(y=>profile((y-thick)/(h-thick))-.68*thick,thick,h);
  for(let i=0;i<n;i++)band(angle+i*pitch,lip,h,lip*pitch*.91,bead,bead,0,1,warp[i]*1.08);
  return {volume:area*thick+tau*lip*Math.PI*bead**2,area:2*area+tau*tau*lip*bead};
 }
@@ -177,10 +174,13 @@ function furnish(tile,item,y,append){
    }
    g.mass=density*volume;
    g.timber=true;
+   g.hearth=item.hearth;
+   (tile.hearths??=new Map()).set(item.hearth.x+','+item.hearth.z,item.hearth);
    Object.defineProperty(g,'woodSupport',{value:{g,tile:{ellipsoids}}});
   }
  }else{
-  const {volume,area}=vessel(item,emit,rand);
+  const {volume,area}=vessel(g,item,emit,rand);
+  if(g.basin)(tile.vessels??=[]).push(g);
   g.mass=density*volume;
   g.grain=looseGrain(2*r,h,density/1000,vertical,false);
   g.r=Math.hypot(r,h);

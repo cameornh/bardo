@@ -2,6 +2,7 @@ import {projectionGLSL} from './vertex-wobble.js';
 import {weatheredTree,seatTree,strandTree} from './island-shore/weathered-tree.js';
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
+import {resolveWeave,pinchWeave} from './island-shore/basket.js';
 import {furnishYards} from './island-shore/mound-yard.js';
 import {sitesNear} from './island-shore/mound-survey.js';
 import {drawHuts,pickHut} from './island-shore/mound-huts.js';
@@ -52,6 +53,7 @@ import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {facePlanes,jointPlanes,hitCell,rockTop,projectSurface} from './island-shore/rock-shape.js';
+import {stepVessels,waterRows,restoreFill,savedFill} from './island-shore/open-water.js';
 import {fallingSheets} from './island-shore/shelf-flow.js';
 import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades,resumeFlight} from './island-shore/fronds.js';
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
@@ -2916,7 +2918,8 @@ export class CoastalPropsView {
     g.cord.cuts=settled.severed.slice();
     for(const i of g.cord.cuts)tile.ellipsoids[g.indices[i]].severed=true;
    }
-   st.savedCord=settled.cord;
+   if(g.basin&&settled.fill)restoreFill(g,settled.fill,this.view.activePhysics);
+   st.savedCord=settled.cord;st.reed=settled.reed;
    st.validateContacts=settled.supportedByBody;
    st.parcel=settled.parcel;
    if(settled.velocity)[st.vx,st.vy,st.vz,st.vPitch,st.vRoll]=settled.velocity;
@@ -3116,6 +3119,7 @@ export class CoastalPropsView {
      if(stones?.track&&!occupied(this.ecology,g))trackRoof(stones.track(g,key),tile,g);
     }
     else if(cut.exuvia||cut.carapace)appendExuvia(tile,land.depositionHabitat??land,cut.exuvia??cut.carapace,appendProp);
+    else if(cut.weave)resolveWeave(tile,cut.weave);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.layer||cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.layer??cut.jelly);
@@ -3131,7 +3135,7 @@ export class CoastalPropsView {
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
-     st.sleeping = !this.settledEdits.get(gKey).velocity&&
+     st.sleeping = !st.reed?.velocity&&!this.settledEdits.get(gKey).velocity&&
       (st.wood||!!this.view.sea?.stones?.body(g)||!(sandTerrain?.version>0&&Math.abs(sandTerrain.offset(g.x+st.dx,g.z+st.dz))>.010));
      resumeFlight(st);
     } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
@@ -3226,6 +3230,10 @@ export class CoastalPropsView {
   if(liveShore&&!shore&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
   if(shore){
    shore.trackShore?.(point.x,point.z,radius);
+   if(target?.weave&&radius<=.03){
+    target=pinchWeave(this,target,slot,point);
+    if(!target)return 0;
+   }
    if(gripLeaf(this,point,radius,target,appendProp,PROP_LABELS,slot)){
     strandGrip(this,sim,point,radius,wrackSize);
     return this.hand.length;
@@ -3238,7 +3246,8 @@ export class CoastalPropsView {
    // other parts of a wound colony. A scoop without a hit still uses volume.
    if(shore&&target&&g!==target&&g.substrate!==target){
     const colony=target.coral?.colony;
-    if(!colony||g.coral?.colony!==colony&&!(tile.groups[target.id]===target&&g.id===colony.cord))continue;
+    const sameWeave=target.weaveSource!=null&&tile.groups[target.id]===target&&g.weaveSource===target.weaveSource;
+    if(!sameWeave&&(!colony||g.coral?.colony!==colony&&!(tile.groups[target.id]===target&&g.id===colony.cord)))continue;
    }
    // At finger scale pick one continuous piece of cord at a crossing.
    if(target?.cord&&radius<=.03&&g!==target)continue;
@@ -3371,6 +3380,12 @@ export class CoastalPropsView {
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0,k.shed,k.moisture]]))}:{}),
    ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
    ...(st.restingOn?.length?{supportedByBody:true}:{}),
+   ...(st.g.basin?.water?.mass?{fill:savedFill(st.g.basin.water)}:{}),
+   ...(st.line&&st.g.cord.bend?{reed:{
+    frames:st.line.rod.edges.map(e=>e.frame.toArray()),
+    velocity:st.sleeping?null:st.line.rod.vel.map(v=>v.toArray()),
+    omega:st.sleeping?null:st.line.rod.edges.map(e=>e.omega.toArray())
+   }}:{}),
    ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray()),severed:st.g.cord.cuts?.slice()}:{}),
    ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
@@ -3382,6 +3397,7 @@ export class CoastalPropsView {
   localCanopy(this,appendProp,dt);
  }
  stepDynamic(dt, land, sandTerrain = null) {
+  stepVessels(this,dt);
   advanceShoots(this,land,sandTerrain);
   let anyMoved = solveStock(this,dt,land,sandTerrain);
   const eStep = 0.24;
@@ -3527,8 +3543,11 @@ export class CoastalPropsView {
 
  updateWash(land,sand,fullUpload=false){
   const falls=this.view.sea?.pools?.falls;
-  if(falls?.length||this.spillMesh?.visible){
+  const vessels=this.view.sea?.openVessels;
+  if(falls?.length||vessels?.size||this.spillMesh?.visible){
    const sheets=fallingSheets(falls,this.view.camera.position,this.sheets??=[]);
+   const fallsCount=sheets.length;
+   if(vessels?.size)waterRows(vessels,this.view.camera.position,sheets);
    if(sheets.length&&!this.spillMesh){
     this.spillMesh=new T.Mesh(makePropsGeometry(),this.softMaterial);
     this.spillMesh.frustumCulled=false;
@@ -3536,6 +3555,7 @@ export class CoastalPropsView {
     this.view.scene.add(this.spillMesh);
    }
    if(this.spillMesh)uploadPropRows(this.spillMesh,sheets);
+   sheets.length=fallsCount;
   }
   if(this.gelRows.length){
    const geometry=this.softMesh.geometry,first=geometry.instanceCount-this.gelRows.length;
@@ -3846,6 +3866,9 @@ export class CoastalPropsView {
   for (const key of this.tiles.keys()) {
    const [x, z] = key.split(',').map(Number);
    if (!displaced.has(key)&&(Math.abs(cx - x) > rad || Math.abs(cz - z) > rad)) {
+    const tile=this.tiles.get(key);
+    if(tile.fireSites?.some(s=>s.burning||s.t>350)||tile.vessels?.some(g=>g.basin.water?.mass))continue;
+    if(tile.groups.some(g=>g.cord?.bend&&g.manual&&!g.manual.sleeping))continue;
     this.tiles.delete(key);
     const pref = key + ':';
     for (const dk of this.dynamicGroups.keys()) {
@@ -3986,7 +4009,7 @@ export class CoastalPropsView {
      if(!(e.planes?hitCell(local,e.planes,hit,source.carving):local.intersectSphere(unit,hit)))continue;
      hit.applyMatrix4(transform);
      const distance=hit.distanceTo(ray.origin);
-     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSlot:leaves?i:undefined,propSection:source.section};
+     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSlot:leaves||g.weave?i:undefined,propSection:source.section};
     }
    }
   }

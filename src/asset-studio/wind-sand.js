@@ -90,16 +90,20 @@ export class WindSand{
  // Coordinates of a world-fixed measurement in the moving sand field.
  // Only addresses are constant. Always read the current transport bed.
  driftSite(x,z){
+  const open=this.aeolian?.screens?.exposure(x,z);
   if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v);
-  return {u:u-i,v:v-j,a:index(i,j),b:index(i+1,j),c:index(i,j+1),d:index(i+1,j+1)};
+  const site={u:u-i,v:v-j,a:index(i,j),b:index(i+1,j),c:index(i,j+1),d:index(i+1,j+1)};
+  if(open!==undefined)site.open=open;
+  return site;
  }
- driftAt({u,v,a,b,c,d},h=this.bed){
-  return (1-v)*((1-u)*h[a]+u*h[b])+v*((1-u)*h[c]+u*h[d])-BASE;
+ driftAt({u,v,a,b,c,d,open=1},h=this.bed){
+  return open*((1-v)*((1-u)*h[a]+u*h[b])+v*((1-u)*h[c]+u*h[d])-BASE);
  }
  driftLayer(x,z,bed=this.bed){
+  const open=this.aeolian?.screens?.exposure(x,z)??1;
   if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
-  return this.transportHeight(x,z,bed);
+  return open*this.transportHeight(x,z,bed);
  }
  transportHeight(x,z,h=this.bed){
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
@@ -146,6 +150,13 @@ export class WindSand{
    if(this.fetch){g.x=g.worldX;g.y=g.worldY;g.z=g.worldZ;}
    driftGrain(g,dt,wind,wx,wz);
    if(!this.fetch){g.x=wrap(g.x);g.z=wrap(g.z);}
+   else if(this.aeolian?.screens?.intercept(g.worldX,g.worldZ,g.worldY,g.x,g.z,g.y)){
+    // Inelastic impact. Return this grain to its last unobstructed column.
+    g.x=g.worldX;g.z=g.worldZ;g.y=g.worldY;
+    this.projectFlight(g,this.landscape.height(g.x,g.z));
+    this.bed[index(Math.round(g.x/CELL),Math.round(g.z/CELL))]+=g.load;
+    this.grains.splice(i,1);this.version++;continue;
+   }
    const x=g.x,z=g.z;
    let hitWater=false;
    if(this.landscape){

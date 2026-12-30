@@ -6,6 +6,9 @@ import {gridVertexGLSL} from './terrain-grid.js';
 import {TerrainSurvey,atlasSize,side,surveyGLSL} from './terrain-survey.js';
 
 const span=COUNT*STEP,half=DataUtils.toHalfFloat;
+// Unused alpha rows above the periodic transport tile cover the whole
+// 65 m draw radius, including up to half a page of camera translation.
+const maskSize=side-SAND_SIDE-1,maskStep=.625;
 
 // Pack the world window (RG), periodic impact bed (B) and transported
 // layer (A) into one linearly filtered sampler. Periodic layers duplicate
@@ -17,7 +20,8 @@ export class AeolianView{
   this.origin=new Vector2();this.heading=new Vector2();
   tex.needsUpdate=true;
   this.survey=new TerrainSurvey(renderer,u,tex);
-  Object.assign(u,{driftOrigin:{value:this.origin},bedHeading:{value:this.heading}});
+  this.mask=new Vector2();
+  Object.assign(u,{screenOrigin:{value:this.mask},driftOrigin:{value:this.origin},bedHeading:{value:this.heading}});
  }
  update(sand,eye,land){
   this.updateTransport(sand,eye);
@@ -39,6 +43,14 @@ export class AeolianView{
     out[4*(j*side+i)+2]=half(bed.ripples[(j%PERIOD)*PERIOD+i%PERIOD]);
   }
   if(full){
+   if(this.a!==a||this.b!==b||this.screens!==bed.screens){
+    this.screens=bed.screens;
+    this.mask.set((a+1.5)*span-(maskSize-1)*maskStep/2,(b+1.5)*span-(maskSize-1)*maskStep/2);
+    for(let j=0;j<maskSize;j++)for(let i=0;i<maskSize;i++){
+     const k=4*((j+SAND_SIDE+1)*side+i);
+     out[k+3]=half(bed.screens?.exposure(this.mask.x+i*maskStep,this.mask.y+j*maskStep)??1);
+    }
+   }
    this.a=a;this.b=b;this.fineVersion=bed.version;this.origin.set(a*span,b*span);
    for(let j=0;j<3;j++)for(let i=0;i<3;i++){
     const page=bed.page(a+i,b+j);
@@ -67,9 +79,14 @@ export class AeolianView{
 }
 
 export const packedHeightGLSL=`
+ uniform vec2 screenOrigin;
  float sandHeight(vec2 p){
   vec2 q=fract(coastalBedPoint(p)/${SAND_METRES.toFixed(1)})*${SAND_SIDE}.;
-  return textureLod(sandBed,(q+.5)/${atlasSize},0.).a;
+  vec2 m=(p-screenOrigin)/${maskStep};
+  float exposure=1.;
+  if(all(greaterThanEqual(m,vec2(0.)))&&all(lessThan(m,vec2(${maskSize-1}.))))
+   exposure=textureLod(sandBed,(m+vec2(.5,${SAND_SIDE+1}.5))/${atlasSize},0.).a;
+  return exposure*textureLod(sandBed,(q+.5)/${atlasSize},0.).a;
  }
 `;
 

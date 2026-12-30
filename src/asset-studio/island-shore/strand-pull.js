@@ -475,8 +475,9 @@ export function strandGrip(props,sim,point,radius,sizeOf){
  if(!grip?.bounded){
   // The direct drag supplies a kinematic handle. The same material
   // constraints decide whether a rooted strand pulls free.
-  for(const item of hand)if(item.st.g.frond||item.st.g.detachedAlgae){
+  for(const item of hand)if(item.st.g.frond||item.st.g.detachedAlgae||item.st.g.cord?.bend){
    attachPoint(item,{direct:true,carrier:{position:point.clone()}},point,radius);
+   if(item.st.g.cord)pinchCord(item,point,radius);
   }
   return;
  }

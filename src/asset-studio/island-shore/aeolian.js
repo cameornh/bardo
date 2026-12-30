@@ -1,3 +1,4 @@
+import {WindScreens} from './wind-screens.js';
 import {SPECIES_BY_ID} from '../coastal-flora.js';
 import {REED_TILE,Wetland,waterSurfaceHeight,plantedCrowns} from '../wetland.js';
 import {entrainment} from '../wind-sand.js';
@@ -63,6 +64,7 @@ export class AeolianBed{
    this.habitat.shoreDistance=Wetland.prototype.shoreDistance;
   }
   this.habitat.barrierRunup=land.barrierRunup;
+  if(land.barrierRunup&&land.coastProfile)this.screens=new WindScreens(this.habitat);
   this.habitat.setClimate(climate,land.sandMaterial);
   this.climate=climate;this.threshold=threshold;this.crowns=crowns;
   const a=climate.prevailingWindHeading*Math.PI/180;
@@ -305,6 +307,7 @@ export class AeolianBed{
    flux[k]=loose*(1+.63*Math.tanh(4*slope));
    if(i>=pad&&i<n-pad&&j>=pad&&j<n-pad)mobile[idx(i-pad,j-pad)]=loose;
   }
+  this.screens?.screen(flux,mobile,x0,z0,n,pad,STEP,wx,wz);
   // Integrate a finite amount of passing sand. Every export is received
   // by a downwind node, even if the two nodes are in different caches.
   // Backtrace one flight in the actual wind direction. Bilinear weights
