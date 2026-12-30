@@ -607,7 +607,7 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - [Chesapeake Bay Program, Hooked mussel](https://www.chesapeakebay.net/discover/field-guide/entry/hooked-mussel) · Chat · Dark radial ribs, curved hinge, thread attachment and filtration.
 - [Smithsonian Environmental Research Center, Ischadium recurvum](https://invasions.si.edu/nemesis/calnemo/species_summary/79561) · Chat · Gulf range, estuarine habitat and attachment to oysters and other hard surfaces.
-- [Florida Museum, Lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) · Chat · Head shape, separate eye movements and feeding through the snout.
+- [Florida Museum, Lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) · Chat · Coronet shape, enlarged trunk rings, pale neck lines, spotted tail, separate eye movements and feeding through the snout.
 - [UF/IFAS Extension Escambia County, Seahorses of the Florida Panhandle](https://blogs.ifas.ufl.edu/escambiaco/2022/02/03/seahorses-of-the-florida-panhandle/) · Chat · Regional occurrence, seagrass, locomotion and prey.
 - [Texas A&M Galveston, Hippocampus erectus](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Hippocampus+erectus) · Chat · Lined head and neck, curved tail and Gulf habitat.
 

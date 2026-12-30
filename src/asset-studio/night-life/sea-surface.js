@@ -1,5 +1,6 @@
 import {transportGLSL} from '../volume-transport.js';
 import {hareSurfaceGLSL} from '../sea-hare-surface.js';
+import {seahorseGLSL} from '../seahorse-surface.js';
 import {maskGLSL} from './mask-surface.js';
 
 // Johnson & Christy (1972), Au at 659.5, 548.6 and 450.9 nm.
@@ -33,8 +34,20 @@ export const seaSurfaceGLSL=/* glsl */`
   float t=max(0.,k-abs(a-b));
   return min(a,b)-.25*t*t/k;
  }
+ // Sample pigment in the volume so markings wrap over folds and crests.
+ vec4 seaSeeds(vec3 cell){
+  vec4 n=dot(cell,vec3(1.,113.,317.))+vec4(0.,1.,113.,114.);
+  return fract(4375.29*sin(mod(n,1137.)*1.71));
+ }
+ float seaCloud(vec3 q){
+  vec3 cell=floor(q),f=fract(q);
+  f=f*f*(3.-2.*f);
+  vec4 r=mix(seaSeeds(cell),seaSeeds(cell+vec3(0.,0.,1.)),f.z);
+  return mix(mix(r.x,r.y,f.x),mix(r.z,r.w,f.x),f.y);
+ }
  #ifndef THIN_TISSUE
  ${maskGLSL}
+ ${seahorseGLSL}
  #endif
  // A continuous trumpet wall. Roll the edge by rounding the end of
  // the meridian. The inner surface closes above the stem, leaving a bowl.
@@ -103,6 +116,7 @@ export const seaSurfaceGLSL=/* glsl */`
   if(tag.w== -15.)return duskField(p,tag.y,pattern);
   return bellField(p,frame,tag.y,pattern);
   #else
+  if(isSeahorse(tag.w))return seahorseField(p,tag,frame,aux,pattern);
   if(tag.w== -14.)return maskField(p,tag.xyz,frame,aux,pattern);
   if(tag.w== -16.)return fanField(p,pattern);
   if(tag.w== -19.){
@@ -195,6 +209,14 @@ export const seaSurfaceGLSL=/* glsl */`
   return 1.-exp(-frame.y*path.travel);
  }
  #endif
+ float seaRelief(vec3 p,vec4 tag,vec4 frame,vec4 aux){
+  vec3 f;
+  float d=seaField(p,tag,frame,aux,f);
+  #ifndef THIN_TISSUE
+  if(tag.w==horseTail)return f.z;
+  #endif
+  return d;
+ }
  uniform vec3 turquoiseTint,liningTint;
  uniform vec2 liningFinish;
  void seaSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec4 tag,vec4 frame,vec4 aux,
@@ -209,6 +231,12 @@ export const seaSurfaceGLSL=/* glsl */`
   depth=mid+reach;
   float tol=clamp(pixel*.22,.00029,.002);
   float march=(tag.w== -14.?.49:tissueForm(tag.w)?.55:.81)/length(dir);
+  #ifndef THIN_TISSUE
+  if(isSeahorse(tag.w)){
+   march=.57/length(dir);
+   tol=min(tol,.00062);
+  }
+  #endif
   // Do not exhaust the ray budget skimming one fold before the next.
   // Match the volumetric step and interpolate back to the entrance.
   float stride=tag.w== -20.?.004/length(dir):0.;
@@ -228,11 +256,10 @@ export const seaSurfaceGLSL=/* glsl */`
   p=(o+ray*depth)*scale;
   if(seaField(p,tag,frame,aux,f)>tol)discard;
   vec2 e=vec2(.001,-.001);
-  vec3 ignore;
-  vec3 g=e.xyy*seaField(p+e.xyy,tag,frame,aux,ignore)
-        +e.yyx*seaField(p+e.yyx,tag,frame,aux,ignore)
-        +e.yxy*seaField(p+e.yxy,tag,frame,aux,ignore)
-        +e.xxx*seaField(p+e.xxx,tag,frame,aux,ignore);
+  vec3 g=e.xyy*seaRelief(p+e.xyy,tag,frame,aux)
+        +e.yyx*seaRelief(p+e.yyx,tag,frame,aux)
+        +e.yxy*seaRelief(p+e.yxy,tag,frame,aux)
+        +e.xxx*seaRelief(p+e.xxx,tag,frame,aux);
 
   #ifdef THIN_TISSUE
   if(tag.w== -20.){
@@ -267,7 +294,9 @@ export const seaSurfaceGLSL=/* glsl */`
 
   }
   #else
-  if(tag.w== -14.){
+  if(isSeahorse(tag.w)){
+   color*=seahorsePigment(p,tag,frame,aux,f,pixel);
+  }else if(tag.w== -14.){
    vec3 relief=g;
    color=maskInlay(p,frame,aux,tag.y,pixel,relief,color)*turquoiseTint;
    float lens=smoothstep(-.001,.001,f.x);

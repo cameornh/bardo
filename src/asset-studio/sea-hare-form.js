@@ -1,3 +1,4 @@
+import {meld,ellipsoid,sectionDepth} from './sea-surface-math.js';
 import {Vector3 as V} from 'three';
 
 const {sin,cos}=Math;
@@ -107,11 +108,6 @@ export function hareParts(a,detail=false){
 const {abs,min,max,hypot}=Math;
 const clamp=x=>min(1,max(0,x));
 const smooth=x=>x*x*(3-2*x);
-const meld=(a,b,k)=>min(a,b)-.25*max(0,k-abs(a-b))**2/k;
-function ellipsoid(x,y,z,l,w,h){
- const d=hypot(x/l,y/w,z/h);
- return d*(d-1)/max(.0001,hypot(x/l/l,y/w/w,z/h/h));
-}
 function sweep(x,y,z,a,b,c,u,v,w,r,t){
  x-=a;y-=b;z-=c;
  u-=a;v-=b;w-=c;
@@ -149,14 +145,5 @@ export function hareDistance({tag,frame},x,y,z){
 
 export function hareDepth(form,o,ray){
  const [a,b,c]=hareRadii;
- const front=Math.sqrt(2.58-o.lengthSq());
- const scale=1/hypot(ray.x*a,ray.y*b,ray.z*c),tol=.00029;
- let depth=front,last=front,previous=0;
- for(let i=0;i<72&&depth>=-front;i++){
-  const d=hareDistance(form,a*(o.x+depth*ray.x),b*(o.y+depth*ray.y),-c*(o.z+depth*ray.z));
-  if(d<tol)return d<0&&previous>0?depth+(last-depth)*(.35*tol-d)/(previous-d):depth;
-  previous=d;last=depth;
-  depth-=scale*max(.004,.55*d);
- }
- return -Infinity;
+ return sectionDepth(hareDistance,form,o,ray,a,b,c,.55,.004);
 }

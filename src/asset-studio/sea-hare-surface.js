@@ -63,18 +63,6 @@ export const hareSurfaceGLSL=/* glsl */`
   return seaMeld(back,seaMeld(throat,face,.044),.069);
  }
 
- // Value noise on the volume keeps the spots round where the side
- // turns over the top of the mantle. Filter the high bands by footprint.
- vec4 hareSeeds(vec3 cell){
-  vec4 n=dot(cell,vec3(1.,113.,317.))+vec4(0.,1.,113.,114.);
-  return fract(4375.29*sin(mod(n,1137.)*1.71));
- }
- float hareCloud(vec3 q){
-  vec3 cell=floor(q),f=fract(q);
-  f=f*f*(3.-2.*f);
-  vec4 r=mix(hareSeeds(cell),hareSeeds(cell+vec3(0.,0.,1.)),f.z);
-  return mix(mix(r.x,r.y,f.x),mix(r.z,r.w,f.x),f.y);
- }
  // The welt and bands are gradients along the curved tissue. Carry
  // pigment in the head's frame as the animal extends and turns.
  vec3 harePigment(vec3 p,vec3 pattern,vec4 tag,vec4 frame,float pixel,vec3 tint,inout vec3 relief){
@@ -82,13 +70,13 @@ export const hareSurfaceGLSL=/* glsl */`
   vec3 h=hareHead(p,tag.y,frame.x);
   float head=smoothstep(-.208,-.075,h.x)*(1.-smoothstep(.14,.23,abs(h.y)));
   vec3 q=mix(p,h,head)+frame.z*2.;
-  float blot=hareCloud(q*9.)-.5;
-  float grain=hareCloud(q*43.+blot*.83)-.5;
+  float blot=seaCloud(q*9.)-.5;
+  float grain=seaCloud(q*43.+blot*.83)-.5;
   float fine=1.-smoothstep(.004,.019,pixel);
   // Fine, shallow variation in the tangent of the wet coat. Retain
   // the macroscopic normal for the ray through the bulk of the tissue.
-  vec3 slope=vec3(hareCloud(p*39.+frame.z),hareCloud(p.zxy*36.+frame.z+4.),
-                  hareCloud(p.yzx*41.+frame.z+7.))-.5;
+  vec3 slope=vec3(seaCloud(p*39.+frame.z),seaCloud(p.zxy*36.+frame.z+4.),
+                  seaCloud(p.yzx*41.+frame.z+7.))-.5;
   relief=normalize(relief)+fine*.155*slope;
   float flank=smoothstep(.02,.172,p.z)*(1.-head);
   float marbling=smoothstep(-.34,.29,blot+.31*grain);
@@ -96,7 +84,7 @@ export const hareSurfaceGLSL=/* glsl */`
   vec3 dye=mix(vec3(.881,.381,.138),chestnut,.31+.62*flank);
   vec3 cream=vec3(.976,.781,.474);
   float flecks=smoothstep(.242,.455,grain+.14*blot);
-  float pin=smoothstep(.245,.465,hareCloud(q*89.+.62*grain)-.5);
+  float pin=smoothstep(.245,.465,seaCloud(q*89.+.62*grain)-.5);
   dye=mix(dye,cream,(.17+.55*flank)*(flecks+.49*pin)*fine);
   float edge=pattern.x+.109*grain+.161*blot;
   float fold=flank*(1.-smoothstep(.81,1.07,abs(p.x+.094)/.268));

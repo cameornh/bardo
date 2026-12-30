@@ -1,5 +1,6 @@
 import {Vector3} from 'three';
 import {singingInsects} from './coastal-insects.js';
+import {horseDepth,isHorseSurface} from './seahorse-surface.js';
 import {hareDepth,hareTag} from './sea-hare-form.js';
 import {wingDepth} from './buckeye-wing.js';
 import {beachBirdDepth} from './beach-bird-skin.js';
@@ -73,8 +74,9 @@ export class WildlifeHover {
    }
    p.set(e.cx,e.cy,e.cz).sub(origin);
    const t=p.dot(d);
-   const hare=e.seaForm?.tag[3]===hareTag;
-   const shaped=this.surfacePicking&&(e.bird||e.scaleWing||hare||e.soft<.42&&!carriesSurface(e));
+   const kind=e.seaForm?.tag[3],horse=isHorseSurface(kind),hare=kind===hareTag;
+   const field=e.bird||e.scaleWing||horse||hare;
+   const shaped=this.surfacePicking&&(field||e.soft<.42&&!carriesSurface(e));
    if(t<.03||!shaped&&t>=distance)continue;
    const x=p.dot(u),y=p.dot(v);
    a.set(e.ax,e.ay,e.az);b.set(e.sx,e.sy,e.sz);
@@ -89,7 +91,7 @@ export class WildlifeHover {
    const ax=a.dot(u),ay=a.dot(v),bx=b.dot(u),by=b.dot(v),cx=c.dot(u),cy=c.dot(v);
    const xx=ax*ax+bx*bx+cx*cx+pad*pad,yy=ay*ay+by*by+cy*cy+pad*pad,xy=ax*ay+bx*by+cx*cy;
    const det=xx*yy-xy*xy;
-   if(det<=0||x*x*yy+y*y*xx-2*x*y*xy>det*(shaped&&(e.bird||e.scaleWing||hare)?2.58:1.7+e.soft))continue;
+   if(det<=0||x*x*yy+y*y*xx-2*x*y*xy>det*(shaped&&field?2.58:1.7+e.soft))continue;
    let hit=t;
    if(shaped){
     // Invert the projected covariance for the point on the ray nearest
@@ -102,7 +104,8 @@ export class WildlifeHover {
     if(!area2)continue;
     front.normalize();
     o.copy(rowU).multiplyScalar((y*xy-x*vv)/area2).addScaledVector(rowV,(x*xy-y*uu)/area2);
-    const depth=hare?hareDepth(e.seaForm,o,front):e.scaleWing?wingDepth(e.scaleWing,o,front):
+    const depth=horse?horseDepth(e.seaForm,o,front,a.length(),b.length(),c.length()):
+     hare?hareDepth(e.seaForm,o,front):e.scaleWing?wingDepth(e.scaleWing,o,front):
      e.bird?beachBirdDepth(e.bird,o,front):gaussianDepth(e,o.lengthSq());
     if(Number.isFinite(depth)){
      o.addScaledVector(front,depth);

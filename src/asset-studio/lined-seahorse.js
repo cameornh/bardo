@@ -10,6 +10,12 @@ export const dorsalRig=a=>a.seahorse??a.pipe;
 export const dorsalAxis={forward:.48,up:Math.sqrt(1-.48**2)};
 
 const mouth=[.294,-.014];
+export const trunk=[[-.04,-.155,.046],[-.013,-.088,.079],[.009,-.008,.101],
+  [.012,.066,.094],[-.024,.124,.067],[-.084,.181,.047],[-.121,.254,.042],
+  [-.101,.329,.045],[-.038,.374,.053]];
+export const snout=[[.028,.009,.069],[.097,.008,.064],[.143,-.008,.041],
+  [.177,-.014,.019],[...mouth,.014]];
+export const eyeSite=[.1,.023,.05];
 export const seahorseMouth=a=>seahorseFrame(a).head(...mouth);
 export function seahorseFrame(a){
  const r=a.seahorse,L=a.len*a.sizeScale;
@@ -21,27 +27,24 @@ export function seahorseFrame(a){
   };
  }
  const body=frame(a,a.yaw,a.pitch);
- const root=body(-.038,.374);
- const head=frame(root,a.yaw+r.neck,a.pitch+.26+r.nod);
- return {body,head,L};
+ const [x,y]=trunk.at(-1),root=body(x,y);
+ const dip=a.pitch+.26+r.nod,head=frame(root,a.yaw+r.neck,dip);
+ return {body,head,L,dip};
 }
 
 // Variable-radius centreline shared by the body envelope, bed contacts,
 // solid sweeps and the visible rings. Last node is the suction aperture.
 export function seahorseSpine(a,{body,head}=seahorseFrame(a)){
  const nodes=[];
- let x=-.04,y=-.155,angle=0;
+ let [x,y]=trunk[0],angle=0;
  for(const [i,q] of a.seahorse.tail.entries()){
   angle+=q.angle;
   x+=ds*sin(angle);y-=ds*cos(angle);
   nodes.push({...body(x,y),r:.009+.037*(1-(i+1)/neutral.length)});
  }
  nodes.reverse();
- for(const [u,v,r] of [[-.04,-.155,.046],[-.013,-.088,.079],[.009,-.008,.101],
-  [.012,.066,.094],[-.024,.124,.067],[-.084,.181,.047],[-.121,.254,.042],
-  [-.101,.329,.045],[-.038,.374,.053]])nodes.push({...body(u,v),r});
- for(const [x,y,r] of [[.028,.009,.069],[.097,.008,.064],[.143,-.008,.041],
-  [.177,-.014,.019],[...mouth,.014]])nodes.push({...head(x,y),r});
+ for(const [u,v,r] of trunk)nodes.push({...body(u,v),r});
+ for(const [x,y,r] of snout)nodes.push({...head(x,y),r});
  return nodes;
 }
 
@@ -73,7 +76,7 @@ export function curlTail(a,h,L,surge,sway,rise,wet){
 export function watchBlades(a,dt,time){
  const {head}=seahorseFrame(a),r=a.seahorse,f=a.attention;
  for(const [i,eye] of r.eyes.entries()){
-  const sign=2*i-1,p=head(.1,.023,.05*sign),yaw=a.yaw+r.neck;
+  const sign=2*i-1,p=head(eyeSite[0],eyeSite[1],eyeSite[2]*sign),yaw=a.yaw+r.neck;
   const dx=f?.x-p.x,dz=f?.z-p.z;
   const side=sign*(dz*cos(yaw)-dx*sin(yaw));
   const along=dx*cos(yaw)+dz*sin(yaw);

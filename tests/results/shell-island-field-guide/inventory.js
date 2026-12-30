@@ -1429,7 +1429,7 @@ const inventory=[
   "id": "lined-seahorse",
   "name": "Lined seahorse",
   "latin": "Hippocampus erectus",
-  "note": "Look between the blades of dense seagrass on either side of the island for a curled tail below a tall, ringed body. A rippling dorsal fin moves the fish slowly among the blades. Its eyes can turn separately as it searches for tiny prey within reach of its tubular snout. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Watch the tail flex as the fish turns or drifts in a current.",
+  "note": "Look for pale lines fanning out from the eye and following the bend of the neck. The ridged chest narrows to a curled tail dotted with cream. A nearly transparent fin ripples along the back as the fish hovers among seagrass blades. Its eyes turn independently to track tiny prey within reach of the tubular snout. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Watch the tail flex as the fish turns or drifts in a current.",
   "group": "Bony fish"
  },
  {
