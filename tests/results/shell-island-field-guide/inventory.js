@@ -1617,6 +1617,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "double-crab",
+  "name": "Double crab",
+  "latin": "Imagined species",
+  "note": "Count the four black eyes along the front of two overlapping olive shells. A pair of broad claws flanks two smaller ones that sift the bottom among the oysters. Watch all sixteen legs carry one crab sideways. It can push harder with a foothold. Struggling tires it and slows its retreat. Lift either side and the whole animal comes with it."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "naked-goby",
   "name": "Naked goby",
   "latin": "Gobiosoma bosc",

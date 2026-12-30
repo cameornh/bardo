@@ -17,6 +17,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
+import {doubleCrab} from '../../src/asset-studio/reef-traits.js';
 import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
 import {lantern,vacant} from '../../src/asset-studio/lantern-hermit.js';
 import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
@@ -176,6 +177,7 @@ group('Beach','Plants & algae','Gulf surface',[
 ]);
 group('Beach','Animals','Seagrass & seabed',[
  ['flatback-mud-crab','Flatback mud crab','Eurypanopeus depressus','Look for a low, mottled shield and two unequal claws with pale tips. When the reef floods, this crab picks through organic deposits with the smaller claw. Four pairs of walking legs let it sidestep beneath an oyster lip. After a drop it needs a foothold to push off.'],
+ [doubleCrab.id,doubleCrab.name,doubleCrab.scientific,'Count the four black eyes along the front of two overlapping olive shells. A pair of broad claws flanks two smaller ones that sift the bottom among the oysters. Watch all sixteen legs carry one crab sideways.'],
  ['naked-goby','Naked goby','Gobiosoma bosc','Dark bands cross the smooth, scaleless sides of this little fish. Look for the two eyes high on its broad head. It hunts tiny prey when daylight and high water coincide. Disturb it and watch it dart beneath a tilted shell, then settle against the rock.'],
  ['green-porcelain-crab','Green porcelain crab','Petrolisthes armatus','Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through. Drop one onto the upper valve and watch its feet catch on the curved shell.'],
  ['dwarf-sea-hare','Dwarf sea hare','Aplysia parvula complex','Look for two wavy folds on a rust-colored back flecked with cream. Light passes through the thin edges and the tips of the feelers. Two rolled feelers rise above a shorter pair beside the mouth. The hare slows to graze wet rock and draws its head in when the tide drops or a hand lifts it.'],
@@ -321,6 +323,7 @@ for(const r of records){
    'It can push harder with a foothold. Struggling tires it and slows its retreat.';
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
+   r.id===doubleCrab.id?'Lift either side and the whole animal comes with it.':
    r.id==='sargassum-crab'?'You can catch a paddle or claw beyond the edge of its shell.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
    r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. In a tight fold the two sides press against one another.':

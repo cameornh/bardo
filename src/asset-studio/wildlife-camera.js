@@ -1,3 +1,4 @@
+import {doubleCrab} from './reef-traits.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
@@ -80,7 +81,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 
 // The survey spans both bespoke forms and imagined species sharing the
 // locomotion and demography of a native guild.
-export const imaginedById=new Map([[giantClam.id,giantClam],...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightCommunity]);
+export const imaginedById=new Map([[giantClam.id,giantClam],[doubleCrab.id,doubleCrab],...vaultKinds.map(s=>[s.id,s]),...shoreSketchById,[beadHermit.id,beadHermit],...nightCommunity]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
@@ -145,7 +146,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }
  const mussel=key==='ribbed-mussel'||key==='hooked-mussel';
- const mobile=key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
+ const mobile=key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key===doubleCrab.id||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||mussel||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
@@ -160,7 +161,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x,y,z],position:[x+.64*u-1.78*v,y+.97*len,z+.64*v+1.78*u]};
   }
-  if(key==='green-porcelain-crab'||key==='flatback-mud-crab'){
+  if(key==='green-porcelain-crab'||key==='flatback-mud-crab'||key===doubleCrab.id){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x+.22*u,y,z+.22*v],
     position:[x+3*u+1.3*v,y+4*len,z+3*v-1.3*u]};

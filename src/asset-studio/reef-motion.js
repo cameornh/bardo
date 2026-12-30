@@ -4,6 +4,7 @@ import {advanceGaze,notice,perceivePlayer,watchNeighbors} from './animal-attenti
 import {exert,power} from './wildlife-defence.js';
 import {stepStride} from './ground-stride.js';
 import {reefPassage,shelter} from './reef-passage.js';
+import {reefTraits,scoopSide} from './reef-traits.js';
 import {reefFrame} from './reef-frame.js';
 
 const {sin,cos,atan2,exp,hypot,min,max,PI,abs}=Math;
@@ -29,10 +30,11 @@ export function gobyPoint(a,u,y=0,z=0){
 
 // The jaws dip from the front of the skull. The small claw scoops
 // independently of the deeper crusher on the other side.
-export function mouthPoint(a){
+export function mouthPoint(a,offset=0){
  if(a.swim)return gobyPoint(a,.483,-.038-.041*(a.probe??0));
- const side=a.rank<.5?1:-1,t=a.probe??0;
- const f=a.len*(.965+.135*t),w=side*a.len*(.365-.18*t);
+ const side=scoopSide(a,offset),t=a.probe??0;
+ const reach=.365+side*offset;
+ const f=a.len*(.965+.135*t),w=side*a.len*(reach-min(.18,reach-.07)*t);
  return {x:a.x+f*cos(a.yaw)-w*sin(a.yaw),y:a.y-a.len*(.07+.114*t),z:a.z+f*sin(a.yaw)+w*cos(a.yaw)};
 }
 
@@ -167,7 +169,16 @@ export function moveResident(a,dt,ctx,level,shells,cuts,covers){
  const reachFood=attached&&a.feeding>0&&!a.carried&&!fear;
  const target=reachFood?.63+.36*sin(a.phase+end*5):0;
  a.probe=(a.probe??0)+(target-(a.probe??0))*-Math.expm1(-dt*14);
- const tip=mouthPoint(a);
- const d=tip.y-pass.floor(tip.x,tip.z);
- return attached&&d>-.04*L&&d<(a.swim?.098:.19)*L&&tip.y<level;
+ if(!attached)return false;
+ const touches=offset=>{
+  const tip=mouthPoint(a,offset),d=tip.y-pass.floor(tip.x,tip.z);
+  return d>-.04*L&&d<(a.swim?.098:.19)*L&&tip.y<level;
+ };
+ if(a.swim)return touches(0);
+ // Split one intake budget across the scoops actually touching the bed.
+ const {shields}=reefTraits(a);
+ if(shields.length===1)return touches(shields[0]);
+ let fraction=0;
+ for(const offset of shields)if(touches(offset))fraction+=1/shields.length;
+ return fraction;
 }

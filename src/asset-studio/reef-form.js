@@ -1,5 +1,6 @@
 import {Vector3 as V} from 'three';
 import {hareParts,drawHare} from './sea-hare-form.js';
+import {reefTraits,scoopSide} from './reef-traits.js';
 import {gobyPoint,mouthPoint} from './reef-motion.js';
 
 const {sin,cos,PI,abs}=Math;
@@ -38,8 +39,8 @@ export function reefParts(a,detail=false){
   if(a.attention)v.lerp(new V().copy(a.attention).sub(center).normalize(),.32*weight);
   return v.normalize();
  }
- const tip=new V().copy(mouthPoint(a));
  if(a.swim){
+  const tip=new V().copy(mouthPoint(a));
   const band=[.144,.091,.043],sand=[.34,.24,.125],belly=[.54,.437,.273],web=[.132,.093,.058];
   // Continuous pigment coordinates follow each spinal arc. No rings
   // of geometry between adjacent bands.
@@ -90,49 +91,56 @@ export function reefParts(a,detail=false){
 
  const green=[.105+.058*a.rank,.096+.045*a.rank,.047+.036*a.rank];
  const moss=[.20,.173,.086],brown=[.118,.056,.025],stone=[.344,.306,.19];
- oval(p(-.022,0),.476,.175,.66,green);
- parts.at(-1).pattern=-.022;
- oval(p(.19,-.039),.299,.135,.56,moss);
- oval(p(-.152,-.093),.306,.107,.49,stone);
- const small=a.rank<.5?1:-1;
- for(const k of [-1,1]){
-  const scoop=k===small,girth=scoop?.72:1;
-  const elbow=p(.262,-.035,k*.91),wrist=p(.53,-.056,k*.779);
-  const jaw=scoop?tip:p(1.025-.19*a.alarm,.016,k*.246);
-  const palm=between(wrist,jaw,.429);
-  stroke(p(.17,-.035,k*.394),elbow,.091,.103,green);
-  stroke(elbow,wrist,.104,.138,moss);
-  stroke(wrist,palm,.148*girth,.176*girth,green);
-  stroke(between(wrist,palm,.58),between(palm,jaw,.38),.154*girth,.184*girth,moss);
-  for(const edge of [-1,1]){
-   const gap=(scoop?.036+.062*(1-a.probe):.072)*girth;
-   const base=palm.clone().addScaledVector(normal,L*edge*.074*girth);
-   const end=jaw.clone().addScaledVector(normal,L*edge*gap);
-   const knuckle=between(base,end,.59).addScaledVector(normal,L*edge*.043*girth);
-   stroke(base,knuckle,.078*girth,.084*girth,brown);
-   stroke(between(base,knuckle,.79),between(knuckle,end,.74),.044*girth,.059*girth,brown);
-   stroke(between(knuckle,end,.61),end,.032*girth,.039*girth,cream);
-  }
-  for(let i=0;i<5;i++){
-   const f=.36-i*.112,z=.579-.167*(f/.4)**2;
-   stroke(p(f-.131,.018,k*z),p(f-.033,.026,k*(z+.091)),.054,.058,green);
-  }
-  const base=p(.327,.051,k*.316),globe=p(.396,.097,k*.314);
-  globe.addScaledVector(look(base,k),L*.043);
-  stroke(base,globe,.051,.054,moss);
-  oval(globe,.053,.056,.052,ink,forward,side,eye);
-  if(detail){
-   const hub=p(.438,-.116,k*.089);
-   stroke(hub,p(.51,-.133,k*.042),.036,.055,[.30,.041,.018]);
-   stroke(p(.398,.018,k*.19),p(.694,.059,k*.29),.008,.009,stone);
+ const {shields}=reefTraits(a);
+ for(const offset of shields){
+  const tip=new V().copy(mouthPoint(a,offset));
+  const at=(f,y,z=0)=>p(f,y,z+offset);
+  oval(at(-.022,0),.476,.175,.66,green);
+  parts.at(-1).pattern=-.022;
+  oval(at(.19,-.039),.299,.135,.56,moss);
+  oval(at(-.152,-.093),.306,.107,.49,stone);
+  const small=scoopSide(a,offset);
+  for(const k of [-1,1]){
+   const scoop=k===small,girth=scoop?.72:1;
+   const elbow=at(.262,-.035,k*.91),wrist=at(.53,-.056,k*.779);
+   const jaw=scoop?tip:at(1.025-.19*a.alarm,.016,k*.246);
+   const palm=between(wrist,jaw,.429);
+   stroke(at(.17,-.035,k*.394),elbow,.091,.103,green);
+   stroke(elbow,wrist,.104,.138,moss);
+   stroke(wrist,palm,.148*girth,.176*girth,green);
+   stroke(between(wrist,palm,.58),between(palm,jaw,.38),.154*girth,.184*girth,moss);
+   for(const edge of [-1,1]){
+    const gap=(scoop?.036+.062*(1-a.probe):.072)*girth;
+    const base=palm.clone().addScaledVector(normal,L*edge*.074*girth);
+    const end=jaw.clone().addScaledVector(normal,L*edge*gap);
+    const knuckle=between(base,end,.59).addScaledVector(normal,L*edge*.043*girth);
+    stroke(base,knuckle,.078*girth,.084*girth,brown);
+    stroke(between(base,knuckle,.79),between(knuckle,end,.74),.044*girth,.059*girth,brown);
+    stroke(between(knuckle,end,.61),end,.032*girth,.039*girth,cream);
+   }
+   for(let i=0;i<5;i++){
+    const f=.36-i*.112,z=.579-.167*(f/.4)**2;
+    stroke(at(f-.131,.018,k*z),at(f-.033,.026,k*(z+.091)),.054,.058,green);
+   }
+   const base=at(.327,.051,k*.316),globe=at(.396,.097,k*.314);
+   globe.addScaledVector(look(base,k),L*.043);
+   stroke(base,globe,.051,.054,moss);
+   oval(globe,.053,.056,.052,ink,forward,side,eye);
+   if(detail){
+    const hub=at(.438,-.116,k*.089);
+    stroke(hub,at(.51,-.133,k*.042),.036,.055,[.30,.041,.018]);
+    stroke(at(.398,.018,k*.19),at(.694,.059,k*.29),.008,.009,stone);
+   }
   }
  }
+ // Split the available limb cross section between the walking rows.
+ const girth=1/Math.sqrt(shields.length);
  for(const f of a.stride?.feet??[]){
   const hip=new V(f.hx,f.hy,f.hz),knee=new V(f.kx,f.ky,f.kz),end=new V(f.x,f.y,f.z);
-  stroke(hip,knee,.057,.066,moss);
-  stroke(knee,between(knee,end,.77),.042,.046,green);
-  stroke(between(knee,end,.67),end,.027,.025,brown);
-  if(detail)for(const t of [.24,.58])stroke(between(knee,end,t),between(knee,end,t+.091),.042,.048,stone);
+  stroke(hip,knee,.057*girth,.066*girth,moss);
+  stroke(knee,between(knee,end,.77),.042*girth,.046*girth,green);
+  stroke(between(knee,end,.67),end,.027*girth,.025*girth,brown);
+  if(detail)for(const t of [.24,.58])stroke(between(knee,end,t),between(knee,end,t+.091),.042*girth,.048*girth,stone);
  }
  return parts;
 }

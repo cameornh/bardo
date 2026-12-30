@@ -1,4 +1,5 @@
-import {reefFood,reefResidence,colonists,recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
+import {reefColonists} from './reef-traits.js';
+import {reefFood,reefResidence,recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
 import {moveResident} from './reef-motion.js';
 import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
@@ -146,10 +147,11 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
   b.oyster=true;
   if(oysterMix)b.oysterMix=oysterMix;
  }
- seedValves(rec,land,sites,waterFood(eco,'gulf:'+index),years,mobile);
+ seedValves(rec,land,sites,waterFood(eco,'gulf:'+index),years,mobile,eco.sketchWildlife);
 }
 
-export function seedValves(rec,land,sites,water,years,mobile=false){
+export function seedValves(rec,land,sites,water,years,mobile=false,sketches=false){
+ const colonists=reefColonists(sketches);
  if(!sites.length)return;
  const heights=shelfTides(land,years*365*24,4);
  const shallows=mobile?shelfTides(land,reefResidence):null;
@@ -288,7 +290,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    contact=moveResident(a,.125,{land,time:(i-63)*.125},now,living,null,covers);
    // A pause between bursts can look stationary before the fish
    // has reached the opening. Only skip a fully settled stance.
-   if(i>=5&&a.refuge&&contact&&a.stride?.contacts===8&&Math.hypot(a.vx,a.vy,a.vz)<1e-5)break;
+   if(i>=5&&a.refuge&&contact&&a.stride&&a.stride.contacts===a.stride.feet.length&&Math.hypot(a.vx,a.vy,a.vz)<1e-5)break;
   }
   a.clock=0;
   reefDemand(a,0,now,hour,water,contact);

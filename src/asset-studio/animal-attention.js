@@ -37,7 +37,7 @@ register('planehead-filefish pinfish baitfish killifish pompano red-drum spotted
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel atlantic-croaker spot striped-mullet gulf-menhaden','water',3.6,1.4,1.7);
 register('sargassum-crab blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
 register('naked-goby','water',.52,.21,1.1);
-register('flatback-mud-crab','water',.24,.11,.84);
+register('flatback-mud-crab double-crab','water',.24,.11,.84);
 register('green-porcelain-crab','water',.18,.075,.65);
 register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
 // Extra coastal residents have their own routine player logic. Share the

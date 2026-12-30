@@ -1,4 +1,5 @@
-import {flatback,goby,colonists,recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
+import {reefColonists,reefTraits} from './reef-traits.js';
+import {recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
 import {moveResident} from './reef-motion.js';
 import {stemIntact} from './coastal-periwinkles.js';
 import {randomSequence} from './family.js';
@@ -312,7 +313,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  // The same valve can supply shelter for multiple cohorts. Pay for
  // incoming tissue once. Returning a saved reef never settles it again.
  if(food&&h)for(const {a,base} of valves)if(base?.openReef){
-  for(const traits of colonists){
+  for(const traits of reefColonists(e.sketchWildlife)){
    const newcomer=recruitRim(base,a,traits,h,surface(base),land,cuts,water);
    if(!newcomer)continue;
    const stock=filter(e,key,newcomer.massStock);
@@ -324,7 +325,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  for(const a of residents){
   prey??=valves.map(v=>v.a);
   water??=e?.foodPatches?waterFood(e,key):{oxygen:0};
-  const level=surface(a),spec=a.swim?goby:flatback;
+  const level=surface(a),spec=reefTraits(a);
   const contact=moveResident(a,dt,ctx,level,prey,cuts,covers??=new Map());
   const demand=reefDemand(a,h,level,land.climate?.solarHour??12,water,contact);
   const eaten=demand>0?-changeFood(e,spec.food,key,-demand):0;

@@ -1,3 +1,4 @@
+import {doubleCrab} from './reef-traits.js';
 import {bedExposure,bladeArea,bottomEncounter} from './coastal-bed-life.js';
 
 // Habitat-scale nutrient pools support autonomous residents on 48 m food patches.
@@ -80,7 +81,7 @@ export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,doubleCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.
