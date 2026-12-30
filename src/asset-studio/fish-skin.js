@@ -97,6 +97,14 @@ export const fishGLSL=/* glsl */`
    color*=1.-.67*(1.-smoothstep(.001,.004,abs(mouth)))*(1.-smoothstep(.031,face.y,u));
    color*=1.-.51*exp(-abs(u-face.x+.14*uv.y)*380.)*(1.-smoothstep(.03,.049,abs(uv.y)));
    return color;
+  }else if(id==12){
+   // Pigment follows the bent flank, fading below the lateral line.
+   float phase=164.*(u+.49*uv.y+.038*uv.y*uv.y)+seed.x;
+   float bars=smoothstep(.37,.94,cos(phase+.23*grain))*(1.-smoothstep(1.1,3.1,fwidth(phase)));
+   float extent=smoothstep(.26,.35,u)*(1.-smoothstep(.72,.85,u))*smoothstep(-.3,.29,y);
+   color=mix(color,vec3(.107,.121,.103),.42*extent*bars);
+   float d=length(uv-vec2(.266,.055))+.0017*grain;
+   color=mix(vec3(.013,.018,.014),color,smoothstep(.021,.027,d));
   }else if(id==11){
    // Dark opercular shoulder mark and a line of diminishing flank spots.
    vec2 ink=uv+.005*vec2(grain,fishNoise(uv*83.)-.5);

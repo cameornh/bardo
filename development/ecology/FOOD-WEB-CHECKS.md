@@ -975,3 +975,32 @@ A first visit replays its elapsed flight against current weather, stems and a st
 | 240 ecology hours later | 46.9% | 0.215 m | 0.065 m | 0.137 m | 0.704 |
 
 An independent 30-site control advanced continuously for 60 seconds at 30 steps per second with steady weather and no flower or prey contacts. At the same phase, every occupied site and visitor identity matched a fresh survey. Maximum position error was 0.56 mm both at handoff and one step later. Changing weather and moving prey can produce different histories. Additional checks cover payload and nectar accounting, changes in size and current, capture by a wing, cross-island release, save and restore, and wildlife worker agreement.
+
+## Saltwater reefs and schools of spot
+
+Look for a [crested oyster](../../tests/results/shell-island-field-guide/crested-oyster.webp) on the same tide-washed rock as the longer [eastern oyster](../../tests/results/shell-island-field-guide/eastern-oyster.webp). A little farther out, [spot](../../tests/results/shell-island-field-guide/spot.webp) pass above the sand and along seagrass beds. Both close-up views select existing animals.
+
+### A shared reef
+
+One vacant surface accumulates larval encounters while submerged. One successful settlement spends one spat's worth of local plankton. For each arrival a separate draw uses the site's salinity and the incoming mix. The Gulf supplies 0.45 crested larvae per eastern larva at full suitability. Relative suitability for crested larvae rises linearly between 0.52 and 0.92 on the island's salinity scale. These are model parameters. A change in salinity affects future recruitment. It leaves established animals in place. Earlier single-source experiments still receive eastern larvae alone.
+
+The rounder shell stops growing at the smaller of 50 mm and the available diameter. It has a deeper cup, a thinner hinged lid and short folds around the margin. The same valve frames carry the mussel settlement surface, shelter contacts and drill holes. Drilling cost scales with lid thickness. The two species share filtration, burial, food accounting and cement failure. The food budget measures tissue equivalents and excludes shell carbonate.
+
+The [tidal comparison](../../tests/studio-saltwater-shoals.test.js) starts with 64 potential seats and uses the same four-hour tide samples and food boundary for each history.
+
+| History | Occupied seats | Crested oysters | Mean age | Mean length | Length standard deviation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 years | 61 | 14 | 1.21 years | 66.3 mm | 16.5 mm |
+| 12 years | 59 | 24 | 1.32 years | 61.0 mm | 18.0 mm |
+
+Length covaries positively with the available growth limit in both surveys. Species shares vary substantially in these small patches. The brackish control at 0.36 admits only eastern oysters. Removing larvae leaves both species absent. The five-year history uses an external food boundary until local filtration starts. These checks cannot establish an exact equilibrium.
+
+### Schools feeding on the bottom
+
+Spot use the finite offshore stock and the same turnover, migration and ration accounting as other Gulf visitors. Their entry window spans days 96–310 with a 17 °C threshold. A school samples one size class, a common search route and four to eight candidates, subject to water depth and funded presence. Each member steers and beats its own tail. Nearby headings and separation affect the search direction. A shallow target can draw a fish away. The pitched lip must reach the prey before an observed meal can replace background consumption. Clam worms and sand amphipods share the available feeding time.
+
+A ten-second approach resolves the fins and steering with the regional meal budget already paid. In 12 schools on a flat bed, 75 fish started with mean speed 4.83 cm/s and standard deviation 1.04 cm/s. After a full circuit at the same phase the comparison gave 4.64 and 1.05 cm/s. Mean distance to the search point changed from 16.75 to 16.68 cm. Mean nearest-neighbour spacing stayed at 34 cm. Swim speed covaried positively with search speed in both samples. This control omits waves, obstacles and local prey.
+
+The [interaction checks](../../tests/studio-saltwater-shoals.test.js) cover a deep worm, an exposed worm, a turned or raised snout, loss of prey, winter departure, opposite water impulses, a fall through air and changes in viewing detail. Live grabs exercise a single fish and the edge of a cemented shell. Active saves keep the poses and the broken bond. Unloaded schools retain identity and advance the route clock. Offshore reproduction and survival remain population estimates. The movement and food web run on the CPU. The renderer resolves the shell relief and fish pigment on the GPU.
+
+[Species references](SOURCES.md#saltwater-reefs-and-schools-of-spot)

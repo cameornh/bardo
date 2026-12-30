@@ -10,7 +10,7 @@ function resident(sim,a){
   if(a.alive===false||a.kind&&a.present===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
   if(sim.agents.includes(a))return a;
   for(const r of sim.sectorRecords?.values()??[])
-   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a)||r.menhaden?.includes(a))return a;
+   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a)||r.menhaden?.includes(a)||r.spots?.includes(a))return a;
  };
 }
 

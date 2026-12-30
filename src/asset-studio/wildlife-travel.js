@@ -1,6 +1,7 @@
 import {dorsalRig} from './lined-seahorse.js';
 import {menhadenLane,menhadenPace} from './gulf-menhaden.js';
 import {mulletLane,mulletPace} from './striped-mullet.js';
+import {spotLane,spotPace} from './spot.js';
 import {croakerLane,croakerPace} from './atlantic-croaker.js';
 import {carryBell} from './night-life/bell.js';
 import {rebaseBird} from './shorebird-motion.js';
@@ -373,9 +374,9 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    if(!pocket)return a;
   }
   let x=a.homeX,z=a.homeZ;
-  const search=id==='gulf-menhaden'?menhadenLane:id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
+  const search=id==='spot'?spotLane:id==='gulf-menhaden'?menhadenLane:id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
   if(search){
-   a.route=(a.route+seconds*(search===menhadenLane?menhadenPace:search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
+   a.route=(a.route+seconds*(search===spotLane?spotPace:search===menhadenLane?menhadenPace:search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
    const lane=search(a,2);
    if(level-land.height(lane.x,lane.z)>3*a.size){
     x=lane.x;z=lane.z;

@@ -74,11 +74,13 @@ export const intertidalGrazers=[
   intertidal:true,tidalRange:[-.035,.26],clubbed:true,densityKgM3:1150,food:{wrack:.68,benthicAlgae:.32},color:[.955,.819,.624],zone:'Open beach',
   note:'Look for an ivory crab with cream along the shell edge and leg joints. Approach from the front and watch the round black pupils turn toward you or a passing animal. The slate rims stay put, with a fine stippled edge against the whites. It grazes on washed-up plants and sidesteps across damp sand. When startled, it raises the blunt clubs at the ends of its long arms. Even the young have clubs and leave pale casts as they molt.'}
 ];
+export const crestedOyster={id:'crested-oyster',name:'Crested oyster',scientific:'Ostrea equestris',
+ zone:'Shallows',animal:true,sessile:true};
 export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific:'Crassostrea virginica',
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,crownCoral,antlerCoral,easternOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.

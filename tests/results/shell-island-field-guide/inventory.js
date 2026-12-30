@@ -1326,6 +1326,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "spot",
+  "name": "Spot",
+  "latin": "Leiostomus xanthurus",
+  "note": "A single dark spot sits behind each gill cover. Fine slanted bars cross the silver back above yellow fins. Follow a school over the sand and watch for one fish tipping its short snout down to take a shallow amphipod or exposed clam worm. A deeper burrow puts the prey out of reach. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Watch the bottom of the Gulf shallows in warm weather."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "sea-sponge",
   "name": "Gulf reef sponge",
   "latin": "",
@@ -1608,10 +1617,19 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "crested-oyster",
+  "name": "Crested oyster",
+  "latin": "Ostrea equestris",
+  "note": "Look among the longer eastern oysters on salty, tide-washed rock. A small round cup with a crimped rim sits beneath a flatter lid. Watch the lid close when disturbed and slowly reopen underwater. Both kinds of oyster filter the same phytoplankton and their young compete for bare rock."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "eastern-oyster",
   "name": "Eastern oyster",
   "latin": "Crassostrea virginica",
-  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes or a dark hooked mussel riding on the upper valve."
+  "note": "Look on broad, tide-washed rock for long fluted shells. Smaller, rounder crested oysters can settle beside them in salty water. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes or a dark hooked mussel riding on the upper valve."
  },
  {
   "status": "Beach",
@@ -2176,17 +2194,6 @@ const inventory=[
   "name": "Plumed worm",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Crested oyster",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3364,17 +3371,6 @@ const inventory=[
   "name": "Bluefish",
   "latin": "",
   "note": "Compare buried prey and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Spot",
-  "latin": "",
-  "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
   "category": "Vertebrates"
  },

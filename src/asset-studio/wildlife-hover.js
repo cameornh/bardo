@@ -21,6 +21,7 @@ const visitors={
  'cownose-ray':'Cownose Ray',
  'gulf-menhaden':'Gulf menhaden',
  'striped-mullet':'Striped Mullet',
+ spot:'Spot',
  'atlantic-croaker':'Atlantic Croaker',
  'spanish-mackerel':'Spanish Mackerel',
  'brief-squid':'Atlantic Brief Squid'

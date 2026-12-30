@@ -616,3 +616,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Florida Wildflower Foundation, Blanketflower](https://www.flawildflowers.org/flower-friday-gaillardia-pulchella/) · Chat · Introduced status in Florida, open sandy habitat and spread by seed.
 - [Florida Museum, Indian blanket](https://www.floridamuseum.ufl.edu/wildflowers/flowers/indian-blanket/) · Chat · Red rays with yellow tips, leaf texture and flowering season.
 - [UF/IFAS Extension, American sand wasp](https://ask.ifas.ufl.edu/publication/IN1424) · Chat · Length, green eyes, paired pale bands, nesting on bare ground, flower visits and repeated deliveries of captured flies.
+
+### Saltwater reefs and schools of spot
+
+- [Bailey-Matthews National Shell Museum, Ostrea equestris](https://shells.shellmuseum.org/shell/ostrea-equestris/) · Chat · Adult size, outline and raised scalloped margin.
+- [Texas A&M Galveston, Crested oyster](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Ostrea+equestris) · Chat · Salinity preference relative to eastern oysters, depth of the attached cup, flatter lid and surface colours.
+- [Florida Museum, Spot](https://www.floridamuseum.ufl.edu/discover-fish/florida-fishes-gallery/spot/) · Chat · Downturned mouth, deep body, oblique bars, fin colours and shoulder mark.
+- [Atlantic States Marine Fisheries Commission, Spot](https://asmfc.org/species/spot/) · Chat · Seasonal use of estuaries and movement offshore in colder water.
+- [South Carolina Department of Natural Resources, Spot](https://www.dnr.sc.gov/marine/species/spot.html) · Chat · Schooling, shallow feeding grounds, worms and small crustaceans.

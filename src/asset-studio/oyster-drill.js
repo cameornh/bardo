@@ -1,6 +1,6 @@
 import {randomSequence} from './family.js';
 import {shelfContact} from './intertidal-settlement.js';
-import {valves,pitPosition} from './oyster-form.js';
+import {valves,pitPosition,lidFraction} from './oyster-form.js';
 import {shellFrame} from './barnacle-form.js';
 import {Vector3} from 'three';
 
@@ -65,7 +65,7 @@ export function drillTip(a){
 export function bore(a,o,site,h){
  if(!(h>0&&o.alive&&a.alive)||o.carried||a.carried||a.falling)return 0;
  if(drillTip(a).distanceTo(site.point)>.044*a.len)return 0;
- const pit=o.bore??={angle:site.angle,depth:0,thickness:.067*o.height};
+ const pit=o.bore??={angle:site.angle,depth:0,thickness:.067*o.height*(lidFraction(o)/.178)};
  pit.depth+=h*.000017*(a.len/.03);
  if(pit.depth<pit.thickness)return 0;
  const meal=o.massStock;

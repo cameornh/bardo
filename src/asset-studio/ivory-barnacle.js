@@ -42,9 +42,14 @@ function recruit(b,amount,bases){
   state:'closed',stateLabel:'closed plates',plume:0,bedY:b.y,visibility:1};
 }
 
-export function seedEncrusters(land,index,worldAtShore,saved,ecology,mobile=false){
+// Supply is a boundary condition, independent of mobile reef residents.
+// Single-source surveys retain their original eastern oyster recruitment.
+export function seedEncrusters(land,index,worldAtShore,saved,ecology,mobile=false,oysterMix){
  if(saved?.bases){
-  if(mobile)for(const b of saved.bases)if(b.oyster)b.openReef=true;
+  for(const b of saved.bases)if(b.oyster){
+   if(mobile)b.openReef=true;
+   if(oysterMix)b.oysterMix??=oysterMix;
+  }
   return {biodeposits:saved.biodeposits??0,bases:saved.bases,encrusters:saved.encrusters.map(a=>({...a,carried:false}))};
  }
  const bases=settlementSites(land,index,worldAtShore);
@@ -53,7 +58,7 @@ export function seedEncrusters(land,index,worldAtShore,saved,ecology,mobile=fals
   return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())),bases);
  });
  const rec={bases,encrusters};
- if(ecology?.barrierWildlife&&ecology.origins)seedOysters(rec,land,index,worldAtShore,ecology,5,mobile);
+ if(ecology?.barrierWildlife&&ecology.origins)seedOysters(rec,land,index,worldAtShore,ecology,5,mobile,oysterMix);
  return rec;
 }
 
@@ -188,7 +193,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
    if(!larvalContact(b,h,water??=waterFood(e,key)))continue;
    const amount=filter(e,key,spatMass);
    if(amount<spatMass){waste+=amount;continue;}
-   rec.encrusters.push(settleBivalve(b));
+   rec.encrusters.push(settleBivalve(b,land));
    continue;
   }
   b.arrivals=(b.arrivals??0)+h*food*.002*b.diameter**2;
@@ -249,7 +254,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const lip=a.y+.5*a.height*a.ny;
   const buried=land.height(a.x,a.z)>lip;
   const wet=a.wet=buried?0:immersion(a,level);
-  if(a.speciesId==='eastern-oyster'||a.byssus){
+  if(a.speciesId==='eastern-oyster'||a.crested||a.byssus){
    water??=e?.foodPatches?waterFood(e,key):{algae:0,oxygen:0};
    const demand=clearance(a,dt,h,water,wet);
    valves.push({a,base,buried,demand});

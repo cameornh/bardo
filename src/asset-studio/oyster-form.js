@@ -1,12 +1,14 @@
 import {shellFrame} from './barnacle-form.js';
 
+export const lidFraction=a=>a.crested?.116:.178;
+
 // Long axis runs from the ligament to the growing lip. Rotate the upper
 // valve around its hinge, including its centre, for drawing and contact.
 export function valves(a){
  const {u,v,n,pos,h,r}=shellFrame(a);
  // Seat the cup on its actual tangent plane. Even on level rock the
  // lowest point moves toward the hinge as the lip turns upward.
- const tilt=.107,cos=Math.cos(tilt),sin=Math.sin(tilt),half=.322;
+ const tilt=.107,cos=Math.cos(tilt),sin=Math.sin(tilt),lid=lidFraction(a),half=.5-lid;
  const contact=Math.hypot(r*sin,half*h*cos);
  const hinge=pos(-.88,(contact-.88*r*sin)/h+.92*half*cos,0);
  const valve=(tilt,rise,w,thickness,side)=>{
@@ -15,14 +17,15 @@ export function valves(a){
   const center=hinge.clone().addScaledVector(x,.88*r).addScaledVector(y,rise*h);
   return {center,x,y,z:v,l:r,h:thickness*h,w:w*a.width,side};
  };
- return [valve(tilt,-.92*half,.5,half,-1),valve(tilt+.143*a.openness,.92*.178,.497,.178,1)];
+ return [valve(tilt,-.92*half,.5,half,-1),valve(tilt+.143*a.openness,.92*lid,.497,lid,1)];
 }
 
 // Store the pit on the valve in the same flared coordinates used by
 // oysterField. One upper-valve channel per shell at this resolution.
 export function pitPosition(a,angle){
  const x=.71*Math.cos(angle);
- const y=.71*Math.sin(angle)*Math.max(.53,.867+.264*x)+.14*Math.sin(2.8*x+a.phase)+.07*a.rank*x;
+ const y=a.crested?.71*Math.sin(angle)*Math.max(.68,.95+.10*x)+.065*Math.sin(2.8*x+a.phase)
+  :.71*Math.sin(angle)*Math.max(.53,.867+.264*x)+.14*Math.sin(2.8*x+a.phase)+.07*a.rank*x;
  return {x,y};
 }
 
@@ -42,7 +45,7 @@ export function drawOyster(a,width,out,oval){
    // penetration fraction. Unworked valves retain their original sign.
    const pit=s.side>0&&a.bore;
    const tag=a.hostShell?1.75*s.side:a.byssus?1.5*s.side:pit?2+Math.round(512*(1+pit.angle/Math.PI))+.5*Math.min(1,pit.depth/pit.thickness):s.side;
-   e.valve=[a.rank,a.phase,tag,-11.5];
+   e.valve=[a.crested?a.rank+2:a.rank,a.phase,tag,-11.5];
   }
  }
  if(width>5){
@@ -75,16 +78,28 @@ export const oysterGLSL=/* glsl */`
    float shell=length(vec2(length(q)+.009*rib,.528*(z+.92-height)))-.94;
    return vec4(max(shell,-z-.92),ring,winter,rib);
   }
-  q.y-=.14*sin(2.8*q.x+a)+.07*tag.x*q.x;
-  q.y/=max(.53,.867+.264*q.x);
+  bool crested=tag.x>1.;
+  if(crested){
+   tag.x-=2.;
+   q.y-=.065*sin(2.8*q.x+a);
+   q.y/=max(.68,.95+.10*q.x);
+  }else{
+   q.y-=.14*sin(2.8*q.x+a)+.07*tag.x*q.x;
+   q.y/=max(.53,.867+.264*q.x);
+  }
   float angle=atan(q.y,1.12+q.x);
   float rim=length(q);
   float f=angle*(18.+7.*tag.x)+a+1.5*q.x;
   float web=sin(f)+.56*sin(1.76*f+.7*a)+.27*sin(3.15*f-q.y);
+  // Short folds curl up around the whole growing margin of the round cup.
+  if(crested){
+   float teeth=12.+floor(6.*tag.x);
+   web=sin(teeth*atan(q.y,q.x)+a+.62*sin(5.*q.y))*smoothstep(.37,.9,rim);
+  }
   float radial=rim+.036*web+.034*sin(4.*q.x+2.*q.y+a);
   float layer=length(vec2(.68*(q.x+.77),q.y))+.038*web;
   float curl=28.*layer+a+1.35*sin(7.*q.y+a);
-  float flute=web*smoothstep(-.88,.36,q.x);
+  float flute=crested?web*1.55:web*smoothstep(-.88,.36,q.x);
   float lamella=pow(.5+.5*sin(curl),4.);
   // Both inner faces meet in the same plane when closed. Only the
   // outer shell grows ridges, so fluting cannot open a gap at the hinge.
@@ -146,6 +161,11 @@ export const oysterGLSL=/* glsl */`
   float violet=smoothstep(.43,.92,sin(5.*p.x+tag.y+sampleAt.w*.34)+mark*.78);
   shell=mix(shell,vec3(.27,.198,.246),violet*.62);
   shell=mix(shell,vec3(.91,.85,.72),smoothstep(.53,1.3,band+mark)*.71);
+  if(tag.x>1.){
+   float coat=smoothstep(-.36,1.1,band*.51+mark+.25*sampleAt.w);
+   shell=mix(vec3(.78,.732,.646),vec3(.238,.253,.147),coat);
+   shell=mix(shell,vec3(.94,.886,.795),smoothstep(.64,.91,length(p.xy)));
+  }
   color*=shell*(1.+.33*mark+.22*grain.x*fine)/vec3(.54,.46,.37);
   normal=normalize(axes*((n+fine*grain*.105)/size));
  }

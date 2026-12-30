@@ -46,7 +46,8 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
  v.vx??=0;v.vz??=0;v.vy??=0;v.turn??=0;v.pitch??=0;
  v.surface=ctx.sea?.height?.(v.x,v.z)??ctx.seaLevel;
  v.bed=ctx.land.height(v.x,v.z);
- const tracking=skim?.submergence!=null;
+ const tracking=skim?.submergence!=null||skim?.trackBed;
+ const depth=skim?.depth??(escape?.93:goal?.151+.44*(1-dive):.78+.21*cos(v.route*4));
  const mass=tracking?animalMass(v):0;
  const water=tracking?ctx.exchange?.at(v.x,v.z,v.surface,v.bed,flow):null;
  const wet=tracking?clamp((v.surface-Math.max(v.bed,v.y-.14*L))/(.28*L),0,1):clamp((v.surface-v.bed)/(.32*L),0,1);
@@ -76,7 +77,8 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
    // Thrust, braking and lift react against the same moving water.
    // The vertical trim point stays below the surface. When released in
    // air the body falls until it actually meets water or the bottom.
-   const target=Math.max(v.bed+.18*L,v.surface-skim.submergence*L);
+   const target=skim.trackBed?min(v.surface-.21*L,v.bed+depth*L):
+    max(v.bed+.18*L,v.surface-skim.submergence*L);
    const lift=clamp(54*(target-v.y),-3,3)-11*(v.vy-(water?.v??flow?.y??0));
    fluidImpulse(v,mass,water,wet*du,wet*h*lift,wet*dw,wet*h*3.2);
    v.vy-=(1-wet)*h*9.81;
@@ -92,7 +94,6 @@ export function swimNearBed(v,dt,ctx,escape,destination,goal,skim){
    continue;
   }
   const clearance=skim?.clearance??(.124+.024*dive);
-  const depth=skim?.depth??(escape?.93:goal?.151+.44*(1-dive):.78+.21*cos(v.route*4));
   const target=min(v.surface-.21*L,v.bed+depth*L);
   v.vy+=h*(wet*clamp(54*(target-v.y),-3,3)-11*v.vy-(1-wet)*9.81);
   const y=v.y+h*v.vy;

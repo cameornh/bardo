@@ -5,7 +5,7 @@ import {coastalDatum,gulfTideState} from './coastal-climate.js';
 import {browseInterval,shelfTides,surveyDay} from './shelf-tides.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
 import {valves} from './oyster-form.js';
-import {easternOyster,hookedMussel} from './coastal-bed-stocks.js';
+import {easternOyster,crestedOyster,hookedMussel} from './coastal-bed-stocks.js';
 import {localStock} from './coastal-food.js';
 import {recruitDrill,forageDrill} from './oyster-drill.js';
 import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain,residenceHours} from './porcelain-crab.js';
@@ -35,13 +35,24 @@ export function larvalContact(b,h,water){
 }
 
 const ribbedMussel={id:'ribbed-mussel',name:'Ribbed mussel',scientific:'Geukensia granosissima'};
+// A single supply of competent larvae competes for each vacant patch.
+// Relative recruitment shifts towards O. equestris in marine water. Draw
+// once per settlement, independently of site exposure and shell shape.
+export const gulfOysterMix={crestedPerEastern:.45};
+export function crestedShare(salt,mix){
+ const odds=mix.crestedPerEastern*clamp((salt-.52)/.40);
+ return odds/(1+odds);
+}
 export {settleBivalve as settleOyster};
-export function settleBivalve(b){
+export function settleBivalve(b,land){
  b.cohort++;
  b.arrivals=0;b.threshold=null;b.empty=false;
  const rng=randomSequence(b.seed^Math.imul(b.cohort,37157)),len=.004;
- const rank=rng(),width=len*(b.host ? .46+.09*rng() : b.stem ? .37+.09*rng() : .52+.22*rng()),height=(.29+.09*rank)*len;
- const species=b.host?hookedMussel:b.stem?ribbedMussel:easternOyster;
+ const salt=b.oysterMix&&land?(land.environment?.(b.x,b.z,b.y)?.salinity??1):0;
+ const crested=salt>0&&randomSequence(b.seed^Math.imul(b.cohort,0x9e3779b1))()<crestedShare(salt,b.oysterMix);
+ const rank=rng(),width=len*(b.host ? .46+.09*rng() : b.stem ? .37+.09*rng() : crested ? .75+.16*rng() : .52+.22*rng());
+ const height=(crested?.35+.06*rank:.29+.09*rank)*len;
+ const species=b.host?hookedMussel:b.stem?ribbedMussel:crested?crestedOyster:easternOyster;
  const a={speciesId:species.id,commonName:species.name,scientific:species.scientific,
   id:b.id+':'+b.cohort,baseId:b.id,cement:true,alive:true,carried:false,emerged:true,visibility:1,
   x:b.x+.5*height*b.nx,y:b.y+.5*height*b.ny,z:b.z+.5*height*b.nz,
@@ -49,7 +60,10 @@ export function settleBivalve(b){
   massStock:spatMass,densityKgM3:1570,capacity:b.diameter,len,width,height,
   wet:0,openness:0,alarm:0,age:0,life:-Math.log(1-rng())*12500,
   state:'closed',stateLabel:'closed valves'};
- if(b.host){
+ if(crested){
+  a.crested=true;
+  a.capacity=min(b.diameter,.05);
+ }else if(b.host){
   a.byssus=.12;
   a.hostShell=b.host;
   a.yaw=b.yaw;
@@ -126,9 +140,12 @@ export function seatOnValve(a,b){
  a.nx=b.nx;a.ny=b.ny;a.nz=b.nz;a.bedY=b.y;a.capacity=b.diameter;
 }
 
-export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false){
+export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false,oysterMix){
  const sites=settlementSites(land,index,worldAtShore,4,rec.bases);
- for(const b of sites)b.oyster=true;
+ for(const b of sites){
+  b.oyster=true;
+  if(oysterMix)b.oysterMix=oysterMix;
+ }
  seedValves(rec,land,sites,waterFood(eco,'gulf:'+index),years,mobile);
 }
 
@@ -159,7 +176,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    }
    if(!b.resident?.alive){
     if(b.y>=level||!larvalContact(b,4,water))continue;
-    b.resident=settleBivalve(b);
+    b.resident=settleBivalve(b,land);
    }
    const a=b.resident;
    const intake=clearance(a,50,4,water,immersion(a,level));

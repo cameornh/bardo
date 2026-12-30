@@ -99,7 +99,7 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
    record?.(a,first,out.length);
    continue;
   }
-  if(a.speciesId==='eastern-oyster'||a.byssus){
+  if(a.speciesId==='eastern-oyster'||a.crested||a.byssus){
    const first=out.length;
    drawOyster(a,width,out,oval);
    // On soft sediment the displayed triangle can be several centimetres

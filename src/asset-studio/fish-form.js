@@ -82,8 +82,16 @@ export const menhadenProfile={
  lower:[.014,-.053,-.101,-.134,-.138,-.13,-.111,-.088,-.062,-.045,-.03,-.04,.001],
  back:[.051,.141,.107],flank:[.66,.708,.65],fin:[.45,.382,.145],tail:[.151,.894,.862,1]
 };
-const drawingProfiles={...fishProfiles,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile];
+// Spot. Deep shoulder above a short, downturned snout, single black
+// opercular mark, two unequal dorsals and a shallow fork.
+export const spotProfile={
+ id:12,ratio:.45,eye:[.108,.024,.024],gill:.231,jaw:[.06,-.046],
+ upper:[-.06,.014,.071,.126,.157,.158,.139,.112,.081,.056,.042,.048,.004],
+ lower:[-.06,-.085,-.112,-.131,-.137,-.132,-.118,-.094,-.069,-.049,-.042,-.046,.004],
+ back:[.081,.148,.154],flank:[.659,.675,.613],fin:[.502,.372,.125],tail:[.12,.948,.916,.993]
+};
+const drawingProfiles={...fishProfiles,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -136,8 +144,8 @@ function finPlan(p){
    longitudinal('soft-dorsal',.606,.75,[.071,.059,.042,.037],[.072,.205,.092,.048]);
    longitudinal('anal-fin',.603,.748,[-.056,-.055,-.045,-.036],[-.067,-.174,-.108,-.043]);
    break;
-  case 0:case 3:case 9:{
-   const h=p.id===9?.14:p.id===3?.123:.101;
+  case 0:case 3:case 9:case 12:{
+   const h=p.id===12?.154:p.id===9?.14:p.id===3?.123:.101;
    longitudinal('dorsal-fin',.3,.486,[.08,.087,.086,.079],[h,h+.158,h+.064,h-.008],sable);
    longitudinal('soft-dorsal',.465,.79,[.079,.052,.018,.033],[h-.006,h+.105,.111,.038],sable);
    longitudinal('anal-fin',.57,.744,[-.075,-.06,-.03,-.047],[-.078,-.147,-.188,-.045]);

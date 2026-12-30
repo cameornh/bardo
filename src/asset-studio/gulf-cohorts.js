@@ -21,6 +21,8 @@ export const gulfPassages={
   suspension:{prey:'plankton',typical:.39,effort:.46}},
  'striped-mullet':{prey:'bedDiatoms',start:43,end:321,temp:14,stay:340,gap:48,size:.019,typical:.25,
   grazing:{reach:.021},benthos:{prey:'sedimentFood',typical:2,effort:.34}},
+ spot:{prey:'clamWorms',start:96,end:310,temp:17,stay:183,gap:58,size:.0045,typical:.018,
+  probing:{length:.18,reach:.048,depth:.018},benthos:{prey:'sandAmphipods',typical:.038,effort:.55,depth:.007}},
  'atlantic-croaker':{prey:'clamWorms',start:74,end:302,temp:16,stay:167,gap:54,size:.008,typical:.018,
   probing:{length:.235,reach:.058,depth:.018},benthos:{prey:'sandAmphipods',typical:.038,effort:.39,depth:.007}}
 };

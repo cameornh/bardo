@@ -99,9 +99,9 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   }
   return {sample:true,subject,target:[x,y+.02*len,z],position:[x+.47*u-1.12*v,y+1.18*len,z+.47*v+1.12*u]};
  }
- if(key==='gulf-menhaden'){
+ if(key==='spot'||key==='gulf-menhaden'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of rec.menhaden??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='spot'?rec.spots:rec.menhaden)??[]){
    if(a.carried||!visitorPresent(a,sim.ecology))continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
@@ -127,12 +127,12 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  }
  const mussel=key==='ribbed-mussel'||key==='hooked-mussel';
  const mobile=key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
- if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||mussel||key==='snakes'||key==='raccoon'){
+ if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||mussel||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:key==='raccoon'?rec.raccoons:rec.duneSites)??[]){
    if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
-   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||mussel?.096:.024)):0);
+   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||key==='crested-oyster'||mussel?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }
   if(!subject)return null;

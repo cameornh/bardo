@@ -7,7 +7,7 @@ import {canHunt} from './coastal-diets.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az} from './coastal-climate.js';
 
 const {sin,cos,atan2,hypot,PI}=Math;
-const id='atlantic-croaker',profile=gulfPassages[id].probing;
+const id='atlantic-croaker';
 
 export const croakerPace=.022;
 // The patrol is a moving aim. Sample a small tracking lag for a survey,
@@ -44,7 +44,10 @@ export function seedCroakers(land,atShore,mid,rng,sites){
  return result;
 }
 
-export function swimCroaker(v,dt,ctx,escape,hunting,eat){
+// Bottom-feeding drums share a pitched suction strike. A school member
+// can leave its neighbours' heading while a target is in reach or memory.
+export function swimCroaker(v,dt,ctx,escape,hunting,eat,shoal){
+ const profile=gulfPassages[v.speciesId].probing;
  const L=2*v.size;
  let goal,prey,nearest=5*L;
  const home=hypot(v.x-v.homeX,v.z-v.homeZ);
@@ -54,10 +57,14 @@ export function swimCroaker(v,dt,ctx,escape,hunting,eat){
   if(point&&point.d<nearest){goal=point;prey=p;nearest=point.d;}
  }
  if(goal)notice(v,prey.id,'prey',goal.x,goal.y,goal.z,.77,ctx.time,.45);
+ else if(shoal&&!escape)notice(v,v.foodSector,'school',shoal.x,v.y,shoal.z,.32,ctx.time,.38);
  advanceGaze(v,dt,ctx.time);
  const aim=goal??(v.attention?.kind==='prey'&&v.attention.until>ctx.time?v.attention:null);
- const destination=aim??croakerLane(v);
- swimNearBed(v,dt,ctx,escape,destination,goal);
- v.state=escape?'evading':goal?'probing':'searching';
+ const destination=aim??shoal??croakerLane(v);
+ // Ease the beat as the school catches its search point. Leave the
+ // fine approach to a single prey to the paired fins.
+ const pace=shoal&&!aim?Math.min(1,hypot(shoal.x-v.x,shoal.z-v.z)/(2*L)):undefined;
+ swimNearBed(v,dt,ctx,escape,destination,goal,shoal&&{trackBed:true,pace});
+ v.state=escape?'evading':goal?'probing':shoal?'schooling':'searching';
  if(prey&&probeTarget(v,prey,profile,ctx)?.contact&&eat(v,prey,.16,ctx))v.state='feeding';
 }

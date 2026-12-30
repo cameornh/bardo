@@ -15,8 +15,11 @@ const cruise=a=>1.47+.35*cos(a.phase)+.21*sin(a.route*2);
 // Search in long arcs along the bar. These are aims for the steering
 // controller, shared by the school and displaced by near neighbours.
 export function menhadenLane(a,lag=0){
- const t=a.route-lag*menhadenPace;
- const u=6*sin(t),v=1.38*cos(t),du=6*menhadenPace*cos(t),dv=-1.38*menhadenPace*sin(t);
+ return barLane(a,lag,menhadenPace,6,1.38);
+}
+export function barLane(a,lag,pace,along,across){
+ const t=a.route-lag*pace;
+ const u=along*sin(t),v=across*cos(t),du=along*pace*cos(t),dv=-across*pace*sin(t);
  return {x:a.homeX+u*ax-v*az,z:a.homeZ+u*az+v*ax,vx:du*ax-dv*az,vz:du*az+dv*ax};
 }
 

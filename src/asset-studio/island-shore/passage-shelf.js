@@ -11,6 +11,7 @@ const rates={
  'brief-squid':{ration:.12,maintenance:.009,days:90},
  'gulf-menhaden':{ration:.071,maintenance:.0062,days:495},
  'striped-mullet':{ration:.06,maintenance:.0048,days:950},
+ spot:{ration:.06,maintenance:.0048,days:560},
  'atlantic-croaker':{ration:.06,maintenance:.0048,days:650}
 };
 export const tissueYield=.24;
