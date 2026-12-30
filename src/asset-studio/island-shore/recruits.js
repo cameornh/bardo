@@ -1,6 +1,6 @@
 import {Quaternion,Vector3} from 'three';
 import {randomSequence} from '../family.js';
-import {benthicHabitat,meadow,seaWhip,reefSponge,macroalga} from '../coastal-benthos.js';
+import {benthicHabitat,meadow,seaWhip,reefSponge,macroalga,seaLettuce} from '../coastal-benthos.js';
 import {hollowSponges} from '../refuge-interiors.js';
 import {growCrown,crownSite} from './crown-coral.js';
 import {brackishShare,fineRunners} from '../submerged-cover.js';
@@ -67,6 +67,7 @@ export function appendRecruit(tile,desc,append,segments,labels){
    if(Math.floor(trait)===1||blade)e.grassRoot=base;
   }
   const it=kind==='sponge'?reefSponge(root,room,random,emit):
+    kind==='alga'&&p.form==='sheet'?seaLettuce(root,room,random,emit):
     kind==='alga'?macroalga(root,room,false,random,emit,p.form==='turf',true):
     kind==='whip'?seaWhip(root,room,habitat.scour,random,emit,true):
     meadow({height:()=>y},x,z,datum,{...habitat,runnerLength:.055},random,emit,true);

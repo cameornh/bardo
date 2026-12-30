@@ -112,7 +112,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  coastal.spawnSector(1,land,'bay');
  for(const a of coastal.sectorRecords.get('bay:1').encrusters)if(a.cement)attached.add(a.speciesId);
  assert.ok(attached.has('ribbed-mussel'));
- const reefWalkers=['atlantic-oyster-drill','green-porcelain-crab','flatback-mud-crab','naked-goby'];
+ const reefWalkers=['dwarf-sea-hare','atlantic-oyster-drill','green-porcelain-crab','flatback-mud-crab','naked-goby'];
  for(let i=1;i<=4&&reefWalkers.some(id=>!forms.has(id));i++){
   coastal.spawnSector(i,land,'gulf');
   for(const a of coastal.sectorRecords.get('gulf:'+i).encrusters){

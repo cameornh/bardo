@@ -86,9 +86,9 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
-  if(a.reefMobile||a.speciesId===porcelainId){
+  if(a.reefMobile||a.speciesId==='dwarf-sea-hare'||a.speciesId===porcelainId){
    const first=out.length;
-   if(a.reefMobile)drawResident(a,width,out,oval);
+   if(a.speciesId!==porcelainId)drawResident(a,width,out,oval);
    else drawPorcelain(a,width,out,oval);
    record?.(a,first,out.length);
    continue;

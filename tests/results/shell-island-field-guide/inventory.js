@@ -1379,6 +1379,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Plants & algae",
   "habitat": "Seagrass & seabed",
+  "id": "sea-lettuce",
+  "name": "Sea lettuce",
+  "latin": "Ulva spp.",
+  "note": "Look for fans of thin green sheets on sunlit, submerged rock. A broad holdfast site and gentle flow favour this form. Tug a blade free and the rest of the fan can keep growing."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Seagrass & seabed",
   "id": "benthic-algae",
   "name": "Benthic macroalgae",
   "latin": "",
@@ -1490,7 +1499,7 @@ const inventory=[
   "id": "flatback-mud-crab",
   "name": "Flatback mud crab",
   "latin": "Eurypanopeus depressus",
-  "note": "Look for a low, mottled shield and two unequal claws with pale tips. This crab picks through organic deposits with the smaller claw. Four pairs of walking legs let it sidestep beneath an oyster lip. After a drop it needs a foothold to push off."
+  "note": "Look for a low, mottled shield and two unequal claws with pale tips. When the reef floods, this crab picks through organic deposits with the smaller claw. Four pairs of walking legs let it sidestep beneath an oyster lip. After a drop it needs a foothold to push off."
  },
  {
   "status": "Beach",
@@ -1499,7 +1508,7 @@ const inventory=[
   "id": "naked-goby",
   "name": "Naked goby",
   "latin": "Gobiosoma bosc",
-  "note": "Dark bands cross the smooth, scaleless sides of this little fish. Look for the two eyes high on its broad head. By day it takes tiny prey from the bed. Watch it dart beneath a tilted shell when disturbed, then settle against the rock.",
+  "note": "Dark bands cross the smooth, scaleless sides of this little fish. Look for the two eyes high on its broad head. It hunts tiny prey when daylight and high water coincide. Disturb it and watch it dart beneath a tilted shell, then settle against the rock.",
   "group": "Bony fish"
  },
  {
@@ -1510,6 +1519,15 @@ const inventory=[
   "name": "Green porcelain crab",
   "latin": "Petrolisthes armatus",
   "note": "Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through. Drop one onto the upper valve and watch its feet catch on the curved shell."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "dwarf-sea-hare",
+  "name": "Dwarf sea hare",
+  "latin": "Aplysia parvula complex",
+  "note": "Two rolled feelers rise above a smaller pair beside the mouth. Look for cream bands below the dark tips and pale spots on the folded back. The hare slows to graze wet rock, drawing its head in when the tide drops or a hand lifts it."
  },
  {
   "status": "Beach",
@@ -2047,17 +2065,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Sea lettuce",
-  "latin": "",
-  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Mermaid’s wineglass",
   "latin": "",
   "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
@@ -2257,17 +2264,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Tube-building amphipod",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Dwarf sea hare",
   "latin": "",
   "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,

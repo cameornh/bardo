@@ -2,7 +2,7 @@ import {reefFood,reefResidence,colonists,recruitRim,reefBalance,reefDemand} from
 import {moveResident} from './reef-motion.js';
 import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
-import {lunarClockHours} from './coastal-astronomy.js';
+import {browseInterval,shelfTides,surveyDay} from './shelf-tides.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
 import {easternOyster} from './coastal-bed-stocks.js';
 import {localStock} from './coastal-food.js';
@@ -94,21 +94,6 @@ export function assimilate(a,h,meal,buried){
  return old+meal-a.massStock;
 }
 
-const histories=new WeakMap();
-// Tides are shared across the coast. Backcast at four-hour resolution
-// under the current patch's food and oxygen boundary. The opening bodies
-// predate the live ledger and must never withdraw a second founding meal.
-function tideHistory(land,years){
- const c=land.climate,clock=lunarClockHours(c);
- const tag=[clock,c.spinOffset,c.moonOffsetDeg,c.seaLevelOffset,c.prevailingWindSpeed,c.prevailingWindHeading,years].join('/');
- const cached=histories.get(land);
- if(cached?.tag===tag)return cached.heights;
- const heights=new Float32Array(years*365*6);
- for(let i=0;i<heights.length;i++)heights[i]=coastalDatum(gulfTideState(c,4*(i-heights.length)+2));
- histories.set(land,{tag,heights});
- return heights;
-}
-
 export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false){
  const sites=settlementSites(land,index,worldAtShore,4,rec.bases);
  for(const b of sites)b.oyster=true;
@@ -117,7 +102,8 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
 
 export function seedValves(rec,land,sites,water,years,mobile=false){
  if(!sites.length)return;
- const heights=tideHistory(land,years);
+ const heights=shelfTides(land,years*365*24,4);
+ const shallows=mobile?shelfTides(land,reefResidence):null;
  const now=coastalDatum(gulfTideState(land.climate));
  const living=[],visitors=[],crabs=[],residents=[];
  for(const b of sites)b.cohort=0;
@@ -147,10 +133,6 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    const intake=clearance(a,50,4,water,immersion(a,level));
    assimilate(a,4,intake,false);
    if(a.alive)living[n++]=a;
-   if(mobile&&ago<=reefResidence)for(const traits of colonists){
-    const incoming=recruitRim(b,a,traits,4,level,land,null,water);
-    if(incoming)residents.push(incoming);
-   }
   }
   living.length=n;n=0;
   for(const a of visitors){
@@ -164,13 +146,23 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    if(a.alive)crabs[n++]=a;
   }
   crabs.length=n;
-  n=0;
-  for(const a of residents){
-   const intake=reefDemand(a,4,level,hour-ago+2,water);
-   reefBalance(a,4,intake);
-   if(a.alive)residents[n++]=a;
+  // An animal can be exposed and flooded again between two oyster
+  // growth steps. Sample light and wetting together over its residence.
+  if(mobile&&ago<=reefResidence)for(let t=ago;t>ago-4;t-=browseInterval){
+   const day=surveyDay(land,t-browseInterval*.5);
+   const waterline=shallows[shallows.length-t/browseInterval];
+   for(const b of sites)if(b.resident?.alive)for(const traits of colonists){
+    const incoming=recruitRim(b,b.resident,traits,browseInterval,waterline,land,null,water,day);
+    if(incoming)residents.push(incoming);
+   }
+   n=0;
+   for(const a of residents){
+    const intake=reefDemand(a,browseInterval,waterline,hour-t+browseInterval*.5,water);
+    reefBalance(a,browseInterval,intake);
+    if(a.alive)residents[n++]=a;
+   }
+   residents.length=n;
   }
-  residents.length=n;
  }
  for(const b of sites){
   const a=b.resident?.alive?b.resident:null;

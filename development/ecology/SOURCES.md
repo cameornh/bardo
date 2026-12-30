@@ -581,3 +581,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [University of Florida IFAS, Yaupon holly](https://gardeningsolutions.ifas.ufl.edu/plants/trees-and-shrubs/shrubs/yaupon-holly/) · Chat · Small evergreen leaves, white spring flowers and red fruit persisting into winter.
 - [Audubon, Northern Mockingbird](https://www.audubon.org/field-guide/bird/northern-mockingbird) · Chat · Short ground searches and seasonal shifts between insects and fruit.
 - [National Wildlife Federation, Northern Mockingbird](https://www.nwf.org/Educational-Resources/Wildlife-Guide/Birds/Northern-Mockingbird) · Chat · Pale underparts, contrasting wing patches, elevated perches and feeding on open ground.
+
+### Algal shallows
+
+- [UF/IFAS Extension, Marine Creatures of the Northern Gulf of Mexico – Green Algae](https://blogs.ifas.ufl.edu/escambiaco/2025/02/11/marine-creatures-of-the-northern-gulf-of-mexico-green-algae/) · Chat · Gulf green algae, attachment to hard surfaces and the sheet form of sea lettuce.
+- [Golestani et al., The little Aplysia coming of age](https://academic.oup.com/zoolinnean/article-abstract/187/2/279/5509942) · Chat · Species complexes within the old dwarf sea hare identification. The guide groups these animals at complex level.
+- [Naturalis, Interactive Guide to Caribbean Diving, sea hares](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/taxon.php?epi=7&id=6909) · Chat · The regional comparison describes the pale spots and irregular folds of the small sea hare. The larger relative illustrates grazing on algal rock.

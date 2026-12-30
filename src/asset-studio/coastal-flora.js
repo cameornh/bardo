@@ -124,6 +124,8 @@ export function installCoastalMaterials(library,live=false) {
  }
 
  if(live){
+  const algal=defs.find(([id])=>id==='benthic-algae');
+  defs.push(['sea-lettuce','Sea lettuce','#75af35',algal[3]]);
   // Imagined resinous protein axis. A low-soot vapour and a blue
   // trace emitter use the same spectral and thermal paths as other fuels.
   const axis={...baseHerb,density:840,porosity:.24,roughness:.67,moisture:.24,

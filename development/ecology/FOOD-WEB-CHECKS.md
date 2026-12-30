@@ -704,18 +704,18 @@ The two crabs and the fish share the shelf and both posed valve surfaces. A gap 
 
 ### Opening and handoff
 
-The [resident checks](../../tests/studio-reef-residents.test.js) compare 14 stretches in seeds 2187, 704, 123 and 491 at matching tide and calendar phase. The shell history uses four-hour intervals. Only the final 60 days can contribute surviving residents. Earlier feeding assumes an undisturbed bed at the current patch supply. The last eight seconds resolve movement, with early termination for a resting crab with cover and all eight feet planted. Opening tissue is inherited, so the first live step pays only for new arrivals and meals.
+The [resident checks](../../tests/studio-reef-residents.test.js) compare 14 stretches in seeds 2187, 704, 123 and 491 at matching tide and calendar phase. Shell growth uses four-hour intervals. Only the final 60 days can contribute surviving residents. Within that window, mobile residents sample daylight and flooding together every half hour. A site and calendar day share the same incoming supply across replays. Extending the shell history can still change which arrivals survive. Earlier feeding assumes an undisturbed bed at the current patch supply. The last eight seconds resolve movement, with early termination for a resting crab with cover and all eight feet planted. Opening tissue is inherited, so the first live step pays only for new arrivals and meals.
 
 | Population | Oyster history | Count | Mean age ± standard deviation in hours | Under cover | Mean body length |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Flatback mud crab | 5 years | 128 | 508 ± 335 | 79 | 10.9 mm |
-| Flatback mud crab | 8 years | 122 | 585 ± 348 | 80 | 10.7 mm |
-| Naked goby | 5 years | 28 | 382 ± 242 | 15 | 35.4 mm |
-| Naked goby | 8 years | 32 | 358 ± 259 | 11 | 35.4 mm |
+| Flatback mud crab | 5 years | 132 | 493 ± 314 | 80 | 10.8 mm |
+| Flatback mud crab | 8 years | 125 | 541 ± 316 | 83 | 10.8 mm |
+| Naked goby | 5 years | 26 | 372 ± 241 | 9 | 35.7 mm |
+| Naked goby | 8 years | 26 | 402 ± 198 | 10 | 36.3 mm |
 
-After two more seconds in still water the opening counts under cover were unchanged. The fraction of gobies under cover varied from 34% to 54% between histories. The small sample leaves considerable uncertainty about the relationship between age and shelter. This compares the generator at two history lengths and its immediate handoff. It cannot establish a stationary distribution under sustained currents or a changing food supply.
+After two more seconds in still water the opening counts under cover were unchanged. The fraction of gobies under cover varied from 35% to 38% between histories. The small sample leaves considerable uncertainty about the relationship between age and shelter. This compares the generator at two history lengths and its immediate handoff. It cannot establish a stationary distribution under sustained currents or a changing food supply.
 
-In a separate turnover check, Gulf stretch 3 in seed 2187 started with 24 crabs and seven gobies. Holding the water level at 0.4 m and the daylight phase fixed for 1,500 ecological hours (one hour per 0.125 seconds of motion) admitted 48 crabs and 26 gobies. All opening residents had turned over. The final 33 crabs and 22 gobies reflect the sustained feeding and settlement opportunity. The largest discrepancy across the food, tissue and sediment accounts after removing external drill imports was 2.6 × 10⁻¹⁴ regional stock units.
+In a separate turnover check before the change to half-hour sampling, Gulf stretch 3 in seed 2187 started with 24 crabs and seven gobies. Holding the water level at 0.4 m and the daylight phase fixed for 1,500 ecological hours (one hour per 0.125 seconds of motion) admitted 48 crabs and 26 gobies. All opening residents had turned over. The final 33 crabs and 22 gobies reflect the sustained feeding and settlement opportunity. The largest discrepancy across the food, tissue and sediment accounts after removing external drill imports was 2.6 × 10⁻¹⁴ regional stock units.
 
 The same suite changes salinity, food supply, current, daylight, clearance and support. It also moves one animal of each kind to another sector, restores a save during descent and revisits the coast after travel. The [shared hand checks](../../tests/studio-animal-grab.test.js) cover restraint and release alongside the other mobile forms. See the [field references](SOURCES.md#oyster-reef-residents) for the observations behind the models.
 
@@ -825,3 +825,23 @@ Four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) us
 | Seaside grasshopper nymphs | 0.1166 ± 0.1074 | 0.1143 ± 0.1055 |
 
 The correlation between the two nymph stocks moved from 0.812 to 0.810. The common seasonal signal remains much larger than the change in either mean. This comparison checks model sensitivity under the same forcing. It does not establish a field predation rate.
+
+## Algal shallows
+
+[Sea lettuce](../../tests/results/shell-island-field-guide/sea-lettuce.webp) and [dwarf sea hares](../../tests/results/shell-island-field-guide/dwarf-sea-hare.webp) share the rocky shallows. See the [field references](SOURCES.md#algal-shallows), [settlement, handling and food checks](../../tests/studio-algal-shallows.test.js) and [substrate comparison](../../tests/studio-seabed-contact.test.js).
+
+### Attachment and loss
+
+After a surface develops a wet film, light, room and shear sort a successful algal settlement among turf, upright fronds and sheets. All three appear on limestone, cut shelves and settled coquina blocks. For the same 512 algal encounters on upward faces with 16 cm of room, 188 became sheets in still water at 0.7 m depth. At 1 m/s this fell to 43. At 6 m depth in still water it fell to 15. None settled on sand, with only 2 cm of room or with 10 cm of water.
+
+An established natural face inherits the existing exposure distribution with a 24-hour mean. The interval before the film forms and the wait for a successful settlement now contribute no growth. Under constant conditions, advancing each of 256 sampled ages at two current speeds matched quarter-hour stepping in film, settlement, dose and growth. This is a conditional comparison. It assumes the opening flow and food supply over the exposure interval, and undisturbed sites lack spontaneous old-age loss.
+
+Each sheet has 16 connected spans. The two sides of a joint share their edge coordinates as the blade bends. In seed 2187 a pull on a single blade in tile (−3, −7) tore it free. Its neighbours remained attached and the wound persisted across reloading. Motion uses the existing submerged blade solver. Lateral folding is resolved by the changing cross section, without a full cloth mesh.
+
+### Grazing and turnover
+
+The shore census admits small grazers from surrounding rock through flooded, saline, algae-covered sites. The modeled residence of 48–96 ecological hours is a turnover assumption. The survey leaves egg and larval production outside its boundary. A muscular foot samples support at three points, with thrust opposed by substrate drag. Paired samples steer the head relative to the foot. Rasping slows travel and requires food beneath the mouth. Lifting, losing support, drying, fresh water or removing the food stops intake. A released hare descends, checks the new surface and extends its head again. The hand test transfers one from Gulf stretch 3 to 1, saves during descent, restores and revisits the settled animal.
+
+The CPU simulation samples the preceding tides every half hour at the local food and salinity boundary. In seed 2187, stretches −8 through 7 had ten survivors across four occupied stretches, aged 29 ± 24.8 hours. Extending the history from four to twelve days retained the same locations, ages, headings, lengths and tissue. Both runs use the same calendar of arrivals. This checks the residence window and correlations within a cohort, without establishing equilibrium under changing regional food, salinity or storms.
+
+Grazing draws from the patch's shared benthic algae. There are no individual bite marks or exclusive diet of sea lettuce. In a separate 240-hour run at a sustained water level of 0.46 m on Gulf stretch 3, three opening hares turned over, 21 arrived and eight remained. Empty sites also recruited barnacles. Across body stores, sediment, plankton and algae, accounting for the incoming hares closed the balance within 2 × 10⁻¹⁵ resource units. Waste, metabolic losses and end-of-residence tissue enter the sediment food budget.

@@ -50,6 +50,7 @@ import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedMarshBed} from './ribbed-mussel.js';
+import {seedHares} from './sea-hare.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
 import {shelfCuts} from './intertidal-settlement.js';
 import {reliefGLSL} from './wildlife-relief.js';
@@ -1425,6 +1426,7 @@ export class CoastalFaunaSim {
     const bed=this.sectorRecords.get(secKey);
     if(band==='gulf'||old?.bases)Object.assign(bed,
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel));
+    if(band==='gulf'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife)seedHares(bed,land,this.ecology,secKey);
     if(band==='bay'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
      bed.marshBed=true;
      if(!old?.marshBed)seedMarshBed(bed,shelf,sectorIdx,worldAtShore,this,
@@ -4617,7 +4619,19 @@ export class CoastalFaunaView {
       // each caudal link. Pigment alone varies here, never the lighting.
       vec3 q=(vRimWorld+vFrontW*(thick*dome))*vCore.z;
       vec2 p=vec2(vFrame.x+dot(q.xz,vCore.xy),dot(q.xz,vec2(-vCore.y,vCore.x)));
-      if(vFrame.z>.5){
+      if(vFrame.z>1.5){
+       // Cream flecks and rust mottling belong to the surface, with
+       // the same local pigment frame at either level of detail.
+       vec2 uv=vec2(p.x,q.y+.33*abs(p.y));
+       float m=coastalMark(uv*1.3+vFrame.y);
+       pigment*=mix(vec3(.38,.32,.4),vec3(1.32,1.2,.87),smoothstep(-.54,.51,m));
+       vec2 cell=uv*19.+vFrame.y*9.;
+       vec2 hash=fract(sin(mat2(13.7,21.7,14.6,17.2)*floor(cell))*103.1);
+       float d=length(fract(cell)-.5-.53*(hash-.5));
+       float aa=clamp(fwidth(d),.027,.29);
+       float fleck=(1.-smoothstep(.125-aa,.125+aa,d))*smoothstep(.42,.66,hash.x);
+       pigment=mix(pigment,vec3(.72,.54,.33),fleck);
+      }else if(vFrame.z>.5){
        float grain=coastalMark(vec2(p.x,q.y)*4.+vFrame.y);
        float bend=.17*sin(39.*q.y+vFrame.y)+.11*grain;
        float stripe=sin(77.*p.x+bend+vFrame.y);

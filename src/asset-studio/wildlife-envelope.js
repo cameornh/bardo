@@ -119,7 +119,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
   return parts;
  }
- if(a.reefMobile)return reefParts(a);
+ if(a.reefMobile||a.speciesId==='dwarf-sea-hare')return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
  if(a.pipe){
   const parts=[];

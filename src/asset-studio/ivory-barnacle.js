@@ -6,6 +6,7 @@ import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
 import {floorBelow} from './wildlife-routes.js';
 import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
+import {seaHare,algalStock,hareArrival,browse,assimilateHare} from './sea-hare.js';
 import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
 import {carryStride} from './ground-stride.js';
 import {porcelainId} from './porcelain-form.js';
@@ -118,7 +119,7 @@ function sink(a,dt,land,wet,cuts){
  const base=floorBelow(land,a.x,a.z,a.y),h=.5*a.height;
  if(!a.falling&&base===a.lastBed&&!cuts)return;
  // A crawling sole needs the landing face, which may be on a different reef.
- const contact=a.speciesId===drillId?{nx:0,ny:1,nz:0,tile:null}:null;
+ const contact=a.speciesId===drillId||a.speciesId===seaHare?{nx:0,ny:1,nz:0,tile:null}:null;
  const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts,contact);
  a.vy=max(wet?-.18:-7,(a.vy??0)-dt*(wet?3.8:9.81));
  a.y=max(floor+h,a.y+dt*a.vy);
@@ -165,7 +166,8 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  const h=elapsedHours??dt*.08;
  const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
  const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;
- const requests=[],valves=[],crabs=[],residents=[];
+ const requests=[],valves=[],crabs=[],residents=[],browsers=[];
+ let algae,rasped=0;
  let sum=0,waste=rec.biodeposits??0,total=0,water;
  const sites=new Map();
  for(const b of rec.bases??[]){
@@ -173,6 +175,10 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   if(!b.broken){
    const lost=b.stem?!stemIntact(b.stem,ctx.marshStand)||land.height(b.x,b.z)<b.y-.035:undercut(land,b,cuts);
    if(lost)b.broken=true;
+  }
+  if(b.grazers){
+   const grazer=hareArrival(b,h,surface(b),land,algae??=algalStock(e,key),cuts);
+   if(grazer)rec.encrusters.push(grazer);
   }
   if(b.openReef){
    const drill=recruitDrill(b,h,surface(b),land,cuts);
@@ -216,6 +222,13 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
    crabs.push({a,level});rec.encrusters[keep++]=a;
    continue;
   }
+  if(a.speciesId===seaHare){
+   sink(a,dt,land,a.y<level,cuts);
+   const demand=browse(a,land,level,algae??=algalStock(e,key),h,dt,cuts);
+   browsers.push({a,demand});rasped+=demand;
+   rec.encrusters[keep++]=a;
+   continue;
+  }
   if(a.speciesId===drillId){
    if(a.falling||cuts||land.height(a.x,a.z)>a.bedY)sink(a,dt,land,a.y<level,cuts);
    rec.encrusters[keep++]=a;
@@ -248,6 +261,14 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  }
  rec.encrusters.length=keep;
  let prey,covers,deaths=0;
+ // All grazers in the patch share what the bed can actually supply.
+ // Attached algae are outside the plankton budget. Droppings enter it
+ // with the other biodeposits below.
+ const share=rasped>0?-changeFood(e,'benthicAlgae',key,-rasped)/rasped:0;
+ for(const {a,demand} of browsers){
+  waste+=assimilateHare(a,h,demand*share);
+  if(!a.alive)deaths++;
+ }
  for(const entry of crabs){
   const {a,level}=entry;
   prey??=valves.map(v=>v.a);

@@ -1,5 +1,6 @@
 import {randomSequence} from './family.js';
 import {shelfContact} from './intertidal-settlement.js';
+import {encounter} from './shelf-tides.js';
 import {localStock,reserve} from './coastal-food.js';
 
 const {sin,cos,min,max,PI}=Math;
@@ -21,7 +22,7 @@ export function reefFood(eco,key){
 // Integrate encounters per metre of flooded, attached shell. Independent
 // exponential clocks persist across tides and change rate as a valve grows.
 // A gap in the shell bed is not itself a guarantee of food or protection.
-export function recruitRim(b,shell,traits,h,level,land,cuts,water){
+export function recruitRim(b,shell,traits,h,level,land,cuts,water,day){
  if(b.broken||!h||!shell.alive||!shell.cement||shell.carried||!water.larvae)return;
  const rim=max(0,shell.len-traits.length);
  const depth=sat((level-b.y)/(.6*traits.length));
@@ -30,12 +31,8 @@ export function recruitRim(b,shell,traits,h,level,land,cuts,water){
  const exposure=h*traits.rate*rim*depth*suitable*sat(water.oxygen*3)*water.larvae/(water.larvae+.08);
  if(!exposure)return;
  const clock=(b.rim??={})[traits.id]??={count:0};
- const seed=b.seed^Math.imul(traits.seed,clock.count+1);
- clock.left??=-Math.log1p(-randomSequence(seed)());
- clock.left-=exposure;
- if(clock.left>0)return;
- clock.count++;
- clock.left-=Math.log1p(-randomSequence(b.seed^Math.imul(traits.seed,clock.count+1))());
+ const seed=encounter(clock,b.seed,traits.seed,exposure,day);
+ if(seed==null)return;
  const rnd=randomSequence(seed^0x15e379);
  const len=traits.length+traits.spread*rnd(),width=len*traits.width,height=len*traits.height;
  const t=2*PI*rnd(),r=.55*shell.len+.75*max(width,len);

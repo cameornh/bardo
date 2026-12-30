@@ -34,7 +34,7 @@ import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {appendExuvia} from './horseshoe-crab.js';
 import {appendWhorl,spiralHouse,occupied,whorls,whorlTint} from './hermit-house.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
-import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
+import {joinSheet,bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
@@ -109,6 +109,7 @@ export const PROP_LABELS = Object.freeze({
  'sea-sponge': 'Gulf reef sponge',
  'sea-whip': 'Sea-whip gorgonian',
  'benthic-algae': 'Benthic macroalgae',
+ 'sea-lettuce': 'Sea lettuce',
  'live-sand-dollar': 'Live sand dollar bed',
  'live-sea-star': 'Gray sea star',
  'pen-shell': 'Stiff pen shell (Atrina)',
@@ -2030,7 +2031,7 @@ const propsShadowVertex = spongeFrame + benthicPoseGLSL + propEcoGLSL + /* glsl 
   #endif
   vec3 tint=propColor.rgb;
   if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco.x<0.?-propEco.x:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
-  vec3 wPos = centerW + A * position.x + B * position.y;
+  vec3 wPos = centerW + A * position.x + (propColor.a>=9.&&position.x>0.?C:B) * position.y;
   vG = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
  }`;
@@ -2096,6 +2097,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
+  if(e.blade>=9)joinSheet(bAttr,nAttr,idx,e,rows[idx-1]);
   const film=e.anchor?.treatment;
   const fade=film?.bleach?film.bleach*(.5+.4*film.flake):0;
   const white=film?.white??0;
@@ -2343,6 +2345,11 @@ export class CoastalPropsView {
     }
     vec3 painted=coastalDye(vBaseCol,mark,brush);
     #ifdef LIVE_BLADES
+     if(vFinish==-7.){
+      vec2 uv=vec2(vBrushUV.x*1.8,uvG.y*.46);
+      float cells=coastalMark(uv*2.6)+.5*coastalMark(uv*6.8);
+      painted*=vec3(.91,1.,.87)+vec3(.33,.26,.21)*cells;
+     }
      if(vFinish<=-2. && vBrushUV.w>0.){
       // Scatter small colonies in leaf space so they move with the blade.
       // Filter to the average film tint as individual flecks go subpixel.
@@ -3590,6 +3597,10 @@ export class CoastalPropsView {
    if(!fullUpload&&!load.changed)continue;
    if(load.group.wrackSector)writeWrack(geometry.attributes,first+i,load,part.source);
    else writeMovingPart(geometry,first+i,load,part);
+   if(part.source.blade>=9){
+    const {propAxisB:b,propAxisC:c}=geometry.attributes;
+    joinSheet(b,c,first+i,part.source,rows[i-1]?.source);
+   }
    dirtyStart=Math.min(dirtyStart,first+i);dirtyEnd=first+i+1;
   }
   if(!fullUpload&&dirtyEnd)for(const name of movingAttributes){

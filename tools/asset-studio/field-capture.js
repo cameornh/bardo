@@ -45,6 +45,7 @@ import {lantern,vacant,vaultKinds,stepLantern} from '../../src/asset-studio/lant
 import {gulfSector} from '../../src/asset-studio/wildlife-presence.js';
 import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,resolveEffectiveLand,findVault,shellBedAt,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
+import {trackMinerals,observeSettlement} from '../../src/asset-studio/island-shore/succession.js';
 import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
 import {meadowSite} from '../../src/asset-studio/submerged-cover.js';
 import {REED_TILE,Wetland} from '../../src/asset-studio/wetland.js';
@@ -161,6 +162,10 @@ export async function openField(){
  if(mussel)animals.set(mussel.speciesId,{a:mussel});
  let drill,reef,reefKey,porcelain;
  for(const [sector,r] of coastal.sectorRecords){
+  for(const a of r.encrusters??[])if(a.speciesId==='dwarf-sea-hare'&&a.alive){
+   const score=a.ny*a.len*(.25+.75*a.reach)/(1+Math.abs(a.y+.12));
+   if(score>(animals.get(a.speciesId)?.score??0))animals.set(a.speciesId,{a,sector,score});
+  }
   for(const a of r.encrusters??[])if(a.reefMobile&&a.alive&&!a.falling){
    const previous=animals.get(a.speciesId);
    const score=a.len*(a.refuge?.25:1)*a.ny*(a.swim?1:1+.8*a.rank);
@@ -247,6 +252,21 @@ export async function openField(){
    if(subjects.includes(id)&&!sites.has(id)&&originPresent(item.anchor,g.ecology))sites.set(id,item);
   }
  }
+ // Survey the same aged holdfast sites as the shore physics. Resolve
+ // the selected recruit in the portrait scene only when it is requested.
+ const plots={ecology:{sketchWildlife:true,ecoHours:g.ecology.ecoHours,resources:g.ecology.resources},
+  dynamicGroups:new Map(),settledEdits:new Map(),setRecruit(l,s,p,scale){
+   if(p.form!=='sheet'||p.ny<.91||p.y>sea.seaLevel-.58)return;
+   const score=scale*p.ny/(1+Math.abs(p.y+1.05));
+   if(score>(sites.get('sea-lettuce')?.score??0))sites.set('sea-lettuce',{p,scale,score});
+  }};
+ const survey={land,sea,props:plots,sim:{}};
+ for(const key of seen){
+  const [i,j]=key.split(',').map(Number);
+  trackMinerals(survey,key,coastalPropsForTile(land,i,j,null,true,true,true));
+  if(survey.mineralBeds.size>60)break;
+ }
+ observeSettlement(survey,1);
  // Resolve real occupied sites without adding to any food pool.
  for(let i=0;i<32&&!sites.has('spionid');i++){
   const [x,z]=worldAtShore(land,-25,i*4);
@@ -362,7 +382,7 @@ export async function openField(){
  };
  const aa=view.antialias?.mode??'off';
  function take(id,maskRank,exposure={}){
-  setAntialias(view,(id==='gulf-coast-spikerush'||id==='water-strider'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
+  setAntialias(view,(id==='sea-lettuce'||id==='dwarf-sea-hare'||id==='gulf-coast-spikerush'||id==='water-strider'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
   const wader=id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
@@ -424,6 +444,12 @@ export async function openField(){
    const w=pearl?3.05*p.len:1.09*L;
    box.setFromCenterAndSize(new Vector3().copy(subject),new Vector3(w,w*.52,w));
    if(!pearl)box.translate(new Vector3(0,.05*L,0));
+  }else if(id==='dwarf-sea-hare'&&subject){
+   allowProps=true;
+   wildlife.sectorRecords.set(record.sector,{encrusters:[subject]});
+   const {len:L,yaw}=subject;
+   dir.set(.45*Math.cos(yaw)-Math.sin(yaw),1.16,.45*Math.sin(yaw)+Math.cos(yaw));
+   box.setFromCenterAndSize(new Vector3().copy(subject),new Vector3(1.14*L,.72*L,1.14*L));
   }else if(subject?.reefMobile){
    allowProps=true;
    wildlife.sectorRecords.set(record.sector,{encrusters:[subject]});
@@ -777,6 +803,14 @@ export async function openField(){
     const lift=bed+1.35-a.y;
     a.y+=lift;box.translate(new Vector3(0,lift,0));
    }
+  }else if(id==='sea-lettuce'){
+   const {p,scale}=sites.get(id);
+   props.setRecruit(land,view.activePhysics?.sandTerrain,p,scale);
+   const key=Math.floor(p.x/REED_TILE)+','+Math.floor(p.z/REED_TILE);
+   const tile=props.tiles.get(key),group=tile.groups[props.colonies.get(p.id).group];
+   const {x,y,z,r}=tile.items[group.itemIndices[0]];
+   box.setFromCenterAndSize(new Vector3(x,y+.045*r,z),new Vector3(1.8*r,1.45*r,1.8*r));
+   dir.set(.34,.86,1);
   }else if(sites.has(id)){
    let {x,y,z,r}=sites.get(id);
    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
@@ -904,7 +938,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id==='northern-mockingbird'?.417:id==='green-anole'?.29:id==='gopher-apple'?.71:id==='gulf-coast-spikerush'?1.04:subject?.skate?.066:subject?.reefMobile?.092:record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=id==='dwarf-sea-hare'?1.66*subject.len:id==='sea-lettuce'?1.36*height:id==='northern-mockingbird'?.417:id==='green-anole'?.29:id==='gopher-apple'?.71:id==='gulf-coast-spikerush'?1.04:subject?.skate?.066:subject?.reefMobile?.092:record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='widgeon-grass'?.223:id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -919,7 +953,7 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=id==='yaupon-holly'||id==='northern-mockingbird'||id==='gopher-apple'||id==='green-anole'||subject?.skate||subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=id==='dwarf-sea-hare'||id==='sea-lettuce'||id==='yaupon-holly'||id==='northern-mockingbird'||id==='gopher-apple'||id==='green-anole'||subject?.skate||subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='snowy-egret'?15.5:id==='northern-mockingbird'?15.2:wader?10.9:id==='sweat-bee'?11.6:autumn?12.2:10.6),cloudCover:.03},view.groundSurface);
@@ -934,7 +968,7 @@ export async function openField(){
   if(exposure.lamp!=null)view.headlampIntensity=exposure.lamp;
   if(grasses.has(id))view.headlampIntensity=id==='widgeon-grass'?.68:.42;
   if(id==='gulf-pipefish')view.headlampIntensity=.52;
-  if(subject?.reefMobile){view.headlamp=true;view.headlampIntensity=.72;}
+  if(subject?.reefMobile||id==='dwarf-sea-hare'||id==='sea-lettuce'){view.headlamp=true;view.headlampIntensity=.72;}
   if(id==='benthic-algae')view.headlampIntensity=.34;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;

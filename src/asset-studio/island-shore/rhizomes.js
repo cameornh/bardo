@@ -1,7 +1,7 @@
 import {Vector3,Vector4,Box3} from 'three';
 import {leafKey} from './leaf-renewal.js';
 import {leafDensity} from './wrack-drape.js';
-import {poseLeaf,writeLeaf,contactsFor} from './leaf-contact.js';
+import {forkedStroke,poseLeaf,writeLeaf,contactsFor} from './leaf-contact.js';
 import {holdFrond} from './fronds.js';
 import {rootEdge} from './blade-contact.js';
 import {bladeWater,exchangeBlade} from './blade-water.js';
@@ -208,7 +208,7 @@ function* leaves(props,tile,g,shore,pose,box){
   const leaf=[];
   if(poseLeaf(props,strokes,0,strokes.length,grid,(_,e,a,b,...q)=>{
    const out={};writeLeaf(out,e,a,b,...q);
-   if(trait>=4&&leaf.length===2)out.fork=true;
+   if(forkedStroke(e,leaf.length))out.fork=true;
    leaf.push(out);
   },pose))yield {leaf,i,id,slots,strokes};
  }

@@ -154,7 +154,7 @@ test('exposed limestone, cut shelves and loose blocks share recruitment and lose
    assert.deepEqual(props.settlementBases,{});
   }
   assert.ok(barnacles>0);
-  assert.deepEqual(results,new Set(['upright','turf','sponge','whip','antler','crown']));
+  assert.deepEqual(results,new Set(['upright','turf','sheet','sponge','whip','antler','crown']));
  }
 });
 

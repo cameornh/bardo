@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {joinSheet} from '../seagrass-blades.js';
 import {bladeLength} from './leaf-renewal.js';
 import {bedloadPose} from '../shore-bedload.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from '../coastal-climate.js';
@@ -157,6 +158,7 @@ const ramp=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2
 const endpoint=new Vector3(),start=new Vector3(),probe=new Vector3(),fork=new Vector3(),delta=new Vector3();
 // CPU counterpart of poseBenthos for contact and picking. Unobstructed
 // leaves stay on the GPU. All segments of a blade use one growth and surge.
+export const forkedStroke=(e,i)=>i===2&&e.blade===5&&e.benthic[3]>=4;
 export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  const src=rows[first],root=src.grassRoot,[x,y,z]=root;
  const day=u.benthicDay.value;
@@ -177,7 +179,7 @@ export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  if(reach<1e-5)return false;
  const tint=alga?0:.43*ramp(.68,.97,age);
  for(let i=first;i<end;i++){
-  if(alga&&i===first+2)start.copy(fork);
+  if(forkedStroke(rows[i],i-first))start.copy(fork);
   const e=rows[i],h=(e.cy+e.ay-y)*reach;
   endpoint.set(x+(e.cx+e.ax-x)*reach+dx*h,y+h,z+(e.cz+e.az-z)*reach+dz*h);
   const radius=scale*Math.hypot(e.bx,e.by,e.bz);
@@ -243,6 +245,7 @@ export function contactLeaves(props,geometry,full){
   writeLeaf(row,e,p,q,k,dx,dz,tint);
   c.setXYZW(i,row.cx,row.cy,row.cz,row.maxRange);
   a.setXYZ(i,row.ax,row.ay,row.az);b.setXYZ(i,row.bx,row.by,row.bz);n.setXYZ(i,row.nx,row.ny,row.nz);
+  if(e.blade>=9)joinSheet(b,n,i,e,rows[i-1]);
   color.setXYZ(i,row.r,row.g,row.b);
   mark.setXYZW(i,row.cx-e.grassRoot[0],row.cy-e.grassRoot[1],row.cz-e.grassRoot[2],0);
  }

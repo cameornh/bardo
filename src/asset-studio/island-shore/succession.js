@@ -227,26 +227,47 @@ export function colonists(p,depth,food){
 
 export function advancePatch(p,h,depth,flow,food,mean=depth){
  const wet=clamp(depth/.12),quiet=1/(1+flow**2);
- p.film=Math.max(0,p.film+h*(wet*quiet-(1-wet)*.6));
+ const oldFilm=p.film;
+ p.film=Math.max(0,oldFilm+h*(wet*quiet-(1-wet)*.6));
  if(p.film<1||depth<.14||mean<.14||!h)return;
  if(p.narrow)return;
+ // At this depth wet=1. Accumulate settlement only after the first
+ // film forms, then growth only after the threshold is crossed. A long
+ // opening exposure and the same sequence of short steps must agree.
+ let exposure=h*quiet-Math.max(0,1-oldFilm);
+ if(exposure<=0)return;
  const rates=colonists(p,Math.min(mean,depth),food);
  if(!p.kind){
   const rand=randomSequence(p.seed);
   const total=rates.reduce((sum,[,rate])=>sum+rate,0);
-  p.dose=(p.dose??0)+h*quiet*total;
-  if(!total||p.dose<1-3.2*Math.log(1-rand()))return;
+  const threshold=1-3.2*Math.log(1-rand());
+  p.dose=(p.dose??0)+exposure*total;
+  if(!total||p.dose<threshold)return;
+  exposure=(p.dose-threshold)/total;
+  p.dose=threshold;
   let u=rand()*total;
   p.kind=rates.find(([,rate])=>(u-=rate)<0)[0];
   p.growth=0;
  }
  const quality=rates.find(([kind])=>kind===p.kind)[1];
- p.growth+=h*quiet*quality;
+ p.growth+=exposure*quality;
  return .08+.92*(1-Math.exp(-p.growth/3));
 }
 
 const same=(a,b)=>a.soft===b.soft&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.008&&
  a.nx*b.nx+a.ny*b.ny+a.nz*b.nz>.996;
+
+export function algalForm(p,depth,speed){
+ // A thin, spreading blade intercepts more light but presents a large
+ // area to surge. Small faces and strong shear favour short turf. The
+ // odds partition the existing algal recruitment, never add a second mat.
+ const light=lightAt(depth),room=clamp((p.span-.038)/.12)*clamp((depth-.14)/.32);
+ const turf=clamp(.82-.31*depth+.18*speed);
+ const sheet=room*light*light*clamp(.68+.44*p.ny)/(1+5*speed*speed);
+ const u=randomSequence(p.seed^0x1c8b2)();
+ if(u<sheet/(1+sheet))return 'sheet';
+ return (1+sheet)*u-sheet<turf?'turf':'upright';
+}
 
 // Stable supports keep a wet history. Natural mineral faces start with
 // sampled exposure before the survey. A shifting or buried
@@ -292,7 +313,7 @@ export function observeSettlement(shore,dt){
    (bases[key]??=[]).push({...face,seed:p.seed,id:id+':'+p.birth,onSupport:true,diameter:.019});
   }
   if(size){
-   if(p.kind==='alga'&&!p.form)p.form=randomSequence(p.seed^0x1c8b2)()<clamp(.82-.31*(datum-y)+.18*speed)?'turf':'upright';
+   if(p.kind==='alga'&&!p.form)p.form=algalForm(p,datum-y,speed);
    props.setRecruit(land,st,p,size);
   }
  }

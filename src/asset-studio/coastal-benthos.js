@@ -1,4 +1,4 @@
-import {flatLeaf} from './seagrass-blades.js';
+import {flatLeaf,sheetSpans} from './seagrass-blades.js';
 import {OCEAN_SIZE} from './ocean.js';
 
 // Shell Island subtidal colonies. Lengths are in metres. Candidate habitat is a
@@ -185,6 +185,45 @@ export function reefSponge(root, room, random, emit) {
   strand(emit,base,mouth,radius*.32,radius*.28,color,root,0,40,.86);
  }
  return {x:root[0],y:root[1]+height*.45,z:root[2],r:radius,materialId:'sea-sponge'};
+}
+
+// A fan of thin, ruffled Ulva blades. Each has its own growing tip,
+// material line and renewal phase. Cross sections roll around the local
+// tangent, leaving the two ends of a joint at the same point in space.
+export function seaLettuce(root,room,random,emit){
+ const size=Math.min(.62*room,.118+.147*random());
+ const count=4+Math.floor(random()*4),az=TAU*random(),phase=random();
+ const green=.74+.39*random();
+ for(let j=0;j<count;j++){
+  const a=az+TAU*(j+random()*.46)/count,c=Math.cos(a),s=Math.sin(a);
+  const angle=.47+random()*.95,len=size*(.68+.44*random());
+  const width=len*(.22+.106*random()),curl=TAU*random();
+  const trait=4+(phase+j/count)%1,pigment=green*(.83+.35*random());
+  const n=sheetSpans;
+  let last=root;
+  for(let k=1;k<=n;k++){
+   const t=k/n,u=(k-.5)/n;
+   const out=len*(.12*t+.62*angle*t*t+.042*Math.sin(curl+8*t)*t);
+   const rise=len*(t-.34*angle*t**3);
+   const offset=len*.121*t*Math.sin(6*t+curl);
+   const tip=[root[0]+out*c-offset*s,root[1]+rise,root[2]+out*s+offset*c];
+   const dx=tip[0]-last[0],dy=tip[1]-last[1],dz=tip[2]-last[2];
+   const inv=1/Math.hypot(dx,dy,dz),x=dx*inv,y=dy*inv,z=dz*inv;
+   const roll=.41*Math.sin(11*u+curl)+.29*Math.sin(4*u-curl);
+   // Start across the fan, remove the tangent component, then roll.
+   const dot=c*z-s*x,q=1/Math.sqrt(1-dot*dot);
+   const bx=(-s-dot*x)*q,by=-dot*y*q,bz=(c-dot*z)*q;
+   const R=Math.cos(roll),S=Math.sin(roll);
+   const i=R*bx+S*(y*bz-z*by),m=R*by+S*(z*bx-x*bz),l=R*bz+S*(x*by-y*bx);
+   const w=width*(.11+.96*Math.sin(2.86*u)**.72)*(.94+.14*Math.sin(17*u+curl));
+   const h=.0014*(1-.46*u),tint=pigment*(.93+.07*Math.cos(3*u+curl));
+   emit(last[0]+dx/2,last[1]+dy/2,last[2]+dz/2,
+    [dx/2,dy/2,dz/2,i*w,m*w,l*w,(y*l-z*m)*h,(z*i-x*l)*h,(x*m-y*i)*h],
+    [(.058+.051*u)*tint,.26*tint,.018*tint],.46,29,root,trait,9+u);
+   last=tip;
+  }
+ }
+ return {x:root[0],y:root[1]+size*.39,z:root[2],r:size,materialId:'sea-lettuce',form:'sheet'};
 }
 
 export function macroalga(root, room, drift, random, emit, turf=false,live=false){

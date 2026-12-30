@@ -1,4 +1,5 @@
 import {Vector3 as V} from 'three';
+import {hareParts} from './sea-hare-form.js';
 import {gobyPoint,mouthPoint} from './reef-motion.js';
 
 const {sin,cos,PI,abs}=Math;
@@ -9,6 +10,7 @@ const between=(p,q,f)=>p.clone().lerp(q,f);
 // The envelope and the image use the same axes and physical radii. The
 // second pass adds pigment, sensory hairs and the thin rays of the fins.
 export function reefParts(a,detail=false){
+ if(a.speciesId==='dwarf-sea-hare')return hareParts(a,detail);
  const parts=[],L=a.len,origin=new V().copy(a);
  const c=cos(a.yaw),s=sin(a.yaw),pitch=a.stride?.pitch??0;
  const side=new V(-s,0,c),forward=new V(c*cos(pitch),sin(pitch),s*cos(pitch));
@@ -141,7 +143,7 @@ export function drawResident(a,pixels,out,oval){
    materialId===eye?.1:.34,0,materialId===fin?.48:0,0);
   if(e){
    e.micro=true;e.materialId=materialId;
-   if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:0];
+   if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:a.speciesId==='dwarf-sea-hare'?2:0];
   }
  }
 }

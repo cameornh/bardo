@@ -122,7 +122,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(key==='green-anole')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+.46*u+1.35*v,y+.46*size,z+.46*v-1.35*u]};
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }
- const mobile=key==='flatback-mud-crab'||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
+ const mobile=key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
@@ -133,7 +133,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   }
   if(!subject)return null;
   const {x,y,z,yaw,size,len}=subject;
-  if(key==='naked-goby'){
+  if(key==='naked-goby'||key==='dwarf-sea-hare'){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x,y,z],position:[x+.64*u-1.78*v,y+.97*len,z+.64*v+1.78*u]};
   }

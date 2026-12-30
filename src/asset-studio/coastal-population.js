@@ -235,7 +235,7 @@ export function archiveSector(sim,key) {
   // The stem survey includes empty and broken anchors. A carried shell
   // may now belong to a reef far from the culm where it settled.
   // Keep each reef's resident bodies and partially spent arrival clocks together.
-  const shore=old.marshBed||old.bases?.some(b=>b.openReef)||old.encrusters?.some(a=>a.byssus||a.reefMobile);
+  const shore=old.marshBed||old.bases?.some(b=>b.openReef||b.grazers)||old.encrusters?.some(a=>a.byssus||a.reefMobile||a.speciesId==='dwarf-sea-hare');
   if(old.shellBed||shore){
    const {shellTime,shellBed,marshBed,bases,encrusters,biodeposits}=old;
    sim.shellArchive.set(oldest,{shellTime,shellBed,...(shore?{marshBed,bases,encrusters,biodeposits}:null)});

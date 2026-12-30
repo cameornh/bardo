@@ -24,6 +24,23 @@ export function flatLeaf(emit,root,angle,length,width,curl,rank,age,trait,shoal,
  }
 }
 
+// On a folded sheet, adjacent broad faces need the same two edge
+// points. Carry the two averaged half widths in the draw buffer. The
+// simulation retains the thickness and the full covariance at each node.
+export function joinSheet(b,c,i,e,prev){
+ const first=!(prev?.blade>=9)||prev.anchor!==e.anchor||e.rootStroke||
+  prev.benthic?.[3]!==e.benthic?.[3];
+ for(let k=i*3;k<i*3+3;k++){
+  const w=b.array[k];
+  c.array[k]=w;
+  if(first)b.array[k]=.39*w;
+  else{
+   c.array[k-3]=b.array[k]=.5*(w+c.array[k-3]);
+  }
+ }
+}
+
+export const sheetSpans=16;
 export const bladeVertexGLSL=`
  if(propColor.a>=4.){
   vFinish=2.-propColor.a;
@@ -33,7 +50,8 @@ export const bladeVertexGLSL=`
   vec3 sight=normalize(cameraPosition-centerW);
   vec3 across=cross(A,sight);
   float face=dot(B,across)*dot(C,across)<0.?-1.:1.;
-  vec3 width=B+face*C;
+  bool folded=propColor.a>=9.;
+  vec3 width=folded?(position.x<0.?B:C):B+face*C;
   if(propColor.a==7.){
    // Cylindrical blades retain their projected diameter at every azimuth.
    // Extend the quad by one radius for a round joint at shared endpoints.
@@ -43,11 +61,17 @@ export const bladeVertexGLSL=`
   }
   worldPos=centerW+A*uvG.x+width*uvG.y;
   vFrontOffset=vec3(0.);vDomeNormal=vec3(0.);vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
-  vec3 n=normalize(cross(A,propColor.a==7.?width:B));
+  vec3 along=folded?A+.5*uvG.y*(C-B):A;
+  vec3 n=normalize(cross(along,folded||propColor.a==7.?width:B));
   if(dot(n,cameraPosition-worldPos)<0.)n=-n;
   vSurfNorm=normalize(n+vec3(0.,.35,0.));
   vDustHeight=vec2(worldPos.y-rootY,0.);
   vBrushUV=vec4(propCenter.xz*.37,lA/max(lB,.00001),film);
+  if(folded){
+   // Spans share a material coordinate, even after a tear.
+   vFinish=-7.;
+   vBrushUV=vec4(fract(propColor.a)+position.x/${2*sheetSpans}.,0.,0.,0.);
+  }
   vHaze=gaussianAerialVeil(dist,hazeDensity);
   gl_Position=rasterClip(projectionMatrix*viewMatrix*vec4(worldPos,1.));
   return;
@@ -56,6 +80,12 @@ export const bladeVertexGLSL=`
 export const bladeFragmentGLSL=`
  if(vFinish<=-2.){
   float fromTip=(1.-uvG.x)*vBrushUV.z;
+  if(vFinish==-7.){
+   float t=vBrushUV.x,edge=sign(uvG.y);
+   float ripple=.064*sin(34.*t+edge*2.)+.039*sin(62.*t+edge*1.7)+.022*sin(113.*t);
+   float tip=max(0.,(t-.897)*9.71);
+   if(abs(uvG.y)>(.859+ripple)*sqrt(max(0.,1.-tip*tip)))discard;
+  }
   if(vFinish==-5.){
    float end=max(0.,abs(uvG.x)-1.)*vBrushUV.z;
    if(dot(vec2(end,uvG.y),vec2(end,uvG.y))>1.)discard;
