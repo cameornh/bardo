@@ -2662,6 +2662,56 @@ export function growSpurge(spec,seed){
  return asset;
 }
 
+// Separate, low tillers turn up at the knees. The spikelets and the
+// mature burs share nodes, with each whorl of spines rooted on the rachis.
+export function growSandspur(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.055,duration:3,parts:[],
+  ecology:{guild:'foredune',scientificName:spec.scientificName,maxRenderDist:75,naturalScale:.19,
+   conform:.48,canopyTint:[.44,.51,.21]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.174,0),UP,.206,.042,
+  'ground','reed',156,4,900);
+ asset.parts.push(root.section);
+ for(let i=0;i<7;i++){
+  const az=turn+i*GOLDEN,angle=az+.32*centered(rng);
+  const base=makeSegment('base-'+i,'Trailing culm',root.tip,axisVec(az,2.3+4.6*rng()),
+   .31+.49*rng(),.025,'root','reed',62,3,590);
+  const ripe=i%3!==2,dir=axisVec(angle,.18+.68*rng());
+  const stem=makeSegment('tip-'+i,'Ascending culm',base.tip,dir,ripe?.8+.73*rng():.31,.025,
+   base.section.id,'reed',42,2.5,360);
+  asset.parts.push(base.section,stem.section);
+  for(let j=0;j<6;j++){
+   const host=j<3?base:stem;
+   const t=j<3?(j+.42)/3:(j-3+.24)*.19;
+   const a=angle+1.45+j*Math.PI+.45*centered(rng);
+   const blade=worldDirToLocal(host.dir,axisVec(a,2.4-.34*j));
+   const node=mountOnCapsule(host.section,t*host.length,Math.atan2(blade.z,blade.x));
+   addRibbon(host.section,'leaf-'+j,node,blade,worldDirToLocal(host.dir,UP),.49+.31*rng(),
+    .064+.023*rng(),-.94+j*.076,.75,'reed-blade',.94,.88,.45*centered(rng));
+   host.section.marks.at(-1).color=j===0?'#988847':rng()<.5?'#719238':'#597830';
+  }
+  if(!ripe)continue;
+  const part=stem.section,n=6+Math.floor(3*rng());
+  for(let j=0;j<n;j++){
+   const a=j*GOLDEN+az,node=mountOnCapsule(part,stem.length-.003-.048*j,a);
+   const color=j<2?'#9faa48':'#b8a054';
+   for(const stage of ['spikelet-','fruit-']){
+    const green=stage==='spikelet-';
+    const along=axisVec(a,1.42);
+    addDab(part,stage+j,node,along,UP,.063,.69,.04,.09,'reed-husk');
+    part.marks.at(-1).color=green?'#99ac44':color;
+    for(let k=0;k<6;k++){
+     const ray=axisVec(a+(k-2.5)*.605,.5+4.1*rng());
+     addRibbon(part,stage+j+'-'+k,node,ray,UP,(green?.079:.093)+.023*rng(),
+      .182,0,.1,'reed-husk',.7,1);
+     part.marks.at(-1).color=green?k%2?'#b4bb57':'#829833':k%2?'#d3ba74':color;
+    }
+   }
+  }
+ }
+ return asset;
+}
+
 // Spreading, reddish stems turn upwards near the ends. Alternate leaves
 // crowd into small fans there. Reproductive clusters occupy the axils.
 export function growAmaranth(spec,seed){

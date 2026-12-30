@@ -4,7 +4,7 @@ import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,blanketflower,duneBlueberry,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
 import {yaupon,recruitHolly} from './woodland-edge.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
@@ -679,7 +679,7 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,drift,perennial,autumn,apple,holly,croton,blanket,blueberry,spurge,primrose,amaranth;
+  let marsh,swale,scrub,drift,perennial,autumn,apple,holly,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
@@ -690,6 +690,7 @@ export class Wetland {
      continue;
     }
     if(a.speciesId===duneBlueberry.id){blueberry=variant;continue;}
+    if(a.speciesId===duneSandspur.id){sandspur=variant;continue;}
     if(a.speciesId===seabeachAmaranth.id){amaranth=variant;continue;}
     if(a.speciesId===beachPrimrose.id){primrose=variant;continue;}
     if(a.speciesId===blanketflower.id){blanket=variant;continue;}
@@ -979,6 +980,7 @@ export class Wetland {
   if(spurge!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,spurge,randomSequence(salt^0x176b2287),seasideSpurge);
   if(primrose!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,primrose,randomSequence(salt^0x344c0335),beachPrimrose);
   if(amaranth!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,amaranth,randomSequence(salt^0x74c173f9),seabeachAmaranth);
+  if(sandspur!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,sandspur,randomSequence(salt^0x1a731f83),duneSandspur);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

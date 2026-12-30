@@ -89,6 +89,20 @@ export function amaranthRates(e,datum){
  const supply=.81*e.strand+.19*e.pioneerCover;
  return {arrival:3.6*supply*fit,loss:loss+.51+1.2*(1-light*clear),fit};
 }
+// Annual seed patches need a source in the foredune and enough open
+// sand to sprout. Age describes the occupied patch, not one year's culm.
+export const duneSandspur={
+ id:'dune-sandspur',name:'Dune sandspur',scientificName:'Cenchrus tribuloides',
+ note:'Find low, spreading stems in sunny gaps among taller dune grasses. Each bends upward to carry a short spike of prickly green burs. As the burs turn straw-colored, their grain joins the seed supply that beach mice forage and cache.',
+ rates:sandspurRates,gap:.31,scale:[.137,.106],survey:'sandspur',buds:0
+};
+export function sandspurRates(e,datum){
+ const site=strandSite(e,datum);
+ const light=ramp((.61-e.organicMatter)/.37)*ramp((1-e.duneCover)/.59);
+ const fit=site.fit*light*ramp((.53-e.salinity)/.27);
+ return {arrival:3.1*e.duneCover*fit,loss:site.loss+.55+.92*(1-light),fit};
+}
+
 // Short-lived, sun-loving composite. Bare gaps can receive seed from
 // both the strand and the foredune. Dense cover limits establishment.
 export const blanketflower={

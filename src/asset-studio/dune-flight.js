@@ -40,8 +40,7 @@ export function canLift(a,extraMass){
 // Average thrust over the unresolved wingbeats. A pair of coupled wings
 // can supply about two body weights at full effort. Lift scales as tip
 // speed squared. Wing amplitude lags demand even under restraint.
-export function beatWings(a,dt,drive){
- const b=a.buzz??={phase:a.phase,amplitude:0,tilt:0};
+export function beatWings(a,dt,drive,b=a.buzz??={phase:a.phase,amplitude:0,tilt:0}){
  b.amplitude+=(min(1,drive)-b.amplitude)*-Math.expm1(-dt*48);
  const frequency=a.strokeHz??176,reference=a.strokeLength??.008;
  b.phase=(b.phase+tau*frequency*dt*b.amplitude*Math.sqrt(reference/(a.size*(a.sizeScale??1))))%tau;

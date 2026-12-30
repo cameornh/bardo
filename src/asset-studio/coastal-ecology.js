@@ -36,7 +36,7 @@ import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,d
 import {startInsectAudit} from './coastal-insect-audit.js';
 import {advanceWrackHunt} from './wrack-hunt.js';
 import {advanceSurfaceHunt} from './swale-emergence.js';
-import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside,darkling} from './coastal-insects.js';
+import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside,darkling,birdHopper} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
 // Couples:
@@ -1628,9 +1628,11 @@ export class CoastalEcologySim {
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   // On a legacy beach only the missing cohort receives a seasonal prior.
-  if(this.barrierWildlife&&this.origins)for(const id of [seaside,darkling]){
+  let prior;
+  if(this.barrierWildlife&&this.origins)for(const id of [seaside,darkling,birdHopper]){
    if(this.insects[id])continue;
-   this.insects[id]=initialInsects(this.season.day,true)[id];
+   prior??=this.insectHistory?.(this.seed,this.season.day)??initialInsects(this.season.day,true);
+   this.insects[id]=prior[id]??initialInsects(this.season.day,true)[id];
    if(snapshot.insectBudgets)this.insectBudgets[id]=startInsectBudgets(this)[id];
   }
   if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);

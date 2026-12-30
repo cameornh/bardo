@@ -99,6 +99,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
+ const hopper=coastal.sectorRecords.get('gulf:0').grasshoppers.find(a=>a.kind==='american-bird-grasshopper'&&a.adult);
+ assert.ok(hopper);
+ forms.set(hopper.kind,{a:hopper,group:'grasshoppers'});
  const mockingbird=coastal.sectorRecords.get('gulf:0').mockingbirds.find(a=>a.present);
  assert.ok(mockingbird);
  forms.set(mockingbird.kind,{a:mockingbird,group:'mockingbirds'});

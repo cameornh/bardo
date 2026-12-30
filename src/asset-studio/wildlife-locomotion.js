@@ -16,7 +16,7 @@ const pace={
  'southern-quahog':0,'lightning-whelk':.006,'dwarf-sea-hare':.0013,'naked-goby':.14,'flatback-mud-crab':.036,'green-porcelain-crab':.038,'atlantic-oyster-drill':.0004,'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
  'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
  'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
- 'beach-earwig':.054,'wrack-isopod':.031,'beach-darkling-beetle':.022,'seaside-grasshopper':.075,'marsh-conehead':.04,
+ 'beach-earwig':.054,'wrack-isopod':.031,'beach-darkling-beetle':.022,'seaside-grasshopper':.075,'american-bird-grasshopper':.102,'marsh-conehead':.04,
  mice:.35,spiders:.055,snakes:.22
 };
 export const idOf=a=>a.kind??a.speciesId;

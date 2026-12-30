@@ -72,6 +72,6 @@ export function coastalStudy(mode){
  };
 }
 
-const grasses=new Set(['coastal-reed','sea-oats','bitter-panic','railroad-vine','beach-bean','beach-croton','seabeach-amaranth','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','needlerush',
+const grasses=new Set(['coastal-reed','sea-oats','bitter-panic','railroad-vine','beach-bean','beach-croton','seabeach-amaranth','dune-sandspur','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','needlerush',
  'maidencane','gulf-coast-spikerush','saltmarsh-bulrush','saltgrass','gulf-bluestem','smooth-cordgrass','saltmeadow-cordgrass','seashore-dropseed','gulf-muhly','broomsedge']);
 export const usesCoastalCurves=asset=>grasses.has(asset?.speciesId);

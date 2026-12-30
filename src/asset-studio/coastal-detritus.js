@@ -42,7 +42,7 @@ export function sampleWrackEdges(land,start,end,center,rand,fit,limit){
 export const litterLabels = Object.fromEntries(Object.values(litter).map(spec => [spec.id, spec.label]));
 
 const sourceForms = new Map([
- ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail','maidencane'].map(id=>[id,'grass']),
+ ...['dune-sandspur','sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail','maidencane'].map(id=>[id,'grass']),
  ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seabeach-amaranth','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','yaupon-holly'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);

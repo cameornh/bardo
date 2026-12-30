@@ -16,6 +16,7 @@ const sat=x=>Math.max(0,Math.min(1,x));
 const windowAt=(day,start,end,ramp)=>sat((day-start)/ramp)*sat((end-day)/ramp);
 const summer=day=>windowAt(day,171,310,19);
 export const darkling='beach-darkling-beetle';
+export const birdHopper='american-bird-grasshopper';
 export const seaside='seaside-grasshopper';
 export const singingInsects=new WeakSet();
 
@@ -52,7 +53,8 @@ export function initialInsects(day,foredune=false){
   [cone]:{eggs:.88-.65*windowAt(day,95,270,55),nymphs:.68*windowAt(day,80,236,45),adults:.77*active},
   // The shared immature account ('nymphs') includes feeding larvae and
   // development through pupation for beetles. Live starts inherit history.
-  ...(foredune?{[darkling]:{eggs:.36,nymphs:.26,adults:.08+.16*active},[seaside]:{eggs:.8-.6*windowAt(day,90,254,60),
+  ...(foredune?{[birdHopper]:{eggs:.14+.24*windowAt(day,60,244,35),nymphs:.02+.36*windowAt(day,84,293,40),adults:.3},
+   [darkling]:{eggs:.36,nymphs:.26,adults:.08+.16*active},[seaside]:{eggs:.8-.6*windowAt(day,90,254,60),
    nymphs:.56*windowAt(day,76,255,42),adults:.43*windowAt(day,142,323,40)}}:{})
  };
 }
@@ -60,7 +62,7 @@ export function initialInsects(day,foredune=false){
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
  stageKeys(kind,['eggs','nymphs','adults'],0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
-for(const id of [seaside,darkling])cohorts.set(id,stageKeys(id,['eggs','nymphs','adults'],0,[]));
+for(const id of [seaside,darkling,birdHopper])cohorts.set(id,stageKeys(id,['eggs','nymphs','adults'],0,[]));
 
 // Rooted area partitions the mixed leaf stock. Ground feeders can reach
 // grass where the canopy meets open sand. A bare or woody bed has none.
@@ -68,6 +70,16 @@ export function grassFraction(eco,key){
  const state=eco.succession,p=state.patches[key]??state.background;
  const total=p.pioneer+p.foredune+p.scrub;
  return total>0?p.foredune/total:0;
+}
+
+// Generalists can also reach low forbs. The same accessible fraction
+// governs grazing, movement between patches and the individual survey.
+export function grazingFraction(eco,key,kind){
+ if(kind===seaside)return grassFraction(eco,key);
+ if(kind!==birdHopper)return 1;
+ const p=eco.succession.patches[key]??eco.succession.background;
+ const total=p.pioneer+p.foredune+p.scrub;
+ return total>0?(p.foredune+p.pioneer)/total:0;
 }
 
 // Roots, emergent stems and (on dunes) fallen litter provide wind cover.
@@ -79,19 +91,20 @@ export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
   if(!eco.insects[kind])continue;
-  const grass=kind===seaside,strand=kind===darkling;
+  const bird=kind===birdHopper,grass=kind===seaside||bird,strand=kind===darkling;
   const marsh=kind===cone,plants=strand?'wrack':marsh?'swaleFloraVigor':'duneFloraVigor';
   const opening=strand?openingWrack(eco):null;
   let consumed=0,weed=0;
   const habitat=marsh?sat(1.3-2.4*eco.cycles.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
-  const senescence=grass?.012:marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
+  const senescence=bird?.008*heat:grass?.012:marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
   const leaf=marsh||grass||strand?1:.62;
-  // A dormant egg bank and one warm-season generation on open sand.
-  // These are regional windows, not dates of individual emergence.
-  const winterLoss=grass?.21*(1-windowAt(day,56,333,24)):0;
-  const hatchRate=grass?windowAt(day,71,161,22)/17:marsh?habitat*windowAt(day,78,172,20)/24:1/18;
-  const matureRate=grass?windowAt(day,123,285,27)/32:marsh?windowAt(day,155,275,28)/33:1/39;
-  const layRate=grass?windowAt(day,150,311,21)/7:marsh?summer(day)/9:1/12;
+  // The seaside population winters as eggs. American bird grasshoppers
+  // overwinter as adults and lay in two warm windows. Each later stage
+  // still has to be fed and survive the local conditions to emerge.
+  const winterLoss=grass&&!bird?.21*(1-windowAt(day,56,333,24)):0;
+  const hatchRate=bird?1/17:grass?windowAt(day,71,161,22)/17:marsh?habitat*windowAt(day,78,172,20)/24:1/18;
+  const matureRate=bird?1/36:grass?windowAt(day,123,285,27)/32:marsh?windowAt(day,155,275,28)/33:1/39;
+  const layRate=bird?(windowAt(day,57,133,19)+windowAt(day,180,257,19))/8:grass?windowAt(day,150,311,21)/7:marsh?summer(day)/9:1/12;
   // Approximate the inundated share from the low edge of eligible calling
   // habitat through higher refuges. Individual voices use actual bed height.
   const flood=marsh?0:sat(((f.tide?.effectiveDatumM??0)-.28)/1.8);
@@ -110,7 +123,7 @@ export function advanceInsects(eco,hours,day,f){
    // A stranded mat provides both shelter and food. Loose litter on
    // land cannot replace it. Halve the effective search area for the
    // denser mat relative to vegetation.
-   const forage=grass?green*grassFraction(eco,key):green;
+   const forage=green*grazingFraction(eco,key,kind);
    const available=leaf*forage+(1-leaf)*dead;
    // Only mobile stages graze. Nymphs spend more of their intake on growth.
    const youngDemand=dt*.003*nymphs,adultDemand=dt*.0018*adults;
@@ -208,7 +221,7 @@ export function advanceInsects(eco,hours,day,f){
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
   },(keys,[plants,litter,,,,,adults])=>{
-   exchangeAdults(keys,adults,movement,key=>sat((strand?3.4:1.7)*(leaf*(grass?grassFraction(eco,key):1)*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
+   exchangeAdults(keys,adults,movement,key=>sat((strand?3.4:1.7)*(leaf*grazingFraction(eco,key,kind)*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
      +(1-leaf)*litter.mean*(litter.f.cells[key]?.weight??litter.bg))));
   });
   if(consumed>0){

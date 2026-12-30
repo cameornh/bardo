@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -40,7 +40,7 @@ for(const s of COASTAL_SPECIES){
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmaranth])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
-for(const s of [goldenrod,blanketflower,beachPrimrose])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
+for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -115,6 +115,7 @@ group('Beach','Animals','Foredune',[
  ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
  ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts racerunners on warm days and beach mice at dawn and dusk. When both are in view, the larger meal can be worth a longer chase. A nearby racerunner can still be the better catch. Summer meals help fund clutches in dry sand sheltered by roots.'],
+ ['american-bird-grasshopper','American bird grasshopper','Schistocerca americana','Look for a pale stripe down the back and dark flecks on long tawny wings. Green nymphs have short wing pads. Both stages feed on grasses and low herbs in sunny openings. Adults survive the winter and can spread their wings after jumping.'],
  ['seaside-grasshopper','Seaside grasshopper','Trimerotropis maritima','Look for mottled wings and long folded hind legs on open dune sand. Nymphs hatch in spring, graze low on grass tufts and grow into summer adults. Eggs overwinter in the sand.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
@@ -269,7 +270,7 @@ const handling=[
  [['beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
  [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
- [['seaside-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
+ [['seaside-grasshopper','american-bird-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],
  [['bees','mice','spiders','snakes'],'Flees or seeks cover. After a close call it responds to a hand from farther away.'],
@@ -350,7 +351,7 @@ for(const r of records){
    r.id==='striped-mullet'?'Look just above the bottom when the water is warm.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':
-   r.id==='seaside-grasshopper'?'Short wing pads distinguish a nymph from a long-winged adult.':
+   r.id==='seaside-grasshopper'||r.id==='american-bird-grasshopper'?'Short wing pads distinguish a nymph from a long-winged adult.':
    r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':
    r.id==='bay-scallop'?'Reach the exposed shell above the seabed.':
    r.id==='cownose-ray'||r.id==='atlantic-stingray'?'The flat disc extends well to either side of the head.':

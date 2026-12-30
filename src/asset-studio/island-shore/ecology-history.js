@@ -12,12 +12,30 @@ import archive from './coastal-history.json' with {type:'json'};
 // One joint observation of the regional food web. Choose the trajectory
 // independently of the local weather stream. Calendar zero is Jan 1 at
 // midnight, so a negative checkpoint is in the preceding December.
-export function regionalSample(seed,dayOfYear){
- const {samples,first,spacing}=archive;
+function regionalState(seed,index){
+ const {samples}=archive;
  const region=Math.floor(randomSequence(seed^0xd148c92b)()*samples.length);
- const index=Math.floor((dayOfYear-1)%365/spacing);
  const bytes=Uint8Array.from(atob(samples[region][index]),c=>c.charCodeAt(0));
- const state=JSON.parse(strFromU8(gunzipSync(bytes)));
+ return JSON.parse(strFromU8(gunzipSync(bytes)));
+}
+
+// A legacy save may lack an entire population. Use its own regional
+// trajectory at the closest calendar phase, without replaying its past.
+function insectHistory(seed,day){
+ const {first,spacing,samples}=archive;
+ let best=0,error=Infinity;
+ for(let i=0;i<samples[0].length;i++){
+  const offset=Math.abs((day-1-first-i*spacing)%365);
+  const distance=Math.min(offset,365-offset);
+  if(distance<error){error=distance;best=i;}
+ }
+ return regionalState(seed,best).insects;
+}
+
+export function regionalSample(seed,dayOfYear){
+ const {first,spacing}=archive;
+ const index=Math.floor((dayOfYear-1)%365/spacing);
+ const state=regionalState(seed,index);
  restoreWrackBudget(state);
  return {state,days:Math.floor((dayOfYear-1)%365)-first-index*spacing};
 }
@@ -25,6 +43,7 @@ export function regionalSample(seed,dayOfYear){
 // Called only when creating the live beach. A save or a worker transfer
 // already has these stocks, including any subsequent local disturbances.
 export function establishEcology(eco,seed,climate,wind,weather,history=visitShoreWeather,tissue){
+ eco.insectHistory=insectHistory;
  const arrival=normalizeClimate(climate);
  arrival.lunarHours=lunarClockHours(arrival);
  const {state,days}=regionalSample(seed,arrival.dayOfYear);

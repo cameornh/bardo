@@ -1,6 +1,9 @@
 import {stepStride} from './ground-stride.js';
 import {hopperFrame} from './hopper-frame.js';
-import {grassFraction,seaside} from './coastal-insects.js';
+import {drawBirdHopper,birdHopperPose} from './bird-hopper-form.js';
+import {beatWings} from './dune-flight.js';
+import {plantWindow,growthOnDay} from './coastal-phenology.js';
+import {grazingFraction,seaside,birdHopper} from './coastal-insects.js';
 import {localStock} from './coastal-food.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,observeDanger,respondToCue,power} from './wildlife-defence.js';
@@ -12,15 +15,22 @@ import {nearestRoot} from './plant-sight.js';
 
 const {sin,cos,atan2,hypot,PI}=Math;
 const grasses=new Set(['sea-oats','bitter-panic','gulf-bluestem']);
+const grazed=new Set([...grasses,'dune-sandspur']);
+const mixed=new Set([...grazed,'blanketflower','dune-sunflower','beach-bean','beach-evening-primrose','seaside-spurge','seabeach-amaranth']);
 
 // Search the rooted stand, including when the visual meadow is culled.
 // A crown represents the low sheath and blades within a few cm of its root.
 function nearestTuft(a,ctx){
- const p=nearestRoot(ctx,a,.64,grasses);
+ const day=ctx.ecology.season?.day;
+ const p=nearestRoot(ctx,a,.64,a.kind===birdHopper?mixed:grazed,(id,root)=>
+  day==null||growthOnDay(plantWindow(id,'leaf-'),day,root.x,root.z)>0);
  return p&&{id:p.id,x:p.x,z:p.z,y:p.y+.006,r:.035*p.size};
 }
 
-export function seedGrasshoppers(land,atShore,mid,rng){
+export function seedGrasshoppers(land,atShore,mid,rng,kind=seaside){
+ const bird=kind===birdHopper;
+ const traits=bird?{kind,commonName:'American bird grasshopper',scientific:'Schistocerca americana',
+  size:.048,strokeLength:.048,strokeHz:24}:{kind,commonName:'Seaside grasshopper',scientific:'Trimerotropis maritima'};
  const sites=[],datum=land.climate?.seaLevelOffset??0;
  if(!land.environment)return sites;
  // Broad dry beaches shift the rooting zone inland. Sample the same
@@ -34,24 +44,31 @@ export function seedGrasshoppers(land,atShore,mid,rng){
   if(bed-datum<.28||e.moisture>.53||e.salinity>.4||e.sandMobility>1.65)continue;
   if(land.cloneCover){
    let cover=0;
-   for(const id of grasses)cover+=speciesSuitability(SPECIES_BY_ID.get(id),e);
+   for(const id of bird?mixed:grasses){
+    const spec=SPECIES_BY_ID.get(id);
+    if(spec)cover+=speciesSuitability(spec,e);
+   }
    if(rng()>=land.cloneCover(x,z)*Math.min(1,cover))continue;
   }
   if(sites.some(p=>hypot(p.x-x,p.z-z)<1))continue;
   const phase=2*PI*rng();
-  sites.push({kind:seaside,commonName:'Seaside grasshopper',scientific:'Trimerotropis maritima',
+  // A site samples one stage. Vary density within a stage without turning
+  // an adult back into a nymph when its cohort thins.
+  sites.push({...traits,...(bird?{adult:sites.length%2===0}:{}),
    homeX:x,homeZ:z,x,y:bed+.008,z,bed,yaw:rng()*2*PI,phase,voice:Math.floor(3*rng()),
    rank:rng(),alarm:0,hop:0,travel:0,rest:6*rng()});
  }
  return sites;
 }
 
+const feedingReach=(a,frame)=>frame.length*(a.kind===birdHopper?.38:.46);
+
 // In undisturbed habitat the short approach ends at the grazing radius.
 // Use that resting solution only on first survey. An interrupted insect
 // has to walk back under its own power. Never bridge a wet or steep gap.
 function settledApproach(a,p,frame,ctx){
  const dx=p.x-a.x,dz=p.z-a.z,d=hypot(dx,dz);
- const reach=p.r+frame.length*.46;
+ const reach=p.r+feedingReach(a,frame);
  const run=Math.max(0,d-reach+.001);
  const steps=Math.ceil(run/frame.length);
  let bed=a.bed;
@@ -65,22 +82,51 @@ function settledApproach(a,p,frame,ctx){
  if(run>0){a.x+=dx*run/d;a.z+=dz*run/d;a.bed=bed;}
 }
 
+// Folded wings cannot start a jump. After losing contact, a winged
+// animal can use part of its escape effort to prolong the ballistic arc.
+// As in wingFlight, the moving air is a prescribed momentum reservoir.
+function assistJump(a,s,h,ctx,order){
+ const clear=!a.carried&&!s.contacts&&a.y>a.bed+.29*s.length&&a.y>ctx.seaLevel;
+ if(!clear&&!s.wings)return;
+ const b=s.wings??={phase:a.phase,amplitude:0,airX:0,airY:0,airZ:0};
+ const thrust=beatWings(a,h,clear&&order.escaping?.64:0,b);
+ if(!clear)return;
+ const shelter=Math.min(.13,.025+.27*(a.y-a.bed)),drag=3*b.amplitude;
+ const dx=h*(.6*thrust*cos(a.yaw)+drag*(shelter*(ctx.windX??0)-a.vx));
+ const dz=h*(.6*thrust*sin(a.yaw)+drag*(shelter*(ctx.windZ??0)-a.vz));
+ const dy=h*(.8*thrust-drag*a.vy);
+ a.vx+=dx;a.vy+=dy;a.vz+=dz;
+ b.airX-=s.mass*dx;b.airY-=s.mass*dy;b.airZ-=s.mass*dz;
+}
+
 export function stepGrasshoppers(sites,dt,ctx,firstSurvey=false){
  const {ecology:eco,land,time,seaLevel,foodSector:key}=ctx;
- if(!eco?.insects?.[seaside])return;
- const food=grassFraction(eco,key)*Math.max(0,localStock(eco,'duneFloraVigor',key)-.15);
- const adults=localStock(eco,seaside+'.adults',key),young=localStock(eco,seaside+'.nymphs',key);
- const rations=eco.insectBudgets?.[seaside]?.rations,paid=rations?.[key]??rations?.rest;
+ if(!eco?.insects)return;
+ const leaves=Math.max(0,localStock(eco,'duneFloraVigor',key)-.15);
+ let kind,food,adults,young,paid;
  for(const a of sites){
-  if(a.carried)continue;
+  if(a.carried||!eco.insects[a.kind])continue;
+  if(kind!==a.kind){
+   kind=a.kind;
+   food=grazingFraction(eco,key,kind)*leaves;
+   adults=localStock(eco,kind+'.adults',key);
+   young=localStock(eco,kind+'.nymphs',key);
+   const rations=eco.insectBudgets?.[kind]?.rations;
+   paid=rations?.[key]??rations?.rest;
+  }
+  const bird=kind===birdHopper;
   a.foodSector=key;
   if((ctx.bioHours??0)<a.vacantUntil){a.present=false;continue;}
-  if(a.alive===false){a.alive=true;a.visibility=1;delete a.deathCause;delete a.stride;}
+  if(a.alive===false){
+   a.alive=true;a.visibility=1;a.hop=a.travel=0;
+   delete a.deathCause;delete a.stride;delete a.tuft;delete a.scan;
+  }
   if(a.handMemory&&dt>0)watchHandler(a,ctx.stimuli,seaLevel);
   a.bed=land.height(a.x,a.z);
   const habitat=Math.min(2,Math.sqrt(7*food));
-  a.adult=a.rank<adults*habitat;
-  a.present=!!a.releaseAlarm||a.rank<(young+adults)*habitat&&a.bed>seaLevel;
+  if(!bird)a.adult=a.rank<adults*habitat;
+  const density=bird?(a.adult?adults:young):young+adults;
+  a.present=!!a.releaseAlarm||a.rank<density*habitat&&a.bed>seaLevel;
   if(!a.present)continue;
   const frame=hopperFrame(a);
   const forage=food>0&&paid?.fraction>0&&!a.releaseAlarm&&ctx.windSpeed<9;
@@ -110,10 +156,12 @@ export function stepGrasshoppers(sites,dt,ctx,firstSurvey=false){
   }
   const p=a.tuft;
   if(p)notice(a,p.id,'food',p.x,p.y,p.z,.52,time,.6);
-  const close=p&&hypot(p.x-a.x,p.z-a.z)<=p.r+frame.length*.46;
+  const close=p&&hypot(p.x-a.x,p.z-a.z)<=p.r+feedingReach(a,frame);
   const bearing=p&&atan2(p.z-a.z,p.x-a.x);
   const aligned=close&&cos(bearing-a.yaw)>.75;
-  const grazing=aligned&&!a.hop&&(time/5+a.rest/6)%1<paid.fraction;
+  const mouth=bird&&aligned?birdHopperPose(a,frame.length,0,true).mouth:null;
+  const reaches=!mouth||hypot(mouth[0]-p.x,mouth[1]-p.y,mouth[2]-p.z)<p.r+.09*frame.length;
+  const grazing=aligned&&reaches&&!a.hop&&(time/5+a.rest/6)%1<paid.fraction;
   a.feeding=grazing?'duneFloraVigor':null;
   if(!dt){a.state=grazing?'grazing':'resting';continue;}
   const home=hypot(a.x-a.homeX,a.z-a.homeZ)>1.4;
@@ -121,10 +169,10 @@ export function stepGrasshoppers(sites,dt,ctx,firstSurvey=false){
   const walking=alarm||p&&!close||!p&&sin(.88*time+a.rest)>.52&&ctx.windSpeed<9;
   const speed=walking?frame.length*(alarm?3:1.55)*power(a):0;
   stepStride(a,dt,ctx,{heading:walking||p?heading:a.yaw,speed,escaping:!!alarm,
-   jump:alarm?.risk>.32&&power(a)>.4},frame);
+   jump:alarm?.risk>.32&&power(a)>.4,aerodynamics:a.adult&&a.strokeHz?assistJump:null},frame);
   a.hop=+(a.y>a.bed+frame.base+.002);
   a.travel=hypot(a.vx,a.vz);
-  a.state=a.hop?'jumping':alarm?'evading':grazing?'grazing':walking?'searching':'resting';
+  a.state=a.hop?(a.stride.wings?.amplitude>.16?'flying':'jumping'):alarm?'evading':grazing?'grazing':walking?'searching':'resting';
  }
 }
 
@@ -137,6 +185,11 @@ export function drawGrasshoppers(sites,camera,limit,out,span,record,bed,outside)
   if(distance>Math.min(limit,15))continue;
   const first=out.length,k=hopperFrame(a).length/35;
   const dy=bed&&!a.carried&&!a.hop?bed.height(a.x,a.z)-a.bed:0;
+  if(a.kind===birdHopper){
+   drawBirdHopper(a,k*35,dy,distance,out,span);
+   record?.(a,first,out.length);
+   continue;
+  }
   const pitch=a.stride?.pitch??0;
   const c=cos(a.yaw),s=sin(a.yaw);
   const point=(f,y,b=0)=>[a.x+k*(f*c-b*s),a.y+dy+k*(y+f*sin(pitch)),a.z+k*(f*s+b*c)];

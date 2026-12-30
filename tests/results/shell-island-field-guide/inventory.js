@@ -408,6 +408,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Foredune",
+  "id": "dune-sandspur",
+  "name": "Dune sandspur",
+  "latin": "Cenchrus tribuloides",
+  "note": "Find low, spreading stems in sunny gaps among taller dune grasses. Each bends upward to carry a short spike of prickly green burs. As the burs turn straw-colored, their grain joins the seed supply that beach mice forage and cache."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Woodland",
   "id": "yaupon-holly",
   "name": "Yaupon holly",
@@ -1288,6 +1297,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
+  "id": "american-bird-grasshopper",
+  "name": "American bird grasshopper",
+  "latin": "Schistocerca americana",
+  "note": "Look for a pale stripe down the back and dark flecks on long tawny wings. Green nymphs have short wing pads. Both stages feed on grasses and low herbs in sunny openings. Adults survive the winter and can spread their wings after jumping. Pushes off with its long hind legs when it has a foothold. It can push harder with a foothold. Struggling tires it and slows its retreat. Short wing pads distinguish a nymph from a long-winged adult."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
   "id": "seaside-grasshopper",
   "name": "Seaside grasshopper",
   "latin": "Trimerotropis maritima",
@@ -2075,17 +2093,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Dune sandspur",
-  "latin": "",
-  "note": "Flowering time and seed set change insect and mouse food.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
@@ -2953,17 +2960,6 @@ const inventory=[
   "name": "Carpenter bee",
   "latin": "",
   "note": "Track flowering windows, nesting substrate and prey provisioning.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "American bird grasshopper",
-  "latin": "",
-  "note": "Check host plants, nectar access and seasonal peaks.",
   "item": 19,
   "category": "Invertebrates"
  },

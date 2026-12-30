@@ -55,7 +55,7 @@ test('only grass can fund the grazing cohort and hunters debit the correct life 
  const b=e.insectBudgets[seaside];
  assert.ok(b.leaves>0&&b.growth>0&&b.laid>0);
  close(b.litter);
- close(opening-e.cycles.duneFloraVigor,b.leaves+e.insectBudgets['sand-field-cricket'].leaves);
+ close(opening-e.cycles.duneFloraVigor,b.leaves+e.insectBudgets['sand-field-cricket'].leaves+e.insectBudgets['american-bird-grasshopper'].leaves);
  close(bare.insectBudgets[seaside].leaves);
  close(cut.insectBudgets[seaside].rations[site].fraction);
  assert.ok(cut.insectBudgets[seaside].rations.rest.fraction>0);

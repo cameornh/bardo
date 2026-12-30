@@ -354,6 +354,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
  }
  for(let j=1;j<=ticks;j++){
   contactForces(a,s,frame,space,order,h,dt,j/ticks);
+  if(order.aerodynamics)order.aerodynamics(a,s,h,ctx,order);
   if(!a.carried){
    a.yaw=turn(a.yaw+s.rate*h);
    const x=a.x+a.vx*h,z=a.z+a.vz*h;

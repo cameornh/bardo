@@ -4,6 +4,7 @@ import {shellContacts} from './clam-form.js';
 import {amphipodShape} from './amphipod-form.js';
 import {earwigShape} from './earwig-form.js';
 import {isopodShape} from './wrack-isopod-form.js';
+import {birdHopperPose} from './bird-hopper-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {backswimmerShape} from './backswimmer-form.js';
 import {striderPose} from './surface-stride.js';
@@ -394,6 +395,16 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    const {point,head}=darklingPose(a,l);
    out.push(oval(new V(...point(-.08,0)),forward,vertical,side,.407*l,.48*h,.5*w));
    segment(out,new V(...head(.013,0)),new V(...head(.175,0)),l*.139);
+  }else if(a.kind==='american-bird-grasshopper'){
+   const {point,head,mouth,wing,spread}=birdHopperPose(a,l);
+   const link=(p,q,r,depth=r)=>segment(out,new V(...p),new V(...q),l*r,l*depth);
+   link(point(-14.64,0),point(8,0),.099,.112);
+   link(head(.6,1),head(5.4,.8),.092,.109);
+   link(head(3,-.75),mouth,.053);
+   for(const d of [-1,1]){
+    link(wing(d,0),wing(d,1),.062,.039);
+    if(spread>.04)for(const i of [1,3,5])link(wing(d,.046),wing(d,.97-.071*i,-3.08*i*spread),.067*spread,.009);
+   }
   }else out.push(oval(center,forward,vertical,side,.49*l,.48*h,.47*w));
   for(const f of a.stride.feet){
    const knee=new V(f.kx,f.ky,f.kz);

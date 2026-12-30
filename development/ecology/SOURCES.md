@@ -693,3 +693,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Texas A&M, Southern quahog](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Mercenaria+campechiensis) · Chat · Inflated valves, concentric ridges and preference for higher salinity.
 - [Bailey-Matthews National Shell Museum, Sinistrofulgur sinistrum](https://shells.shellmuseum.org/shell/sinistrofulgur-sinistrum/) · Chat · Florida identification, left-handed coil, low spire, shoulder knobs, streaks and dark foot.
 - [Texas Parks and Wildlife, Lightning whelk](https://tpwd.texas.gov/huntwild/wild/species/lwhelk/) · Chat · A Gulf relative illustrates chemical detection of prey and the use of the shell lip to wedge bivalves open.
+
+### Grass and burs on the foredune
+
+- [Leon Levy Native Plant Preserve, Cenchrus tribuloides](https://levypreserve.org/plant-listings/cenchrus-tribuloides/) · Chat · Spreading annual habit, alternate blades, a short terminal spike and spiny burs on coastal sand.
+- [Institute for Regional Conservation, Cenchrus tribuloides](https://regionalconservation.org/ircs/database/plants/PlantPage.asp?TXCODE=Cenctrib) · Chat · Florida occurrence and coastal habitat.
+- [UF/IFAS, Common grasshoppers in Florida](https://ask.ifas.ufl.edu/publication/IN010) · Chat · Adult winter survival, two annual generations and wing markings.
+- [UF/IFAS, American grasshopper](https://ask.ifas.ufl.edu/publication/IN130) · Chat · Body length, nymphs, laying in soil and a mixed diet.
+- [Missouri Department of Conservation, American bird grasshopper](https://mdc.mo.gov/discover-nature/field-guide/american-bird-grasshopper) · Chat · Dorsal stripe, immature colours and escape flight.

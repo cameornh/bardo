@@ -12,7 +12,13 @@ const sat=x=>Math.max(0,Math.min(1,x));
 export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster:.42,'sea-rocket':.28,'gulf-lupine':.33};
 export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
+const sandspur=plantWindow('dune-sandspur','spikelet-');
 const oats=plantWindow('sea-oats','spikelet-');
+// Short annual grasses occupy gaps in the taller foredune stand.
+// Partition that stand's grain production before charging the canopy.
+export function annualGrassShare(p){
+ return .24*sat(1-p.pioneer-p.foredune-p.scrub);
+}
 const blueberry=plantWindow('dune-blueberry','bloom-');
 const primrose=plantWindow('beach-evening-primrose','bloom-');
 const blanket=plantWindow('blanketflower','bloom-');
@@ -708,6 +714,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets,dry=dryGround(f.tide);
  const island=!!eco.origins;
+ const burs=island&&eco.barrierWildlife?growthOnDay(sandspur,day):0;
  // The isolated food web is closed to mineral transfers. The regional
  // soil and weather step supplies the capacity for primary production.
  const uptake=island&&flux?.rootCapacity!=null?{pioneer:0,foredune:0,scrub:0}:null;
@@ -820,7 +827,9 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // fills over days from the same grass layer that supports runners.
   const lit=light?open.pioneer*pioneer*light.pioneer+open.foredune*foredune*light.foredune+scrub*light.scrub:blossoms;
   allocate(nectar,dt*.0028*green*sun*lit/flowers.length*sat(1-r[nectar]));
-  allocate(fruit,dt*.0011*green*grain*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
+  const annual=island&&eco.barrierWildlife?annualGrassShare(p):0;
+  const grainFill=grain*(1-annual)+burs*annual;
+  allocate(fruit,dt*.0011*green*grainFill*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
    island?lots.fruit[1]:fruit);
   // Self-compatible flowers have pollen against the stigma at opening.
   // Use the same dry-mass rate as filling grain, paid by the low canopy.

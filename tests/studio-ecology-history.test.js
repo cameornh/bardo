@@ -65,7 +65,7 @@ test('the same coast one quarter hour earlier advances to the requested ecologic
  e.step(.25,previous,null,sky,{dated:true});
  balanced(e);
  e.rebaseAfterHistory();
- for(const key of ['succession','resources','cycles','guilds','dunes','seedBank','mouseBurrow','beeNest',
+ for(const key of ['succession','resources','cycles','guilds','dunes','seedBank','seedLots','insects','mouseBurrow','beeNest',
   'migration','meadowBeds','carrionBudget','baitfishBudget','gelStock','origins','tide']){
   same(e[key],at[key]);
  }

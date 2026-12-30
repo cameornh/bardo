@@ -4,7 +4,7 @@ import {insectScale} from './wildlife-anatomy.js';
 // Lengths are in metres, spring work in joules per kilogram of animal.
 const frames=new Map();
 export function hopperFrame(a){
- const L=.035*insectScale(a)*(a.sizeScale??1);
+ const L=(a.size??.035)*insectScale(a)*(a.sizeScale??1);
  if(frames.has(L))return frames.get(L);
  const feet=[];
  for(const side of [-1,1]){

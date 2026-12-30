@@ -139,6 +139,7 @@ import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} fro
 import {earwigSites,stepEarwigs,drawEarwigs} from './beach-earwig.js';
 import {isopodSites,stepIsopods,drawIsopods} from './wrack-isopod.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
+import {birdHopper} from './coastal-insects.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
 import {drawTeal} from './teal-form.js';
 import {drawSongbirds} from './songbird-form.js';
@@ -2391,7 +2392,12 @@ export class CoastalFaunaSim {
     stepDarklings(sector.darklings,0,{land,ecology:this.ecology,seaLevel,bioHours:this.bioHours,time:this.time});
    }
    if(this.ecology?.insects?.['seaside-grasshopper']){
-    sector.grasshoppers=roster('grasshoppers',()=>seedGrasshoppers(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1137))));
+    const sample=(salt,id)=>seedGrasshoppers(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)),id);
+    const winged=()=>this.ecology.insects[birdHopper]?sample(1201,birdHopper):[];
+    sector.grasshoppers=roster('grasshoppers',()=>[...sample(1137),...winged()]);
+    // Extend earlier surveys without shifting a saved animal's identity.
+    if(saved?.grasshoppers&&!sector.grasshoppers.some(a=>a.kind===birdHopper))
+     sector.grasshoppers=sector.grasshoppers.concat(winged());
     sector.grasshoppers.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});
     stepGrasshoppers(sector.grasshoppers,0,{land,ecology:this.ecology,foodSector:secKey,seaLevel,bioHours:this.bioHours,
      plantSites:this.marshCrowns,plantAssets:this.marshAssets,placedPlants:this.marshPlaced,marshStand:this.marshStand,
@@ -5628,7 +5634,7 @@ export class CoastalFaunaView {
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.bipedRig||a.skate||a.oars||a.frog||a.lookout||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.bipedRig||a.skate||a.oars||a.frog||a.lookout||a.stride?.reptile||a.stride?.hopper&&a.hop?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;
@@ -5636,7 +5642,7 @@ export class CoastalFaunaView {
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:a.bipedRig?'bird-plumage':this.sim.materialByGuild[a.guild]??(a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin'),propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.bipedRig?'bird-plumage':this.sim.materialByGuild?.[a.guild]??(a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin'),propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;
@@ -5651,7 +5657,7 @@ export class CoastalFaunaView {
     point: closest.clone(),
     normal: closest.clone().sub(p).normalize(),
     distance,
-    materialId: this.sim.materialByGuild[a.guild] ?? 'crab-chitin',
+    materialId: this.sim.materialByGuild?.[a.guild] ?? 'crab-chitin',
     propLabel: a.vault?'Giant hobbleshell':`${a.commonName} (${a.scientific}) · ${a.stateLabel}${a.attention&&a.gazeWeight>.35?' · attending to '+a.attention.kind:''}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
    };
   }

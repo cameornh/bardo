@@ -394,7 +394,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    x+=u*ALONG_DIR_X+v*INLAND_DIR_X;z+=u*ALONG_DIR_Z+v*INLAND_DIR_Z;
   }
   const bed=land.height(x,z);
-  const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:0)):
+  const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:a.kind==='american-bird-grasshopper'?.225*dimensions(a).l:0)):
    search===menhadenLane?Math.max(.35*a.size,level-bed-3*a.size):search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
   Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vy:0,vz:0,surface:level,datum:level});
   placeReturn(sim,key,a,i,seconds,pocket,level,land);
