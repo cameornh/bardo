@@ -13,14 +13,16 @@ export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster
 export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const oats=plantWindow('sea-oats','spikelet-');
+const blanket=plantWindow('blanketflower','bloom-');
 const autumn=plantWindow('seaside-goldenrod','bloom-');
 function flowering(day,barrier=false){
  let pioneer=0,foredune=0,lowPioneer=0,lowForedune=0,vine=0;
  for(const f of flowers){
-  // Split the late composite stand between the two species. Equal
+  // Share both composite stands between their species. Equal
   // vegetated area still has the same maximum nectar production.
   let open=growthOnDay(f.window,day);
   if(barrier&&f.species==='goldenaster')open=.66*open+.34*growthOnDay(autumn,day);
+  if(barrier&&f.species==='dune-sunflower')open=.76*open+.24*growthOnDay(blanket,day);
   if(f.species==='railroad-vine')vine=open;
   if(f.guild==='pioneer'){
    pioneer+=open;
@@ -513,9 +515,9 @@ export function buckeyePassage(day){
 function passingDemand(day,effort,stock){
  return .009*effort*buckeyePassage(day)*stock/(stock+.075);
 }
-function exportSugar(eco,amount,observed){
+function exportSugar(eco,amount,observed,consumer='buckeyes'){
  if(!(amount>0))return;
- duneWithdrawal(eco.duneBudgets.nectar,'buckeyes',amount,observed);
+ duneWithdrawal(eco.duneBudgets.nectar,consumer,amount,observed);
  eco.energyFlow.stageExported+=amount;
  eco.energyFlow.pollination+=amount;
 }
@@ -529,10 +531,25 @@ export function butterflyVisit(eco,key,day,flight){
  const stock=localStock(eco,'dune.nectar',key);
  const portion=passingDemand(day,effort/24,stock)*nectarMass/PATCH_COUNT;
  if(!portion)return 0;
- const amount=takeStage(eco,'dune.nectar',key,portion,nectarMass,'buckeyes',24);
+ return visitingPollinator(eco,key,open,patch,'buckeyes',takeStage(eco,'dune.nectar',key,portion,nectarMass,'buckeyes',24));
+}
+
+// Only resolved visits draw this ration. There is no background wasp
+// demand to offset and no credit against the butterflies' migration.
+export const nectarDose=.00031*nectarMass/PATCH_COUNT;
+export function waspVisit(eco,key,day,effort,history=false){
+ if(!eco?.groundNest||!(effort>0))return 0;
+ const open=flowering(day,true),patch=eco.succession.patches[key]??eco.succession.background;
+ const stock=localStock(eco,'dune.nectar',key);
+ const portion=nectarDose*effort*sat(localFlowers(open,patch).blossoms)*stock/(stock+.075);
+ if(!portion||history)return portion;
+ const taken=-changeFood(eco,'dune.nectar',key,-portion/nectarMass);
+ return visitingPollinator(eco,key,open,patch,'sandWasps',taken*nectarMass);
+}
+function visitingPollinator(eco,key,open,patch,consumer,amount){
  if(amount>0){
   const row=pollinatorSources.map(k=>localStock(eco,k,key));
-  exportSugar(eco,amount,true);
+  exportSugar(eco,amount,true,consumer);
   setFruit(eco,key,row,open,patch,amount);
  }
  return amount;

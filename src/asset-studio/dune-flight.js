@@ -2,16 +2,17 @@ import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {backshoreExtension} from './coastal-morphology.js';
 import {nectarGuilds} from './coastal-phenology.js';
 import {REED_TILE} from './wetland.js';
+import {animalMass} from './wildlife-anatomy.js';
 import {power} from './wildlife-defence.js';
 
 const {min,max,hypot,sin,cos}=Math,tau=2*Math.PI;
 
-export function* duneFlowers(land,atShore,mid,rng,plantSites){
+export function* duneFlowers(land,atShore,mid,rng,plantSites,terraceFraction=1){
  const seen=new Set();
  const origin=ALONG_DIR_X*land.x+ALONG_DIR_Z*land.z;
  for(const offset of [-15,0,15]){
   const along=mid+offset,extra=land.coastProfile?backshoreExtension(land.coastProfile,origin+along):0;
-  const [u,v]=atShore(land,extra+19+12*rng(),along);
+  const [u,v]=atShore(land,terraceFraction*extra+19+12*rng(),along);
   const i=Math.floor(u/REED_TILE),j=Math.floor(v/REED_TILE);
   if(seen.has(i+','+j))continue;
   seen.add(i+','+j);
@@ -24,6 +25,11 @@ export function flowerPatch(flowers,x,z,radius,limit){
   .map(({id,x,y,z,yaw,size,variant,speciesId})=>({id,x,y,z,yaw,size,variant,speciesId}));
 }
 
+const wingAcceleration=21;
+export function canLift(a,extraMass){
+ return wingAcceleration*power(a)>9.81*(1+extraMass/animalMass(a));
+}
+
 // Average thrust over the unresolved wingbeats. A pair of coupled wings
 // can supply about two body weights at full effort. Lift scales as tip
 // speed squared. Wing amplitude lags demand even under restraint.
@@ -33,17 +39,21 @@ export function beatWings(a,dt,drive){
  const frequency=a.strokeHz??176,reference=a.strokeLength??.008;
  b.phase=(b.phase+tau*frequency*dt*b.amplitude*Math.sqrt(reference/(a.size*(a.sizeScale??1))))%tau;
  if(a.carried&&b.feet)b.feet=[];
- return 21*b.amplitude**2*power(a);
+ return wingAcceleration*b.amplitude**2*power(a);
 }
+
+export const approachRate=12;
 
 // Mean stroke reaction and aerodynamic drag against a prescribed air
 // reservoir. The caller resolves foot contacts against the new position.
 export function wingFlight(a,dt,ctx,dx,dy,dz,speed,landing,level=ctx.seaLevel,dry=1){
  // An immersed body already integrated the wet fraction of its weight
  // with displacement and water drag. Only the rest is exposed to air.
- const gravity=9.81*dry,drag=3*dry;
+ // A captured insect adds inertia without adding wing area.
+ const share=a.provision?1-a.provision.mass/animalMass(a):1;
+ const gravity=9.81*dry,drag=3*dry*share;
  const air=ctx.windSpeed??0;
- const gain=min(12,speed/max(.0001,hypot(dx,dy,dz)));
+ const gain=min(approachRate,speed/max(.0001,hypot(dx,dy,dz)));
  // Close to the sand the canopy shelters the insect from most wind.
  const shelter=min(.13,.025+.27*max(0,a.y-a.bed));
  const wx=shelter*(ctx.windX??air),wz=shelter*(ctx.windZ??0);
@@ -51,8 +61,8 @@ export function wingFlight(a,dt,ctx,dx,dy,dz,speed,landing,level=ctx.seaLevel,dr
  const ay=gravity+(gain*dy-a.vy)*16+drag*a.vy;
  const request=hypot(ax,ay,az);
  const immersed=a.y<level;
- const thrust=beatWings(a,dt,landing||immersed?0:Math.sqrt(request/21));
- const lift=immersed&&dry<1?0:thrust/(request||1);
+ const thrust=beatWings(a,dt,landing||immersed?0:Math.sqrt(request/(wingAcceleration*share)));
+ const lift=immersed&&dry<1?0:thrust*share/(request||1);
  a.buzz.tilt+=(-.022*(ax*cos(a.yaw)+az*sin(a.yaw))*lift-a.buzz.tilt)*-Math.expm1(-dt*10);
  a.vx+=dt*(lift*ax+drag*(wx-a.vx));a.vz+=dt*(lift*az+drag*(wz-a.vz));
  a.vy+=dt*(lift*ay-gravity-drag*a.vy);

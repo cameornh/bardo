@@ -59,6 +59,19 @@ export function crotonRates(e,datum){
  const fit=site.fit*light;
  return {arrival:1.28*e.pioneerCover*fit,loss:site.loss+.47*(1-light),fit};
 }
+// Short-lived, sun-loving composite. Bare gaps can receive seed from
+// both the strand and the foredune. Dense cover limits establishment.
+export const blanketflower={
+ id:'blanketflower',name:'Blanketflower',scientificName:'Gaillardia pulchella',
+ note:'Look for red rays with golden tips around a raised wine-colored center. Each flower stands alone above narrow gray-green leaves. Butterflies and other insects visit from spring into fall. The dry heads scatter seed into gaps in the dunes.',
+ rates:blanketRates,gap:.29,scale:[.24,.19],survey:'gaillardia',buds:0
+};
+export function blanketRates(e,datum){
+ const site=strandSite(e,datum);
+ const sun=ramp((.56-e.organicMatter)/.38)*(1-ramp((e.duneCover-.47)/.51));
+ const fit=site.fit*sun*ramp((.54-e.salinity)/.32);
+ return {arrival:2.65*(e.pioneerCover+e.duneCover)*fit,loss:site.loss+.89+.61*(1-sun),fit};
+}
 function ageAtSurvey(u,loss){
  return -Math.log1p(-u)/loss;
 }

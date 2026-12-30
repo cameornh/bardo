@@ -610,3 +610,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Florida Museum, Lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) · Chat · Head shape, separate eye movements and feeding through the snout.
 - [UF/IFAS Extension Escambia County, Seahorses of the Florida Panhandle](https://blogs.ifas.ufl.edu/escambiaco/2022/02/03/seahorses-of-the-florida-panhandle/) · Chat · Regional occurrence, seagrass, locomotion and prey.
 - [Texas A&M Galveston, Hippocampus erectus](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Hippocampus+erectus) · Chat · Lined head and neck, curved tail and Gulf habitat.
+
+### Foredune flowers and fly hunters
+
+- [Florida Wildflower Foundation, Blanketflower](https://www.flawildflowers.org/flower-friday-gaillardia-pulchella/) · Chat · Introduced status in Florida, open sandy habitat and spread by seed.
+- [Florida Museum, Indian blanket](https://www.floridamuseum.ufl.edu/wildflowers/flowers/indian-blanket/) · Chat · Red rays with yellow tips, leaf texture and flowering season.
+- [UF/IFAS Extension, American sand wasp](https://ask.ifas.ufl.edu/publication/IN1424) · Chat · Length, green eyes, paired pale bands, nesting on bare ground, flower visits and repeated deliveries of captured flies.

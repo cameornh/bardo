@@ -7,7 +7,7 @@ export function jointExtent(halfLength, radius) {
 // Length, width and height in metres for animals anchored to a site.
 // For a long flexible body the last entry is the span of a folded torso.
 const sites={
- mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'sweat-bee':[.008,.0027,.0028],'eastern-pondhawk':[.041,.0049,.0058],'water-strider':[.011,.00165,.00143],'common-buckeye':[.021,.0038,.0044],
+ mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'american-sand-wasp':[.018,.0052,.0052],'sweat-bee':[.008,.0027,.0028],'eastern-pondhawk':[.041,.0049,.0058],'water-strider':[.011,.00165,.00143],'common-buckeye':[.021,.0038,.0044],
  'beach-darkling-beetle':[.0064,.00342,.0024],'seaside-grasshopper':[.035,.008,.010],'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]
 };
 
@@ -48,7 +48,7 @@ export function dimensions(a,folded=false){
 export function animalMass(a,size=dimensions(a)){
  // Wet tissue accumulated inside an unexpanded shell already has inertia.
  if(a.displacedVolume!=null)return a.densityKgM3*a.displacedVolume;
- return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h+(a.hermit?.home?.mass??0)+
+ return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h+(a.provision?.mass??0)+(a.hermit?.home?.mass??0)+
   (a.shellCycle?.built??0)+(a.shellCycle?.eggKg??0);
 }
 

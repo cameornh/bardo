@@ -19,6 +19,7 @@ import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,wat
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
 import {stepAnoles} from '../src/asset-studio/green-anole.js';
+import {stepSandWasps} from '../src/asset-studio/sand-wasp.js';
 import {stepPondhawks} from '../src/asset-studio/pondhawk.js';
 import {stepStriders} from '../src/asset-studio/water-strider.js';
 import {vaultRows} from '../src/asset-studio/sketch-fauna/vault.js';
@@ -96,6 +97,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const anole=coastal.sectorRecords.get('gulf:0').anoles.find(a=>a.present);
  assert.ok(anole);
  forms.set(anole.kind,{a:anole,group:'anoles'});
+ const wasp=coastal.sectorRecords.get('gulf:0').sandWasps.find(a=>a.present);
+ assert.ok(wasp);
+ forms.set(wasp.kind,{a:wasp,group:'sandWasps'});
  const strider=coastal.sectorRecords.get('gulf:0').striders.find(a=>a.present);
  assert.ok(strider);
  forms.set(strider.kind,{a:strider,group:'striders'});
@@ -198,10 +202,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
    continue;
   }
-  if(group==='pondhawks'){
+  if(group==='pondhawks'||group==='sandWasps'){
+   const step=group==='pondhawks'?stepPondhawks:stepSandWasps;
    const start=a.x;
    assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
-   for(let i=1;i<=18;i++)stepPondhawks([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
+   for(let i=1;i<=18;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }

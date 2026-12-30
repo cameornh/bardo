@@ -71,7 +71,8 @@ test('duck potato establishment, age spread and corm reach change with local wat
 
 test('naturally seeded rosettes keep existing crown positions, flowering mounts and live-only slots',()=>{
  const scene=exampleWorlds.find(w=>w.id==='wetland'),lib=scene.create(null,seed,{live:true});
- const assets=reedFamily(lib,true),asset=assets.at(-1),palette=new Map(lib.materials.map(m=>[m.id,m]));
+ const all=reedFamily(lib,true),assets=all.slice(0,1+all.findIndex(p=>p.speciesId===plant.id));
+ const asset=assets.at(-1),palette=new Map(lib.materials.map(m=>[m.id,m]));
  assert.equal(asset.speciesId,plant.id);
  assert.ok(instancedReed(asset)&&!reedFamily(scene.create(null,seed),true).some(p=>p.speciesId===plant.id));
  const stems=asset.parts.filter(p=>p.marks.some(m=>m.id.startsWith('bloom-')));

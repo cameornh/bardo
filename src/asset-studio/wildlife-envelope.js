@@ -305,6 +305,19 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.buzz){
   const link=(p,q,r)=>segment(out,new V(...p),new V(...q),l*r);
+  if(a.buzz.coupled){
+   const {point,head,tail,wing,legs}=pondhawkPose(a);
+   link(point(-.11,0),point(.1,0),.121);
+   link(head(.037,0,-.073),head(.037,0,.073),.092);
+   link(tail(.086),tail(.38),.115);link(tail(.38),tail(.55),.07);
+   for(const side of [-1,1])for(const hind of [false,true]){
+    const r=hind?.49:.68;
+    link(wing(side,hind,0,0),wing(side,hind,0,r),.069);
+   }
+   for(const {root,knee,foot} of legs){link(root,knee,.017);link(knee,foot,.012);}
+   if(a.provision)link(point(-a.provision.l/(2*l),-.18),point(a.provision.l/(2*l),-.18),a.provision.w/(2*l));
+   return out;
+  }
   if(a.kind==='eastern-pondhawk'){
    const {point,head,tail,wing,legs}=pondhawkPose(a);
    link(point(-.096,0),point(.096,0),.083);

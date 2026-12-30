@@ -28,9 +28,9 @@ export function reedFamily(library,regional=false){
   // Variants are indices in saved crown and fragment records. Append new
   // family members in survey order so established indices stay stable.
   const membersOf=id=>library.families.find(f=>f.id===id)?.members??[];
-  const swale=membersOf('example-swale'),scrub=membersOf('example-dune-scrub'),strand=membersOf('example-strand');
+  const herbs=membersOf('example-dune-herbs'),swale=membersOf('example-swale'),scrub=membersOf('example-dune-scrub'),strand=membersOf('example-strand');
   for(const m of [...membersOf('example-salt-marsh'),...scrub.slice(0,1),
-   ...strand.slice(0,1),...swale.slice(0,1),...membersOf('example-dune-herbs'),...swale.slice(1,2),...scrub.slice(1),...membersOf('example-woodland'),...strand.slice(1),...swale.slice(2)]){
+   ...strand.slice(0,1),...swale.slice(0,1),...herbs.slice(0,2),...swale.slice(1,2),...scrub.slice(1),...membersOf('example-woodland'),...strand.slice(1),...swale.slice(2),...herbs.slice(2)]){
    const a=library.assets.find(a=>a.id===m.assetId);
    if(a&&!assets.includes(a))assets.push(a);
   }

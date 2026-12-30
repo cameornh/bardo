@@ -2437,6 +2437,54 @@ export function growBeachBean(spec,seed){
  return asset;
 }
 
+// One composite head per stem. The red bases and flared yellow tips
+// grow from the same receptacle as the disc and eventual seed head.
+export function growBlanketflower(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'foredune',scientificName:spec.scientificName,maxRenderDist:108,naturalScale:.34,
+   conform:.66,canopyTint:[.32,.43,.17]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.27,0),UP,.3,.05,'ground','vine-stem',216,4,1620);
+ asset.parts.push(root.section);
+ for(let i=0;i<7;i++){
+  const yaw=turn+i*GOLDEN,dir=axisVec(yaw,.14+.19*i),L=.95+.32*rng();
+  const stem=makeSegment('shoot-'+i,'Flowering stem',root.tip,dir,L,.014,'root','herb-stem',94,4,1230);
+  const p=stem.section,up=worldDirToLocal(dir,UP);
+  asset.parts.push(p);
+  for(let j=0;j<11;j++){
+   const t=.08+.066*j,az=yaw+j*GOLDEN;
+   const leaf=worldDirToLocal(dir,axisVec(az,.8+2.5*(1-t)+rng()));
+   const base=mountOnCapsule(p,t*L,Math.atan2(leaf.z,leaf.x));
+   addRibbon(p,'leaf-'+j,base,leaf,up,(.32-.18*t)*(.87+.38*rng()),.2+.12*rng(),
+    -.55+.34*t,.42,'woolly-leaf',1.34,.49,.4*centered(rng));
+   p.marks.at(-1).color=rng()<.48?'#748550':'#87985f';
+  }
+  const tip=mountOnCapsule(p,L,yaw,.01),normal=UP.clone().lerp(up,.51).normalize();
+  const across=new Vector3(1,0,0).cross(normal).normalize(),along=normal.clone().cross(across);
+  addDab(p,'bloom-disc',tip,normal,across,.063,.86,0,.13,'dune-bloom-gold');
+  p.marks.at(-1).color='#66212d';
+  const count=11+Math.floor(4*rng()),red=.68+.17*rng();
+  for(let j=0;j<count;j++){
+   const phi=yaw+j*TAU/count,r=.13+.022*rng();
+   const ray=across.clone().multiplyScalar(Math.cos(phi)).addScaledVector(along,Math.sin(phi));
+   const axis=ray.clone().addScaledVector(normal,.18+.11*rng()).normalize();
+   addRibbon(p,'ray-tip-'+j,tip,axis,normal,r,.32,-.22,.24,'dune-bloom-gold',1.72,.19);
+   p.marks.at(-1).color='#ffbf22';
+   addRibbon(p,'ray-base-'+j,tip,axis.clone().addScaledVector(normal,.045),normal,
+    r*red,.31/red,-.133,.24,'dune-bloom-gold',1.42,.18);
+   p.marks.at(-1).color=j%3?'#bf3119':'#a92222';
+   const floret=normal.clone().addScaledVector(ray,.74);
+   addDab(p,'bloom-rim-'+j,tip,floret,across,.063,.16,0,.12,'dune-bloom-gold');
+   p.marks.at(-1).color='#bd591a';
+   addDab(p,'fruit-seed-'+j,tip,floret,across,.079,.24,.07,.24,'woolly-leaf');
+   p.marks.at(-1).color=j%2?'#aa8556':'#846136';
+  }
+  addDab(p,'fruit-core',tip,normal,across,.089,.58,.04,.14,'woolly-leaf');
+  p.marks.at(-1).color='#987245';
+ }
+ return asset;
+}
+
 // Beach croton branches from the root crown. Alternate leaves crowd the
 // shoot tips below the short racemes. Seasonal capsules share their axils.
 export function growCroton(spec,seed){

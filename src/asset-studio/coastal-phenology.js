@@ -1,11 +1,12 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune'
+ 'sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune'
 };
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={
+ blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
  'beach-croton':[94,242,336,'capsule',.038],
  'coastal-groundcherry':[72,217,332,'fruit'],
@@ -68,8 +69,8 @@ export const seasonVertex= `
 export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
- // These species carry authored flowers and drupes by sex and maturity.
- if(ripening[species])return marks;
+ // Explicit fruit geometry can share the terminal flower attachment.
+ if(ripening[species]||species==='blanketflower')return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');

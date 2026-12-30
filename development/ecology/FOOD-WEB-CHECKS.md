@@ -943,3 +943,35 @@ At first survey the model reconstructs a few seconds of swimming and up to a sol
 | Energy reserve | 0.936 ± 0.027 | 0.900 ± 0.030 |
 
 Speed and fin amplitude covaried positively at both observations (0.017 and 0.033 mm/s). The drop in reserves and change in speed show the limits of the local history. This short comparison cannot establish long-term equilibrium. Recruitment uses the shared stock without separate broods. Unloaded travel samples the available habitat. Active saves preserve the individual pose. The tests also compare the main simulation and worker, change visual detail and attention, remove the canopy and light, obstruct the tail and follow a handled fish through release.
+
+## Foredune flowers and fly hunters
+
+[Blanketflowers](../../tests/results/shell-island-field-guide/blanketflower.webp) share open sand with [American sand wasps](../../tests/results/shell-island-field-guide/american-sand-wasp.webp). Try their two transects in the live beach. The [checks](../../tests/studio-foredune-foraging.test.js) use seed 2187 and the [field references](SOURCES.md#foredune-flowers-and-fly-hunters) describe appearance and feeding. Rates, search distances and abundance are simulation assumptions.
+
+### Establishment and nectar
+
+Regional seed rain can reach a sunny gap without a parent runner. Salinity, burial, moisture, cover and mobile sand limit establishment. The survey draws occupancy from arrival divided by arrival plus loss, then draws age from the surviving lifetime distribution. Each row compares 5,000 independent gaps with 5,000 runs of the same two-state process from bare sand for 40 years under fixed conditions. The experiment isolates seed and loss rates before crowding by nearby plants.
+
+| Sand conditions | Occupied at survey / 40 years | Mean age in years | Age standard deviation in years |
+| --- | ---: | ---: | ---: |
+| Open, 0.03 organic fraction | 20.20% / 20.46% | 0.588 / 0.566 | 0.588 / 0.572 |
+| Less light, 0.39 organic fraction | 9.70% / 9.32% | 0.483 / 0.497 | 0.468 / 0.501 |
+
+The flower heads open during days 72–281 and dry seed heads persist into late autumn. Blanketflowers occupy 24% of the existing dune sunflower allocation on the live barrier island. That changes the seasonal supply while preserving the peak nectar budget. Visits withdraw local sugar, export it with the visitor and contribute to fruit set. Seed rain, fruit and renewal are regional. The survey does not track individual seeds through to the next generation or replace each established stem as it ages.
+
+### Flights from bare sand
+
+Three potential nest sites per 48 m of Gulf shore sample independent visits lasting 1.42–2.36 ecology hours. Sand stability and drainage limit nesting. Local adult fly and nectar stocks limit visits. A female searches for flies over wrack and can refuel on visible flowering stems within 32 m. The flower survey samples three positions using half the local terrace extension and keeps up to 24 nearby stems per nest. Across nine stretches of seed 2187, visits reached blanketflower, beach croton and coastal groundcherry. Cutting a flowering stem removes its support and stops feeding.
+
+The CPU integrates flight in steps no longer than 1/60 s. Feet, head, abdomen and wing effort share the pondhawk solver. A catch requires an airborne adult within the legs and enough lift for both animals. The captured fly contributes mass and momentum, leaves the local adult inventory once and travels under the wasp. Only a landing at a still suitable site completes delivery. Flooding blocks it. The model records delivered mass at the entrance. Excavation and individual larvae are outside this visiting population.
+
+For a moving target the wings steer to match its velocity at short range. The capture test uses the last two observed relative foot positions for the same fly, with interpolation at intervals no larger than the combined contact radius. A forecast alone cannot produce a catch. Tests cover a crossing between frames, two directions of flight, a near miss and a different animal passing through the same place. In a separate 60-second trial on three stretches around the origin of seed 2187, wasps and wrack flies moved at 30 steps per second in a 2 m/s wind with fixed regional forcing. Three flies were captured. The adult fly balance closed within 1e-12 normalized units.
+
+A first visit replays its elapsed flight against current weather, stems and a stationary snapshot of nearby prey. Return travel within that visit replays the time away, bounded by one visit. Reconstruction spends no present food. With a fixed supply and one nearby flower, 294 candidate sites produced the following samples. The later sample spans new arrivals under the same conditions.
+
+| Sample | Occupied | Mean height above sand | Height standard deviation | Mean height times wing amplitude | Mean nectar reserve |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First survey | 53.7% | 0.219 m | 0.075 m | 0.139 m | 0.698 |
+| 240 ecology hours later | 46.9% | 0.215 m | 0.065 m | 0.137 m | 0.704 |
+
+An independent 30-site control advanced continuously for 60 seconds at 30 steps per second with steady weather and no flower or prey contacts. At the same phase, every occupied site and visitor identity matched a fresh survey. Maximum position error was 0.56 mm both at handoff and one step later. Changing weather and moving prey can produce different histories. Additional checks cover payload and nectar accounting, changes in size and current, capture by a wing, cross-island release, save and restore, and wildlife worker agreement.

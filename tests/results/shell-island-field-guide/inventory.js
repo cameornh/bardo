@@ -352,6 +352,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Foredune",
+  "id": "blanketflower",
+  "name": "Blanketflower",
+  "latin": "Gaillardia pulchella",
+  "note": "Look for red rays with golden tips around a raised wine-colored center. Each flower stands alone above narrow gray-green leaves. Butterflies and other insects visit from spring into fall. The dry heads scatter seed into gaps in the dunes."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Woodland",
   "id": "yaupon-holly",
   "name": "Yaupon holly",
@@ -1101,6 +1110,15 @@ const inventory=[
   "name": "Beach darkling beetle",
   "latin": "Phaleria testacea",
   "note": "Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line. Walks on alternating sets of three feet and runs from a disturbance. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
+  "id": "american-sand-wasp",
+  "name": "American sand wasp",
+  "latin": "Bembix americana",
+  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. The adults feed on nectar. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
  },
  {
   "status": "Beach",
@@ -1905,17 +1923,6 @@ const inventory=[
   "name": "Seabeach amaranth",
   "latin": "",
   "note": "Salt spray, burial and wrack nutrients govern establishment.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Blanketflower",
-  "latin": "",
-  "note": "Flowering time and seed set change insect and mouse food.",
   "item": 18,
   "category": "Plants"
  },
@@ -2873,17 +2880,6 @@ const inventory=[
   "name": "Carrion beetle",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "American sand wasp",
-  "latin": "",
-  "note": "Track flowering windows, nesting substrate and prey provisioning.",
   "item": 19,
   "category": "Invertebrates"
  },
