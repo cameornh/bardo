@@ -37,22 +37,30 @@ export function hopperBalance(eco){
 
 // Reach above sand, probing depth below the animal's crown, maximum
 // wading depth and horizontal strike range, in metres (model estimates).
+// A fifth measurement gives the body length at which reach was estimated.
 const reach={
  tigerBeetles:[.014,0,.002,.15],
  racerunners:[.045,0,.005,.25],
  ghostCrabs:[.08,.005,.025,.26],
+ snowyPlovers:[.026,.003,.033,.15,.158],
+ wilsonsPlovers:[.04,.008,.052,.18,.18],
  shorebirds:[.055,.014,.016,.24],
  laughingGulls:[.12,.002,.09,.55],
 };
 
+function reachScale(hunter,limits){
+ const reference=limits[4];
+ return reference?(hunter.len??reference)*(hunter.sizeScale??1)/reference:1;
+}
+
 export function hopperAccessible(hunter,prey,waterDepth){
  const limits=reach[hunter.guild];
  if(!limits)return false;
- const [jump,probe,wade]=limits;
+ const [jump,probe,wade]=limits,scale=reachScale(hunter,limits);
  if(prey.state==='burrowed' && !probe)return false;
  const crown=1.3*(prey.height||.008)*(prey.sizeScale??1);
- return (prey.airY??0)<=jump && (prey.burrowDepth??0)<=crown+probe &&
-  !(waterDepth>wade);
+ return (prey.airY??0)<=jump*scale && (prey.burrowDepth??0)<=crown+probe*scale &&
+  !(waterDepth>wade*scale);
 }
 
 // Hidden animals leave the visible fauna set. A probing bill or digging
@@ -63,9 +71,10 @@ export function probingHopper(hunter,p){
 }
 
 export function hopperContact(hunter,prey){
- const range=reach[hunter.guild]?.[3];
+ const limits=reach[hunter.guild];
  // Aggregate encounters can lack positions. Live hunters must be within reach.
- if(!range)return false;
+ if(!limits)return false;
+ const range=limits[3]*reachScale(hunter,limits);
  if(Math.hypot(hunter.x-prey.x,hunter.z-prey.z)>range)return false;
  return !(Math.abs((hunter.bedY??hunter.y)-(prey.bedY??prey.y))>range*.55);
 }

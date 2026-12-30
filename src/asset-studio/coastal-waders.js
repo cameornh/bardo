@@ -9,6 +9,10 @@ export const waders={
   winter:1,summer:.62,spring:65,autumn:211,search:.115,maintenance:.0011,crowding:.014},
  snowyEgrets:{diet:{seagrassShrimp:1},length:.61,flat:-.10,minDepth:.012,wade:.32,
   winter:.58,summer:1,spring:57,autumn:254,search:.14,maintenance:.00019,crowding:.004},
+ // The upper part of the strand remains accessible through shallower
+ // floods. Some wintering birds leave the surveyed beach to breed.
+ snowyPlovers:{diet:{beachHoppers:1},length:.158,flat:.132,minDepth:-.295,wade:.21,
+  winter:1,summer:.78,spring:48,autumn:210,search:.116,maintenance:.00072,crowding:.027},
  wilsonsPlovers:{diet:{fiddlerCrabs:.65,beachHoppers:.35},length:.18,flat:.07,
   winter:0,summer:1,spring:50,autumn:234,search:.12,maintenance:.0018,crowding:.016},
  oystercatchers:{diet:{coquinaClams:.70,bayScallops:.30},length:.42,flat:-.035,

@@ -72,7 +72,7 @@ test('generated coasts inherit the season and continue the same migration after 
 });
 
 for(const [k,prey,key] of [[plover,'fiddlerCrabs','bay:0'],[oyster,'bayScallops','bay:0'],
- [plover,'beachHoppers',here],[oyster,'coquinaClams',here]]){
+ [plover,'beachHoppers',here],['snowyPlovers','beachHoppers',here],[oyster,'coquinaClams',here]]){
  test(k+' pay for '+prey+' across a save and account for a lost bird',()=>{
   const e=beach(154);
   e.tide.effectiveDatumM=.45;

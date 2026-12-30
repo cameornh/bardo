@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 50 | 25 |
+| Plants and algae | 65–85 | 75 | 51 | 24 |
 | Invertebrates | 130–180 | 156 | 55 | 101 |
-| Vertebrates | 50–70 | 64 | 31 | 33 |
-| Total | 245–335 | 295 | 136 | 159 |
+| Vertebrates | 50–70 | 64 | 32 | 32 |
+| Total | 245–335 | 295 | 138 | 157 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Beach croton and snowy plovers](FOOD-WEB-CHECKS.md#open-strand) share the upper beach. Look for silver leaves near old wrack lines and nesting scrapes in open sand. Snowy plovers also visit the wet edge to hunt beach hoppers.
 
 [Sea lettuce and dwarf sea hares](FOOD-WEB-CHECKS.md#algal-shallows) occupy different parts of the rocky shallows. Check for broad blades below the tide line and grazers moving between patches of algae as the tide floods the shelf.
 
@@ -57,7 +59,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
 | 18 | Plants | Marsh & swale | Duck potato, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
-| 18 | Plants | Open beach | Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
+| 18 | Plants | Open beach | Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
@@ -91,6 +93,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |
 | 21 | Vertebrates | Marsh & swale | Blue-winged teal | Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges. |
 | 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
-| 21 | Vertebrates | Open beach | Least tern, Snowy plover | Test passage, disturbance and nesting only where appropriate. |
+| 21 | Vertebrates | Open beach | Least tern | Test passage, disturbance and nesting only where appropriate. |
 | 15 | Life stages | Water column | Marine invertebrate larvae | Move larval food and recruits between plankton and benthic stocks. |
 | 18 | Other organisms | Woodland | Litter fungi | Follow damp leaf decomposition into nutrients and visible fruiting. |

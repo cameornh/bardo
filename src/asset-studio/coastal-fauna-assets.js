@@ -1,6 +1,6 @@
 import {eyeProperties,featherProperties,keratinProperties} from './organism-materials.js';
 import {sculptFish,fishProfiles} from './fish-form.js';
-import {terrapinForm} from './barrier-residents.js';
+import {terrapinForm,snowyPlover} from './barrier-residents.js';
 import {sculptTerrapin} from './terrapin.js';
 import {predators} from './coastal-predators.js';
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
@@ -61,6 +61,7 @@ export const FAUNA_DROP_PROFILE = Object.freeze({
  'sand-gnat': {defaultScale: 0.04, sculptScale: 3.0, medium: 'air', hoverHeight: 0.55},
  'kelp-fly': {defaultScale: 0.04, sculptScale: 3.0, medium: 'air', hoverHeight: 0.22},
  'dragonlet': {defaultScale: 0.073, sculptScale: 3.0, medium: 'air', hoverHeight: 0.65},
+ 'snowy-plover': {defaultScale:.158,sculptScale:3,medium:'beach',hoverHeight:0},
  'wilsons-plover': {defaultScale:.18,sculptScale:3,medium:'beach',hoverHeight:0},
  'american-oystercatcher': {defaultScale:.42,sculptScale:3,medium:'beach',hoverHeight:0},
  'diamondback-terrapin': {defaultScale:.20,sculptScale:3,medium:'swale-water',hoverHeight:0},
@@ -482,7 +483,7 @@ export function installCoastalFaunaAssets(library, seed = 2187, live=false) {
   library.families.push(fam);
  }
  fam.members = [];
- for (const spec of live?REGIONAL_FAUNA:FAUNA_SPECIES) {
+ for (const spec of live?[...REGIONAL_FAUNA,snowyPlover]:FAUNA_SPECIES) {
   const assetId = 'fauna-' + spec.id;
   library.assets = library.assets.filter(a => a.id !== assetId);
   const aSeed = Math.floor(rng() * 4294967296);

@@ -80,8 +80,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const coastal=new CoastalFaunaSim(2187);
  coastal.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  coastal.ecology.reset(land.seed,{...land.climate,dayOfYear:200});
- coastal.habitatTravel=true;
+ coastal.habitatTravel=coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'gulf');
+ const snowy=coastal.agents.find(a=>a.speciesId==='snowy-plover'&&a.lifeStage==='adult');
+ assert.ok(snowy);
+ forms.set(snowy.speciesId,{a:snowy});
  for(const group of ['darklings','grasshoppers','croakers','raccoons','mullet','menhaden','sweatBees','buckeyes']){
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
@@ -95,7 +98,6 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const strider=coastal.sectorRecords.get('gulf:0').striders.find(a=>a.present);
  assert.ok(strider);
  forms.set(strider.kind,{a:strider,group:'striders'});
- coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'bay');
  const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
  assert.ok(wader);
@@ -486,7 +488,7 @@ test('a placed crab pushes back on its own rigid grip while an inert sculpt foll
 });
 
 test('even a grip released before a force step flushes shorebirds and delays the commute back',()=>{
- for(const speciesId of ['wilsons-plover','american-oystercatcher','sanderling','royal-tern','laughing-gull']){
+ for(const speciesId of ['wilsons-plover','snowy-plover','american-oystercatcher','sanderling','royal-tern','laughing-gull']){
   const sim=new CoastalFaunaSim(2187),fauna=view(sim),a={...gull(0),speciesId,distraction:1};
   sim.agents=[a];sim.land={height:()=>0};
   fauna.view.camera={position:{x:-1,z:0}};

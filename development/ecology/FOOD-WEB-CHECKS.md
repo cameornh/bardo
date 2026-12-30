@@ -845,3 +845,35 @@ The shore census admits small grazers from surrounding rock through flooded, sal
 The CPU simulation samples the preceding tides every half hour at the local food and salinity boundary. In seed 2187, stretches −8 through 7 had ten survivors across four occupied stretches, aged 29 ± 24.8 hours. Extending the history from four to twelve days retained the same locations, ages, headings, lengths and tissue. Both runs use the same calendar of arrivals. This checks the residence window and correlations within a cohort, without establishing equilibrium under changing regional food, salinity or storms.
 
 Grazing draws from the patch's shared benthic algae. There are no individual bite marks or exclusive diet of sea lettuce. In a separate 240-hour run at a sustained water level of 0.46 m on Gulf stretch 3, three opening hares turned over, 21 arrived and eight remained. Empty sites also recruited barnacles. Across body stores, sediment, plankton and algae, accounting for the incoming hares closed the balance within 2 × 10⁻¹⁵ resource units. Waste, metabolic losses and end-of-residence tissue enter the sediment food budget.
+
+## Open strand
+
+[Beach croton](../../tests/results/shell-island-field-guide/beach-croton.webp) and [snowy plovers](../../tests/results/shell-island-field-guide/snowy-plover.webp) use different gaps on the Gulf side. Look for silver leaves behind a wrack line and a pair of plovers on the bare sand closer to the water. A thin bill, gray legs and a white gap in the breast band distinguish a snowy plover from [Wilson’s plover](../../tests/results/shell-island-field-guide/wilsons-plover.webp). See the [field references](SOURCES.md#open-strand) and [numerical checks](../../tests/studio-open-strand.test.js).
+
+### Gaps in the dunes
+
+The survey tests 20 potential seed arrivals per 18 m tile, leaving earlier crowns and their saved indices intact. Pioneer cover represents local seed supply. Organic matter and old wrack raise establishment. Salt spray, saline groundwater, flooding, sand movement, burial and dense vegetation limit it. Each success has one root crown. The model assumes external seed rain and fixed conditions at the site. It does not track individual seed dispersal or the nutrients in each piece of wrack.
+
+At fixed annual arrival and loss rates, a vacant patch fills at the arrival rate and a living plant dies at the loss rate. Occupancy approaches arrival divided by the sum of the rates. The conditional plant age is exponential with the loss rate. In 10,000 widely separated gaps per treatment, a 60-year control starting bare gave the following comparison. Ages are in years.
+
+| Sand conditions | Occupied at generation | Occupied after 60 years | Mean age at generation / control | Age standard deviation at generation / control |
+| --- | ---: | ---: | ---: | ---: |
+| 1 cm burial and high wrack cover | 55.10% | 54.35% | 2.57 / 2.64 | 2.53 / 2.60 |
+| 7.5 cm burial and little wrack | 15.75% | 15.72% | 1.02 / 1.09 | 1.03 / 1.08 |
+
+The seed 2187 transect sampled tiles 46 m inland over 600 m of coast. It returned 22 distinct crotons, identical in the canopy worker survey. Standing water, deep burial and closed dune cover each prevented establishment in the controls. Seasonal flowers and capsules use approximate day windows. The live wind reference now has room for the root and all 14 shoots.
+
+### Plover passage and feeding
+
+A territory needs a feeding flat and a bank above the wash. Snowy plovers can roost on dense ground. Only a gently sloping gap with low plant cover, shallow burial and little organic matter can hold a scrape. Both partners share the territory's occupancy threshold. A clutch costs the laying adult energy, can flood, and can fail if the pair is kept away. The nest calendar allows up to three eggs, 26 days to hatch and about 31 more to flight. Chicks peck for their own meals. A survey recorded in a save can stay vacant. Older visits without that survey keep the first new pair and its shared scrape together.
+
+Adults approach individual beach hoppers on foot. A visible strike requires contact with the solved bill. Jump height, burial, bird size and water depth limit access. In the same test a hopper 16 mm down was accessible to Wilson’s longer bill and beyond the snowy plover's reach. Both birds debited the shared food supply exactly once when they caught an exposed hopper. The model uses hoppers as the snowy plover's main prey. The regional food web pools smaller encounters and uses representative broods. It does not follow individuals outside Shell Island or model all prey species.
+
+The four regional runs used 15 years of prior weather and food exchange. Compare the 100 saved observations against the same dates three years earlier in each run. Values are means and standard deviations of normalized stock above the protected reserve. The last column measures the correlation of local snowy plover and hopper stocks across dates and runs.
+
+| Sample | Snowy plovers on the beach | Away | Beach hoppers | Correlation |
+| --- | ---: | ---: | ---: | ---: |
+| Three years earlier | 0.0604 ± 0.0277 | 0.0105 ± 0.0115 | 0.3335 ± 0.1466 | 0.889 |
+| Saved regional history | 0.0611 ± 0.0265 | 0.0109 ± 0.0117 | 0.3374 ± 0.1482 | 0.872 |
+
+Winter observations retained local snowy plovers while Wilson’s were away. In summer, part of the snowy plover population was away but more food supported a larger local stock. These finite histories test seasonal continuity over the sampled climates. They cannot establish long-term stationarity.

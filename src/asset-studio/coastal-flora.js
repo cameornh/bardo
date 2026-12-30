@@ -2404,6 +2404,41 @@ export function growBeachBean(spec,seed){
  return asset;
 }
 
+// Beach croton branches from the root crown. Alternate leaves crowd the
+// shoot tips below the short racemes. Seasonal capsules share their axils.
+export function growCroton(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'pioneer',scientificName:spec.scientificName,maxRenderDist:110,naturalScale:.46,
+   conform:.58,canopyTint:[.39,.47,.29]}};
+ const root=makeSegment('root','Root crown',new Vector3(0,-.115,0),UP,.155,.053,
+  'ground','vine-stem',216,4,1620);
+ asset.parts.push(root.section);
+ for(let i=0;i<14;i++){
+  const yaw=turn+i*GOLDEN,spread=i/13;
+  const dir=axisVec(yaw,.12+1.65*spread),L=.81+rng()*.21+.17*spread;
+  const stem=makeSegment('shoot-'+i,'Croton stem',root.tip,dir,L,.022,'root','herb-stem',94,4,1230);
+  const p=stem.section,local=v=>worldDirToLocal(dir,v),up=local(UP);
+  asset.parts.push(p);
+  for(let j=0;j<13;j++){
+   const t=.14+.73*j/12,az=yaw+j*GOLDEN+.26*centered(rng);
+   const leaf=local(axisVec(az,1.1+2.3*(1-t)+.54*rng()));
+   const node=mountOnCapsule(p,L*t,Math.atan2(leaf.z,leaf.x));
+   const len=(.23+.13*Math.sin(t*Math.PI))*(.85+.3*rng());
+   addRibbon(p,'leaf-'+j,node,leaf,up,len,.32+.08*rng(),-.41+.25*rng(),.28,
+    'woolly-leaf',1.23,.4,centered(rng)*.47);
+   p.marks.at(-1).color=t+.16*rng()>.86?'#b5bb91':rng()<.48?'#82946e':'#91a28b';
+  }
+  for(let j=0;j<8;j++){
+   const az=yaw+j*GOLDEN,axis=new Vector3(Math.cos(az),.4+.29*j,Math.sin(az));
+   const node=mountOnCapsule(p,L*(.88+.017*j),az);
+   addDab(p,'bloom-'+j,node,axis,UP,.05+.012*rng(),.33,0,.16,'sea-rocket-bloom');
+   p.marks.at(-1).color=j<3?'#b0af68':'#eee4bc';
+  }
+ }
+ return asset;
+}
+
 // Low spreading shoots. Each axil bears a single flower, then an inflated
 // five-part calyx around the berry. Both stages share the same attachment.
 export function growGroundcherry(spec,seed){

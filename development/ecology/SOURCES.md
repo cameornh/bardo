@@ -587,3 +587,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [UF/IFAS Extension, Marine Creatures of the Northern Gulf of Mexico – Green Algae](https://blogs.ifas.ufl.edu/escambiaco/2025/02/11/marine-creatures-of-the-northern-gulf-of-mexico-green-algae/) · Chat · Gulf green algae, attachment to hard surfaces and the sheet form of sea lettuce.
 - [Golestani et al., The little Aplysia coming of age](https://academic.oup.com/zoolinnean/article-abstract/187/2/279/5509942) · Chat · Species complexes within the old dwarf sea hare identification. The guide groups these animals at complex level.
 - [Naturalis, Interactive Guide to Caribbean Diving, sea hares](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/taxon.php?epi=7&id=6909) · Chat · The regional comparison describes the pale spots and irregular folds of the small sea hare. The larger relative illustrates grazing on algal rock.
+
+### Open strand
+
+- [UF/IFAS Extension Nassau County, Beach croton](https://blogs.ifas.ufl.edu/nassauco/2017/07/09/q-finding-plant-beach-front-property-invasive/) · Chat · Seed reproduction, short life span and tolerance of salt spray and dry sand.
+- [USDA NRCS, Gulf croton](https://www.nrcs.usda.gov/plantmaterials/flpmspu7474.pdf#page=40) · Chat · Leaf arrangement, silvery hairs and dune habitat.
+- [Florida Fish and Wildlife Conservation Commission, Snowy plover](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/snowy-plover/) · Chat · Size, Gulf breeding season, beach scrapes, shared incubation and time to flight.
+- [Cornell Lab of Ornithology, Snowy Plover identification](https://www.allaboutbirds.org/guide/Snowy_Plover/id) · Chat · Interrupted breast band, fine dark bill and paler winter markings.

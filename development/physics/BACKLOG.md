@@ -8,7 +8,7 @@
 
 Keep the original interaction geometry. Changing the view must preserve world evolution. Verify contact, conservation and wake-up behavior before adopting any shortcut.
 
-The [living materials comparison](LIVING-MATERIALS.md#working-in-shell-island-beach) covers nine shared materials and [two bulk wrack finishes](LIVING-MATERIALS.md#stranded-plant-material). The [five shorebirds](LIVING-MATERIALS.md#shorebird-surfaces) keep their markings on four materials across the live beach and editable sculpts. In the live editor, increasing tissue density reversed the vertical slip of floating Sargassum. Undo restored its buoyancy. See [material and interaction goals](#material-and-interaction-goals) for the next checks.
+The [living materials comparison](LIVING-MATERIALS.md#working-in-shell-island-beach) covers nine shared materials and [two bulk wrack finishes](LIVING-MATERIALS.md#stranded-plant-material). The [six shorebirds](LIVING-MATERIALS.md#shorebird-surfaces) keep their markings on four materials across the live beach and editable sculpts. In the live editor, increasing tissue density reversed the vertical slip of floating Sargassum. Undo restored its buoyancy. See [material and interaction goals](#material-and-interaction-goals) for the next checks.
 
 ## Fluid motion
 
@@ -91,7 +91,7 @@ For larger systems, investigate adaptive scheduling, conservative spatial fields
 
 ## Material and interaction goals
 
-- **[Materials in living bodies](LIVING-MATERIALS.md).** The five shorebirds now use Feather, Bill, Glossy animal eye and Scales. Floating Sargassum uses its tissue density for buoyancy. Its stranded fronds inherit the pigment. Burning either kind of wrack removes the lost mass from the local food supply. Next trace seagrass species into torn blades, continue the surface inventory and measure occupied volumes. Then compare a two-link assembly with and without a Soul core and contractile Spirit fibers. Check local loss of control on severance.
+- **[Materials in living bodies](LIVING-MATERIALS.md).** The six shorebirds now use Feather, Bill, Glossy animal eye and Scales. Floating Sargassum uses its tissue density for buoyancy. Its stranded fronds inherit the pigment. Burning either kind of wrack removes the lost mass from the local food supply. Next trace seagrass species into torn blades, continue the surface inventory and measure occupied volumes. Then compare a two-link assembly with and without a Soul core and contractile Spirit fibers. Check local loss of control on severance.
 
 - **Generalized material properties:** continuous wetness-dependent cohesion, adhesion, yielding, settling, drag and particulate emission rather than dry/wet behavior tiers. Previously wet sand retains some shape memory as it dries; stress can break unsupported structures. New materials should eventually be property variations, not new hardcoded behavior trees. Existing continuous sand work is a starting point, not a finished general material system.
 - **Coupled air and water.** Retain field diagnostics for pressure, velocity, temperature and humidity. The studio already evaporates surface moisture into sparse, ventilated air. Rain can wet surfaces. Track atmospheric condensation, buoyancy-driven flow, sealed volumes and pressure work separately in the [construction plan](CONSTRUCTION.md#heat-air-and-water). Cloud formation remains a wider environment problem. Keep experimental GPU coupling measurable against the CPU reference.

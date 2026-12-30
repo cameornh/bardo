@@ -136,7 +136,7 @@ export async function openField(){
  coastal.ecology=g.ecology;
  coastal.marshAssets=fauna.sim.marshAssets;
  coastal.marshCrowns=fauna.sim.marshCrowns;
- coastal.smallBedWildlife=coastal.habitatTravel=true;
+ coastal.speciesCare=coastal.articulatedBirds=coastal.smallBedWildlife=coastal.habitatTravel=true;
  for(let i=0;i<5;i++){
   coastal.spawnSector(i,land,'gulf');
   const survey=coastal.sectorRecords.get('gulf:'+i);
@@ -147,9 +147,8 @@ export async function openField(){
    if(!animals.has(id))animals.set(id,{a,key});
   }
  }
- coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'bay');
- for(const id of ['snowy-egret','willet','gulf-pipefish']){
+ for(const id of ['snowy-egret','willet','gulf-pipefish','snowy-plover']){
   const a=coastal.agents.find(a=>a.speciesId===id);
   if(a)animals.set(id,{a});
  }
@@ -300,8 +299,8 @@ export async function openField(){
    if(bank)hammock.set(id,[bank.x,bank.z]);
   }
  }
- for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','yaupon-holly','gopher-apple','beach-bean','coastal-groundcherry','seaside-goldenrod','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush','saltmarsh-bulrush']){
-  const zone=['smooth-cordgrass','needlerush','saltmarsh-bulrush'].includes(id)?'lagoon':['sea-oats','bitter-panic','beach-bean','coastal-groundcherry','seaside-goldenrod'].includes(id)?'foredune':'scrub';
+ for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak','yaupon-holly','gopher-apple','beach-bean','beach-croton','coastal-groundcherry','seaside-goldenrod','cabbage-palm','saw-palmetto','sea-oats','bitter-panic','smooth-cordgrass','needlerush','saltmarsh-bulrush']){
+  const zone=['smooth-cordgrass','needlerush','saltmarsh-bulrush'].includes(id)?'lagoon':['sea-oats','bitter-panic','beach-bean','beach-croton','coastal-groundcherry','seaside-goldenrod'].includes(id)?'foredune':'scrub';
   const [x,z]=worldAtShore(land,zone==='lagoon'?224:id==='beach-bean'?18:36,3);
   const vp=land.crownView(reeds.assets,zone==='scrub'?land.transectViewpoints().scrub.target:[x,0,z],id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
@@ -385,7 +384,7 @@ export async function openField(){
   setAntialias(view,(id==='sea-lettuce'||id==='dwarf-sea-hare'||id==='gulf-coast-spikerush'||id==='water-strider'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
-  const wader=id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
+  const wader=id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='snowy-plover'||id==='american-oystercatcher';
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   const autumn=id==='seaside-goldenrod'||id==='common-buckeye';
@@ -429,7 +428,7 @@ export async function openField(){
    }
    dir.y=id==='beach-bean'?1.06:id==='sea-oxeye'?1.05:woody.includes(id)?.42:box.max.y-base.y>1?.13:.58;
    // Leave space for leaves and flowers that extend beyond the stem tips.
-   const marginByPlant={'gopher-apple':.065,'seaside-goldenrod':.05,'coastal-groundcherry':.075,'beach-bean':.085,'beach-elder':.18,'sea-rocket':.075,'saltmeadow-cordgrass':.065,rosemary:.065};
+   const marginByPlant={'gopher-apple':.065,'seaside-goldenrod':.05,'beach-croton':.08,'coastal-groundcherry':.075,'beach-bean':.085,'beach-elder':.18,'sea-rocket':.075,'saltmeadow-cordgrass':.065,rosemary:.065};
    const pad=marginByPlant[id];
    if(pad){
     const size=box.getSize(new Vector3());
@@ -729,7 +728,7 @@ export async function openField(){
     if(shoreCare[a.guild]){
      // Frame the two residents from one generated territory at a changeover
      // or at the start of the free adult's defensive pass.
-     const pair=sim.agents.find(b=>b.guild===a.guild&&b.brood?.mate&&b.brood.parent===b).brood;
+     const pair=sim.agents.concat(coastal.agents).find(b=>b.guild===a.guild&&b.brood?.mate&&b.brood.parent===b).brood;
      const rec={nurseries:[],speciesCare:true};
      wildlife.sectorRecords.set('gulf:0',rec);
      const prepare=(bird,px,pz,yaw)=>{
@@ -912,6 +911,10 @@ export async function openField(){
   if(id==='seaside-goldenrod'){
    dir.set(.7,.49,-1);
    center.y+=.035;
+  }
+  if(id==='beach-croton'){
+   dir.set(.46,1.1,-1);
+   center.y+=.162;
   }
   if(id==='coastal-groundcherry'){
    dir.set(.38,1.03,-1);

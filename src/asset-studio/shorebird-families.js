@@ -7,6 +7,7 @@ export const shoreCare={
   plot:{lowCover:.65,spread:.2,radius:.23,defence:1.25}},
  royalTerns:{egg:[.065,.044],shift:3,leave:2.5,flight:31,young:120,food:'fish',
   plot:{lowCover:0,spread:.12,radius:.14,defence:.32}},
+ snowyPlovers:{egg:[.031,.022],nightMale:true,leave:.18,young:31,food:'self',pairedRank:true},
  wilsonsPlovers:{egg:[.035,.025],nightMale:true,leave:.25,young:22,food:'self'},
  oystercatchers:{egg:[.057,.040],shift:5,leave:.5,flight:35,young:62,food:'shellfish'}
 };
@@ -60,7 +61,7 @@ export function seedPairs(sim,key,land,habitat,add){
   if(!mate){
    const x=site.x+.86,z=site.z-.42,bed=land.height(x,z);
    const size=.96+.08*Math.abs(Math.sin(p.phase*13));
-   mate=add({...home,hasNest:false,rank:.17,x,z,bedY:bed,y:bed+p.height,
+   mate=add({...home,hasNest:false,rank:shoreCare[p.guild].pairedRank?p.rank:.17,x,z,bedY:bed,y:bed+p.height,
     len:p.len*size,width:p.width*size,height:p.height*size,wingSpan:p.wingSpan*size,
     state:'standing',stateLabel:'watching the nesting territory',airborne:false});
   }

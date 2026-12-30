@@ -324,6 +324,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Open beach",
+  "id": "beach-croton",
+  "name": "Beach croton",
+  "latin": "Croton punctatus",
+  "note": "Look for small silvery mounds on the open face of the dunes. Pale, oval leaves alternate along spreading stems. Tiny cream flowers cluster at the tips and give way to seed capsules. Old wrack helps seedlings establish where the sand has settled."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Foredune",
   "id": "seaside-goldenrod",
   "name": "Seaside goldenrod",
@@ -623,7 +632,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Look for returning plovers in spring, picking beach hoppers along the Gulf and fiddler crabs on the bay flats as the tide falls. Most leave by autumn. A dark band of feathers crosses the pale breast. Look for a stout black bill and pale pink scales on the legs. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed."
+  "note": "Look for returning plovers in spring, picking beach hoppers along the Gulf and fiddler crabs on the bay flats as the tide falls. A jumping hopper can escape the bill. Most of these birds leave by autumn. A dark band of feathers crosses the pale breast. Look for a stout black bill and pale pink scales on the legs. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip. Watch a change of direction start with a turn of the head, followed by a weight shift between the feet. A foot swept through the wash can stir the water close to the bed."
  },
  {
   "status": "Beach",
@@ -1801,6 +1810,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "snowy-plover",
+  "name": "Snowy plover",
+  "latin": "Anarhynchus nivosus",
+  "note": "Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Shallows",
   "id": "snowy-egret",
   "name": "Snowy egret",
@@ -1837,17 +1855,6 @@ const inventory=[
   "name": "Southern cattail",
   "latin": "",
   "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Beach croton",
-  "latin": "",
-  "note": "Salt spray, burial and wrack nutrients govern establishment.",
   "item": 18,
   "category": "Plants"
  },
@@ -3540,17 +3547,6 @@ const inventory=[
   "habitat": "Open beach",
   "id": null,
   "name": "Least tern",
-  "latin": "",
-  "note": "Test passage, disturbance and nesting only where appropriate.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Snowy plover",
   "latin": "",
   "note": "Test passage, disturbance and nesting only where appropriate.",
   "item": 21,

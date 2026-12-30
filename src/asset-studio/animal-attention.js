@@ -43,7 +43,7 @@ register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
 // Extra coastal residents have their own routine player logic. Share the
 // sensory checks below while they are wary after a hand encounter.
 const handlingProfiles=new Map([
- ['wilsons-plover',profiles.get('sanderling')],['american-oystercatcher',profiles.get('sanderling')],
+ ['snowy-plover',profiles.get('sanderling')],['wilsons-plover',profiles.get('sanderling')],['american-oystercatcher',profiles.get('sanderling')],
  ['brief-squid',profiles.get('pompano')],
  ['diamondback-terrapin',{medium:'shore',range:5,alarmRange:1.8,retention:2}],
  ['mice',{medium:'air',range:6,alarmRange:2.8,retention:1}],

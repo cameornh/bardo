@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -38,7 +38,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'Clumps spread on mobile dune sand. Dry lower blades curl beneath the newer leaves. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
-for(const s of [beachBean,groundcherry])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
+for(const s of [beachBean,groundcherry,beachCroton])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Foredune',goldenrod.id,goldenrod.name,goldenrod.scientificName,goldenrod.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 for(const s of [myrtleOak,gopherApple])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
@@ -55,7 +55,7 @@ const fieldNotes={
  'royal-tern':'Look for a bright orange bill, a narrow dark crest and black webbed feet. Pairs search level, open sand above the wash, often settling within a few steps of another tern nest. Both parents incubate a single egg and defend it against gulls and crabs. A sand ridge can hide the egg from an approaching crab. Chicks gather with nearby broods. Each pair brings fish to its own young, even after first flight. Watch for a plunge after a small tide nautilus near the surface.',
  'ghost-crab':'Hungry crabs can take exposed eggs and small downy chicks. At eye-stalk height, a few stems between crab and nest can interrupt the search. Watch them retreat toward cover when a parent swoops.',
  sanderling:'Look for a dark shoulder patch as it follows the retreating wash. The pale feathers of the head and breast turn rusty in spring. The scales on the legs and toes stay black. Watch the slim black bill dip to pick exposed horseshoe crab eggs from the wet sand.',
- 'wilsons-plover':'Look for returning plovers in spring, picking beach hoppers along the Gulf and fiddler crabs on the bay flats as the tide falls. Most leave by autumn. A dark band of feathers crosses the pale breast. Look for a stout black bill and pale pink scales on the legs. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
+ 'wilsons-plover':'Look for returning plovers in spring, picking beach hoppers along the Gulf and fiddler crabs on the bay flats as the tide falls. A jumping hopper can escape the bill. Most of these birds leave by autumn. A dark band of feathers crosses the pale breast. Look for a stout black bill and pale pink scales on the legs. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
  'american-oystercatcher':'Winter visitors join the island’s year-round birds. Look for them taking coquinas in the wash or bay scallops on exposed flats. Dark feathers on the head set off the long orange bill. The scales on the legs are a softer red. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
  'atlantic-stingray':'Look for a lone ray settling into sand. It fans the bottom for worms and bivalves and takes swimming crabs and shrimp near the grass.',
  'bonnethead-shark':'Look for the rounded, shovel-shaped head and gray back of this small hammerhead.',
@@ -211,6 +211,7 @@ add('Beach','Animals','Woodland','northern-mockingbird','Northern mockingbird','
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
+add('Beach','Animals','Open beach','snowy-plover','Snowy plover','Anarhynchus nivosus','Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves.');
 add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back.');
 
 // Keep proposals in the human-readable ecology backlog. One row is a
@@ -232,7 +233,7 @@ const handling=[
  [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
- [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
+ [['sanderling','laughing-gull','royal-tern','wilsons-plover','snowy-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],

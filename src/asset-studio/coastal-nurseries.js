@@ -1,5 +1,5 @@
 import {bindPair,linkResidents,shoreCare} from './shorebird-families.js';
-import {inTerritory} from './coastal-waders.js';
+import {inTerritory,waders} from './coastal-waders.js';
 import {assignRecruit} from './coastal-food.js';
 import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
@@ -14,6 +14,7 @@ export {walkChick} from './shorebird-brood.js';
 // windows, staggered by territory, not elapsed seconds or the camera position.
 const broods = {
  ...nests,
+ 'snowy-plover':{type:'nest',start:53,spread:126,eggs:26,young:31,count:3,hatch:.041,grown:.157},
  'wilsons-plover':{type:'nest',start:86,spread:47,eggs:25,young:30,count:3,hatch:.044,grown:.17},
  'american-oystercatcher':{type:'nest',start:72,spread:48,eggs:27,young:62,count:2,hatch:.075,grown:.41},
  'diamondback-terrapin':{type:'buried',start:126,spread:44,eggs:68,young:72,count:4,hatch:.030,grown:.053},
@@ -178,9 +179,15 @@ export function hatchSupply(eco,parent){
 }
 
 function checkFloodedClutch(site,sim,land){
- if(site.phase==='eggs' && site.remaining>0 && site.parent.hasNest &&
-    ['wilsonsPlovers','oystercatchers','terrapins'].includes(site.parent.guild) &&
-    land.height(site.x,site.z)<swaleWater(sim))site.remaining=0;
+ // Waders and turtles survey a bank beside their feeding flat. Other
+ // nurseries, including colonial seabirds, have separate cohort accounts.
+ const bank=!!waders[site.parent.guild]||site.plan?.type==='buried';
+ if(bank&&site.phase==='eggs'&&site.remaining>0&&site.parent.hasNest&&
+    land.height(site.x,site.z)<swaleWater(sim)){
+  const flow=sim.ecology?.energyFlow;
+  if(flow)flow.abandonedEggs=(flow.abandonedEggs??0)+site.remaining;
+  site.remaining=0;
+ }
 }
 
 export function syncNurseries(sim,land,makeYoung){

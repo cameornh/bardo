@@ -6,6 +6,7 @@ import {waderFace} from './wader-neck.js';
 export const shorebirdForms = {
  'laughing-gull': {width:.102, keel:.093, head:.083, neck:.253, crown:.165, bill:.123, tail:.47, chord:.125, wrist:.49, sweep:.27},
  'royal-tern':    {width:.106, keel:.09, head:.078, neck:.292, crown:.151, bill:.158, tail:.50, chord:.097, wrist:.45, sweep:.37},
+ 'snowy-plover': {slenderBill:true,width:.148,keel:.14,head:.118,neck:.224,crown:.218,bill:.102,tail:.36,chord:.147,wrist:.52,sweep:.224},
  'wilsons-plover': {slenderBill:true,width:.148,keel:.14,head:.109,neck:.218,crown:.209,bill:.109,tail:.35,chord:.145,wrist:.53,sweep:.23},
  'american-oystercatcher': {width:.126,keel:.13,head:.086,neck:.238,crown:.177,bill:.222,tail:.38,chord:.14,wrist:.54,sweep:.26},
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
@@ -92,7 +93,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  };
  const torso=out.length;
  const {ellipsoid,span,segment,foot,primaries}=tools;
- const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
+ const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover'||a.speciesId==='snowy-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
  const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.flight??a.natalSite?.plan.young);
  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=dimensions.len;
@@ -116,7 +117,8 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   ellipsoid(out,...point(f,y,s),...vector(long,0,0),...vector(0,0,wide),high/wide,...color,density,.078,0,.48);
  }
  trunk(p,(f,y,s,l,w,h,key)=>lobe(f,y,s,l,w,h,key==='belly'?belly:back));
- if(!juv && (plover||oyster))lobe(.15,.055,0,.113,p.width*.91,.085,soot);
+ if(!juv && a.speciesId==='snowy-plover')for(const side of [-1,1])lobe(.154,.06,.091*side,.067,.043,.043,soot);
+ else if(!juv && (plover||oyster))lobe(.15,.055,0,.113,p.width*.91,.085,soot);
  const {beg,tilt,hfx,hfz,headPoint}=faceFrame(a,p,L,point,probing);
  function face(f,y,s,long,wide,high,col,slope=0,rough=.48){
   ellipsoid(out,...headPoint(f,y,s),L*hfx*long,L*slope,L*hfz*long,-L*hfz*wide,0,L*hfx*wide,high/wide,...col,density,.068,0,rough);
@@ -212,7 +214,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
 }
 
 export function sculptShorebird(id,body,stamp,mark,up){
- const p=birdAnatomy(id),tern=id==='royal-tern',sander=id==='sanderling'||id==='wilsons-plover',oyster=id==='american-oystercatcher',gull=!tern&&!sander;
+ const p=birdAnatomy(id),tern=id==='royal-tern',sander=id==='sanderling'||id==='wilsons-plover'||id==='snowy-plover',oyster=id==='american-oystercatcher',gull=!tern&&!sander;
  const L=sander?.29:tern?.46:.40,stand=L*(sander?.33:.32);
  const pt=(f,y,s)=>[s*L,stand+y*L,f*L];
  function volume(f,y,s,l,w,h,material){

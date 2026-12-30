@@ -175,7 +175,7 @@ export class CoastalEcologySim {
    coastalSharks: 1.0
   };
   if(this.sketchWildlife)for(const s of shoreSketches)this.guilds[s.guild]=.51;
-  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{snowyEgrets:.18,willets:.21});
+  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{snowyEgrets:.18,willets:.21,snowyPlovers:.154});
   if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,

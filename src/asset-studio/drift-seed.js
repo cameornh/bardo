@@ -46,6 +46,19 @@ export function goldenrodRates(e,datum){
  const fit=drained*open*anchor*ramp((.85-e.salinity)/.51)*(.55+.45*ramp(e.moisture/.24));
  return {arrival:.86*e.duneCover*fit,loss:.43+1.36*(1-anchor)+1.8*(1-drained),fit};
 }
+// Croton recruits from seed into sunlit gaps. The strand model already
+// couples old wrack to fertility and mobile sand to root loss.
+export const beachCroton={
+ id:'beach-croton',name:'Beach croton',scientificName:'Croton punctatus',
+ note:'Look for small silvery mounds on the open face of the dunes. Pale, oval leaves alternate along spreading stems. Tiny cream flowers cluster at the tips and give way to seed capsules. Old wrack helps seedlings establish where the sand has settled.',
+ rates:crotonRates,gap:.39,scale:[.32,.24],survey:'croton',buds:0
+};
+export function crotonRates(e,datum){
+ const site=strandSite(e,datum);
+ const light=1-ramp((e.duneCover-.22)/.74);
+ const fit=site.fit*light;
+ return {arrival:1.28*e.pioneerCover*fit,loss:site.loss+.47*(1-light),fit};
+}
 function ageAtSurvey(u,loss){
  return -Math.log1p(-u)/loss;
 }

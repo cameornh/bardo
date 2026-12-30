@@ -14,7 +14,7 @@ import {PaintedView} from '../src/asset-studio/painted-view.js';
 import {pigmentColor} from '../src/asset-studio/surface-pigment.js';
 import {WildlifeHover} from '../src/asset-studio/wildlife-hover.js';
 
-const species=['sanderling','wilsons-plover','laughing-gull','royal-tern','american-oystercatcher'];
+const species=['sanderling','snowy-plover','wilsons-plover','laughing-gull','royal-tern','american-oystercatcher'];
 const ids=new Set(Object.values(birdMaterials));
 const get=(list,id)=>list.find(item=>item.id===id);
 const stampsAndMarks=part=>[...part.stamps,...part.marks];

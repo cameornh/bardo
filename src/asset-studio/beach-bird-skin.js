@@ -6,7 +6,7 @@ import {throatDepth} from './wader-neck.js';
 const join=(a,b,k)=>Math.min(a,b)-.25*Math.max(0,k-Math.abs(a-b))**2/k;
 export function beachBirdDepth({tag,frame,pose},o,d){
  if(tag[3]===-11.75)return throatDepth(tag,o,d);
- const part=tag[0],plover=+(tag[1]===1),r2=o.lengthSq();
+ const part=tag[0],plover=+(tag[1]===1||tag[1]===3),r2=o.lengthSq();
  if(part===0){
   const [x,y,growth]=frame,[ca,sa,ct,st]=pose;
   const radius=.132+((plover?.118:.097)-.132)*growth;
@@ -110,10 +110,11 @@ export const beachBirdGLSL=/* glsl */`
   col*=.69+.31*smoothstep(.0,.13,1.-u);
   return mix(ground,col,fine);
  }
- vec3 birdPlumage(vec3 p,vec3 skull,vec4 r,float radius,vec3 data,vec4 frame,vec3 back,bool willet){
+ vec3 birdPlumage(vec3 p,vec3 skull,vec4 r,float radius,vec3 data,vec4 frame,vec3 back,bool willet,bool brokenBand){
   float plover=data.y,summer=data.z,adult=frame.z,seed=frame.w;
   vec3 cream=vec3(.797,.789,.746);
   vec3 black=mix(vec3(.168,.094,.052),vec3(.013,.009,.008),summer);
+  if(brokenBand)black=mix(back*.62,vec3(.019,.014,.012),summer);
   vec3 rust=vec3(.399,.176,.062);
   if(!willet)back=mix(back,rust,summer*(1.-plover)*.76);
   vec3 q=birdFace(p-skull,r)/radius;
@@ -143,6 +144,11 @@ export const beachBirdGLSL=/* glsl */`
    vec3 n=normalize(skull-start);
    float band=dot(p-start,n)-.041-.36*abs(p.z)+.016*grain;
    float bibMask=smoothstep(.016,.112,p.x)*(1.-smoothstep(.037,.053,abs(band)));
+   if(brokenBand){
+    // Two tapered side patches leave the throat and chest continuous.
+    float side=smoothstep(.062,.095,abs(p.z)+.009*grain);
+    bibMask*=side*(1.-smoothstep(.146,.221,p.x+.013*grain));
+   }
    color=mix(color,black,bibMask);
   }else{
    float shoulder=length((p.xy-vec2(.087,.016))*vec2(.74,1.));
@@ -166,7 +172,10 @@ export const beachBirdGLSL=/* glsl */`
    float cheek=smoothstep(-.43,-.16,q.y)*(1.-smoothstep(-.1,.57,q.x));
    hood=mix(hood,back,cheek*(1.-smoothstep(.146,.347,q.y)));
    float stripe=1.-smoothstep(.06,.147,abs(eyeLine));
-   hood=mix(hood,black,stripe*smoothstep(-.62,.3,q.x)*(1.-smoothstep(.74,.91,q.x)));
+   if(brokenBand){
+    float ear=length(vec2((q.x+.19)*1.65,eyeLine*4.7))-.18*fleck;
+    hood=mix(hood,black,1.-smoothstep(.54,.86,ear));
+   }else hood=mix(hood,black,stripe*smoothstep(-.62,.3,q.x)*(1.-smoothstep(.74,.91,q.x)));
   }else{
    float cap=smoothstep(.08,.66,crown-.22*q.x);
    hood=mix(cream,back,cap);
@@ -187,7 +196,8 @@ export const beachBirdGLSL=/* glsl */`
                        out float depth,inout vec3 color,out vec3 normal){
   float part=data.x;
   // Form 2 uses the narrow sanderling skull and a different plumage.
-  bool willet=data.y==2.;
+  bool willet=data.y==2.,brokenBand=data.y==3.;
+  if(brokenBand)data.y=1.;
   if(willet)data.y=0.;
   if(part==0.){
    vec3 skull=vec3(frame.xy,0.);
@@ -215,7 +225,7 @@ export const beachBirdGLSL=/* glsl */`
                birdField(p+e.yxz,skull,pose,radius,frame.z,data.y),
                birdField(p+e.zyx,skull,pose,radius,frame.z,data.y))-a;
    normal=normalize(axes*n);
-   color=birdPlumage(p,skull,pose,radius,data,frame,color,willet)*featherTint;
+   color=birdPlumage(p,skull,pose,radius,data,frame,color,willet,brokenBand)*featherTint;
    return;
   }
   // The folded wing is broad at the wrist and narrows into projecting

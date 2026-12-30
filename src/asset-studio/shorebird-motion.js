@@ -15,6 +15,7 @@ const bound=(x,r)=>min(r,max(-r,x));
 const build={
  'northern-mockingbird':[.242,.048,.0008],
  'american-oystercatcher':[.43,.55,.002],
+ 'snowy-plover':[.158,.041,.00145],
  'wilsons-plover':[.18,.063,.0015],
  'snowy-egret':[.61,.37,.002],
  willet:[.36,.215,.0017],

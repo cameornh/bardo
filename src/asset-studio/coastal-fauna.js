@@ -75,7 +75,7 @@ import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
 import {occupied,visitorPresent,transferVisitors} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
 import {tidalHunters,surveyWader} from './snowy-egret.js';
-import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
+import {barrierSpecies,snowyPlover,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {inTerritory,waders,waderOccupancy} from './coastal-waders.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -233,8 +233,8 @@ export const FAUNA_SPECIES = Object.freeze([
 ]);
 
 export const REGIONAL_FAUNA = Object.freeze([...FAUNA_SPECIES,...barrierSpecies]);
-export const SP_META_MAP = new Map(REGIONAL_FAUNA.map(s => [s.id, s]));
-export const SP_PER_SECTOR_MAP = new Map(REGIONAL_FAUNA.map(s => [s.id, s.perSector]));
+export const SP_META_MAP = new Map([...REGIONAL_FAUNA,snowyPlover].map(s => [s.id, s]));
+export const SP_PER_SECTOR_MAP = new Map([...REGIONAL_FAUNA,snowyPlover].map(s => [s.id, s.perSector]));
 
 // These residents choose actual prey or graze directly. Their AI never reads
 // the extra local food estimate used by stepCyberneticLoop. Other species
@@ -621,7 +621,7 @@ export class CoastalFaunaSim {
    kelpFlies: 'insect-chitin',
    dragonlets: 'insect-chitin',
    shorebirds: 'bird-plumage',
-   snowyEgrets: 'bird-plumage',willets:'bird-plumage',
+   ...Object.fromEntries(Object.keys(waders).map(guild=>[guild,'bird-plumage'])),
    laughingGulls: 'bird-plumage', royalTerns: 'bird-plumage',
    baitfish: 'fish-scale',
    redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
@@ -1448,7 +1448,14 @@ export class CoastalFaunaSim {
     const group=sites.map(site=>pushAgent(site));
     visitTide(this,group,at,low);
    }
-   if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
+   // Both partners use the same survey stream, independent of older residents.
+   let addResident=pushAgent;
+   if(this.articulatedBirds&&band==='gulf'&&land.barrierRunup&&this.ecology?.seabirdBudgets?.snowyPlovers){
+    const visitor=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+54253));
+    addResident=spec=>pushAgent(spec,false,spec.guild===snowyPlover.guild?visitor:undefined);
+    barrierResidents(land,worldAtShore,band,aMid,visitor,addResident,[snowyPlover]);
+   }
+   if(this.speciesCare)seedPairs(this,secKey,land,habitat,addResident);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
    if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)

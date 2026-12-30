@@ -97,7 +97,7 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco,sites){
  }else if((a.hatchProgress??1)<1){
   state='hatching';a.hatchProgress=Math.min(1,a.hatchProgress+dt/2.2);
  }else if(a.fear>.35||adult.fear>.32&&adultDist<8||time<(a.familyAlarm??0))state='crouching';
- else if(a.guild!=='wilsonsPlovers'&&attending&&(!billOnly||adult.billMeal>0)&&time>=(a.askAgainAt??0)&&(a.satiation<.45||a.state==='begging'&&a.satiation<.78)){
+ else if(shoreCare[a.guild]?.food!=='self'&&attending&&(!billOnly||adult.billMeal>0)&&time>=(a.askAgainAt??0)&&(a.satiation<.45||a.state==='begging'&&a.satiation<.78)){
   state=adultDist<.12+a.len*.48?'begging':'following';
  }
  if(state==='following'&&!attending)state='resting';
@@ -129,7 +129,7 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco,sites){
    a.boutTime=0;speed=0;state='resting';
   }
  }
- if(a.guild==='wilsonsPlovers' && state==='pecking' && dt>0 && a.satiation<.78 && time>=(a.nextPeckMeal??0)){
+ if(shoreCare[a.guild]?.food==='self' && state==='pecking' && dt>0 && a.satiation<.78 && time>=(a.nextPeckMeal??0)){
   const key=a.foodSector??a.sectorKey;
   const fraction=eco?.seabirdBudgets?.[a.guild]?eco.feedLocal(a.guild,'beachHoppers',key,.000006,.05)
    :eco?.transfer('beachHoppers',a.guild,.000006,.35,undefined,key,0,true)??0;

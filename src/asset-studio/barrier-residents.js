@@ -1,9 +1,11 @@
 import {driveReptile} from './ground-stride.js';
 import {mouthContact} from './reptile-anatomy.js';
 import {notice,obscured} from './animal-attention.js';
+import {billLandmarks} from './beach-birds.js';
+import {hopperAccessible} from './coastal-hoppers.js';
 import {probeSpawn} from './shore-probes.js';
 import {stepBipedIK} from './coastal-kinematics.js';
-import {tending,relieving} from './shorebird-families.js';
+import {tending,relieving,shoreCare} from './shorebird-families.js';
 import {provisionChick} from './coastal-reproduction.js';
 import {tidalHunters} from './snowy-egret.js';
 import {waders} from './coastal-waders.js';
@@ -13,49 +15,60 @@ export const barrierSpecies=[
  {id:'american-oystercatcher',guild:'oystercatchers',commonName:'American oystercatcher',scientific:'Haematopus palliatus',group:'Shellfish-feeding shorebird',perSector:.45,baseCount:2,scaleRangeCm:[40,44],medium:'beach'},
  {id:'diamondback-terrapin',guild:'terrapins',commonName:'Diamondback terrapin',scientific:'Malaclemys terrapin',group:'Estuarine turtle',perSector:.65,baseCount:3,scaleRangeCm:[13,23],medium:'swale-water'}
 ];
-export const barrierTraits=Object.fromEntries([...barrierSpecies,...Object.values(tidalHunters)].map(s=>[s.id,s]));
+export const snowyPlover={id:'snowy-plover',guild:'snowyPlovers',commonName:'Snowy plover',
+ scientific:'Anarhynchus nivosus',group:'Beach-nesting plover',perSector:.46,baseCount:2,
+ scaleRangeCm:[14.7,17],medium:'beach',span:2.15,openSand:true,territoryStock:.134};
+export const barrierTraits=Object.fromEntries([...barrierSpecies,snowyPlover,...Object.values(tidalHunters)].map(s=>[s.id,s]));
 export const barrierDiets={
- snowyEgrets:waders.snowyEgrets.diet,
- willets:waders.willets.diet,
- wilsonsPlovers:waders.wilsonsPlovers.diet,
- oystercatchers:waders.oystercatchers.diet,
+ ...Object.fromEntries(Object.entries(waders).map(([guild,p])=>[guild,p.diet])),
  terrapins:{marshPeriwinkles:.62,fiddlerCrabs:.38}
 };
 const limit=(lo,hi,x)=>Math.max(lo,Math.min(hi,x));
 
+// An adult can rest on a bank too crowded for a scrape. Use the same
+// cover and burial fields that limit the establishment of strand plants.
+export function openScrape(e){
+ return e.pioneerCover<.28&&e.slope<.16&&e.organicMatter<.21&&e.burial<.065;
+}
+
 // One territory has a feeding flat and a separately surveyed dry refuge.
 // A missing flat, or a channel with no exposed bank, cannot host a resident.
-export function barrierResidents(land,point,band,along,rng,add){
+export function barrierResidents(land,point,band,along,rng,add,species=barrierSpecies){
  const sea=land.climate.seaLevelOffset;
- for(const s of barrierSpecies){
-  const turtle=s.guild==='terrapins',plover=s.guild==='wilsonsPlovers';
+ for(const s of species){
+  const turtle=s.guild==='terrapins',plover=shoreCare[s.guild]?.food==='self';
   if((turtle && band!=='bay') || rng()>s.perSector)continue;
-  let flat,bank,flatError=Infinity,bankError=Infinity;
+  let flat,bank,plot,flatError=Infinity,bankError=Infinity,plotError=Infinity;
   const a=along+(rng()-.5)*24,bay=band==='bay';
   for(let d=bay?205:-8;d<=(bay?294:46);d+=bay?2:1){
    const [x,z]=point(land,d,a),h=land.height(x,z)-sea;
    const err=Math.abs(h-(turtle?-.38:waders[s.guild].flat));
    if(err<flatError){flatError=err;flat={x,z,h:h+sea};}
    const be=Math.abs(h-(turtle?.65:.86));
+   if(s.openSand&&h>.36&&be<plotError){
+    const e=land.environment(x,z,h+sea);
+    if(openScrape(e)){plot={x,z};plotError=be;}
+   }
    if(h>.36 && be<bankError){bankError=be;bank={x,z,h:h+sea};}
   }
   if(!bank || flatError>(turtle?.29:.16))continue;
   if(turtle && land.environment(flat.x,flat.z,flat.h).salinity<.18)continue;
+  const refuge=plot??bank;
   const length=(s.scaleRangeCm[0]+rng()*(s.scaleRangeCm[1]-s.scaleRangeCm[0]))*.01;
   const height=length*(turtle?.36:.31);
   add({speciesId:s.id,guild:s.guild,commonName:s.commonName,scientific:s.scientific,
-   len:length,width:length*(turtle?.64:.34),height,wingSpan:turtle?0:length*(plover?2.4:1.95),
+   len:length,width:length*(turtle?.64:.34),height,wingSpan:turtle?0:length*(s.span??(plover?2.4:1.95)),
    color:turtle?[.24,.24,.13]:plover?[.49,.42,.31]:[.09,.07,.06],accent:[.87,.84,.75],
-   rank:.12+.24*rng(),lifeStage:'adult',sex:rng()<.66?'F':'M',maxAge:(turtle?22:plover?8:16)*365*24,
+   rank:s.territoryStock?rng()*s.territoryStock/.49:.12+.24*rng(),lifeStage:'adult',sex:rng()<.66?'F':'M',maxAge:(turtle?22:plover?8:16)*365*24,
    x:flat.x,z:flat.z,y:flat.h+height,bedY:flat.h,homeX:flat.x,homeZ:flat.z,
-   hasNest:true,nestX:bank.x,nestZ:bank.z,homeAlong:a,state:'foraging'});
+   hasNest:!s.openSand||!!plot,nestX:refuge.x,nestZ:refuge.z,homeAlong:a,state:'foraging'});
  }
 }
 
 const preyBuckets={beachHoppers:'hoppers',bayScallops:'scallops',coquinaClams:'snails',fiddlerCrabs:'fiddlers',marshPeriwinkles:'snails'};
 export function stepBarrierResident(a,dt,ctx,placed,consume){
  if(dt<=0)return;
- const {land,ecology:eco,seaLevel,time}=ctx, turtle=a.guild==='terrapins',plover=a.guild==='wilsonsPlovers';
+ const {land,ecology:eco,seaLevel,time}=ctx, turtle=a.guild==='terrapins',plover=shoreCare[a.guild]?.food==='self';
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel),alert=(sense?.threat??0)>.18;
  const hx=a.homeX??a.anchorX??a.x,hz=a.homeZ??a.anchorZ??a.z;
  const family=a.brood?.care;
@@ -71,13 +84,39 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  const bask=turtle && hour>10 && hour<16 && Math.sin(time*.012+a.id*.7)>.48;
  const eggs=a.brood?.phase==='eggs' && a.brood.remaining>0,young=a.brood?.children?.find(c=>c.alive!==false&&(!family||!c.carried)&&c.satiation<.7);
  const night=hour<5.5||hour>19.5;
- const wadingLimit=a.len*.29, flooded=land.height(hx,hz)<seaLevel-wadingLimit;
+ const length=a.len*(a.bipedRig?.motion?a.sizeScale??1:1);
+ const wadingLimit=length*(waders[a.guild]?.wade??.29), flooded=land.height(hx,hz)<seaLevel-wadingLimit;
  const flushing=!turtle && !a.downy && seaLevel-land.height(a.x,a.z)>wadingLimit;
  const visitNest=eggs && (turtle?land.climate.dayOfYear===a.brood.start:family?tending(a):a.satiation>.37);
  const deliver=family&&!plover&&young&&a.billMeal>0;
  const escort=family&&plover&&a.brood.phase==='young'&&a.brood.children.find(c=>c.alive!==false&&!c.carried);
  const rest=turtle?bask||visitNest:night||flooded||visitNest||(family?deliver:!plover&&!!young&&a.satiation>.4);
  if(plover&&!placed&&!alert&&!flushing&&!rest&&!escort&&probeSpawn(a,dt,ctx))return;
+ // Let the articulated stance solver bring the bill within reach.
+ // A jumping or buried hopper can leave the strike zone mid-step.
+ const intent=a.bipedRig?.intent,picksHoppers=barrierDiets[a.guild]?.beachHoppers;
+ if(picksHoppers&&intent&&!placed&&!rest&&!flushing&&!alert&&!escort&&a.satiation<=.83&&
+    !(a.feedTimer>0)&&time>=(a.digestUntil??0)){
+  let quarry,range=6*length;
+  for(const p of ctx.nearList?.('hoppers',a)??ctx.hoppers??[]){
+   if(p.guild!=='beachHoppers'||!p.emerged||p.carried||p.alive===false)continue;
+   const d=Math.hypot(p.x-a.x,p.y-a.y,p.z-a.z);
+   if(d>=range||!hopperAccessible(a,p,seaLevel-land.height(p.x,p.z)))continue;
+   if(obscured(land,billLandmarks(a).eye,p.x,p.y,p.z))continue;
+   quarry=p;range=d;
+  }
+  if(quarry){
+   const p=quarry;
+   notice(a,p.id,'prey',p.x,p.y,p.z,.8,time,.55);
+   intent.quarry=p;
+   intent.flight=false;
+   a.distraction=0;
+   a.state='probing';a.stateLabel='following a beach hopper';
+   // consumePrey tests the solved tip against the prey body.
+   if(!a.airborne&&consume?.(a,p,.14,ctx))a.lastMeal=p.guild;
+   return;
+  }
+ }
  const wiggle=rest?.14:.95,phase=time*.064+(typeof a.id==='number'?a.id:0);
  let tx=(rest?bx:hx)+wiggle*Math.sin(phase),tz=(rest?bz:hz)+wiggle*Math.cos(.71*phase);
  if(family){
@@ -140,7 +179,8 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  }
  if(flushing)a.y=Math.max(a.y,seaLevel+a.height*.8+Math.min(a.len,Math.max(0,depth-wadingLimit)*1.8));
  const atNest=Math.hypot(a.x-bx,a.z-bz)<(family?.19:.65);
- const feeding=!a.airborne&&!alert&&!rest&&(turtle?depth>.05:depth<.14&&depth>-.30);
+ const minDepth=waders[a.guild]?.minDepth??-.30;
+ const feeding=!a.airborne&&!alert&&!rest&&(turtle?depth>.05:depth<.14&&depth>minDepth);
  a.state=flushing?'flying to dry ground':alert?(turtle?'diving':'retreating'):atNest&&visitNest?(turtle?'laying':'incubating'):rest?(atNest?(turtle?'basking':'roosting'):'heading to bank'):feeding?(turtle?'grazing':'probing'):'walking';
  if(distract)a.state='drawing danger away from the scrape';
  if(family&&!alert&&!flushing){
@@ -163,6 +203,7 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  const sector=a.foodSector??a.sectorKey;
  const options=Object.entries(barrierDiets[a.guild]);
  if(consume)for(const [guild] of options){
+  if(guild==='beachHoppers'&&picksHoppers)continue;
   const bucket=preyBuckets[guild];
   if(!bucket)continue;
   for(const p of (ctx.nearList?.(bucket,a)??ctx[bucket]??[])){
