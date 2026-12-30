@@ -704,6 +704,7 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 
 ### Two hunters in the shallows
 
+- [Smithsonian Tropical Research Institute, Gulf flounder](https://biogeodb.stri.si.edu/caribbean/en/thefishes/species/4303) · The short, rounded pectoral on the eyed side has 10–12 branched rays. Its upright position on the midline is an artistic choice.
 - [Florida Fish and Wildlife Conservation Commission, Gulf flounder](https://myfwc.com/wildlifehabitats/profiles/saltwater/flounder/gulf-flounder/) · Chat · Left-eyed flatfish with three prominent ringed spots. It takes small fish and crustaceans over sand and mud.
 - [Gulf States Marine Fisheries Commission, Flounder management plan, p. 63](https://www.gsmfc.org/publications/GSMFC%20Number%20247.pdf#page=63) · Chat · Seasonal exchange between inshore grounds and offshore spawning habitat. Timing varies among locations.
 - [Cornell Lab of Ornithology, Great blue heron identification](https://www.allaboutbirds.org/guide/Great_Blue_Heron/id) · Chat · Long legs, contrasting wing feathers, eye stripe and folded neck in flight.

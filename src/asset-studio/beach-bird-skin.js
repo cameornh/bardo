@@ -312,6 +312,14 @@ export const beachBirdGLSL=/* glsl */`
    color*=featherTint;
   }
   if(part==10.&&data.y<0.){
+   if(data.y==-3.){
+    // Swept cap, split at the white median stripe above the bill.
+    float border=min(.49-p.x,min(p.y-.12-.34*p.x,abs(p.z)-.28-.52*p.x));
+    color=mix(color,frame.rgb,smoothstep(-.069,.069,border));
+   }else if(data.y==-4.){
+    // Pigment at the base of a vane fades along the barbs.
+    color=mix(frame.rgb,color,smoothstep(-.55,.23,p.x+.22*abs(p.y)));
+   }
    // The sign of the boundary selects a pale tip or a pale base.
    if(data.y==-2.&&data.z!=0.){
     float x=p.x+.041*abs(p.y)+.035*barbNoise(p.xy*vec2(16.,23.));

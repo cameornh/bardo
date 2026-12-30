@@ -997,8 +997,8 @@ export async function openField(){
   if(id==='green-anole')dir.set(.09,.58,1);
   if(id==='gopher-apple'||id==='dune-blueberry')dir.set(-.58,.38,1);
   if(id==='raccoon')dir.set(1,.26,.69);
-  if(id==='great-blue-heron')dir.set(1,.142,.194);
-  if(id==='gulf-flounder')dir.set(.22,3.43,1);
+  if(id==='great-blue-heron')dir.set(1,.116,-.06);
+  if(id==='gulf-flounder')dir.set(0,1.36,1);
   if(id==='snowy-egret')dir.set(1,.12,.05);
   if(id==='willet')dir.set(-.91,.37,.64);
   if(id==='backswimmer')dir.set(.48,1.27,.76);
@@ -1124,7 +1124,7 @@ export async function openField(){
   const daylight=id==='great-blue-heron'||id==='american-bird-grasshopper'||id==='dune-sandspur'||id==='blue-winged-teal'||id==='gulf-marsh-fiddler'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='duck-potato'||id==='dwarf-sea-hare'||id==='sea-lettuce'||id==='yaupon-holly'||id==='northern-mockingbird'||id==='gopher-apple'||id==='green-anole'||subject?.skate||subject?.oars||subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-earwig'||id==='wrack-isopod'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
-   view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='dune-sandspur'?13.3:id==='american-bird-grasshopper'?12.5:id==='seabeach-amaranth'?12.5:id==='beach-evening-primrose'?8.9:id==='mining-bee'?12.6:id==='green-treefrog'?10.3:id==='southern-cattail'?14:id==='duck-potato'?14.5:id==='snowy-egret'?15.5:id==='northern-mockingbird'?15.2:wader?10.9:id==='sweat-bee'?11.6:autumn?12.2:10.6),cloudCover:.03},view.groundSurface);
+   view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='dune-sandspur'?13.3:id==='american-bird-grasshopper'?12.5:id==='seabeach-amaranth'?12.5:id==='beach-evening-primrose'?8.9:id==='mining-bee'?12.6:id==='green-treefrog'?10.3:id==='southern-cattail'?14:id==='duck-potato'?14.5:id==='great-blue-heron'?14.9:id==='snowy-egret'?15.5:id==='northern-mockingbird'?15.2:wader?10.9:id==='sweat-bee'?11.6:autumn?12.2:10.6),cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;

@@ -14,6 +14,12 @@ const unit=v=>{const length=Math.sqrt(dot(v,v));return v.map(x=>x/length);};
 // The stated length includes the bill. Keep that empty reach out of
 // the torso for both physical contact and drawing.
 export function waderTrunk(p,body,link){
+ if(p.plumage){
+  link('breast',10,body(.224,.023,0),body(-.306,-.033,0),p.keel,p.width);
+  link('crop',3,body(.244,.013,0),body(-.043,-.048,0),.083,.082);
+  link('tail',10,body(-.113,.012,0),body(-p.tailLength,-.067,0),.027,.072);
+  return;
+ }
  link('breast',10,body(.233,-.009,0),body(-.327,.028,0),p.keel,p.width);
  link('crop',3,body(.312,.016,0),body(-.058,-.044,0),.101,.089);
  link('tail',10,body(-.118,.02,0),body(-p.tailLength,.012,0),.025,.075);
@@ -66,7 +72,7 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
    if(row){row.down.plume=true;row.soft=.82;}
   }
  }
- // The rising rump tapers into the tail. The neck starts inside the crop.
+ // The neck starts inside the crop.
  waderTrunk(p,body,(name,type,A,B,h,w)=>link(name,type,A,B,h,w,
   !coat?white:name==='crop'?coat.neck:name==='tail'?outer:back));
  const {start,d,length,offset}=neck;
@@ -80,13 +86,18 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
  // Carry the eye and the wedge of bare lores on the same skull frame
  // as the bill tip used for sight and contact.
  const r=p.head;
- link('crown',10,face(-1.29*r,-.049*r,0),face(1.27*r,.085*r,0),.87*r,.84*r,white,feather,normal);
+ const crown=link('crown',10,face(-1.29*r,-.049*r,0),face(1.27*r,.085*r,0),
+  (coat?.765:.87)*r,.84*r,white,feather,normal);
+ if(coat&&crown){
+  crown.bird.tag[1]=-3;
+  crown.bird.frame=[...coat.crest,0];
+ }
  const base=.43*r,hinge=face(base,-.002,0);
- link('bill',11,hinge,face(...tip,0),coat?.011:.0083,coat?.010:.0081,coat?a.accent:ink,bill,normal);
+ link('bill',11,hinge,face(...tip,0),coat?.010:.0083,coat?.009:.0081,coat?[.531,.351,.157]:ink,bill,normal);
  if(mid){
   const angle=.36*gape,run=tip[0]-base;
   link('bill',11,face(base,-.013,0),face(base+.969*run*Math.cos(angle),-.0114-run*Math.sin(angle),0),
-   coat?.008:.0057,coat?.009:.0072,coat?[.655,.269,.042]:[.033,.029,.025],bill,normal);
+   coat?.008:.0057,coat?.009:.0072,coat?[.883,.439,.063]:[.033,.029,.025],bill,normal);
  }
  // A seasonal feather envelope on the crown, chest and scapulars.
  const summer=Math.max(0,Math.cos(2*Math.PI*((day??155)-138)/365));
@@ -99,26 +110,41 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
   if(full){
    const x=.27*r,y=.14*r,z=.753*r;
    const cheek=(f,h,w)=>face(f,h,s*w);
-   const skin=coat?[.485,.416,.158]:[.825,.324,.009];
+   const skin=coat?[.113,.128,.128]:[.825,.324,.009];
    link('lore',2,cheek(x-.011,y-.003,z+.002),cheek(1.31*r,-.004,.004),.0104,.0055,skin,bill,normal);
-   link('lore',2,cheek(x-.008,y-.008,z),cheek(1.09*r,-.014,.006),.004,.003,[.51,.168,.008],bill,normal);
+   link('lore',2,cheek(x-.008,y-.008,z),cheek(1.09*r,-.014,.006),.004,.003,coat?[.282,.253,.185]:[.51,.168,.008],bill,normal);
    const orbit=(name,radius,zOffset,width,color,material)=>{
     link(name,3,cheek(x-radius,y,z+zOffset),cheek(x+radius,y,z+zOffset),
      radius,width,color,material,normal);
    };
-   orbit('rim',.0109,-.0012,.0046,skin,bill);
-   orbit('lid',.0096,.0016,.0047,ink,bill);
-   orbit('iris',.0075,.0035,.0042,[.91,.468,.026],eye);
-   orbit('pupil',.0048,.0062,.0032,[.003,.002,.002],eye);
+   orbit('rim',coat?.0092:.0109,-.0012,.0046,skin,bill);
+   orbit('lid',coat?.0081:.0096,.0016,.0047,ink,bill);
+   orbit('iris',coat?.0067:.0075,.0035,.0042,[.91,.468,.026],eye);
+   orbit('pupil',coat?.0041:.0048,.0062,.0032,[.003,.002,.002],eye);
   }
-  if(coat&&mid){
-   // The black supercilium broadens behind the eye and continues
-   // into narrow occipital plumes in the moving head frame.
-   link('brow',10,face(.034,.019,s*.029),face(-.066,.013,s*.024),.011,.009,coat.crest,feather,normal);
-   link('shoulder',10,body(.174,.046,s*.095),body(.05,-.024,s*.129),.026,.014,coat.rust,feather);
-   if(detail>.002)for(let i=0;i<3;i++){
-    spray('crest',face(-.044,.021-i*.007,.027*s),face(-.105,.024-i*.012,s*.022),
-     face(-.158-.036*plume+i*.013,-.069-i*.015,s*.026),.005,normal,coat.crest);
+  if(coat&&mid&&detail>.002){
+   // Two fine streamers emerge from the nape and turn down at rest.
+   const reach=(s>0?.068:.083)+.019*plume;
+   const streamer=t=>face(-.91*r-reach*t,.17*r-(.022+.103*plume)*t*t,s*r*(.42+.16*t));
+   for(let i=0;i<7;i++){
+    const radius=.00194-.00021*i;
+    link('crest',3,streamer(Math.max(0,(i-.36)/7)),streamer(Math.min(1,(i+1.36)/7)),
+     radius,.73*radius,coat.crest,feather,normal,detail);
+   }
+   // Work down the curved throat, so the pale bib and paired dark
+   // streaks are still rooted on either side of the keel in a strike.
+   function throatSurface(t,phi){
+    const axis=unit(sub(throatPoint(neck,t+.004),throatPoint(neck,t-.004)));
+    const out=unit(cross(axis,side));
+    const radial=add(out.map(x=>x*Math.cos(phi)),cross(out,axis),s*Math.sin(phi));
+    return add(throatPoint(neck,t),radial,L*throatRadius(t));
+   }
+   for(let i=0;i<9;i++){
+    const t=.28+.062*i;
+    link('bib',10,throatSurface(t+.048,.25),throatSurface(t-.055,.41),.009,.002,
+     lerp(coat.neck,ivory,.78),feather,side,detail);
+    link('bib',10,throatSurface(t+.028,.64),throatSurface(t-.053,.34),.0032,.0019,
+     i%3===1?outer:coat.crest,feather,side,detail);
    }
   }
   if(!coat&&detail>.002)for(let i=0;i<9;i++){
@@ -128,7 +154,38 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
     face(-.058-plume*t*(.095+.006*f),-.036-plume*(.084+.019*f),s*(.014+.031*f)),
     .0045,sub(face(0,1,(.42+f)*s),face(0,0,0)));
   }
-  if(spread<.44){
+  if(coat&&spread<.44){
+   const fold=1-spread/.44;
+   link('fold',10,body(.165,.046,s*.057),body(-.34,-.042,s*.034),.092,.068,back,feather,up,fold);
+   // Lay successive, overlapping ranks on the tapered section of the
+   // folded wing. The last rank follows the leading edge over the wrist.
+   function flank(u,theta,lift){
+    const x=2*u-1,r=Math.sqrt((1-x*x)*(1-.78*x));
+    const h=(.092*r+lift)*Math.sin(theta),w=(.068*r+lift)*Math.cos(theta);
+    return body(.165-.505*u-.174*h,.046-.088*u+h,s*(.057-.023*u+w));
+   }
+   if(detail>.002)for(let i=0;i<=10;i++){
+    const t=i/10,theta=1.30-2.47*t;
+    const tangent=add(up.map(x=>x*Math.cos(theta)),side,-s*Math.sin(theta));
+    const tip=.847-.26*t*t+.008*Math.sin(3.4*i);
+    const vane=lerp(back,outer,.12+.04*Math.sin(3.4*i)+.15*t);
+    link('quill',3,flank(.46,theta,.002),
+     body(-.357+.102*t*t,-.054+.031*Math.sin(theta)-.019*t,s*(.022+.043*Math.cos(theta))),
+     .022,.006,lerp(outer,back,.19+.06*Math.sin(3.4*i)),feather,tangent,detail*fold);
+    link('covert',10,flank(.32,theta+.275,.002),flank(tip,theta-.21,.005),
+     .019,.005,vane,feather,tangent,detail*fold);
+    link('covert',10,flank(.12,theta+.38,.001),flank(tip-.235,theta-.17,.008),
+     .021,.005,lerp(back,vane,.64),feather,tangent,detail*fold);
+    // A little cinnamon in the leading feathers, between slaty vanes.
+    const shoulder=i>3&&i<9?lerp(outer,back,.18):back;
+    const cover=link('covert',10,flank(.067,theta+.24,.001),flank(.162+.053*t,theta-.16,.004),
+     .014,.003,shoulder,feather,tangent,detail*fold);
+    if(cover&&i===3){
+     cover.bird.tag[1]=-4;
+     cover.bird.frame=[...lerp(coat.rust,back,.22),0];
+    }
+   }
+  }else if(spread<.44){
    const fold=1-spread/.44;
    link('fold',10,body(.179,.026,s*.073),body(-.367,.019,s*.047),.088,.065,
     back,feather,up,fold);
@@ -164,9 +221,9 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
    // The secondaries have an almost parallel insertion on the arm.
    for(let i=0;i<count+primaries;i++){
     const primary=i>=count,v=primary?(i-count+.5)/primaries:0;
-    const angle=2.12*v,fan=Math.sin(1.78*v);
+    const angle=(coat?1.88:2.12)*v,fan=Math.sin((coat?1.59:1.78)*v);
     const t=primary?.5+.5*fan:.5*(i+.5)/count;
-    const shaft=primary?.5+.205*v:t*.96;
+    const shaft=primary?.5+(coat?.297:.205)*v:t*.96;
     const axis=unit(sub(edge(shaft+.01),edge(shaft-.01)));
     const across=unit(cross(axis,forward)).map(x=>s*x);
     const leading=add(add(edge(shaft),forward,chord*L*(.54-.21*v)),across,.009*L*spread);
@@ -174,39 +231,71 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
      chord*(1.10+.11*Math.sin(Math.PI*t));
     const trailing=add(add(edge(t),forward,-L*reach),across,-.021*L*spread);
     const width=primary?(.79-.46*v)*span/primaries:.79*span/count;
-    const shade=lerp(back,outer,.55+.39*Math.sin(4.21*i));
+    const shade=lerp(back,outer,coat?.94+.045*Math.sin(4.21*i):.55+.39*Math.sin(4.21*i));
     const tangent=cross(across,sub(trailing,leading));
     link(primary?'primary':'secondary',3,leading,trailing,width,.005,shade,feather,tangent,fade);
     // The shorter feathers cover the insertions. The leading edge has
     // a rounded section over the arm and tapers down towards the tip.
     const bow=add(edge(shaft),forward,chord*L*(.56-.12*v));
-    if(detail>.002)link(primary?'hand':'arm',10,bow,lerp(bow,trailing,.79-.25*v),
+    if(coat){
+     // Wrap the pale coverts around the same leading edge and over
+     // the dark shafts. Shorten the row along the outer hand.
+     const tip=lerp(leading,trailing,.585-.28*v);
+     const tint=lerp(back,outer,.1+.32*v+.048*Math.cos(i*3.9));
+     link(primary?'hand':'arm',3,bow,add(tip,across,.012*L*spread),
+      width*1.13,.013-.008*v,tint,feather,tangent,fade);
+     if(detail>.002){
+      const root=add(bow,forward,.014*L*spread);
+      link('covert',10,root,add(lerp(bow,tip,.79),across,.023*L*spread),
+       width*1.04,.019-.012*v,back,feather,tangent,detail*fade);
+      link('covert',10,root,add(tip,across,-.034*L*spread),
+       width*1.19,.019-.012*v,tint,feather,tangent,detail*fade);
+     }
+    }else if(detail>.002)link(primary?'hand':'arm',10,bow,lerp(bow,trailing,.79-.25*v),
      width*1.17,.020-.014*v,back,feather,tangent,detail*fade);
    }
-   const nose=t=>add(edge(t),forward,chord*L*(.37-.51*t**4));
-   link('forearm',3,nose(-.09),nose(.60),.42*chord,.031,back,feather,forward,fade);
-   link('carpus',10,nose(.35),nose(.86),.33*chord,.024,back,feather,forward,fade);
+   // The continuous double row above already wraps the leading edge.
+   if(!coat){
+    const nose=t=>add(edge(t),forward,chord*L*(.37-.51*t**4));
+    link('forearm',3,nose(-.09),nose(.60),.42*chord,.031,back,feather,forward,fade);
+    link('carpus',10,nose(.35),nose(.86),.33*chord,.024,back,feather,forward,fade);
+   }
   }
   if(detail>.002)for(let i=0;i<9;i++){
    const t=i/8,ripple=.014*Math.sin(i*4.6+s);
-   spray('mantle',body(-.074,.117-.019*t,s*(.025+.041*t)),
+   if(coat){
+    const shaft=lerp(coat.scapular,back,.45+.33*Math.cos(4.7*i));
+    spray('mantle',body(.104,.114-.021*t,s*(.028+.062*t)),
+     body(-.038,.17-.083*t,s*(.031+.128*t)),
+     body(-.185-.109*plume+.072*t+ripple,.033-.058*t+ripple,s*(.03+.056*t)),
+     .004,add(up,side,s*(.65+t)),shaft);
+   }else spray('mantle',body(-.074,.117-.019*t,s*(.025+.041*t)),
     body(-.31,.043-.041*t,s*(.035+.056*t)),
     body(-.203-(.171+ripple)*plume,.053-.035*t+plume*(.062+ripple),s*(.024+.031*t)),.0045,add(up,side,s*(.65+t)),back);
    const u=.247-.025*t,tuft=throatPoint(neck,u),r=throatRadius(u);
    const phi=s*(.05+1.07*t);
    const out=add(ventral.map(x=>x*Math.cos(phi)),lateral,Math.sin(phi));
    const length=.127+.076*plume+.48*ripple;
+   if(coat){
+    const drop=length*(1-.67*spread)*(.73+.27*Math.cos(i*3.5+s));
+    const tint=i%3===1?lerp(outer,coat.neck,.27):i%2===1?coat.scapular:ivory;
+    spray('bib',add(tuft,out,.90*r*L),
+     add(add(tuft,out,1.68*r*L),along,-.64*length*L),
+     add(add(body(.092+.089*(1-t),-.048-.47*drop,s*(.023+.087*t)),ventral,.016*L),along,-ripple*L),
+     .0055,add(ventral,side,s*.45),tint);
+    continue;
+   }
    spray('bib',add(tuft,out,.81*r*L),
     add(add(tuft,out,2.11*r*L),along,-.45*length*L),
     add(add(add(tuft,along,-length*L),ventral,(.045-.065*t)*L),lateral,s*(.016+.063*t)*L),
-    .010,out,coat&&i%3===1?outer:coat?ivory:white);
+    .010,out,white);
   }
  }
  if(!mid||a.tucked)return;
  for(const b of rig?.legs??[]){
   const joint=key=>[b[key+'X'],b[key+'Y'],b[key+'Z']];
   const hip=joint('hip'),heel=joint('knee'),foot=joint('foot');
-  link('thigh',10,add(hip,up,.067*L),lerp(hip,heel,.36),.031,.032,coat?.rust??white,feather,side);
+  link('thigh',10,add(hip,up,.067*L),lerp(hip,heel,.36),.031,.032,coat?.thigh??white,feather,side);
   link('leg',9,hip,heel,.0076,.0075,ankle,leg,side);
   const shank=link('leg',9,heel,foot,.0068,.0067,toes,leg,side);
   if(shank&&!coat)shank.bird.tag[2]=.105; // fraction of the tarsus bearing foot pigment

@@ -12,7 +12,7 @@ export const willet={id:'willet',guild:'willets',commonName:'Willet',
  surveySalt:61987,bayOnly:true,searchLengths:9,bucket:'fiddlers',food:'fiddler crab',submerged:false,watch:'searching the exposed flat'};
 export const heron={id:'great-blue-heron',guild:'greatBlueHerons',commonName:'Great blue heron',
  scientific:'Ardea herodias',group:'Shallow-water wader',scaleRangeCm:[103,129],
- bodyHeight:.233,width:.22,span:1.64,legs:.38,color:[.222,.292,.366],accent:[.91,.476,.049],
+ bodyHeight:.233,width:.22,span:1.64,legs:.38,upperLeg:.47,lowerLeg:.58,color:[.222,.292,.366],accent:[.91,.476,.049],
  surveySalt:71909,searchLengths:4.6,stride:.23,bucket:'forageFish',food:'fish',submerged:true,watch:'waiting for fish'};
 export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet};
 export const wadingBirds=Object.fromEntries(Object.values(tidalHunters).map(b=>[b.id,b]));

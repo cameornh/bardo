@@ -152,6 +152,7 @@ export const fishGLSL=/* glsl */`
   color*=1.+.096*grain-.155*fade*(1.-smoothstep(.016,.117,arc))*smoothstep(face.x,face.x+.04,u);
   color*=1.-.18*exp(-abs(uv.y-line)*590.)*smoothstep(face.x,.34,u);
   color*=1.-.44*smoothstep(.795,.86,u);
+  if(id==13)return color; // Unbroken camouflage across the snout.
   float gill=uv.x-face.x+.048*pow(abs(y+.098),1.7);
   float cheek=(1.-smoothstep(.64,.94,abs(y)))*smoothstep(.06,.13,u);
   color*=1.+cheek*(.27*exp(-abs(gill+.005)*213.)-.62*exp(-abs(gill)*405.)-.31*exp(-abs(gill+.054+.022*y)*369.));
@@ -224,7 +225,7 @@ export const fishGLSL=/* glsl */`
    vec3 p=o+v*depth;
    normal=normalize(axes*(p/size));
    float r=length(p.xy-(data.x>=8.?lo.xy:vec2(0.)));
-   if(data.x!=8.)pigment*=.82+.18*p.y;
+   if(data.x!=8.&&data.x!=13.)pigment*=.82+.18*p.y;
    pigment=mix(pigment,vec3(.014,.012,.009),smoothstep(.774,.909,r));
    pigment=mix(vec3(.003,.004,.005),pigment,smoothstep(.52,.6,r));
    return;
@@ -235,16 +236,35 @@ export const fishGLSL=/* glsl */`
   vec3 q=o+v*depth;
   float t=.5+.5*q.x;
   if(abs(q.x)>1.||abs(q.z)>.38)discard;
-  float a=fishCurve(lo,t),b=fishCurve(hi,t);
+  // Resolve the round tip of a standing pectoral without a cusp.
+  // The rays originate below the web and branch towards its free edge.
+  bool upright=data.y==5.;
+  float section=upright?1.-sqrt(max(0.,1.-t)):t;
+  float a=fishCurve(lo,section),b=fishCurve(hi,section);
   float s=(q.y-a)/(abs(b-a)<.0001?.0001:b-a);
   if(s<0.||s>1.)discard;
+  if(upright){
+   float width=(q.y-.5*(a+b))*size.y;
+   float angle=atan(width,2.*size.x*(t+.12));
+   float ray=angle*data.z/1.05;
+   float split=smoothstep(.42,.83,t);
+   float phase=6.28318*ray;
+   float ribs=mix(cos(phase),-cos(2.*phase),split)*(1.-smoothstep(.22,.65,fwidth(ray)));
+   if(t>1.-.012*(1.-ribs))discard;
+   normal=normalize(axes*vec3(.04*ribs,.085*ribs+.08*(s-.5),v.z<0.?-1.:1.));
+   float freckle=fishNoise(q.xy*vec2(6.,11.));
+   pigment*=(.52+.27*freckle+.13*ribs)*(.83+.24*t);
+   return;
+  }
   bool fan=data.y==1.,pec=data.y==2.;
   bool fork=fan&&(data.x==1.||data.x==4.||data.x==5.||data.x==7.);
   float fanRay=fork?t/(.36+.64*t+.08*s):t/(.72+.28*s);
   float ray=(fan?fanRay:pec?s:data.y==3.?s+t*.3:t-.114*s)*data.z;
   float ribs=cos(ray*6.28318)*(1.-smoothstep(.19,.67,fwidth(ray)));
   if(!pec&&s>1.-(fan?.005:.014)*(1.-ribs))discard;
-  normal=normalize(axes*vec3(.065*ribs,.12*(s-.5),v.z<0.?-1.:1.));
+  // Root-to-edge coordinate has opposite handedness on the two fringes.
+  float mirror=data.x==13.&&data.y==4.&&b<a?-1.:1.;
+  normal=normalize(axes*vec3(.065*ribs,mirror*.12*(s-.5),v.z<0.?-1.:1.));
   pigment*=.696+.212*ribs+.39*s+.145*coastalMark(q.xy*.152);
   if(fan) pigment*=.75+.49*smoothstep(.01,.9,s);
   if(pec) pigment*=.76+.46*t;

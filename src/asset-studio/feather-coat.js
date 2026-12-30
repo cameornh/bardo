@@ -132,6 +132,18 @@ export class FeatherCoat {
    row.r=e.r*(e.proceduralPigment?tint.r:1);
    row.g=e.g*(e.proceduralPigment?tint.g:1);
    row.b=e.b*(e.proceduralPigment?tint.b:1);
+   const pattern=e.bird.tag[1];
+   if(pattern===-3||pattern===-4){
+    // Match the cap and vane pigment at the root on the tapered
+    // surface. Each tuft carries its own pigment as it grows out.
+    const r=sqrt((1-x*x)*(1-.78*x)),y=r*c;
+    const amount=pattern===-3?ramp(.5+min(.49-x,y-.12-.34*x,Math.abs(r*s)-.28-.52*x)/.138):
+     1-ramp((x+.22*Math.abs(y)+.55)/.78);
+    const color=e.bird.frame;
+    row.r+=(color[0]*tint.r-row.r)*amount;
+    row.g+=(color[1]*tint.g-row.g)*amount;
+    row.b+=(color[2]*tint.b-row.b)*amount;
+   }
    const mark=e.bird.tag[1]===-2&&e.bird.tag[2];
    if(mark){
     const band=ramp(.5+Math.sign(mark)*(x-mark)*8);

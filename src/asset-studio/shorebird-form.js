@@ -17,8 +17,10 @@ export const liveBirdForms={...shorebirdForms,
  'northern-mockingbird':{slenderBill:true,width:.108,keel:.108,head:.079,neck:.184,crown:.155,bill:.085,
   tail:.65,chord:.126,wrist:.49,sweep:.205,toe:.065,freeTail:.45,fan:[.068,.161]},
  willet:{slenderBill:true,width:.149,keel:.154,head:.097,neck:.246,crown:.210,bill:.188,tail:.45,chord:.146,wrist:.54,sweep:.195},
- 'great-blue-heron':{longNeck:true,width:.118,keel:.122,head:.051,neck:.346,crown:.34,arc:.476,bill:.146,tail:.385,chord:.196,wrist:.49,sweep:.122,toe:.11,
-  plumage:{mantle:[.226,.297,.376],flight:[.079,.104,.15],neck:[.512,.437,.367],crest:[.012,.02,.034],rust:[.365,.119,.051],legs:[.087,.099,.082]}},
+ 'great-blue-heron':{longNeck:true,width:.106,keel:.107,head:.046,neck:.293,crown:.443,arc:.476,bill:.168,tail:.356,
+  chord:.202,wrist:.49,sweep:.122,toe:.11,restTilt:.026,watchDip:.055,
+  plumage:{mantle:[.352,.413,.49],flight:[.077,.099,.15],neck:[.502,.425,.384],crest:[.013,.018,.032],
+   scapular:[.522,.561,.601],rust:[.386,.22,.146],thigh:[.327,.266,.211],legs:[.119,.105,.08]}},
  'snowy-egret':{slenderBill:true,longNeck:true,width:.107,keel:.117,head:.054,neck:.338,crown:.308,arc:.432,bill:.165,tail:.365,chord:.168,wrist:.50,sweep:.114,toe:.118}
 };
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -83,7 +85,7 @@ export function faceFrame(a,p,L,point,probing){
  // The resting line of sight of a stalking bird falls below the horizon.
  const tuck=a.bipedRig?.spread??(a.airborne?1:0);
  const lower=p.longNeck?(1-look)*(1-beg)*(1-tuck)*(1-ramp(0,.62,probing)):0;
- const tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(flat?.025:.13)-.35*lower;
+ const tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(p.restTilt??(flat?.025:.13))-(p.watchDip??.35)*lower;
  const peck=a.bipedRig?.motion?probing>0:a.state==='pecking'||a.state==='probing';
  const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
  const neutral=p.crown+beg*.075-probing*neckStroke.down;

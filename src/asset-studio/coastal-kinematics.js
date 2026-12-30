@@ -715,8 +715,8 @@ export function createBipedRig(agent, land = null) {
  const legH = wader ? wader.legs*agent.len : agent.speciesId==='blue-winged-teal' ? .146*agent.len : agent.speciesId==='northern-mockingbird' ? .19*agent.len : agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover'||agent.speciesId==='snowy-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
  // A tall wader stands closer to full extension. Retain enough slack
  // for a planted stride, using the same limb lengths during flight.
- const L1 = legH * (tall ? .51 : .68);
- const L2 = legH * (tall ? .61 : .76);
+ const L1 = legH * (wader?.upperLeg ?? (tall ? .51 : .68));
+ const L2 = legH * (wader?.lowerLeg ?? (tall ? .61 : .76));
  const yaw = agent.yaw || 0;
  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
  const fX = cosY, fZ = sinY, lX = -sinY, lZ = cosY;

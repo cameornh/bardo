@@ -92,10 +92,11 @@ export const spotProfile={
 };
 // The paired long fin fringes follow the flat body. A tapered caudal
 // fan and the three pigment rings distinguish this species at a distance.
+const gulfOutline=[0,.042,.08,.12,.15,.181,.19,.154,.099,.059,.041,.048,0];
 export const gulfFlounderProfile={
- id:13,ratio:.207,eye:[.099,.014,.019],gill:.216,jaw:[.084,-.045],flat:true,
- upper:[.009,.037,.078,.124,.155,.19,.181,.153,.099,.059,.04,.048,.001],
- lower:[.009,-.031,-.067,-.11,-.141,-.16,-.163,-.144,-.088,-.058,-.041,-.048,.001],
+ // Mirror about the swimming spine. Keep the feeding reach at the snout.
+ id:13,ratio:.207,eye:[.11,0,.019],gill:.216,jaw:[.084,0],flat:true,
+ upper:gulfOutline,lower:gulfOutline.map(y=>-y),
  back:[.139,.089,.052],flank:[.362,.266,.136],fin:[.36,.263,.149],tail:[.112,1.006,.868,.941]
 };
 const drawingProfiles={...fishProfiles,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
@@ -170,7 +171,17 @@ function finPlan(p){
     }
    }
    break;
-  case 2:case 13:
+  case 13:
+   for(const s of [1,-1]){
+    longitudinal(s>0?'dorsal-fin':'anal-fin',.043,.79,
+     [.034,.143,.135,.032].map(v=>v*s),[.048,.316,.316,.046].map(v=>v*s));
+   }
+   // Vertical station runs from the buried base out to the rounded
+   // rim. These cubics trace the forward and aft margins of the fan.
+   fins.push({name:'pectoral',upright:true,rays:11,a:.026,b:.151,
+    root:[.383,.377,.357,.441],edge:[.411,.475,.525,.441],color:p.fin});
+   break;
+  case 2:
    longitudinal('dorsal-fin',.042,.79,[.04,.149,.142,.036],[.045,.326,.326,.047]);
    longitudinal('anal-fin',.177,.786,[-.099,-.14,-.115,-.033],[-.114,-.303,-.27,-.044]);
    break;
@@ -194,7 +205,7 @@ function finPlan(p){
  }
  if(!p.flat)longitudinal('pelvic',.282,p.id===1?.337:.399,[-.053,-.066,-.052,-.05],
   [p.lower[4]+.015,p.lower[5]-.045,p.lower[5]-.11,p.lower[5]+.005]);
- for(const side of p.flat?[1]:[-1,1]){
+ if(!fins.some(f=>f.upright))for(const side of p.flat?[1]:[-1,1]){
   const a=p.gill-.014,b=a+(p.id===4?.191:.154);
   const up=p.flat?.063:p.id===1?.01:-.007;
   fins.push({name:side<0?'pec-l':'pec-r',side,a,b,root:[-.019,-.06,up-.048,up-.017],
@@ -265,7 +276,15 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
   const tail=f.name.startsWith('tail-');
   if(!tail&&(dist>8||(dist>3.8&&(f.side||f.name==='finlet'||f.name==='pelvic'))))continue;
   let a0,a1,b0,b1,lo=f.lo,hi=f.hi;
-  if(f.across){
+  if(f.upright){
+   // Erect in the tangent plane at its short attachment. The distal
+   // rim can sweep aft but the whole fan stays in the plane of symmetry.
+   const u=(f.root[0]+f.edge[0])*.5;
+   const along=scale(plus(aft,scale(up,tangent(bend,u))),L);
+   const offset=scale(along,f.c-u);
+   a0=plus(at(u,0,f.a),offset);a1=plus(at(u,0,f.b),offset);
+   b0=delta(a0,scale(along,f.w));b1=plus(a0,scale(along,f.w));
+  }else if(f.across){
    a0=at(f.c,f.a);a1=at(f.c,f.b);b0=at(f.c-f.w,0);b1=at(f.c+f.w,0);
   }else{
    const root=f.side?fishSection(p,f.a)[1]*p.ratio:0;
@@ -283,8 +302,8 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
     b0=at(f.a,f.c-f.w*pad);b1=at(f.a,f.c+f.w*pad);
    }
   }
-  const kind=tail?1:f.side?2:f.across?3:4;
-  const rays=tail?13:f.side?12:p.flat?73:f.name==='finlet'?3:Math.round((f.b-f.a)*71);
+  const kind=tail?1:f.side?2:f.across?3:f.upright?5:4;
+  const rays=f.rays??(tail?13:f.side?12:p.flat?73:f.name==='finlet'?3:Math.round((f.b-f.a)*71));
   make(scale(plus(a0,a1),.5),scale(delta(a1,a0),.5),scale(delta(b1,b0),.5),L*.0027,
    p.id===6&&a.sex!=='M'?sable:f.color,[p.id,kind,rays,-6],lo,hi,f.name);
  }
@@ -372,9 +391,11 @@ export function sculptFish(p,body,stamp,mount){
   // A sampling of the membrane forms a continuous editable root.
   const n=p.flat?13:6;
   for(let j=0;j<n;j++){
-   const t=(j+.5)/n,l=bezier(f.root,t),r=bezier(f.edge,t);
+   const t=(j+.5)/n,section=f.upright?1-Math.sqrt(1-t):t;
+   const l=bezier(f.root,section),r=bezier(f.edge,section);
    const u=f.a+t*(f.b-f.a),v=(l+r)*.5,w=Math.abs(l-r)*.56,b=Math.abs(f.b-f.a)/n;
-   sculpt('add',fin,f.across?v:u,f.across?u:v,0,f.across?w:b,f.across?b:w,.008,.005);
+   if(f.upright)sculpt('add',fin,v,0,u,w,.006,b,.005);
+   else sculpt('add',fin,f.across?v:u,f.across?u:v,0,f.across?w:b,f.across?b:w,.008,.005);
   }
  }
 }

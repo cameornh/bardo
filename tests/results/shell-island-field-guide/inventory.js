@@ -2074,7 +2074,7 @@ const inventory=[
   "id": "great-blue-heron",
   "name": "Great blue heron",
   "latin": "Ardea herodias",
-  "note": "Look for a dark stripe leading from the eye into the crest, a long ochre bill and blue-grey wings. Watch the neck unfold as it reaches for a fish. Its long legs let it hunt beyond the shallower water used by snowy egrets. A startled bird can push off, fold its neck and fly to another stretch of shore. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. Look for a solitary bird in ankle-deep water, or on a dry bank after dark."
+  "note": "Follow the black stripe above the eye to the fine plumes behind the head. A hint of cinnamon shows at the shoulder. Watch the long neck unfold for a strike, then tuck back in flight as dark flight feathers fan out under the blue-grey wing. A startled bird can push off, fold its neck and fly to another stretch of shore. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. Look for a solitary bird in ankle-deep water, or on a dry bank after dark."
  },
  {
   "status": "Beach",
@@ -2083,7 +2083,7 @@ const inventory=[
   "id": "gulf-flounder",
   "name": "Gulf flounder",
   "latin": "Paralichthys albigutta",
-  "note": "Three ringed spots form a triangle on the mottled upper side. Both eyes face up. Look for a motionless outline on sand, then a burst from the tail when a small fish passes within reach. Follow the tail as it twists free. After a short escape it settles back onto the sand. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look down on shallow Gulf sand during a warm feeding visit."
+  "note": "Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish. Follow the tail as it twists free. After a short escape it settles back onto the sand. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look down on shallow Gulf sand during a warm feeding visit."
  },
  {
   "status": "Beach",
