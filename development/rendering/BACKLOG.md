@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Distant vegetation in wind](HISTORY.md#distant-vegetation-in-wind) now preserves the ground area of spreading plants across three sampling scales. The [before](../../tests/results/gaussian-lod/canopy-before.png) and [after](../../tests/results/gaussian-lod/canopy-after.png) views isolate the streaks over the beach. From 45 m above the coast, check horizontal banding where water and marsh meet during travel. Compare terrain and water with the distant stands hidden to separate their contributions.
+
 [Screen-space vertex wobble](HISTORY.md#screen-space-vertex-wobble) passed the projection, stationary view, reset and picking checks. The live default is 100% at 280 rows. The [flat floor check](../../tests/studio-floor-projection.js) passed at all four tested grid heights. The field guide explicitly selects zero for reference captures. At 60–120 rows, compare fine foliage and overlapping edges in a fast pan on the Windows GPU against the same view at 280 rows. Watch for gaps wider than one grid cell.
 
 [Carved turquoise pillars](HISTORY.md#carved-turquoise-pillars) share one stone surface across relief, shadow, picking and mass. The first offshore group now streams in the background. Check forced immediate contact while work is pending and compare fine feather edges across distance changes. Keep the physical sections independent of display detail.

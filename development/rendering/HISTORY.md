@@ -4,6 +4,14 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Distant vegetation in wind
+
+December 29, 2026. Shell Island Beach, seed 2187, day 155 at 10.9 solar hours. Chrome WebGL 2 on macOS, AMD Radeon Pro 560X through ANGLE Metal, 816 × 612 with vertex wobble at 100% and 280 rows. The camera at (−29.20, 1.45, −59.72) looked along (0.865, −0.091, −0.493) with a 17.46° vertical field of view. The [before](../../tests/results/gaussian-lod/canopy-before.png) and [after](../../tests/results/gaussian-lod/canopy-after.png) detail views aim at pixel (670, 110) with one third that field of view. Disabling wobble left the streaks intact. Drawing each ring separately reproduced them on both coarse grids. Stronger wind lengthened them.
+
+The [stand sampler](../../src/asset-studio/coastal-lod.js) now scales the original crown before adding clonal spread. That contribution already covers the full sample area at 4.5, 13.5 and 40.5 m spacing. Keeping the contour aspect ratio preserves area on a slope before shoreline clipping. In the original field of view the largest submitted radius on the coarsest grid fell from 272.2 to 37.2 m. The [live projection](../../src/asset-studio/wetland-reeds.js) shears the vertical axis with stem lean and keeps both root axes horizontal. A tilted metre of grass no longer lifts an entire patch into the air. These are display estimates on the existing fixed grids. Each patch still uses one bed elevation and one Gaussian.
+
+[Uniform marsh and streaming checks](../../tests/studio-canopy-footprint.test.js) cover flat and sloping beds, disabled clonal expansion and three seeds. The [WebGL 2 projection check](../../tests/studio-canopy-projection.js) compared the inner two standard deviations with a CPU covariance reference at three widths, three orientations and two wind settings. Maximum error was one level in 255 across 18 cases. The 62 targeted tests and build passed. The 45 m view across the marsh still shows horizontal bands near the water horizon. Check in motion with separate terrain, water and canopy passes.
+
 ### Screen-space vertex wobble
 
 **Flat floor occlusion, December 28.** The studio represents an unbounded flat plane with a 19,970 m quad. Snapping a corner far beyond the viewport displaced the interpolated floor depth enough to hide the base of a [two-handled vase](../studio/HISTORY.md#long-sculpts). The plane now projects at its true depth. Sculpt vertices, relief and excavated patches still receive the selected wobble. At 100% and 120 or 280 rows the full foot was visible in the live editor. The [WebGL 2 regression](../../tests/studio-floor-projection.js) holds the specimen still and varies only the floor projection. All 12 views at three angles and 60, 120, 280 and 540 rows matched the corresponding zero-wobble pixel counts on Intel UHD 630. [Measurements](../../tests/results/studio-long-sculpt-2026-12-28/benchmark.json)

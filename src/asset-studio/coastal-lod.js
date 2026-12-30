@@ -487,7 +487,7 @@ function horizonHash(hx,hz,salt){
 }
 
 // Deterministic 3D far-distance vegetation stand ellipsoids on nested multiples of 54 m.
-// Matches true ecological zonation, heights, and aspect ratios of Tier 2 crowns (zero flat discs).
+// The footprint represents a stand of plants. Height remains that of the individual plants.
 export function horizonStandsForCell(land,hx,hz,continuous=false,stride=1){
  if(!land||typeof land.environment!=='function')return [];
  const out=[];
@@ -592,11 +592,21 @@ export function horizonStandsForCell(land,hx,hz,continuous=false,stride=1){
    const halfH=(guild==='saltmeadow'?0.58:guild==='broomsedge'?0.68:0.62)+0.30*rz;
    out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.54,soft:0.88});
   }
+  const spec=species[guild];
+  const spreading=continuous&&land.barrierRunup&&spec?.spread;
+  if(stride>1){
+   // Scale the base crown once. Clonal cover below already integrates
+   // over the full sample area (step²), including both factors of stride.
+   if(out.length-first>1)out[first]=out.pop();
+   const crown=out[first];
+   crown.radXZ*=stride;
+   if(!spreading)crown.thickRatio=.94;
+   crown.soft=.9;
+  }
   if(continuous){
    // One distant lobe represents a cohort. Estimate its projected area
    // from the same expansion probability as the individual rooted stand.
-   const spec=species[guild];
-   if(land.barrierRunup && spec?.spread){
+   if(spreading){
     const pressure=clonalGrowth(spec,land.clonalHabitat(env))*speciesSuitability(spec,env)*land.cloneCover(px,pz);
     const cohort=out[first],occupied=pressure*step*step*.78;
     // A band of suitable elevations is longer along a contour than
@@ -608,17 +618,10 @@ export function horizonStandsForCell(land,hx,hz,continuous=false,stride=1){
     cohort.thickRatio/=aspect;
    }
    if(heads[guild])Object.assign(out[first],heads[guild]);
-   for(let i=first;i<out.length;i++)out[i].guild=species[guild]?.guild;
+   for(let i=first;i<out.length;i++)out[i].guild=spec?.guild;
   }
-  if(stride>1){
-   // A single canopy lobe covers the cohort. Do not turn narrow trunks
-   // into large walls or stretch coastal ground cover out over the water.
-   if(out.length-first>1)out[first]=out.pop();
-   const tree=out[first];
-   tree.radXZ=Math.min(tree.radXZ*stride,d*.43);
-   tree.thickRatio=.94;
-   tree.soft=.9;
-  }
+  // Apply the shoreline limit to the complete footprint.
+  if(stride>1)out[first].radXZ=Math.min(out[first].radXZ,d*.43);
  }
  return out;
 }

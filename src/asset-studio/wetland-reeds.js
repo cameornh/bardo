@@ -432,7 +432,13 @@ ${leafLifeGLSL}
    vec3 world=site.xyz+vec3(horizonWind.x*horizonWind.z*effHalfH*.4,(effHalfH-growthPose.y)*.45,horizonWind.y*horizonWind.z*effHalfH*.4);
    vec3 axis=vec3(leanVec.x*effHalfH,effHalfH,leanVec.y*effHalfH);
    vec3 width=vec3(cos(site.w),0.,sin(site.w))*effRadXZ;
-   vec3 third=normalize(cross(axis,width))*length(width)*siteSlope.z;
+   #ifdef ISLAND_GRID
+    // Wind shears a rooted stand in proportion to stem height. Both
+    // horizontal axes describe the spread of roots, independent of lean.
+    vec3 third=vec3(width.z,0.,-width.x)*siteSlope.z;
+   #else
+    vec3 third=normalize(cross(axis,width))*length(width)*siteSlope.z;
+   #endif
    float reach=3.*(length(axis)+length(width));
    if(reedWaterSide<0 && world.y-reach>clipHeights.y){gl_Position=vec4(2.,2.,2.,1.);return;}
    vSoft=clamp(siteSlope.w,.20,.94);
