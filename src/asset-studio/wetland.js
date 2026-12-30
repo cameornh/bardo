@@ -957,13 +957,17 @@ export class Wetland {
   if(perennial!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,perennial,randomSequence(salt^0x799f45b));
   if(swale)recruitMarsh(this,tx,tz,REED_TILE,out,swale,randomSequence(salt^0x48ff1901),swaleBank);
   if(autumn!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,autumn,randomSequence(salt^0x3fe7a253),goldenrod);
-  // Separate the clonal understory from the seed bank so new shoots
-  // leave the older survey and its random stream intact.
-  if(swale)for(const s of swalePlants)if(s.rates&&swale.has(s.id))
-   recruitStolons(this,tx,tz,REED_TILE,out,swale.get(s.id),randomSequence(salt^0x790cb335),s);
+  // Keep the original understory survey in place. Broad emergents
+  // compete for gaps after the established vegetation has been sampled.
+  const recruitBank=understorey=>{
+   for(const s of swalePlants)if(s.rates&&!!s.understorey===understorey&&swale.has(s.id))
+    recruitStolons(this,tx,tz,REED_TILE,out,swale.get(s.id),randomSequence(salt^s.stream),s);
+  };
+  if(swale)recruitBank(true);
   if(apple!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,apple,randomSequence(salt^0x254eb379),gopherApple);
   if(holly)recruitHolly(this,tx,tz,REED_TILE,out,holly);
   if(croton!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,croton,randomSequence(salt^0x318c7469),beachCroton);
+  if(swale)recruitBank(false);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

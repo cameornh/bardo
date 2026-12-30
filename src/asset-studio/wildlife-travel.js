@@ -11,7 +11,7 @@ import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './
 import {randomSequence} from './family.js';
 import {muscleReserve} from './wildlife-metabolism.js';
 import {idOf,travelMode,travelSpeed} from './wildlife-locomotion.js';
-import {groups} from './wildlife-presence.js';
+import {visitorGroups,groups} from './wildlife-presence.js';
 import {bodyLength,dimensions} from './wildlife-anatomy.js';
 import {sampleReachable,limit,cell,pitch} from './wildlife-paths.js';
 import {ALONG_DIR_X,ALONG_DIR_Z,INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
@@ -301,9 +301,9 @@ export function checkpointPose(a){
  return pose;
 }
 
-function compactSite(a,land,level){
+function compactSite(a,land,level,group){
  // Retain surface contacts and perched feet across a sector boundary.
- if(a.kind==='water-strider'||a.kind==='green-anole'||a.kind==='northern-mockingbird')return {kind:a.kind,id:a.id,approach:a,
+ if(visitorGroups.includes(group))return {kind:a.kind,id:a.id,approach:a,
   pocket:a.confined?[a.x,a.z,a.y]:undefined};
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
@@ -330,7 +330,7 @@ export function archiveSites(saved,land,level,time){
  if(saved.awaySince!=null)return;
  saved.awaySince=time;
  for(const group of groups)if(saved[group]){
-  saved[group]=saved[group].map(a=>compactSite(a,land,level));
+  saved[group]=saved[group].map(a=>compactSite(a,land,level,group));
   if(saved[group].some(a=>a.pocket))saved.confined=true;
  }
 }
@@ -348,10 +348,11 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const old=sites[i];
   const stay=old?.pocket&&idOf(old)===idOf(slot);
   const {pocket,approach,...a}=stay?old:slot;
-  if(group==='striders'||group==='anoles'||group==='mockingbirds'){
+  if(visitorGroups.includes(group)){
    const resident=structuredClone(approach??slot);
    if(resident.bipedRig)resident.elapsedVisit=seconds;
    if(resident.skate)resident.elapsedSurface=seconds;
+   if(resident.buzz&&seconds)resident.elapsedFlight=seconds;
    if(resident.stride)resident.elapsedScrub=seconds;
    return resident;
   }

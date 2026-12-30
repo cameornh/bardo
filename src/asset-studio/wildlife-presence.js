@@ -5,7 +5,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','croakers','raccoons','mullet','menhaden','sweatBees','buckeyes','striders','anoles','mockingbirds'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','croakers','raccoons','mullet','menhaden','sweatBees','buckeyes','pondhawks','striders','anoles','mockingbirds'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function passageSupply(eco,v,key){
@@ -64,11 +64,23 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),present:false};
 }
 
+export const visitorGroups=['striders','anoles','mockingbirds','pondhawks'];
+
+// Open surveys sample a staggered sequence of visits. Transfer the
+// individual, never the source of future arrivals, between sites.
+export function visitDue(a,ctx){
+ if(a.carried)return;
+ if(a.handMemory?.until<=ctx.time)delete a.handMemory;
+ const visit=(ctx.bioHours??0)/a.interval+a.offset,cycle=Math.floor(visit);
+ if(a.cycle!==cycle&&!a.releaseAlarm&&!a.handMemory&&!a.confined)
+  return {cycle,age:(visit-cycle)*a.interval};
+}
+
 // A carried visitor may reach another stretch before the next wildlife
 // step. Move the individual once, leaving the original visit vacant.
 // The destination gains no extra source of future arrivals.
 export function transferVisitors(sim){
- for(const [key,source] of sim.sectorRecords)for(const group of ['striders','anoles','mockingbirds']){
+ for(const [key,source] of sim.sectorRecords)for(const group of visitorGroups){
   const sites=source[group];
   if(!sites)continue;
   for(let i=sites.length-1;i>=0;i--){

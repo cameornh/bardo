@@ -19,6 +19,7 @@ import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,wat
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
 import {stepAnoles} from '../src/asset-studio/green-anole.js';
+import {stepPondhawks} from '../src/asset-studio/pondhawk.js';
 import {stepStriders} from '../src/asset-studio/water-strider.js';
 import {vaultRows} from '../src/asset-studio/sketch-fauna/vault.js';
 import {findVault,REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
@@ -121,6 +122,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    if(a.alive&&reefWalkers.includes(a.speciesId))forms.set(a.speciesId,{a,group:'encrusters'});
   }
  }
+ for(let i=0;i<=6&&!forms.has('eastern-pondhawk');i++){
+  coastal.spawnSector(i,land,'gulf');
+  const hawk=coastal.sectorRecords.get('gulf:'+i).pondhawks.find(a=>a.present);
+  if(hawk)forms.set(hawk.kind,{a:hawk,group:'pondhawks'});
+ }
  // A rare offshore migrant can be well outside the short survey.
  const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
  live.ensureSectorsAround(site.x,site.z,land);
@@ -190,6 +196,13 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   if(passive){
    assert.ok(!a.releaseAlarm&&!a.handMemory,id);
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
+   continue;
+  }
+  if(group==='pondhawks'){
+   const start=a.x;
+   assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
+   for(let i=1;i<=18;i++)stepPondhawks([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
+   assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }
   if(group==='striders'){

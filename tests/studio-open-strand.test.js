@@ -35,7 +35,8 @@ function beach(){
 test('croton preserves older crown slots, streams from seed and bears seasonal flowers and capsules',()=>{
  const world=exampleWorlds.find(a=>a.id==='wetland');
  assert.ok(!reedFamily(world.create(null,seed),true).some(a=>a.speciesId===croton));
- const lib=world.create(null,seed,{live:true}),assets=reedFamily(lib,true),a=assets.at(-1);
+ const lib=world.create(null,seed,{live:true}),all=reedFamily(lib,true);
+ const assets=all.slice(0,1+all.findIndex(p=>p.speciesId===croton)),a=assets.at(-1);
  assert.equal(a.speciesId,croton);
  assert.ok(instancedReed(a));
  for(const p of a.parts.slice(1)){

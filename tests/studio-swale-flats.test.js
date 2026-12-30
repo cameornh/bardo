@@ -43,7 +43,9 @@ test('freshwater depth follows the local water table and salt, burial or drying 
 
 test('pickerelweed crowns spread on wet banks and survive streaming with their parent and seasonal spikes',()=>{
  const beach=exampleWorlds.find(t=>t.id==='wetland'),lib=beach.create(null,2187,{live:true});
- const assets=reedFamily(lib,true),pick=assets.find(s=>s.speciesId===spec.id);
+ // Compare the original cohort. Later broad emergents can colonize
+ // gaps made by removing an established pickerelweed crown.
+ const assets=reedFamily(lib,true).filter(a=>a.speciesId!=='duck-potato'),pick=assets.find(s=>s.speciesId===spec.id);
  assert.ok(instancedReed(pick));
  assert.ok(!reedFamily(beach.create(null,2187),true).some(a=>a.speciesId===spec.id));
  const palette=new Map(lib.materials.map(m=>[m.id,m]));

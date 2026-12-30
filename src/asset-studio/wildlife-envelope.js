@@ -1,6 +1,7 @@
 import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {striderPose} from './surface-stride.js';
+import {pondhawkPose} from './pondhawk-body.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
 import {reefParts} from './reef-form.js';
@@ -303,6 +304,19 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.buzz){
   const link=(p,q,r)=>segment(out,new V(...p),new V(...q),l*r);
+  if(a.kind==='eastern-pondhawk'){
+   const {point,head,tail,wing,legs}=pondhawkPose(a);
+   link(point(-.096,0),point(.096,0),.083);
+   link(head(.046,0,-.055),head(.046,0,.055),.062);
+   link(tail(0),tail(.7),.038);
+   for(const side of [-1,1])for(const hind of [false,true]){
+    const edge=hind?-.105:.036;
+    link(wing(side,hind,0,0),wing(side,hind,edge,.45),.069);
+    link(wing(side,hind,edge,.45),wing(side,hind,edge+.035,.802),.051);
+   }
+   for(const {root,knee,foot} of legs){link(root,knee,.011);link(knee,foot,.008);}
+   return out;
+  }
   if(a.kind==='common-buckeye'){
    const {point,head,wing,base,tip,legs}=buckeyePose(a);
    link(point(-.54,0),head(.11,0),.09);

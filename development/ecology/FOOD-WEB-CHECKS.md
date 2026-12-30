@@ -877,3 +877,36 @@ The four regional runs used 15 years of prior weather and food exchange. Compare
 | Saved regional history | 0.0611 ± 0.0265 | 0.0109 ± 0.0117 | 0.3374 ± 0.1482 | 0.872 |
 
 Winter observations retained local snowy plovers while Wilson’s were away. In summer, part of the snowy plover population was away but more food supported a larger local stock. These finite histories test seasonal continuity over the sampled climates. They cannot establish long-term stationarity.
+
+## Pond margins
+
+[Duck potato](../../tests/results/shell-island-field-guide/duck-potato.webp) and [eastern pondhawks](../../tests/results/shell-island-field-guide/eastern-pondhawk.webp) share a habitat without requiring each other. The plant needs wet soil with enough light and air above it. The dragonfly needs reachable prey, a place to land and nearby water. See the [field references](SOURCES.md#pond-margins) and [numerical checks](../../tests/studio-pond-margins.test.js). These are CPU simulations. The timing, thresholds and survey densities are model estimates.
+
+### Wet ground and corms
+
+The survey uses the same depth, moisture, salinity, slope, burial and sand movement limits as the spikerush model, with a separate tolerance range. Twenty possible seed arrivals per 18 m tile compete for open space. The existing crowns keep their original positions and saved indices. Each occupied gap draws its age from the local loss rate. A daughter must have had time to reach its own patch of suitable soil from the parent. Shoot size increases with age and site suitability. Seasonal flowers and seed heads share their mounts. The survey represents one generation of corm spread and external seed rain. It does not track further generations or the mass in each underground stem.
+
+The comparison used 8,000 isolated gaps per treatment. For each gap an independent control alternated between bare ground and a living plant for 60 years under the same constant conditions. Salinity is the model's local index. Age statistics in years are conditional on occupancy.
+
+| Salinity | Occupied at generation | After 60 years | Mean age, generated / control | Age standard deviation, generated / control |
+| --- | ---: | ---: | ---: | ---: |
+| 0.09 | 69.8% | 70.1% | 2.54 / 2.58 | 2.50 / 2.58 |
+| 0.18 | 32.5% | 31.4% | 1.03 / 1.02 | 1.06 / 1.04 |
+
+On seed 2187, a survey from −480 to 480 m alongshore and 38 to 98 m inland covered 221 distinct tiles. It found 141 founders and 136 daughter shoots. The complete plant library takes 343 of 352 available wind reference parts. Deep water, dry soil, heavy burial or salt above the tolerance limit shut off establishment. These checks isolate the opening distribution. They do not establish equilibrium through changing tides or long-term competition.
+
+### Hunting over the water
+
+Adult visits depend on the existing dragonfly population and flying insect supply. The two colour forms represent mature males and females. Each sampled midge margin has a staggered two to six hour interval. A visit requires both water and an exposed low bank within 3.4 m of the sample. At fixed daytime conditions, 512 independent visits gave the following results.
+
+| Survey | Occupied | Male share | Mean body length ± standard deviation |
+| --- | ---: | ---: | ---: |
+| Fresh margin at generation | 77.3% | 48.5% | 41.04 ± 1.74 mm |
+| Same margin 240 ecological hours later | 77.1% | 46.8% | 40.98 ± 1.74 mm |
+| Salinity raised to 0.24 at generation | 38.9% | 48.2% | 40.98 ± 1.81 mm |
+
+Removing flying prey, dry ground or open water prevented visits. Skipping 48 hours selected the same individuals, sizes and lookouts as hourly surveys. On arrival, up to six seconds of recent flight are reconstructed under local conditions using a snapshot of available prey. The regional budget covers this history. Returning to a saved pose keeps the current visit and recovery time. Earlier prey trajectories and species-specific eggs and larvae remain unresolved.
+
+Adults watch the water, turn towards airborne insects and return to the bank after a catch. Flight uses the shared insect wing model, prescribed air and six ground contacts. The abdomen is a damped joint with a tip contact. The three pairs of feet span a catching basket. A live strike must reach a fly and draw from the same local food balance as seaside dragonlets. With the ecological clock stopped a strike cannot spend that balance. Under water, displacement and the immersed share of weight act together before drag. Opposite currents and two body scales check the resulting water impulse.
+
+The checks also cover wing pickup, release on the opposite shore, visitor turnover, camera detail, travel, restore and agreement between the wildlife worker and the main simulation. The [autumn survey](../../tests/studio-dune-passage.test.js) found a separate foraging problem in the shared flying insect work. The six visiting buckeyes on seed 2187 had only finished flowers in their old search patches. Checking stems within a short 6 m flight let one reach an open flower and make a paid visit in six seconds. Contact still requires a living, attached flower.

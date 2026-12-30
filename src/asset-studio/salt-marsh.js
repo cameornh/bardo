@@ -43,20 +43,29 @@ export const marshPlants=[
 // pore-water salt index change together with the local moisture balance.
 // Yearly recruitment and loss use the same wet bank as the visible
 // shoots. A deep deposit can bury the growing tip even in suitable mud.
-export function spikerushRates(e){
- const fit=marshSuitability(swaleById.get('gulf-coast-spikerush'),e)*ramp((.17-(e.burial??0))/.13);
- return {arrival:1.25*fit,loss:.52+1.17*(1-fit),fit};
+function bankRates(id,cover,burial,colonization,turnover){
+ return e=>{
+  const fit=marshSuitability(swaleById.get(id),e)*ramp((burial-(e.burial??0))/(burial-cover));
+  return {arrival:colonization*fit,loss:turnover+1.17*(1-fit),fit};
+ };
 }
+export const spikerushRates=bankRates('gulf-coast-spikerush',.04,.17,1.25,.52);
+export const arrowheadRates=bankRates('duck-potato',.03,.13,.91,.37);
 export const swalePlants=[
  {id:'pickerelweed',name:'Pickerelweed',scientificName:'Pontederia cordata',
   salt:[0,.18],depth:[-.045,.32],moisture:.83,spacing:.32,spread:1.18,shoots:7,
   note:'Blue-violet flower spikes rise above broad, heart-shaped leaves. Look along the shallow edges of fresh dune ponds. Shoots spread outward from a rooted patch, thinning where salt reaches the bank.'},
  {id:'gulf-coast-spikerush',name:'Gulf coast spikerush',scientificName:'Eleocharis cellulosa',
   salt:[0,.36],depth:[-.10,.37],moisture:.75,naturalScale:.10,
-  rates:spikerushRates,gap:.155,scale:[.072,.028],survey:'eleocharis',reach:165,
+  rates:spikerushRates,gap:.155,scale:[.072,.028],survey:'eleocharis',reach:165,stream:0x790cb335,
   // Slender shoots can rise between the leaves of broad emergents.
   understorey:true,buds:9,origin:'rhizome',
-  note:'Look for green, round stems rising in close ranks from the wet bank. A single straw-colored spikelet caps each flowering stem. Creeping rhizomes carry the stand into shallow water and the slightly salty margins of dune ponds.'}
+  note:'Look for green, round stems rising in close ranks from the wet bank. A single straw-colored spikelet caps each flowering stem. Creeping rhizomes carry the stand into shallow water and the slightly salty margins of dune ponds.'},
+ {id:'duck-potato',name:'Duck potato',scientificName:'Sagittaria lancifolia',
+  salt:[0,.21],depth:[-.055,.32],moisture:.81,naturalScale:.36,
+  rates:arrowheadRates,gap:.34,scale:[.235,.125],survey:'sagittaria',reach:165,stream:0x4186ae79,
+  buds:5,origin:'corm',
+  note:'Look for fans of long, pointed leaves in the shallows of fresh dune ponds. White flowers with three rounded petals open in tiers above the leaves. New shoots can sprout from underground corms in nearby wet sand.'}
 ];
 export const swaleBank=swalePlants.filter(s=>!s.rates);
 export const swaleById=new Map(swalePlants.map(p=>[p.id,p]));

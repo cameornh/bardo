@@ -1,4 +1,5 @@
 import {hasChelae,strikeRadius} from './crab-form.js';
+import {basketContact} from './pondhawk-body.js';
 import {billLandmarks} from './beach-birds.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
@@ -987,6 +988,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.stride?.biped==='skipper'){
   const lip=feedingContact(predator,prey);
   if(!lip||obscured(ctx.land,lip,prey.x,prey.y,prey.z))return false;
+ }else if(predator.kind==='eastern-pondhawk'){
+  if(!basketContact(predator,prey))return false;
  }else if(!bill&&!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
  if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){

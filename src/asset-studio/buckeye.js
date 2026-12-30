@@ -1,4 +1,4 @@
-import {duneFlowers,flowerPatch,beatWings,wingFlight} from './dune-flight.js';
+import {duneFlowers,flowerPatch,beatWings,wingFlight,insectFooting} from './dune-flight.js';
 import {buckeyePassage,butterflyVisit} from './coastal-dunes.js';
 import {flowerPoint} from './plant-sight.js';
 import {localStock} from './coastal-food.js';
@@ -11,7 +11,10 @@ import {advanceGaze,notice} from './animal-attention.js';
 
 const {sin,cos,atan2,hypot,min,max,PI}=Math,tau=2*PI;
 const sat=x=>min(1,max(0,x)),length=a=>a.size*(a.sizeScale??1);
-const spread=2.64;
+// Search up to one short foraging flight. Closer, out-of-season
+// stems should not exhaust the list before a flowering stand is seen.
+const spread=2.64,searchRadius=6;
+const survey=(flowers,x,z)=>flowerPatch(flowers,x,z,searchRadius,Infinity);
 const mix=(p,q,f)=>p.map((x,i)=>x+(q[i]-x)*f);
 
 // A sample of passing adults. Unlike nesting bees the open sand is a
@@ -25,7 +28,7 @@ export function seedBuckeyes(land,atShore,mid,rng,plants){
    const p=flowers[(start+i)%flowers.length],yaw=tau*rng(),d=.27+.56*rng();
    const x=p.x-d*cos(yaw),z=p.z-d*sin(yaw),bed=land.height(x,z);
    if(bed<(land.climate?.seaLevelOffset??0)+.15||sites.some(q=>hypot(q.x-x,q.z-z)<.48))continue;
-   const patch=flowerPatch(flowers,x,z,2,10);
+   const patch=survey(flowers,x,z);
    const size=.018+.007*rng(),perch=.26*size;
    sites.push({kind:'common-buckeye',commonName:'Common buckeye',scientific:'Junonia coenia',
     size,perch,wingSpan:size*spread,strokeHz:14,strokeLength:.021,pace:.68,phase:tau*rng(),rank:rng(),
@@ -75,45 +78,12 @@ export function buckeyePose(a){
  return {...f,legs,base,tip:mix(base,unroll,min(1,.56*L/(d||1)))};
 }
 
-// Small inflorescences can support only feet within their disk. Resolve
-// an inelastic normal impulse and Coulomb friction on the supporting tips.
-// A clipped stalk, strong crosswind or lift can release the contact.
-function support(a,q,land,dt){
- const b=a.buzz,L=length(a),feet=b.feet;
- const close=a.y-a.bed<.48*L,relax=-Math.expm1(-dt*32);
- // The ground tangent sets body pitch and roll through the spread feet.
- for(const k of ['x','z']){
-  const key=k==='x'?'slopeX':'slopeZ',dx=k==='x'?L:0,dz=k==='z'?L:0;
-  const slope=close?(land.height(a.x+dx,a.z+dz)-land.height(a.x-dx,a.z-dz))/(2*L):0;
-  b[key]=(b[key]??slope)*(1-relax)+relax*slope;
- }
- const p=frame(a).point;
- let n=0,height=-Infinity;
- for(let i=0;i<4;i++){
-  const tip=stepFoot(p,i,0),old=feet[i];
-  const dist=q?hypot(tip[0]-q.x,tip[2]-q.z):Infinity;
-  const petal=q&&dist<=q.r+.25*L&&a.y>q.y;
-  const top=petal?q.y:a.bed+(tip[0]-a.x)*b.slopeX+(tip[2]-a.z)*b.slopeZ;
-  if(petal&&dist>q.r){
-   tip[0]=q.x+(tip[0]-q.x)*q.r/dist;
-   tip[2]=q.z+(tip[2]-q.z)*q.r/dist;
-  }
-  if(tip[1]>top+.006*L||a.vy>.08){feet[i]=null;continue;}
-  if(!old||Math.abs(old[1]-top)>.02*L||hypot(old[0]-tip[0],old[2]-tip[2])>.082*L)feet[i]=[tip[0],top,tip[2]];
-  height=max(height,top+a.y-tip[1]);n++;
- }
- if(!n)return;
- const impulse=max(0,-a.vy),friction=min(1,.69*impulse/(hypot(a.vx,a.vz)||1));
- a.vx*=1-friction;a.vz*=1-friction;a.vy+=impulse;
- a.y=max(a.y,height);
-}
-
 // A displaced visitor has no nest to return to. Search for blossoms
 // within flight range at the new landing site, including the next tile.
 function resurvey(a,ctx){
- const {land,plantSites}=ctx,r=2;
+ const {land,plantSites}=ctx,r=searchRadius;
  if(!plantSites&&!land.crowns)return;
- if(hypot(a.homeX-a.x,a.homeZ-a.z)<=r||land.height(a.x,a.z)<=ctx.seaLevel)return;
+ if(hypot(a.homeX-a.x,a.homeZ-a.z)<=2||land.height(a.x,a.z)<=ctx.seaLevel)return;
  const patch=[];
  for(let i=Math.floor((a.x-r)/REED_TILE);i<=Math.floor((a.x+r)/REED_TILE);i++){
   for(let j=Math.floor((a.z-r)/REED_TILE);j<=Math.floor((a.z+r)/REED_TILE);j++){
@@ -121,7 +91,7 @@ function resurvey(a,ctx){
    for(const p of crowns)if(nectarGuilds[p.speciesId])patch.push(p);
   }
  }
- a.flowers=flowerPatch(patch,a.x,a.z,r,10);
+ a.flowers=survey(patch,a.x,a.z);
  a.homeX=a.x;a.homeZ=a.z;
  if(a.buzz){a.buzz.flower=null;a.buzz.scan=0;a.buzz.dwell=0;}
 }
@@ -154,7 +124,7 @@ function fly(a,dt,ctx,t,flight,alarm){
  const land=!alarm&&distance<.26*L&&Math.abs(dy)<.08*L;
  const resting=land||(!flight&&!alarm&&a.y-a.bed<.29*L);
  wingFlight(a,dt,ctx,dx,dy,dz,alarm?.speed||a.pace,resting);
- support(a,q,ctx.land,dt);
+ insectFooting(a,q,ctx.land,dt,frame,stepFoot,4);
  b.fold+=((!flight&&resting?1:0)-b.fold)*-Math.expm1(-dt*5);
  a.state=alarm?'evading':q?'foraging':b.amplitude<.09?'resting':'returning';
  if(!land||!q||!b.feet.some(Boolean))return;

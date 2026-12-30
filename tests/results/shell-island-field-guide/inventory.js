@@ -306,6 +306,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "duck-potato",
+  "name": "Duck potato",
+  "latin": "Sagittaria lancifolia",
+  "note": "Look for fans of long, pointed leaves in the shallows of fresh dune ponds. White flowers with three rounded petals open in tiers above the leaves. New shoots can sprout from underground corms in nearby wet sand.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Open beach",
   "id": "beach-bean",
   "name": "Beach bean",
@@ -1099,7 +1109,7 @@ const inventory=[
   "id": "common-buckeye",
   "name": "Common buckeye",
   "latin": "Junonia coenia",
-  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Visiting adults share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
+  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
  },
  {
   "status": "Beach",
@@ -1163,6 +1173,16 @@ const inventory=[
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
   "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again. Repeated struggles shorten its next leap. A nymph is smaller and much lighter than an adult. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "eastern-pondhawk",
+  "name": "Eastern pondhawk",
+  "latin": "Erythemis simplicicollis",
+  "note": "Look low over a sunny pond edge for four clear wings held out to the sides. A mature male has a powder-blue body and green face. A female is green with dark bands. Watch the head turn before a short flight to intercept a gnat.",
+  "group": "Freshwater swale"
  },
  {
   "status": "Beach",
@@ -1824,17 +1844,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Duck potato",
-  "latin": "",
-  "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
@@ -3131,17 +3140,6 @@ const inventory=[
   "name": "Millipede",
   "latin": "",
   "note": "Contrast foliage hunters with deadwood and litter residents.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Eastern pondhawk",
-  "latin": "",
-  "note": "Test emergence, predation and local loss as pools dry out.",
   "item": 19,
   "category": "Invertebrates"
  },

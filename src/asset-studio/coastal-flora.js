@@ -2166,11 +2166,11 @@ export function growMarshPlant(spec,seed){
  const asset={id:'example-'+id,speciesId:id,name,spacing:.05,duration:3,parts:[],
   ecology:{guild:'wetland',scientificName,maxRenderDist:110,conform:.75,naturalScale:scale}};
  const rot=TAU*rng();
- const shoot=(i,n,rise,radius,tilt,material)=>{
+ const shoot=(i,n,rise,radius,tilt,material,girth=.025)=>{
   const phi=rot+i*GOLDEN,rad=radius*Math.sqrt(i/n);
   const foot=new Vector3(rad*Math.cos(phi),.008,rad*Math.sin(phi));
   const segment=makeSegment('base-'+i,'Rooted shoot '+(i+1),foot,axisVec(phi,tilt),
-   rise*(.82+.29*rng()),.025,'ground',material,42,1.6,310);
+   rise*(.82+.29*rng()),girth,'ground',material,42,1.6,310);
   asset.parts.push(segment.section);
   return segment;
  };
@@ -2210,6 +2210,39 @@ export function growMarshPlant(spec,seed){
    addDab(s,'spikelet-tip',mountOnCapsule(s,L,phi,.012),outward(phi,25),UP,
     .036,.13,.004,.14,'reed-husk');
    s.marks.at(-1).color=i%2?'#cfa663':'#ab7845';
+  }
+ }else if(id==='duck-potato'){
+  // Each petiole carries one tapered blade. The oldest leaves lean
+  // outward below the two flower stalks in the middle of the rosette.
+  for(let i=0;i<10;i++){
+   const phi=rot+i*GOLDEN,flower=i<2;
+   const {section:s,length:L}=shoot(i,10,flower?2.93-.26*i:1.53-.055*i,.165,
+    flower?.04+.115*i:.055+.032*i,'herb-stem',flower?.048:.055);
+   if(!flower){
+    const end=mountOnCapsule(s,L,phi,.06),len=1.02+.34*rng();
+    const blade=outward(phi,3.9-.255*i);
+    addRibbon(s,'leaf-blade',end,blade,UP,len,.158,-.14,.34,'elder-leaf',.85,.17);
+    s.marks.at(-1).color=['#428239','#507d31','#397837'][i%3];
+    addRibbon(s,'midrib',end,blade,UP,len*.93,.016,-.136,.34,'elder-leaf',.85,.66);
+    s.marks.at(-1).color='#779744';
+    continue;
+   }
+   // Whorls of three. All petals share the same attachment and thus
+   // give rise to a single seed head in the seasonal model.
+   for(let tier=0;tier<3;tier++)for(let j=0;j<3;j++){
+    const az=phi+(j+.5*tier)*TAU/3,id=tier+'-'+j;
+    const base=mountOnCapsule(s,L-.29*tier,az);
+    const normal=outward(az,.38+.31*(2-tier)).normalize();
+    const across=new Vector3(-Math.sin(az),0,Math.cos(az));
+    const vertical=across.clone().cross(normal);
+    for(let k=0;k<3;k++){
+     const a=TAU*k/3+.17*i+.23*tier;
+     const dir=across.clone().multiplyScalar(Math.cos(a)).addScaledVector(vertical,Math.sin(a)).addScaledVector(normal,.44);
+     addRibbon(s,'petal-'+id+'-'+k,base,dir,normal,.096,.86,.18,.17,'sea-rocket-bloom',1.46,.2);
+     s.marks.at(-1).color='#fffcf0';
+    }
+    addDab(s,'bloom-'+id,base,normal,UP,.036,.42,0,.13,'dune-bloom-gold');
+   }
   }
  }else if(id==='pickerelweed'){
   // Petioles fan from a short crown. A broad lamina and the two basal

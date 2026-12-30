@@ -594,3 +594,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [USDA NRCS, Gulf croton](https://www.nrcs.usda.gov/plantmaterials/flpmspu7474.pdf#page=40) · Chat · Leaf arrangement, silvery hairs and dune habitat.
 - [Florida Fish and Wildlife Conservation Commission, Snowy plover](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/snowy-plover/) · Chat · Size, Gulf breeding season, beach scrapes, shared incubation and time to flight.
 - [Cornell Lab of Ornithology, Snowy Plover identification](https://www.allaboutbirds.org/guide/Snowy_Plover/id) · Chat · Interrupted breast band, fine dark bill and paler winter markings.
+
+### Pond margins
+
+- [University of Florida, Duck potato](https://plant-directory.ifas.ufl.edu/plant-directory/sagittaria-lancifolia/) · Chat · Freshwater margins, leaf proportions, upright stalks and three white petals on each flower.
+- [UF/IFAS Extension, Native aquatic and wetland plants](https://ask.ifas.ufl.edu/publication/AG403) · Chat · Establishment from seed or corms in wet soil.
+- [National Park Service, Eastern pondhawk](https://www.nps.gov/miss/learn/nature/pondhawk.htm) · Chat · Low perches, hunting flights and the basket formed by spiny legs.
+- [Nebraska State Museum, Eastern pondhawk](https://www.unsm-ento.unl.edu/Odonata/ersi.html) · Chat · Body length, habitat and colours of mature adults.
+- [University of Wisconsin–Milwaukee Field Station, Eastern pondhawk](https://uwm.edu/field-station/bug-of-the-week/eastern-pondhawk/) · Chat · Green face and compound eyes, pale terminal appendages and abdominal markings.

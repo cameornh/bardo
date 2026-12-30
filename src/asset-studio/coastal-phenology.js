@@ -12,6 +12,7 @@ const plants={
  'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
  'gulf-coast-spikerush':[55,257,354,'grain'],
+ 'duck-potato':[74,238,321,'seed',.049],
  pickerelweed:[88,266,326,'seed',.022],
  'sea-oxeye':[93,261,335,'seed'], saltgrass:[116,225,308,'grain'],
  'perennial-glasswort':[145,275,340,'seed'], saltwort:[107,240,312,'capsule'],

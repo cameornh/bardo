@@ -1,19 +1,16 @@
-import {shoreExposure} from './ocean.js';
+import {surfaceHabitat,tideAt,levelAt} from './swale-surface.js';
+export {surfaceHabitat} from './swale-surface.js';
 import {randomSequence} from './family.js';
 import {advanceGaze,notice,visibleTarget} from './animal-attention.js';
 import {advanceAlarm,exert,observeDanger,power,respondToCue} from './wildlife-defence.js';
 import {watchHandler} from './island-shore/handling-memory.js';
-import {gulfSector,surveySite} from './wildlife-presence.js';
+import {gulfSector,surveySite,visitDue} from './wildlife-presence.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {surfaceStride,striderPose} from './surface-stride.js';
 import {surfaceSupply,skimEmergence} from './swale-emergence.js';
 
 const {sin,cos,hypot,min,max,atan2,PI}=Math;
 const sat=x=>max(0,min(1,x));
-export function surfaceHabitat(bed,level,salt){
- return sat((level-bed-.003)/.032)*sat((.31-salt)/.14);
-}
-
 // One survey position per separated pool sample. Each is an open
 // succession of independent adult visits, with a staggered time origin.
 // A held or recently displaced animal cannot be replaced by a new survey.
@@ -25,16 +22,6 @@ export function surfaceSites(swales,rng,key){
    homeX:x+d*cos(angle),homeZ:z+d*sin(angle),present:false};
  });
 }
-// A survey without the wave field still sees the sheltered tide used
-// by the ocean at this distance inland.
-function tideAt(ctx,x,z){
- const d=ctx.land.shoreDistance?.(x,z);
- return (ctx.sea?.seaLevel??ctx.seaLevel)*(d==null?1:shoreExposure(d).tideFactor);
-}
-function levelAt(ctx,x,z){
- return ctx.sea?.height?.(x,z)??tideAt(ctx,x,z);
-}
-
 function arrival(site,ctx,cycle,age){
  const {land}=ctx,{homeX:x,homeZ:z,seed}=site;
  const rng=randomSequence(seed^Math.imul(cycle,0x9e3779b1));
@@ -127,12 +114,10 @@ export function stepStriders(sites,dt,ctx){
  for(let i=0;i<sites.length;i++){
   let a=sites[i];
   if(a.carried){delete a.initialY;continue;}
-  if(a.handMemory?.until<=ctx.time)delete a.handMemory;
-  const {offset,interval}=a;
-  const visit=(ctx.bioHours??0)/interval+offset,cycle=Math.floor(visit);
-  if(a.cycle!==cycle&&!a.releaseAlarm&&!a.handMemory&&!a.confined){
+  const due=visitDue(a,ctx);
+  if(due){
    if(a.transferred)sites.splice(i--,1);
-   else sites[i]=arrival(surveySite(a),ctx,cycle,(visit-cycle)*interval);
+   else sites[i]=arrival(surveySite(a),ctx,due.cycle,due.age);
    continue;
   }
   if(!a.present||a.alive===false){delete a.elapsedSurface;continue;}

@@ -134,6 +134,8 @@ import {drawSongbirds} from './songbird-form.js';
 import {drawAnoles} from './anole-form.js';
 import {woodlandSites,stepMockingbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
+import {pondhawkSites,stepPondhawks} from './pondhawk.js';
+import {drawPondhawks} from './pondhawk-form.js';
 import {surfaceSites,stepStriders} from './water-strider.js';
 import {drawStriders} from './strider-form.js';
 import {seedBuckeyes,stepBuckeyes} from './buckeye.js';
@@ -1572,6 +1574,10 @@ export class CoastalFaunaSim {
     rec.anoles=returnSites(this,land,secKey,saved,'anoles',swaleWater(this));
     stepAnoles(rec.anoles,0,edgeField(this,land));
    }
+   if(saved?.pondhawks){
+    rec.pondhawks=returnSites(this,land,secKey,saved,'pondhawks',swaleWater(this));
+    stepPondhawks(rec.pondhawks,0,{...edgeField(this,land),prey:this.agents});
+   }
    if(saved?.striders){
     // A visitor displaced into the bay keeps its own departure clock.
     rec.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this));
@@ -2236,8 +2242,13 @@ export class CoastalFaunaSim {
    const sector=this.sectorRecords.get(secKey);
    const roster=(group,seed)=>returnSites(this,land,secKey,saved,group,swaleWater(this),seed);
    if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife){
-    // An active save from before this survey keeps its original roster.
-    // Survey the water on the first return, as for an unseen stretch.
+    // Preserve the roster when loading an older active shoreline. A
+    // missing survey runs on the first return, as for an unseen stretch.
+    if(!saved||saved.pondhawks||saved.awaySince!=null){
+     sector.pondhawks=returnSites(this,land,secKey,saved,'pondhawks',swaleWater(this))??
+      pondhawkSites(gnatClouds,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1217)),secKey);
+     stepPondhawks(sector.pondhawks,0,{...edgeField(this,land),prey:this.agents});
+    }
     if(!saved||saved.striders||saved.awaySince!=null){
      sector.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this))??
       surfaceSites(swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1193)),secKey);
@@ -2647,6 +2658,8 @@ export class CoastalFaunaSim {
     }
     if(sector.mockingbirds?.length||sector.windfalls?.length)stepMockingbirds(sector.mockingbirds??[],dt,{...insectCtx,weather,sector,sea,exchange:water.exchange});
     if(sector.anoles?.length)stepAnoles(sector.anoles,dt,{...insectCtx,weather,sector});
+    if(sector.pondhawks?.length)stepPondhawks(sector.pondhawks,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
+     elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.striders)stepStriders(sector.striders,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
@@ -3320,6 +3333,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land,joinBodySkin);
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
+  if(rec.pondhawks)drawPondhawks(rec.pondhawks,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
@@ -5359,11 +5373,11 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.pondhawks,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.bipedRig||a.skate||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.bipedRig||a.skate||a.lookout||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;

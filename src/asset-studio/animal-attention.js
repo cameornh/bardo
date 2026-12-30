@@ -48,7 +48,7 @@ const handlingProfiles=new Map([
  ['diamondback-terrapin',{medium:'shore',range:5,alarmRange:1.8,retention:2}],
  ['mice',{medium:'air',range:6,alarmRange:2.8,retention:1}],
  ['snakes',{medium:'air',range:6,alarmRange:2.8,retention:1}],
- ...['bees','sweat-bee','water-strider','common-buckeye','beach-darkling-beetle','spiders','marsh-conehead','sand-field-cricket','seaside-grasshopper'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
+ ...['bees','sweat-bee','water-strider','eastern-pondhawk','common-buckeye','beach-darkling-beetle','spiders','marsh-conehead','sand-field-cricket','seaside-grasshopper'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
 ]);
 export const attentionProfile=id=>profiles.get(id)??handlingProfiles.get(id);
 // For a small seabed animal without a measured range, use a local
