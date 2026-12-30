@@ -47,7 +47,7 @@ test('live dune gaps hold related crowns with seasonal flowers, fruit and workin
   assert.ok(growthOnDay(bloom,155)>.5&&growthOnDay(fruit,155)===0);
   assert.ok(growthOnDay(fruit,275)>.5&&growthOnDay(bloom,275)===0);
  }
- const land=summer(),assets=reedFamily(lib,true),others=assets.filter(a=>a.speciesId!==id);
+ const land=summer(),assets=reedFamily(lib,true),others=assets.map(a=>a.speciesId===id?null:a);
  land.regionalPalms=land.varyPlantTraits=true;
  const worker=Object.assign(Object.create(Wetland.prototype),structuredClone(canopyHabitat(land)));
  const meta=assets.map(({id,speciesId,ecology})=>({id,speciesId,ecology:{palmRole:ecology.palmRole}}));

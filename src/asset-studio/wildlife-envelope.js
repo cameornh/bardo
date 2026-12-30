@@ -1,5 +1,6 @@
 import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
+import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
@@ -288,8 +289,20 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return out;
  }
  if(a.buzz){
-  const {point,head,tip,legs}=beePose(a);
   const link=(p,q,r)=>segment(out,new V(...p),new V(...q),l*r);
+  if(a.kind==='common-buckeye'){
+   const {point,head,wing,base,tip,legs}=buckeyePose(a);
+   link(point(-.54,0),head(.11,0),.09);
+   link(base,tip,.009);
+   for(const side of [-1,1]){
+    for(const [w,rear,front] of [[.24,-.62,.34],[.52,-.76,.55],[.82,-.64,.73],[1.1,-.05,.75]]){
+     link(wing(side,rear,w),wing(side,front,w),.085);
+    }
+   }
+   for(const {root,knee,foot} of legs){link(root,knee,.012);link(knee,foot,.01);}
+   return out;
+  }
+  const {point,head,tip,legs}=beePose(a);
   link(point(-.49,0),point(.2,0),.15);
   link(head(.04,0),head(.184,0),.135);
   link(head(.189,-.08),tip,.015);

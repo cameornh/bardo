@@ -1,4 +1,4 @@
-import {beatWings} from '../sweat-bee.js';
+import {beatWings} from '../dune-flight.js';
 import {holdPipefish} from '../gulf-pipefish.js';
 import {finStroke} from '../bottom-swimming.js';
 import {bond,cementHolds} from '../ivory-barnacle.js';

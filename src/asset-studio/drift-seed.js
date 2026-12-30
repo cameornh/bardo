@@ -8,6 +8,11 @@ export const groundcherry={
  id:'coastal-groundcherry',name:'Coastal groundcherry',scientificName:'Physalis angustifolia',
  note:'Look for a low scatter of narrow leaves on the dry side of the strand. Underground runners send up new shoots across gaps in the dunes. Single yellow flowers give way to orange berries in papery lanterns.'
 };
+export const goldenrod={
+ id:'seaside-goldenrod',name:'Seaside goldenrod',scientificName:'Solidago sempervirens',
+ note:'Look for clumps of tall leafy stems behind the beach. Broad lower leaves taper to narrow blades up the stalk. Arching sprays of yellow flower heads provide nectar in late summer and fall.',
+ rates:goldenrodRates,gap:.38,scale:[.17,.13],survey:'solidago'
+};
 const ramp=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 function strandSite(e,datum){
  const dry=ramp((e.elevation-datum-.22)/.43)*ramp((.66-e.moisture)/.29);
@@ -31,6 +36,15 @@ export function perennialRates(e,datum){
  const light=ramp((.55-e.organicMatter)/.39);
  const fit=site.fit*light*ramp((.54-e.salinity)/.23);
  return {arrival:1.15*e.pioneerCover*fit,loss:site.loss,fit};
+}
+// A salt-tolerant, light-demanding perennial. Shifting sand and long
+// immersion still prevent rooting. Dune cover excludes fresh overwash.
+export function goldenrodRates(e,datum){
+ const drained=ramp((e.elevation-datum-.1)/.45)*ramp((.82-e.moisture)/.3);
+ const open=ramp((.58-e.organicMatter)/.42)*(1-e.rosemaryInhibition);
+ const anchor=ramp((.6-e.slope)/.35)*ramp((1.22-e.sandMobility)/.83)*ramp((.24-e.burial)/.17);
+ const fit=drained*open*anchor*ramp((.85-e.salinity)/.51)*(.55+.45*ramp(e.moisture/.24));
+ return {arrival:.86*e.duneCover*fit,loss:.43+1.36*(1-anchor)+1.8*(1-drained),fit};
 }
 function ageAtSurvey(u,loss){
  return -Math.log1p(-u)/loss;
@@ -60,32 +74,33 @@ export function recruitDrift(land,tx,tz,tile,out,variant,rand){
 // Sample one generation of underground lateral growth in the same survey.
 // A bud has to reach the new site before it can lose its own shoot. Draw
 // the four potential buds in a fixed order even when a neighbour blocks one.
-export function recruitStolons(land,tx,tz,tile,out,variant,rand){
+export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherry){
+ const {rates=perennialRates,gap:radius=.32,scale=[.25,.12],survey='perennial'}=spec;
  const mid=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
  if(mid<0||mid>105)return;
  const datum=land.climate.seaLevelOffset??0;
- const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<.32**2);
+ const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<radius**2);
  function shoot(id,x,z,e,years,fit,yaw,parent){
-  const size=(.25+.12*fit)*(.23-.77*Math.expm1(-3*years));
-  out.push({id,speciesId:groundcherry.id,variant,x,z,y:e.elevation,terrainY:e.elevation,
+  const size=(scale[0]+scale[1]*fit)*(.23-.77*Math.expm1(-3*years));
+  out.push({id,speciesId:spec.id,variant,x,z,y:e.elevation,terrainY:e.elevation,
    slopeX:e.slopeX,slopeZ:e.slopeZ,years,yaw,size,vitality:fit,leanX:0,leanZ:0,
    origin:parent?'stolon':'seed rain',parent,subVariant:0,hueShift:(fit-.5)*.12});
  }
  for(let i=0;i<20;i++){
   const x=(tx+rand())*tile,z=(tz+rand())*tile,u=rand(),life=rand(),yaw=rand()*6.283185;
   const e=land.environment(x,z);
-  if(!e.pioneerCover||!gap(x,z))continue;
-  const {arrival,loss,fit}=perennialRates(e,datum);
+  if(!gap(x,z))continue;
+  const {arrival,loss,fit}=rates(e,datum);
   if(u>=arrival/(arrival+loss))continue;
-  const years=ageAtSurvey(life,loss),id='stand/'+tx+'/'+tz+'/perennial-'+i;
+  const years=ageAtSurvey(life,loss),id='stand/'+tx+'/'+tz+'/'+survey+'-'+i;
   shoot(id,x,z,e,years,fit,yaw);
   for(let j=0;j<4;j++){
    const a=yaw+j*2.4+.34*rand(),d=.35+.48*rand(),survival=rand();
    const age=years-d/(.42+.86*fit);
    const px=x+d*Math.cos(a),pz=z+d*Math.sin(a);
    if(age<=0||Math.floor(px/tile)!==tx||Math.floor(pz/tile)!==tz||!gap(px,pz))continue;
-   const bed=land.environment(px,pz),q=perennialRates(bed,datum);
-   if(!bed.pioneerCover||survival>=Math.sqrt(q.fit)*Math.exp(-q.loss*age))continue;
+   const bed=land.environment(px,pz),q=rates(bed,datum);
+   if(!q.arrival||survival>=Math.sqrt(q.fit)*Math.exp(-q.loss*age))continue;
    shoot(id+'-'+j,px,pz,bed,age,q.fit,a,id);
   }
  }

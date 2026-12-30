@@ -8,7 +8,7 @@ import {bedById} from './coastal-bed-stocks.js';
 
 // Long-range movement uses the same habitat and anatomy as a short burst.
 // Distinguish habitual travel from what is possible at an air/water boundary.
-const flies=new Set(['dragonlet','kelp-fly','sand-gnat','bees','sweat-bee']);
+const flies=new Set(['dragonlet','kelp-fly','sand-gnat','bees','sweat-bee','common-buckeye']);
 const swash=new Set(['mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
 const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
 const bottom=new Set(['green-porcelain-crab','atlantic-oyster-drill','southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);

@@ -129,6 +129,8 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
+import {seedBuckeyes,stepBuckeyes} from './buckeye.js';
+import {drawBuckeyes} from './buckeye-form.js';
 import {seedSweatBees,stepSweatBees,drawSweatBees} from './sweat-bee.js';
 import {seedMenhaden,surveyMenhaden} from './gulf-menhaden.js';
 import {seedMullet,surveyMullet} from './striped-mullet.js';
@@ -2207,9 +2209,14 @@ export class CoastalFaunaSim {
     sector.sweatBees=roster('sweatBees',()=>seedSweatBees(land,worldAtShore,aMid,
      makeRng(sectorHash(this.seed,land.seed,sectorIdx,1157)),this.marshCrowns));
     sector.sweatBees.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});
-    stepSweatBees(sector.sweatBees,0,{land,ecology:this.ecology,foodSector:secKey,seaLevel,bioHours:this.bioHours,
+    sector.buckeyes=roster('buckeyes',()=>seedBuckeyes(land,worldAtShore,aMid,
+     makeRng(sectorHash(this.seed,land.seed,sectorIdx,1163)),this.marshCrowns));
+    sector.buckeyes.forEach((a,i)=>{a.id??=secKey+'/'+a.kind+'/'+i;});
+    const survey={land,ecology:this.ecology,foodSector:secKey,seaLevel,bioHours:this.bioHours,
      plantAssets:this.marshAssets,placedPlants:this.marshPlaced,marshStand:this.marshStand,
-     time:this.time,windSpeed:land.climate?.prevailingWindSpeed??0},!saved?.sweatBees||saved.awaySince!=null);
+     time:this.time,windSpeed:land.climate?.prevailingWindSpeed??0};
+    stepSweatBees(sector.sweatBees,0,survey,!saved?.sweatBees||saved.awaySince!=null);
+    stepBuckeyes(sector.buckeyes,0,survey,!saved?.buckeyes||saved.awaySince!=null);
    }
    if(this.ecology?.insects?.['beach-darkling-beetle']){
     const along=alongWorld(land,0,0);
@@ -2580,6 +2587,7 @@ export class CoastalFaunaSim {
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
     insectCtx.runners=ecology?.origins?this._buckets.dunePredators.get(key):null;
+    if(sector.buckeyes)stepBuckeyes(sector.buckeyes,dt,insectCtx);
     if(sector.sweatBees)stepSweatBees(sector.sweatBees,dt,insectCtx);
     if(sector.darklings){
      stepDarklings(sector.darklings,dt,insectCtx);
@@ -3246,6 +3254,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
+  if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
@@ -5246,11 +5255,11 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.buzz?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;

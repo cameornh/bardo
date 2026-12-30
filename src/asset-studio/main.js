@@ -687,7 +687,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const group=document.createElement('optgroup');
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
-    ['myrtle-oak','Myrtle oak'],['beach-bean','Beach bean'],['coastal-groundcherry','Coastal groundcherry'],['beach-darkling-beetle','Beach darkling beetle'],['sweat-bee','Sweat bee'],['pickerelweed','Pickerelweed'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['raccoon','Raccoon'],['ivory-barnacle','Ivory barnacle'],['eastern-oyster','Eastern oyster'],
+    ['myrtle-oak','Myrtle oak'],['beach-bean','Beach bean'],['coastal-groundcherry','Coastal groundcherry'],['seaside-goldenrod','Seaside goldenrod'],['common-buckeye','Common buckeye'],['beach-darkling-beetle','Beach darkling beetle'],['sweat-bee','Sweat bee'],['pickerelweed','Pickerelweed'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['raccoon','Raccoon'],['ivory-barnacle','Ivory barnacle'],['eastern-oyster','Eastern oyster'],
     ['widgeon-grass','Widgeon grass'],['gulf-pipefish','Gulf pipefish'],
     ['ribbed-mussel','Ribbed mussel'],['gulf-menhaden','Gulf menhaden'],
     ['green-porcelain-crab','Green porcelain crab'],['atlantic-oyster-drill','Atlantic oyster drill'],['snowy-egret','Snowy egret'],['willet','Willet'],
@@ -715,7 +715,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','eastern-oyster','ribbed-mussel','gulf-pipefish','gulf-menhaden','green-porcelain-crab','atlantic-oyster-drill','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['common-buckeye','spionid','ivory-barnacle','eastern-oyster','ribbed-mussel','gulf-pipefish','gulf-menhaden','green-porcelain-crab','atlantic-oyster-drill','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -750,7 +750,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    if(sketch&&nightCommunity.has(key)&&!darkness(land.climate))return notice('Night decomposers are dormant. Try setting the solar hour to 22.');
    const micro=live&&microLife.find(s=>s.id===key);
-   if(views&&liveBeach&&(key==='sweat-bee'||key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='green-porcelain-crab'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
+   if(views&&liveBeach&&(key==='common-buckeye'||key==='sweat-bee'||key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='green-porcelain-crab'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
     const {sim}=view.garden.fauna;
     const find=()=>smallWildlifeView(sim,land,key,view.camera.position);
     vp=find();
@@ -760,6 +760,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      sim.ensureSectorsAround(x,z,sim.land??land);
      vp=find();
     }
+    if(!vp&&key==='common-buckeye')return notice('No common buckeyes near these dunes.');
     if(!vp&&key==='sweat-bee')return notice('No sweat bees near these dunes.');
     if(!vp&&key==='beach-darkling-beetle')return notice('No beach darkling beetles near this wrack line.');
     if(!vp&&key==='ribbed-mussel')return notice('No attached mussels visible in this stretch of marsh.');
@@ -816,9 +817,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=view.garden?.props.washView(land,views.beach.target);
     if(!vp)return notice('No loose stones or shells near this waterline.');
    }
-   if(views&&liveBeach&&['needle-palm','dwarf-palmetto','myrtle-oak','beach-bean','coastal-groundcherry','pickerelweed'].includes(key)){
+   if(views&&liveBeach&&['needle-palm','dwarf-palmetto','myrtle-oak','beach-bean','coastal-groundcherry','seaside-goldenrod','pickerelweed'].includes(key)){
     const reeds=view.garden.reeds;
-    vp=land.crownView(reeds.assets,['beach-bean','coastal-groundcherry'].includes(key)?views.beach.target:key==='pickerelweed'?views.swale.target:views.scrub.target,key,reeds.placed);
+    vp=land.crownView(reeds.assets,['beach-bean','coastal-groundcherry','seaside-goldenrod'].includes(key)?views.beach.target:key==='pickerelweed'?views.swale.target:views.scrub.target,key,reeds.placed);
     if(!vp)return notice('No established stand nearby.');
    }
    if(views&&liveBeach&&swimmerViews.has(key)){

@@ -2434,3 +2434,50 @@ export function growGroundcherry(spec,seed){
  }
  return asset;
 }
+
+// A leafy flowering stalk with an ascending, mostly one-sided panicle.
+// Each raceme is a bending branch. Heads and later seed tufts share nodes.
+export function growGoldenrod(spec,seed){
+ const rng=randomSequence(seed),turn=rng()*TAU;
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'foredune',scientificName:spec.scientificName,maxRenderDist:115,naturalScale:.25,
+   conform:.8,canopyTint:[.23,.405,.073]}};
+ const root=makeSegment('root','Perennial crown',new Vector3(0,-.46,0),UP,.49,.071,'ground','vine-stem',305,4,1870);
+ const stalk=makeSegment('stem','Leafy stalk',root.tip,axisVec(turn,.12),2.97,.028,'root','herb-stem',88,3,820);
+ asset.parts.push(root.section,stalk.section);
+ for(let j=0;j<30;j++){
+  const t=(j+.42)/30,a=turn+j*GOLDEN;
+  const dir=axisVec(a,.72+3.85*(1-t)**2);
+  const p=stalk.section,node=mountOnCapsule(p,stalk.length*t,a);
+  addRibbon(p,'leaf-'+j,node,worldDirToLocal(stalk.dir,dir),worldDirToLocal(stalk.dir,UP),
+   (.39+.49*(1-t))*(.81+.32*rng()),.137+.044*(1-t),-.87+.48*t,.4,'succulent-leaf',1.32,.57,.22*centered(rng));
+  p.marks.at(-1).color=t>.73?'#89a638':rng()<.5?'#456e24':'#38612c';
+ }
+ for(let j=0;j<7;j++){
+  const t=j/6,a=turn+j*GOLDEN;
+  const origin=root.tip.clone().addScaledVector(stalk.dir,stalk.length*(.73+.27*t));
+  const ray=axisVec(a,.16+(1-t)*1.46),length=.66+.31*(1-t)+rng()*.14;
+  const branch=makeSegment('spray-'+j,'Flower spray',origin,ray,length,.025,'stem','herb-stem',46,2.8,460);
+  const p=branch.section;
+  asset.parts.push(p);
+  for(let i=0;i<14;i++){
+   const f=i/13,u=length*(.1+.9*f),side=(i%2?1:-1);
+   const yaw=a+side*(1.23+.38*rng()),slope=.72+.38*rng();
+   const v=worldDirToLocal(ray,axisVec(yaw,slope));
+   const node=mountOnCapsule(p,u,Math.atan2(v.z,v.x));
+   const stem=.074+.067*(1-f);
+   addRibbon(p,'blade-'+i,node,v,UP,stem*1.22,.135,-.34,.34,'succulent-leaf');
+   const across=new Vector3(-v.z,0,v.x).normalize(),rise=v.clone().cross(across);
+   for(let k=0;k<6;k++){
+    const theta=TAU*k/6;
+    const edge=across.clone().multiplyScalar(Math.cos(theta)).addScaledVector(rise,Math.sin(theta));
+    const dir=v.clone().addScaledVector(edge,.69+.19*rng());
+    addDab(p,'bloom-'+i+'-'+k,node,dir,edge,stem*(.94+.26*rng()),.26+.065*rng(),.14,.28,'dune-bloom-gold');
+    p.marks.at(-1).color=['#ffbf09','#ffe331','#ffaf06','#ffdb14'][Math.floor(rng()*4)];
+   }
+   addDab(p,'bloom-disc-'+i,node,v,across,stem*1.1,.28,.13,.21,'dune-bloom-gold');
+   p.marks.at(-1).color='#f9b008';
+  }
+ }
+ return asset;
+}

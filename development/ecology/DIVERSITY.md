@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 45 | 30 |
-| Invertebrates | 130–180 | 156 | 51 | 105 |
+| Plants and algae | 65–85 | 75 | 46 | 29 |
+| Invertebrates | 130–180 | 156 | 52 | 104 |
 | Vertebrates | 50–70 | 64 | 28 | 36 |
-| Total | 245–335 | 295 | 124 | 171 |
+| Total | 245–335 | 295 | 126 | 169 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Seaside goldenrod and common buckeyes](FOOD-WEB-CHECKS.md#autumn-flowers-and-passing-butterflies) add autumn flower sprays and passing adult butterflies that share nectar with the bees.
 
 [Widgeon grass and Gulf pipefish](FOOD-WEB-CHECKS.md#lagoon-meadows) add a fine-leaved grass of diluted shallows and a fish that hunts among the blades of several species.
 
@@ -46,7 +48,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | --- | --- | --- | --- | --- |
 | 18 | Plants | Marsh & swale | Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
-| 18 | Plants | Foredune | Seaside goldenrod, Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
+| 18 | Plants | Foredune | Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
@@ -64,7 +66,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
 | 19 | Invertebrates | Open beach | Rove beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | American sand wasp, Southeastern blueberry bee, Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
-| 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Common buckeye, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
+| 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
 | 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
 | 19 | Invertebrates | Marsh & swale | Eastern pondhawk, Rambur’s forktail, Water strider, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |

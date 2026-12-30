@@ -343,6 +343,11 @@ export function canSing(a){
 // surface. Preserve hop and climbing heights relative to the simulation bed.
 export function insectDisplayY(a,bed){
  if(!bed||a.carried||a.refuge?.gap!=null||a.coverGoal)return a.y;
+ if(a.buzz){
+  if(!a.buzz.feet)return a.y;
+  const fade=Math.min(1,Math.max(0,2-(a.y-a.bed)/(a.size*(a.sizeScale??1))));
+  return fade?a.y+fade*(bed.height(a.x,a.z)-a.bed):a.y;
+ }
  const lift=a.kind===cricket&&!a.hop ? .007*(insectScale(a)-1) : 0;
  return bed.height(a.x,a.z)+(a.y-a.bed)+lift;
 }

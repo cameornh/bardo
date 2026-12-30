@@ -541,3 +541,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Fishes of Texas, Gulf pipefish](https://fishesoftexas.org/taxa/syngnathus-scovelli/) · Chat · Gulf range, vegetated shallows, feeding in daylight and male brooding in *Syngnathus scovelli*.
 - [Tipton and Bell, foraging in a Tampa Bay seagrass bed](https://digitalcommons.usf.edu/bin_facpub/13/) · Chat · Small pipefish take many copepods. Larger fish shift toward larger prey.
 - [Mechanical properties of seahorse and pipefish dorsal fin muscle](https://pubmed.ncbi.nlm.nih.gov/12410605/) · Chat · A wave travels from the front to the back of the dorsal fin in a related pipefish. Stroke rates in the simulation are estimates.
+
+### Autumn flowers and passing butterflies
+
+- [UF/IFAS, seaside goldenrod](https://ask.ifas.ufl.edu/publication/sg185) · Chat · Salt tolerance, clumping habit, runners, seed and flowers on coastal dunes. The share of late flowers and the establishment and loss rates are model estimates.
+- [UF/IFAS, common buckeye](https://ask.ifas.ufl.edu/publication/in801) · Chat · Florida migration in late summer and autumn, adult size, wing markings and larval hosts. The passage curve is a seasonal approximation.
+- [Butterflies and Moths of North America, common buckeye](https://www.butterfliesandmoths.org/species/Junonia-coenia?quicktabs_8=1) · Chat · Perching on bare ground and low plants, visiting composites for nectar, and the arrangement of eye spots and wing bands.

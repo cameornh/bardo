@@ -660,3 +660,34 @@ At first survey, each fish samples a recent day of meals and digestion with loca
 The opening energy distribution is wider. Its correlation with available ration at the snout fell from 0.40 to 0.03 as the fish moved and approached full reserves. The fixed-site estimate misses earlier movement among patches. Recruitment uses the regional stock. Brooding and the shift to larger prey with age remain open.
 
 The CPU simulation and its worker use the same eight dorsal fin panels, three passive tail links and steps no longer than 1/120 s for swimming. The water receives the opposite impulse. Swept points along the body test solid contact, including a tail-first collision. Contacts approximate the body contour and omit flexible fin tips. Tests cover changed current, reversed and stopped strokes, turning, restraint, escape, travel, saved poses, an empty stretch after a death and a change in visual detail.
+
+## Autumn flowers and passing butterflies
+
+[Seaside goldenrod](../../tests/results/shell-island-field-guide/seaside-goldenrod.webp) and [common buckeye](../../tests/results/shell-island-field-guide/common-buckeye.webp) now appear in the live beach and its transect controls. See the [field references](SOURCES.md#autumn-flowers-and-passing-butterflies) and [numerical checks](../../tests/studio-dune-passage.test.js).
+
+### Where the flowers grow
+
+Seed arrives from outside the region. Wet ground, salt stress, burial, shading and mobile sand limit establishment. Above the beach, each crown can send out four runners. A daughter is younger than its parent by the time needed to cover the gap. The survey resolves the parent and one generation of daughters within a vegetation tile. Individual roots do not cross tile boundaries. Established plants share the dune vegetation and mixed seed stocks.
+
+The survey samples occupied gaps with probability arrival / (arrival + loss) and draws ages from the corresponding constant loss rate. Compare 12,000 isolated openings per cover level with 50 years of establishment and death under the same conditions. A 38 cm clearance applies to parents and siblings in both runs. The final column measures whether age and daughter count vary together.
+
+| Dune cover | Sample | Occupied | Mean age in years | Root mean square age | Daughters per parent | Mean age × daughter count per parent |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 16% | Opening | 24.4% | 2.34 | 3.29 | 1.57 | 2.60 |
+| 16% | Year 50 | 24.1% | 2.28 | 3.22 | 1.55 | 2.51 |
+| 82% | Opening | 62.5% | 2.35 | 3.30 | 1.50 | 2.45 |
+| 82% | Year 50 | 62.3% | 2.31 | 3.26 | 1.50 | 2.45 |
+
+On day 265 of seed 2187, the foredune survey followed the local beach width. It found 91 flowering stems, 34 of them daughters. The same sites supplied no goldenrod flowers on day 155. The estimated flowering window spans days 214–311. The model assigns 34% of the late composite area to goldenrod and 66% to goldenaster, keeping the maximum regional crop fixed.
+
+### Visiting adults
+
+Adults pass through from outside the region. The seasonal curve and nectar supply determine local attendance. The autumn peak and smaller spring movement are estimates. Larval hosts, eggs, caterpillars and pupae remain outside this adult passage model. A nectar plant does not automatically support breeding.
+
+The four working feet reach for a flower or bare sand. The other two stay folded. The ground slope sets the resting orientation. A local visit requires the mouth to reach a supported, open flower. The transaction exports nectar with the migrant and charges subsequent seed set to the plant. A separate credit reduces later regional demand for that sector and consumer. Bees retain their own credits. Wind, light, temperature and overwash limit foraging. All four regional histories were rebuilt with 15 years of turnover before the reference year.
+
+Flight runs on the CPU with steps of at most 1/120 second. The bee and butterfly share mean wing thrust, drag against prescribed air, and a muscle reserve. The model resolves the reaction on the body. Wind and rooted supports act as reservoirs, with no individual wake or loading of the flower stem. The opening survey samples 4–9.4 seconds of the same flight under local conditions. Active saves keep the solved pose. Short trips preserve the approach to the flower. Long absences resolve up to 12 seconds under the returning conditions, with the regional model already accounting for nectar intake.
+
+In a steady patch with 60 visiting adults, mean height above ground was 22.2 cm on opening and 22.5 cm in later samples. Root mean square height was 24.0 and 24.2 cm. The fractions at the flower were 52% and 49%. The mean product of wing amplitude and height was 6.4 and 6.6 cm. These checks cover a short foraging cycle under steady conditions. They do not establish invariance across changing weather.
+
+The [hand checks](../../tests/studio-animal-grab.test.js) exercise pickup, carry, wing effort and escape. The [travel checks](../../tests/studio-wildlife-travel.test.js) compare repeat visits from the same archive. The patch checks cover a cut stem, wind, darkness, a displaced adult feeding in its receiving patch, and the handoff from the generated population to live flight.

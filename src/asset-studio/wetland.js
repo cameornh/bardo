@@ -4,7 +4,7 @@ import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,swaleById,swalePlants,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
-import {beachBean,groundcherry,recruitDrift,recruitStolons} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,recruitDrift,recruitStolons} from './drift-seed.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -678,11 +678,12 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,drift,perennial;
+  let marsh,swale,scrub,drift,perennial,autumn;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
     if(!a)continue;
+    if(a?.speciesId===goldenrod.id){autumn=variant;continue;}
     if(a?.speciesId===groundcherry.id){perennial=variant;continue;}
     if(a?.speciesId===beachBean.id){drift=variant;continue;}
     if(a?.speciesId===myrtleOak.id){scrub=variant;continue;}
@@ -707,7 +708,7 @@ export class Wetland {
    if (count === 1) speciesPool.push({variant: 0, spec: COASTAL_SPECIES[0]});
    else for (let v = 0; v < Math.min(count, COASTAL_SPECIES.length); v++) speciesPool.push({variant: v, spec: COASTAL_SPECIES[v]});
   }
-  if(!speciesPool.length&&!marsh&&!swale&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
+  if(!speciesPool.length&&!marsh&&!swale&&autumn===undefined&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
 
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
@@ -947,6 +948,7 @@ export class Wetland {
   if(drift!==undefined)recruitDrift(this,tx,tz,REED_TILE,out,drift,randomSequence(salt^0x612582d3));
   if(perennial!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,perennial,randomSequence(salt^0x799f45b));
   if(swale)recruitMarsh(this,tx,tz,REED_TILE,out,swale,randomSequence(salt^0x48ff1901),swalePlants);
+  if(autumn!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,autumn,randomSequence(salt^0x3fe7a253),goldenrod);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

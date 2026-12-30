@@ -316,6 +316,10 @@ function compactSite(a,land,level){
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
+ // A flying insect with planted contacts keeps its approach, perch and
+ // last probe across short absences. A closed pocket still uses its own
+ // reachable-route survey.
+ else if(a.buzz?.feet)site.approach={x,y,z,bed,vx,vy,vz,yaw,attention,releaseAlarm,buzz:a.buzz};
  return site;
 }
 
@@ -340,7 +344,13 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
  return (fresh??sites).map((slot,i)=>{
   const old=sites[i];
   const stay=old?.pocket&&idOf(old)===idOf(slot);
-  const {pocket,...a}=stay?old:slot;
+  const {pocket,approach,...a}=stay?old:slot;
+  if(approach){
+   // Advance an independent copy. A saved approach can be read again.
+   Object.assign(a,structuredClone(approach),{elapsedFlight:seconds});
+   if(a.handMemory?.until<=sim.time)delete a.handMemory;
+   return a;
+  }
   const id=idOf(a),rate=id==='cownose-ray'?.047:id==='spanish-mackerel'?.085:id==='brief-squid'?.041:0;
   if(advanceRange&&a.rangeOrigin){
    const [x,z]=a.rangeOrigin;
@@ -368,7 +378,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const bed=land.height(x,z);
   const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:0)):
    search===menhadenLane?Math.max(.35*a.size,level-bed-3*a.size):search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
-  Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vz:0,surface:level,datum:level});
+  Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vy:0,vz:0,surface:level,datum:level});
   placeReturn(sim,key,a,i,seconds,pocket,level,land);
   if(id==='cownose-ray'){
    a.offsetX=a.x-x;a.offsetZ=a.z-z;
@@ -399,7 +409,7 @@ export function checkReturnStep(a,x,y,z,land,level,time,shellField){
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   if(a.jet)carryBell(a,x,Math.max(y,bed),z);
   if(a.pipe&&back!=null){a.bearing=back;a.stateTimer=.5;}
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.pipe||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.pipe||a.buzz||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

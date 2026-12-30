@@ -314,6 +314,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Foredune",
+  "id": "seaside-goldenrod",
+  "name": "Seaside goldenrod",
+  "latin": "Solidago sempervirens",
+  "note": "Look for clumps of tall leafy stems behind the beach. Broad lower leaves taper to narrow blades up the stalk. Arching sprays of yellow flower heads provide nectar in late summer and fall."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
@@ -1050,6 +1059,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
+  "id": "common-buckeye",
+  "name": "Common buckeye",
+  "latin": "Junonia coenia",
+  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Visiting adults share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
   "id": "sweat-bee",
   "name": "Sweat bee",
   "latin": "Agapostemon sp.",
@@ -1770,17 +1788,6 @@ const inventory=[
   "name": "Seabeach amaranth",
   "latin": "",
   "note": "Salt spray, burial and wrack nutrients govern establishment.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Seaside goldenrod",
-  "latin": "",
-  "note": "Flowering time and seed set change insect and mouse food.",
   "item": 18,
   "category": "Plants"
  },
@@ -2901,17 +2908,6 @@ const inventory=[
   "habitat": "Foredune",
   "id": null,
   "name": "Saltmarsh caterpillar moth",
-  "latin": "",
-  "note": "Check host plants, nectar access and seasonal peaks.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Common buckeye",
   "latin": "",
   "note": "Check host plants, nectar access and seasonal peaks.",
   "item": 19,

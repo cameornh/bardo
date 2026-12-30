@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from './salt-marsh.js';
-import {beachBean,groundcherry} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod} from './drift-seed.js';
 import {myrtleOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
@@ -10,7 +10,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growBeachBean, growGroundcherry,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growBeachBean, growGroundcherry, growGoldenrod,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -100,8 +100,9 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
    return {assetId:a.id,weight:1};
   });
   const herb=growGroundcherry(groundcherry,seed^0x421a507);
-  library.assets.push(herb);
-  library.families.push({id:'example-dune-herbs',name:'Dune herbs',members:[{assetId:herb.id,weight:1}]});
+  const herbs=[herb,growGoldenrod(goldenrod,seed^0x1ac4b6f)];
+  library.assets.push(...herbs);
+  library.families.push({id:'example-dune-herbs',name:'Dune herbs',members:herbs.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-swale',name:'Freshwater swale',members:swale});
   library.families.push({id:'example-strand',name:'Open strand',members:[{assetId:bean.id,weight:1}]});
   library.families.push({id:'example-dune-scrub',name:'Dune scrub',members:[{assetId:shrub.id,weight:1}]});

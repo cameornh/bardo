@@ -1,15 +1,13 @@
 import {Color} from 'three';
 import {birdMaterials,greenShell,greenShellBase,greenShellFinish} from './organism-materials.js';
 import {finishIndex} from './spectral-optics.js';
-import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
-import {backshoreExtension} from './coastal-morphology.js';
-import {nectarGuilds} from './coastal-phenology.js';
-import {REED_TILE} from './wetland.js';
+import {duneFlowers,flowerPatch,beatWings,wingFlight} from './dune-flight.js';
+export {beatWings} from './dune-flight.js';
 import {flowerPoint} from './plant-sight.js';
 import {duneMeal} from './coastal-dunes.js';
 import {localStock} from './coastal-food.js';
 import {watchHandler} from './island-shore/handling-memory.js';
-import {advanceAlarm,exert,observeDanger,respondToCue,power} from './wildlife-defence.js';
+import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.js';
 import {advanceGaze,notice} from './animal-attention.js';
 
 const {sin,cos,atan2,hypot,PI,min,max}=Math;
@@ -21,17 +19,9 @@ const unit=v=>{const r=hypot(...v);return v.map(x=>x/r);};
 // A forager has a ground entrance and a short flight range. Sample
 // potential plants once. Flowering, cuts and water are live queries.
 export function seedSweatBees(land,atShore,mid,rng,plantSites){
- const sites=[],seen=new Set();
+ const sites=[];
  if(!land.environment)return sites;
- const origin=ALONG_DIR_X*land.x+ALONG_DIR_Z*land.z;
- for(const offset of [-15,0,15]){
-  const along=mid+offset,extra=land.coastProfile?backshoreExtension(land.coastProfile,origin+along):0;
-  const [u,v]=atShore(land,extra+19+12*rng(),along);
-  const i=Math.floor(u/REED_TILE),j=Math.floor(v/REED_TILE);
-  if(seen.has(i+','+j))continue;
-  seen.add(i+','+j);
-  const flowers=(plantSites?.(i,j,land)??land.crowns?.(i,j)??[]).filter(p=>nectarGuilds[p.speciesId]);
-  if(!flowers.length)continue;
+ for(const flowers of duneFlowers(land,atShore,mid,rng,plantSites)){
   const start=Math.floor(flowers.length*rng());
   let n=0;
   for(let k=0;k<flowers.length&&n<3;k++){
@@ -40,8 +30,7 @@ export function seedSweatBees(land,atShore,mid,rng,plantSites){
    const bed=land.height(x,z),e=land.environment(x,z,bed);
    if(bed<(land.climate?.seaLevelOffset??0)+.28||e.moisture>.52||e.salinity>.39||e.sandMobility>1.65)continue;
    if(sites.some(a=>hypot(a.homeX-x,a.homeZ-z)<.33))continue;
-   const patch=flowers.filter(q=>hypot(q.x-x,q.z-z)<1.5).slice(0,6)
-    .map(({id,x,y,z,yaw,size,variant,speciesId})=>({id,x,y,z,yaw,size,variant,speciesId}));
+   const patch=flowerPatch(flowers,x,z,1.5,6);
    const size=.007+.002*rng(),perch=.28*size;
    sites.push({kind:'sweat-bee',commonName:'Sweat bee',scientific:'Agapostemon sp.',size,
     x,y:bed+perch,z,bed,perch,homeX:x,homeZ:z,yaw,vx:0,vy:0,vz:0,
@@ -50,16 +39,6 @@ export function seedSweatBees(land,atShore,mid,rng,plantSites){
   }
  }
  return sites;
-}
-
-// Average thrust over the unresolved wingbeats. A pair of coupled wings
-// can supply about two body weights at full effort. Lift scales as tip
-// speed squared. Wing amplitude lags demand even under restraint.
-export function beatWings(a,dt,drive){
- const b=a.buzz??={phase:a.phase,amplitude:0,tilt:0};
- b.amplitude+=(min(1,drive)-b.amplitude)*-Math.expm1(-dt*48);
- b.phase=(b.phase+tau*176*dt*b.amplitude*Math.sqrt(.008/length(a)))%tau;
- return 21*b.amplitude**2*power(a);
 }
 
 function beeFrame(a){
@@ -100,25 +79,13 @@ export function beePose(a){
 }
 
 function steer(a,dt,ctx,goal,alarm){
- const L=length(a),air=ctx.windSpeed??0;
+ const L=length(a);
  const dx=goal.x-a.x,dz=goal.z-a.z,dy=goal.y-a.y;
  const yaw=atan2(dz,dx),delta=yaw-a.yaw;
  if(hypot(dx,dz)>.35*L)a.yaw+=atan2(sin(delta),cos(delta))*-Math.expm1(-dt*11);
  const speed=(alarm?.speed||.54)*Math.sqrt(L/.008);
- const gain=min(12,speed/max(.0001,hypot(dx,dy,dz)));
- // Close to the sand the canopy shelters the insect from most wind.
- const shelter=min(.13,.025+.27*max(0,a.y-a.bed));
- const wx=shelter*(ctx.windX??air),wz=shelter*(ctx.windZ??0);
  const landing=!alarm&&goal.home&&hypot(dx,dz)<L&&a.y-a.bed<.38*L;
- const ax=(gain*dx-a.vx)*16+(a.vx-wx)*3,az=(gain*dz-a.vz)*16+(a.vz-wz)*3;
- const ay=9.81+(gain*dy-a.vy)*16+3*a.vy;
- const request=hypot(ax,ay,az);
- const lift=beatWings(a,dt,landing||a.y<ctx.seaLevel?0:Math.sqrt(request/21))/(request||1);
- a.buzz.tilt+=(-.022*(ax*cos(a.yaw)+az*sin(a.yaw))*lift-a.buzz.tilt)*-Math.expm1(-dt*10);
- a.vx+=dt*(lift*ax+3*(wx-a.vx));a.vz+=dt*(lift*az+3*(wz-a.vz));
- a.vy+=dt*(lift*ay-9.81-3*a.vy);
- a.x+=a.vx*dt;a.z+=a.vz*dt;a.y+=a.vy*dt;
- a.bed=ctx.land.height(a.x,a.z);
+ wingFlight(a,dt,ctx,dx,dy,dz,speed,landing);
  if(a.y<a.bed+.28*L){
   a.y=a.bed+.28*L;a.vy=max(0,a.vy);
   const friction=landing&&a.buzz.amplitude<.08?0:Math.exp(-dt*65);
