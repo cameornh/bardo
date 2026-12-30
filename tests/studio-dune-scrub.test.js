@@ -38,7 +38,8 @@ test('stable backdunes recruit thickets across tiles without resampling the old 
  const land=new Wetland(2187,undefined,null,1,library.world.barrierRunup);
  land.regionalPalms=land.varyPlantTraits=true;
  const worker=Object.assign(Object.create(Wetland.prototype),structuredClone(canopyHabitat(land)));
- const old=assets.filter(a=>a.speciesId!==id);
+ // Leave later surveys (including other scrub) in their saved slots.
+ const old=assets.map(a=>a.speciesId===id?null:a);
  const meta=assets.map(({id,speciesId,ecology})=>({id,speciesId,ecology:{palmRole:ecology.palmRole}}));
  const scrub=land.transectViewpoints().scrub.target;
  const shot=land.crownView(assets,scrub,id);

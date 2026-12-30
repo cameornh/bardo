@@ -1,7 +1,7 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'sea-rocket':'pioneer','gulf-lupine':'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune'
+ 'sea-rocket':'pioneer','gulf-lupine':'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune'
 };
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
@@ -22,6 +22,7 @@ const plants={
  'sea-rocket':[48,156,260,'pod'], 'sea-purslane':[116,218,307,'capsule'],
  'prickly-pear':[97,163,270,'fruit'], 'saw-palmetto':[95,199,296,'berry'],
  rosemary:[38,101,211,'berry'], 'sand-live-oak':[60,241,336,'acorn'],
+ 'gopher-apple':[85,210,300,'fruit'],
  'myrtle-oak':[76,264,350,'acorn'],
  'wax-myrtle':[44,242,410,'berry'], 'cabbage-palm':[139,220,375,'berry'],
  'dwarf-palmetto':[131,203,326,'berry'], 'needle-palm':[104,180,310,'berry'],

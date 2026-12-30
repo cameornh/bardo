@@ -565,3 +565,12 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Hu, Chan and Bush, The hydrodynamics of water strider locomotion](https://www.nature.com/articles/nature01793) · Chat · Surface tension supports resting weight. The rowing stroke transfers momentum into water. The contact solver approximates that transfer without resolving vortices.
 - [University of Maine, water striders](https://extension.umaine.edu/home-and-garden-ipm/fact-sheets/common-name-listing/water-striders/) · Chat · Quiet water, propulsion by the long middle pair and steering by the trailing legs.
 - [Colorado State University, water striders](https://webdoc.agsci.colostate.edu/bspm/Hexapoda%20%28Insects%29/Water%20Striders.pdf#page=1) · Chat · The short forelegs catch prey in the surface film. Emerging insects supply one part of that diet in the swales.
+
+## 2026-12-30
+
+### Dune scrub
+
+- [University of Florida IFAS, Gopher apple](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/gopher-apple/) · Chat · Coastal sand, tolerance of spray and pale, pink-tinged fruit.
+- [Florida Wildflower Foundation, Geobalanus oblongifolius](https://www.flawildflowers.org/flower-friday-geobalanus-oblongifolius/) · Chat · Low woody shoots, underground spread, alternate evergreen leaves and clusters of flowers at the ends of stems.
+- [University of Georgia Savannah River Ecology Laboratory, Green anole](https://srelherp.uga.edu/lizards/green-anole/) · Chat · Body length, basking on warm days, use of vegetation and short runs after insects.
+- [University of Florida IFAS Extension, Green anole](https://blogs.ifas.ufl.edu/escambiaco/2025/06/26/weekly-what-is-it-green-anole/) · Chat · Green and brown coloration, blue around the eyes and habitat in coastal Florida.

@@ -71,7 +71,7 @@ import {connectActor,packJoinPigment} from './fauna-joins.js';
 import {PoseVisibility} from './fauna-visibility.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
-import {occupied,visitorPresent} from './wildlife-presence.js';
+import {occupied,visitorPresent,transferVisitors} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
 import {tidalHunters,surveyWader} from './snowy-egret.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
@@ -129,7 +129,9 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
-import {surfaceSites,stepStriders,transferStriders} from './water-strider.js';
+import {drawAnoles} from './anole-form.js';
+import {anoleSites,stepAnoles} from './green-anole.js';
+import {surfaceSites,stepStriders} from './water-strider.js';
 import {drawStriders} from './strider-form.js';
 import {seedBuckeyes,stepBuckeyes} from './buckeye.js';
 import {drawBuckeyes} from './buckeye-form.js';
@@ -274,6 +276,11 @@ function mixRGB(a, b, t) {
 
 function rotate2(vx, vz, cosA, sinA) {
  return [vx * cosA - vz * sinA, vx * sinA + vz * cosA];
+}
+
+function anoleField(sim,land){
+ return {land,ecology:sim.ecology,time:sim.time,bioHours:sim.bioHours,seaLevel:swaleWater(sim),
+  plantSites:sim.marshCrowns,plantAssets:sim.marshAssets,placedPlants:sim.marshPlaced,marshStand:sim.marshStand};
 }
 
 export function worldAtShore(land, dTarget, alongTarget) {
@@ -1191,7 +1198,7 @@ export class CoastalFaunaSim {
   if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal||a.vault)
    moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
-  if(this.ecology?.origins){rehomeSwimmers(this);transferStriders(this);}
+  if(this.ecology?.origins){rehomeSwimmers(this);transferVisitors(this);}
   if(this.sketchWildlife&&this.habitatTravel)rehomeShellBeds(this);
   // Evict distant sectors cleanly while preserving all user-placed assets
   const keepEvictRad = ACTIVE_SECTOR_RADIUS + 1;
@@ -1546,6 +1553,10 @@ export class CoastalFaunaSim {
    if(this.speciesCare)rec.speciesCare=true;
    this.sectorRecords.set(secKey, rec);
    const saved=this.archive.get(secKey);
+   if(saved?.anoles){
+    rec.anoles=returnSites(this,land,secKey,saved,'anoles',swaleWater(this));
+    stepAnoles(rec.anoles,0,anoleField(this,land));
+   }
    if(saved?.striders){
     // A visitor displaced into the bay keeps its own departure clock.
     rec.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this));
@@ -2281,6 +2292,12 @@ export class CoastalFaunaSim {
     }
    }
    sector.callSites=roster('callSites',()=>seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822))));
+   if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife&&(!saved||saved.anoles||saved.awaySince!=null)){
+    const field={...anoleField(this,land),sector};
+    sector.anoles=returnSites(this,land,secKey,saved,'anoles',field.seaLevel)??
+     anoleSites(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1201)));
+    stepAnoles(sector.anoles,0,field);
+   }
    // A freshly streamed survey can precede the first decision tick.
    // Evaluate daylight and population eligibility without advancing time.
    if(this.habitatTravel&&this.ecology?.dunes&&!saved)stepDuneSites(sector.duneSites,0,{
@@ -2602,6 +2619,7 @@ export class CoastalFaunaSim {
       }else pushBucket('drifters',sk,v);
      }
     }
+    if(sector.anoles?.length)stepAnoles(sector.anoles,dt,{...insectCtx,weather,sector});
     if(sector.striders)stepStriders(sector.striders,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
@@ -3021,7 +3039,7 @@ export class CoastalFaunaSim {
    });
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(settleHunts(ctx))this.hasRecoil=true;
-   if(dt>0&&ecology?.origins){rehomeSwimmers(this);transferStriders(this);}
+   if(dt>0&&ecology?.origins){rehomeSwimmers(this);transferVisitors(this);}
    ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
@@ -3273,6 +3291,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
+  if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
@@ -5293,18 +5312,18 @@ export class CoastalFaunaView {
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }
   if(this.hand?.some(item=>item.animal.shellBody))rehomeShellBeds(this.sim);
-  if(this.sim.handSectors&&this.sim.ecology?.origins){rehomeSwimmers(this.sim);transferStriders(this.sim);}
+  if(this.sim.handSectors&&this.sim.ecology?.origins){rehomeSwimmers(this.sim);transferVisitors(this.sim);}
   if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}
   this.hand=null;
  }
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.anoles,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.skate?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.skate||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;

@@ -3,7 +3,7 @@ import {randomSequence} from './family.js';
 import {advanceGaze,notice,visibleTarget} from './animal-attention.js';
 import {advanceAlarm,exert,observeDanger,power,respondToCue} from './wildlife-defence.js';
 import {watchHandler} from './island-shore/handling-memory.js';
-import {gulfSector} from './wildlife-presence.js';
+import {gulfSector,surveySite} from './wildlife-presence.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {surfaceStride,striderPose} from './surface-stride.js';
 import {surfaceSupply,skimEmergence} from './swale-emergence.js';
@@ -69,34 +69,6 @@ function replay(a,seconds,ctx){
   const {x,y,z}=a;
   move(a,dt,still,true);
   checkReturnStep(a,x,y,z,still.land,a.surface,still.time);
- }
-}
-
-function surveySite({kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ}){
- return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,present:false};
-}
-
-// A carried visitor may reach another stretch before the next wildlife
-// step. Move the individual once, leaving the original visit vacant.
-// The destination gains no extra source of future arrivals.
-export function transferStriders(sim){
- for(const [key,source] of sim.sectorRecords){
-  if(!source.striders)continue;
-  for(let i=source.striders.length-1;i>=0;i--){
-   const a=source.striders[i];
-   if(!a.present||a.carried||a.alive===false)continue;
-   const gulf=gulfSector(a);
-   const next=sim.land?.shoreDistance?.(a.x,a.z)>=175?'bay:'+gulf.slice(5):gulf;
-   if(key===next)continue;
-   const target=sim.sectorRecords.get(next);
-   if(!target)continue;
-   if(a.transferred)source.striders.splice(i,1);
-   else source.striders[i]={...surveySite(a),cycle:a.cycle,id:a.site+'/vacant',
-    x:a.homeX,z:a.homeZ,y:a.surface,bed:sim.land.height(a.homeX,a.homeZ),surface:a.surface};
-   a.transferred=true;
-   (target.striders??=[]).push(a);
-   if(a.confined)target.hasConfinedSites=true;
-  }
  }
 }
 

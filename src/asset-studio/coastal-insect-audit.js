@@ -52,6 +52,12 @@ export function insectTransferError(eco,kind){
   }
   error=Math.max(error,Math.abs((b[path][hunter]??0)-(baseline[path][hunter]??0)-row.nymphs-row.adults));
  }
+ if(b.audit.departures)for(const path of paths){
+  const row=b.audit.departures[path];
+  expected.nymphs-=row.nymphs;
+  expected.adults-=row.adults;
+  error=Math.max(error,Math.abs((b[path].anoles??0)-row.nymphs-row.adults));
+ }
  for(const stage of stages){
   error=Math.max(error,Math.abs(expected[stage]-deaths[stage]-eco.insects[kind][stage]*insectMass[stage]));
  }

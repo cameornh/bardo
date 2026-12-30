@@ -106,3 +106,19 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
   }
  }
 }
+
+export const gopherApple={
+ id:'gopher-apple',name:'Gopher apple',scientificName:'Geobalanus oblongifolius',
+ note:'Look for knee-low patches on sunny, well-drained dunes. Several woody shoots can share one underground runner. Stiff oval leaves alternate up the stems. Cream flowers at their tips give way to pale fruit with a pink blush.',
+ rates:gopherRates,gap:.29,scale:[.16,.085],survey:'geobalanus',origin:'rhizome',understorey:true,buds:5,reach:230
+};
+// Rootstock survives salt spray better than salt in the root zone. Open
+// stable sand above the water table favours persistence between seasons.
+export function gopherRates(e,datum){
+ const dry=ramp((e.elevation-Math.max(datum,e.waterTable)-.32)/.62)*ramp((.56-e.moisture)/.26);
+ const stable=ramp((.7-e.sandMobility)/.42)*ramp((.14-e.burial)/.11)*ramp((.55-e.slope)/.35);
+ const light=ramp((.61-e.organicMatter)/.38)*(1-e.rosemaryInhibition);
+ const salt=ramp((.42-e.salinity)/.27)*ramp((1.18-e.saltSpray)/.54);
+ const fit=dry*stable*salt*light*e.duneCover;
+ return {arrival:.48*fit,loss:.21+1.5*(1-dry*salt)+1-stable,fit};
+}

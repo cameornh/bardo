@@ -2499,3 +2499,40 @@ export function growGoldenrod(spec,seed){
  }
  return asset;
 }
+
+// Short upright shoots, with stiff alternate blades and a terminal spray.
+// Both reproductive stages share the same sites on the stem.
+export function growGopherApple(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  // Low rhizomes share the dune ground layer's response to disturbance.
+  ecology:{guild:'foredune',scientificName:spec.scientificName,maxRenderDist:120,conform:.55,
+   naturalScale:.215,canopyTint:[.18,.29,.075]}};
+ for(let i=0;i<7;i++){
+  const yaw=turn+GOLDEN*i,spread=Math.sqrt(i/6);
+  const radial=new Vector3(Math.cos(yaw),0,Math.sin(yaw));
+  const foot=radial.clone().multiplyScalar(.48*spread);
+  const dir=radial.multiplyScalar(.36*spread).addScaledVector(UP,1.2+.34*rng()-.52*spread);
+  const {section:s,length:L}=makeSegment('bole-'+i,'Shoot '+(i+1),foot,dir,dir.length(),
+   .025,'ground','scrub-bark',840,50,2150);
+  asset.parts.push(s);
+  for(let j=0;j<12;j++){
+   const t=.17+.7*j/11,az=yaw+j*GOLDEN+.22*centered(rng);
+   const blade=new Vector3(Math.cos(az),.14+.76*t+.14*centered(rng),Math.sin(az));
+   const len=(.28+.16*Math.sin(t*Math.PI))*(.87+.24*rng());
+   addRibbon(s,'leaf-'+j,mountOnCapsule(s,L*t,az),blade,UP,len,.32+.08*rng(),
+    -.16+.21*rng(),.19,'oak-leaf',1.34,.28,.52*centered(rng));
+   s.marks.at(-1).color=t+.29*rng()>.91?'#9da653':rng()<.5?'#657f37':'#526f35';
+  }
+  for(let j=0;j<17;j++){
+   const az=yaw+j*GOLDEN,node=mountOnCapsule(s,L*(.88+.0075*j),az,j>=14?.4+.28*(j-14):null);
+   const v=new Vector3(Math.cos(az),.36+.14*j,Math.sin(az));
+   addDab(s,'bloom-'+j,node,v,UP,.097+.041*rng(),.38,0,.12,'sea-rocket-bloom');
+   s.marks.at(-1).color=j%3?'#fff7dd':'#e9db95';
+   if(j%6)continue;
+   addDab(s,'fruit-'+j,node,v,UP,.103,.41,0,.11,'berry-pulp');
+   s.marks.at(-1).color=rng()<.58?'#f9edcf':'#eab7a1';
+  }
+ }
+ return asset;
+}

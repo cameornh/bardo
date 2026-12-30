@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {beachBean,groundcherry,goldenrod} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
@@ -39,7 +39,7 @@ for(const s of COASTAL_SPECIES){
 for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 for(const s of [beachBean,groundcherry])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Foredune',goldenrod.id,goldenrod.name,goldenrod.scientificName,goldenrod.note);
-add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
+for(const s of [myrtleOak,gopherApple])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -203,6 +203,7 @@ const bedNotes={
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
+add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back.');

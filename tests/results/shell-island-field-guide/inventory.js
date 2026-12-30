@@ -341,6 +341,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "gopher-apple",
+  "name": "Gopher apple",
+  "latin": "Geobalanus oblongifolius",
+  "note": "Look for knee-low patches on sunny, well-drained dunes. Several woody shoots can share one underground runner. Stiff oval leaves alternate up the stems. Cream flowers at their tips give way to pale fruit with a pink blush."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -1729,6 +1738,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Dune scrub",
+  "id": "green-anole",
+  "name": "Green anole",
+  "latin": "Anolis carolinensis",
+  "note": "Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Open beach",
   "id": "raccoon",
   "name": "Raccoon",
@@ -1869,17 +1887,6 @@ const inventory=[
   "habitat": "Dune scrub",
   "id": null,
   "name": "Sand heath",
-  "latin": "",
-  "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Gopher apple",
   "latin": "",
   "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
   "item": 18,
@@ -3266,17 +3273,6 @@ const inventory=[
   "habitat": "Dune scrub",
   "id": null,
   "name": "Eastern glass lizard",
-  "latin": "",
-  "note": "Test basking, plant cover, prey encounters and dry refuges.",
-  "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Green anole",
   "latin": "",
   "note": "Test basking, plant cover, prey encounters and dry refuges.",
   "item": 19,

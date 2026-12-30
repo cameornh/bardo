@@ -141,7 +141,7 @@ export function flowerPoint(ctx,p,day){
  return null;
 }
 
-function candidates(ctx,eye,point){
+export function plantCandidates(ctx,eye,point){
  const cache=stand(ctx),found=new Set();
  const x0=Math.min(eye.x,point.x),x1=Math.max(eye.x,point.x);
  const z0=Math.min(eye.z,point.z),z1=Math.max(eye.z,point.z);
@@ -162,7 +162,7 @@ export function plantBlocks(ctx,eye,point){
  const dx=point.x-eye.x,dz=point.z-eye.z,d2=dx*dx+dz*dz;
  const day=ctx.land.climate?.dayOfYear??155;
  const ray=new Ray(),line=new Line3(),hit=new Vector3(),end=new Vector3();
- for(const {p,shape,placed} of candidates(ctx,eye,point)){
+ for(const {p,shape,placed} of plantCandidates(ctx,eye,point)){
   const x=p.x-eye.x,z=p.z-eye.z;
   const t=Math.max(0,Math.min(1,(x*dx+z*dz)/(d2||1)));
   if((x-dx*t)**2+(z-dz*t)**2>(shape.radius*p.size*1.14)**2)continue;

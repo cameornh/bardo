@@ -39,6 +39,12 @@ export function reptileFrame(a){
    bend:.67,stiffness:28,drag:9,friction:11,reach:.103*L,bodyRadius:.057*L,inertia:.021*L*L,
    stride:.127*L,clearance:.038*L,stepTime:.049,maxTurn:9,sole:.009*L,base:.068*L,flexion:1
   })};
+ if(a.speciesId==='green-anole'){
+  // Narrow stance on stems and a raised neck. Keep the same landmarks
+  // for grasping, jaw reach, impacts and drawing.
+  for(const foot of feet)foot.z*=.66;
+  Object.assign(frame,{base:.064*L,neck:.115,neckLift:.023,snout:.112,tailRadius:.025*L,bodyRadius:.048*L});
+ }
  frames.set(a,frame);
  return frame;
 }
@@ -55,7 +61,7 @@ export function reptileHead(a){
  const frame=reptileFrame(a),L=frame.length,turtle=!!frame.webArea;
  const weight=a.gazeWeight??0;
  const f=turtle?.31:frame.neck;
- const base=axisPoint(a,f*L,(turtle?-.027:.006)*L);
+ const base=axisPoint(a,f*L,(turtle?-.027:frame.neckLift??.006)*L);
  const yaw=a.yaw+Math.atan(2*f*(a.stride.flex??0))+(a.gazeYaw??0)*weight*.76;
  const tilt=a.stride.pitch+(turtle?.18:.055)+(a.gazePitch??0)*weight*.93;
  const dir={x:Math.cos(yaw)*Math.cos(tilt),y:Math.sin(tilt),z:Math.sin(yaw)*Math.cos(tilt)};
@@ -64,8 +70,8 @@ export function reptileHead(a){
  return {base,head:along(reach),nose:along(reach+(turtle?.118:frame.snout)*L),dir,yaw};
 }
 
-export function mouthContact(a,prey){
+export function mouthContact(a,prey,length=(prey.len??prey.size??0)*(prey.sizeScale??1)){
  const {nose}=reptileHead(a);
- const reach=.045*reptileFrame(a).length+.5*(prey.len??prey.size??0)*(prey.sizeScale??1);
+ const reach=.045*reptileFrame(a).length+.5*length;
  return Math.hypot(nose.x-prey.x,nose.y-prey.y,nose.z-prey.z)<=reach;
 }

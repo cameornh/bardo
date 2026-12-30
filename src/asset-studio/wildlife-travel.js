@@ -302,9 +302,8 @@ export function checkpointPose(a){
 }
 
 function compactSite(a,land,level){
- // A film contact spans millimetres. Keep its stroke and velocity
- // together rather than reconstructing a swimmer from the bed depth.
- if(a.kind==='water-strider')return {kind:a.kind,id:a.id,approach:a,
+ // Retain surface contacts and perched feet across a sector boundary.
+ if(a.kind==='water-strider'||a.kind==='green-anole')return {kind:a.kind,id:a.id,approach:a,
   pocket:a.confined?[a.x,a.z,a.y]:undefined};
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
@@ -349,9 +348,10 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const old=sites[i];
   const stay=old?.pocket&&idOf(old)===idOf(slot);
   const {pocket,approach,...a}=stay?old:slot;
-  if(group==='striders'){
+  if(group==='striders'||group==='anoles'){
    const resident=structuredClone(approach??slot);
    if(resident.skate)resident.elapsedSurface=seconds;
+   if(resident.stride)resident.elapsedScrub=seconds;
    return resident;
   }
   if(approach){

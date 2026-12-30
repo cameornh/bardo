@@ -45,7 +45,7 @@ export function habitatPlanting(garden){
   varyPlantTraits:!!garden.land?.varyPlantTraits,
   formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
-   screen:garden.fauna.sim.nestCare?plantScreen(a):undefined,
+   screen:garden.fauna.sim.nestCare||['scrub','woodland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0'||p.id==='tussock-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };
@@ -76,7 +76,7 @@ export function habitatInput(view,physics,wind){
  const broken=[],cuts=[];
  function damage(id,key,r){
   if(key==='base-0'&&r.jointBroken)broken.push(id);
-  else if((fauna.sim.nestCare||key==='tussock-0')&&(r.jointBroken||r.sawn))cuts.push([id,key,!!r.jointBroken,!!r.sawn]);
+  else if((fauna.sim.nestCare||key==='tussock-0'||fauna.sim.habitatTravel)&&(r.jointBroken||r.sawn))cuts.push([id,key,!!r.jointBroken,!!r.sawn]);
  }
  for(const [id,v] of physics.stand?.active??[])for(const r of v.records)damage(id,r.part.id,r);
  for(const [id,v] of physics.stand?.parked??[])for(const [key,r] of v.saved)damage(id,key,r);

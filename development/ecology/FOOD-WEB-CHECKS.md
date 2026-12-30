@@ -753,3 +753,34 @@ A foreleg can take a share of emerging insects only in contact with the film. Re
 ### Regional history
 
 All four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) include the background hunt throughout the 15 years leading into the survey year. Against the same 100 seed and date pairs before the change (commit `d140c21`), mean larval stock fell from 2.01657 ± 0.08446 to 2.01196 ± 0.08462 in regional stock units. Every pair showed a decrease. Mean swale nutrients rose from 2.48154 ± 0.57274 to 2.48535 ± 0.57110. The correlation between larvae and nutrients changed from −0.6745 to −0.6738. The salinity series was unchanged. The values describe the model under matched weather. The [history checks](../../tests/studio-ecology-history.test.js) restored all 100 checkpoints and reproduced the next checkpoint from a 15-day replay within 1e−9.
+
+## Dune scrub
+
+The [gopher apple](../../tests/results/shell-island-field-guide/gopher-apple.webp) and [green anole](../../tests/results/shell-island-field-guide/green-anole.webp) share the dry margin between the open dunes and low woody cover. The guide uses staged views of the live models. [Field references](SOURCES.md#dune-scrub) informed habitat, shape and behavior. The rates below are simulation estimates. [Scrub tests](../../tests/studio-scrub-edge.test.js) exercise the CPU survey, motion and feeding paths.
+
+### Gopher apple
+
+The survey samples 20 potential founders per 18 m tile. Arrival depends on drainage, salinity, light, mobile sand, burial and rosemary inhibition. Each gap samples occupation from arrival divided by arrival plus loss, then age from the surviving exponential distribution. A surviving rootstock can send up to five daughter shoots through 35–83 cm of sand. Their ages account for travel time. Each daughter must survive local conditions. The 29 cm spacing applies within this groundcover, allowing it to grow among taller herbs. The shoots follow the rhizomatous foredune layer for changes in cover.
+
+At two moisture levels the test compares occupancy, mean age and age spread with 6,000 independent 85-year gap histories per treatment. It also checks parent age against distance, rejects flooded and saline plots, and verifies the same flower positions in the worker and the full plant. Cream flowers give way to fruit on the same stems. Seed rain remains regional and the survey resolves one generation of rhizomes. It does not advance a growing root front or disperse seeds from individual fruit.
+
+### Anole visits
+
+Adult visitors sample overlapping patches of prey habitat and dry cover. Local foredune and scrub cover affect occupation. Each plot has an independent 1.5–4 ecological hour turnover interval. A carried or recently disturbed visitor retains its body. Its home slot stays vacant after a move to a different sector until the next visit.
+
+The survey advances each current visit from arrival at up to 1/24 s per motion step, with the shared contact solver substepping at 120 Hz or faster. A 3.8 s replay initially put animals only 10.7 cm from their starting points on average. The following comparison holds a dry patch at the same daylight and wind and checks 60 independently phased plots after 52 s, past the longest visit. Values are means and population standard deviations.
+
+| Observation | Generated at the final phase | Continuous play |
+| --- | ---: | ---: |
+| Searching | 14 of 60 | 14 of 60 |
+| Distance from the plot center | 35.55 ± 17.72 cm | 35.47 ± 17.76 cm |
+| Speed | 3.68 ± 6.38 cm/s | 3.68 ± 6.40 cm/s |
+| Feet in contact | 3.75 ± 0.62 | 3.77 ± 0.53 |
+
+Sun and wind set an estimate of basking temperature. The lizard can turn its head, make short runs after visible prey, pause and flee when handled. Feet and tail sample the upper surfaces of inclined woody stems. A cut removes support and a different branch can catch a falling visitor. This uses the stems at rest with local growth and damage. Forces on those stems go to a fixed support. Wind bending, adhesion on vertical bark and local breeding are outside the model.
+
+### Insect balance
+
+The regional hunt integrates exposed dry dune habitat, available cover, daylight and warmth. The handling limit is approximately two jaw widths. Crickets and grasshopper nymphs fit a typical visitor. A visible catch requires contact with the solved snout and debits the matching local stage. Its credit offsets that visitor guild’s background loss in the same patch and stage for up to a quarter ecological hour. Insect tissue leaves with the visitor. The motion replay holds current conditions fixed and leaves past catches to the regional population model.
+
+All four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) include the hunt through 15 prior years. Across 100 matched seed and date pairs, normalized cricket nymph stock changed from 0.3958 ± 0.1085 at `db603cd` to 0.3898 ± 0.1064. Grasshopper nymph stock changed from 0.1212 ± 0.1111 to 0.1166 ± 0.1074. Their correlation changed from 0.818 to 0.812. The [history tests](../../tests/studio-ecology-history.test.js) check balance, replay and handoff. These finite comparisons cover the sampled conditions.

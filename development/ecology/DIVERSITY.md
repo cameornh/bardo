@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 47 | 28 |
+| Plants and algae | 65–85 | 75 | 48 | 27 |
 | Invertebrates | 130–180 | 156 | 54 | 102 |
-| Vertebrates | 50–70 | 64 | 29 | 35 |
-| Total | 245–335 | 295 | 130 | 165 |
+| Vertebrates | 50–70 | 64 | 30 | 34 |
+| Total | 245–335 | 295 | 132 | 163 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Gopher apple and green anoles](FOOD-WEB-CHECKS.md#dune-scrub) occupy dry dune scrub. Look for small patches of evergreen shoots and for lizards hunting at the edges of cover.
 
 [Gulf coast spikerush and water striders](FOOD-WEB-CHECKS.md#freshwater-swales) share interdunal ponds. Look along wet banks for clonal stands and across the open water for surface hunters.
 
@@ -53,7 +55,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Marsh & swale | Duck potato, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
-| 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
+| 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
@@ -76,7 +78,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Invertebrates | Marsh & swale | Eastern pondhawk, Rambur’s forktail, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
 | 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
 | 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
-| 19 | Vertebrates | Dune scrub | Eastern glass lizard, Green anole, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
+| 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Bluefish | Compare buried prey and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Lined seahorse, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |

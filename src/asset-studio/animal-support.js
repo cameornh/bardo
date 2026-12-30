@@ -48,7 +48,7 @@ export function footing(space,x,z,ceiling){
   y=hi;part=p;
  }
  if(space.perch&&!part){
-  const top=space.perch.height(x,z);
+  const top=space.perch.height(x,z,ceiling);
   if(top>y&&top<=ceiling)y=top;
  }
  const friction=part?.friction??land.frictionAt?.(x,z)??.74;

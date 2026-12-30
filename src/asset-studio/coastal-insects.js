@@ -1,3 +1,4 @@
+import {searchScrub} from './scrub-foraging.js';
 import {insectScale} from './wildlife-anatomy.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.js';
@@ -166,11 +167,13 @@ export function advanceInsects(eco,hours,day,f){
     return taken;
    }
    const exposed=1-windRefuge(f.windSpeed,green,marsh?0:dead);
-   const youngTaken=hunt('racerunners',2,lizards,1,nymphs*exposed)+hunt('tigerBeetles',3,beetles,1,nymphs*exposed);
+   let youngTaken=hunt('racerunners',2,lizards,1,nymphs*exposed)+hunt('tigerBeetles',3,beetles,1,nymphs*exposed);
    // The same tall stems that put live callers out of reach also shelter
    // adults in the background hunt. Ground-level nymphs remain accessible.
    const shelter=marsh?sat(1.7*green):0;
-   const adultTaken=hunt('racerunners',2,lizards,2,adults*(1-shelter)*exposed);
+   let adultTaken=hunt('racerunners',2,lizards,2,adults*(1-shelter)*exposed);
+   const edge=plants==='duneFloraVigor'&&searchScrub(eco,kind,key,hours,share,f,exposed*dry*sat(green),nymphs,adults);
+   if(edge){youngTaken+=edge.young;adultTaken+=edge.adults;}
    // Flood mortality acts only on surviving stock. Recycle drowned tissue
    // once alongside ordinary losses. Buried eggs tolerate short overwash.
    const drowned=(stock,rate)=>flood?stock*-Math.expm1(-dt*flood*rate):0;

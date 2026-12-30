@@ -4,7 +4,7 @@ import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
-import {beachBean,groundcherry,goldenrod,recruitDrift,recruitStolons} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,recruitDrift,recruitStolons} from './drift-seed.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -678,11 +678,12 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,drift,perennial,autumn;
+  let marsh,swale,scrub,drift,perennial,autumn,apple;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
     if(!a)continue;
+    if(a?.speciesId===gopherApple.id){apple=variant;continue;}
     if(a?.speciesId===goldenrod.id){autumn=variant;continue;}
     if(a?.speciesId===groundcherry.id){perennial=variant;continue;}
     if(a?.speciesId===beachBean.id){drift=variant;continue;}
@@ -953,6 +954,7 @@ export class Wetland {
   // leave the older survey and its random stream intact.
   if(swale)for(const s of swalePlants)if(s.rates&&swale.has(s.id))
    recruitStolons(this,tx,tz,REED_TILE,out,swale.get(s.id),randomSequence(salt^0x790cb335),s);
+  if(apple!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,apple,randomSequence(salt^0x254eb379),gopherApple);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }
