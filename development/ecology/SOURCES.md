@@ -652,3 +652,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Leon Levy Native Plant Preserve, Euphorbia mesembryanthemifolia](https://levypreserve.org/plant-listings/euphorbia-mesembryanthemifolia/) · Chat · Opposite fleshy leaves, red coloration, axillary flowers and three-part capsules.
 - [Isopods of North America, Tylos](https://isopods.nhm.org/pdfs/5074/5074-008.pdf#page=34) · Chat · Florida occurrence and body form. The guide identifies the beach animal to genus.
 - [The behavior and life history of a sand-beach isopod](https://esajournals.onlinelibrary.wiley.com/doi/10.2307/1933895) · Chat · Nocturnal foraging, daytime burial and cover under wrack in Californian Tylos punctatus. Used as a behavioral analogue only.
+
+### Mockingbird and buckeye wings
+
+- [Cornell Lab, Northern Mockingbird identification](https://www.allaboutbirds.org/guide/Northern_Mockingbird/id) · Chat · Two bars on folded wings, white flashes on takeoff and white outer tail feathers.
+- [Missouri Department of Conservation, Northern mockingbird](https://mdc.mo.gov/discover-nature/field-guide/northern-mockingbird) · Chat · White bases on dark primaries, gray back and pale underside.
+
+For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/in801) already listed above for the placement of the cream bands, eyespots and orange bars on open wings and the less conspicuous underside.

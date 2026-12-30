@@ -15,7 +15,7 @@ export const liveBirdForms={...shorebirdForms,
  'blue-winged-teal':{width:.156,keel:.139,head:.096,neck:.246,crown:.189,bill:.135,
   tail:.43,chord:.165,wrist:.49,sweep:.198,toe:.087,freeTail:.23},
  'northern-mockingbird':{slenderBill:true,width:.108,keel:.108,head:.079,neck:.184,crown:.155,bill:.085,
-  tail:.65,chord:.126,wrist:.49,sweep:.205,toe:.065,freeTail:.45},
+  tail:.65,chord:.126,wrist:.49,sweep:.205,toe:.065,freeTail:.45,fan:[.068,.161]},
  willet:{slenderBill:true,width:.149,keel:.154,head:.097,neck:.246,crown:.210,bill:.188,tail:.45,chord:.146,wrist:.54,sweep:.195},
  'snowy-egret':{slenderBill:true,longNeck:true,width:.107,keel:.117,head:.054,neck:.338,crown:.308,arc:.432,bill:.165,tail:.365,chord:.168,wrist:.50,sweep:.114,toe:.118}
 };
@@ -37,6 +37,16 @@ export function birdAnatomy(id,age=Infinity,fledge=43){
   head:mix(.125,adult.head,growth.face),neck:mix(.196,adult.neck,growth.body),
   crown:mix(.224,adult.crown,growth.face),bill:mix(.077,adult.bill,.35*growth.body+.65*growth.face),
   tailLength:mix(.208,adult.tail,growth.tail)};
+}
+
+// Distance to the outer shaft at a station along a jointed tail,
+// and the extra half-width of its vane, in body lengths.
+export function tailHalfSpan(p,spread,t){
+ return p?.fan?mix(.023,mix(p.fan[0],p.fan[1],spread??0),t):.057;
+}
+
+export function tailVaneWidth(p,spread){
+ return p?.fan ? .016*(1+1.19*(spread??0)):0;
 }
 
 export const neckStroke={forward:.09,down:.10};
@@ -242,10 +252,9 @@ export function sculptShorebird(id,body,stamp,mark,up){
 }
 
 // Landmarks shared by the skin and the physical contact envelope.
-export function shorebirdWing(a,p,s,L,dimensions){
+export function shorebirdWing(a,p,s,L,dimensions,spread=a.bipedRig?.spread??(a.airborne?1:a.wingPractice||0)){
  const rig=a.bipedRig;
  const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
- const spread=rig?.spread??(a.airborne?1:a.wingPractice||0);
  const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
  if(p.longNeck){
   // The span includes the body. Resolve the vertical excursion out of

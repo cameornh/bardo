@@ -5,6 +5,7 @@ import {isopodShape} from './wrack-isopod-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {striderPose} from './surface-stride.js';
 import {pondhawkPose} from './pondhawk-body.js';
+import {wingChords} from './buckeye-wing.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
 import {reefParts} from './reef-form.js';
@@ -28,7 +29,7 @@ import {projection,spineRadius} from './shield-geometry.js';
 import {Vector3} from 'three';
 import {throatPoint,throatRadius,spans as neckSpans} from './wader-neck.js';
 import {waderTrunk} from './wader-form.js';
-import {liveBirdForms as shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
+import {liveBirdForms as shorebirdForms,birdAnatomy,shorebirdWing,tailHalfSpan,tailVaneWidth} from './shorebird-form.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
 import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
@@ -353,8 +354,10 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    link(point(-.54,0),head(.11,0),.09);
    link(base,tip,.009);
    for(const side of [-1,1]){
-    for(const [w,rear,front] of [[.24,-.62,.34],[.52,-.76,.55],[.82,-.64,.73],[1.1,-.05,.75]]){
-     link(wing(side,rear,w),wing(side,front,w),.085);
+    const span=new V(...wing(side,0,1)).sub(new V(...wing(side,0,0))).normalize();
+    for(const {w,rear,front,width,level} of wingChords){
+     const start=new V(...wing(side,rear,w,level)),end=new V(...wing(side,front,w,level));
+     segment(out,start,end,l*.009,l*width,span);
     }
    }
    for(const {root,knee,foot} of legs){link(root,knee,.012);link(knee,foot,.01);}
@@ -479,9 +482,16 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.bipedRig?.motion?.tail){
   let prev=point(-.20*l,.045*l,0);
-  for(const q of a.bipedRig.motion.tail.nodes){
+  const nodes=a.bipedRig.motion.tail.nodes,profile=shorebirdForms[a.speciesId];
+  const vane=tailVaneWidth(profile,a.bipedRig.spread);
+  for(const [i,q] of nodes.entries()){
    const next=new V(q.x,q.y,q.z);
-   segment(out,prev,next,.013*l,.057*l,side);
+   const half=tailHalfSpan(profile,a.bipedRig.spread,(i+.5)/nodes.length);
+   const length=prev.distanceTo(next);
+   segment(out,prev,next,.013*l,(half+vane)*l,side);
+   // Adjacent vanes overlap through a bend. Allow 80% of the
+   // local half-width to remain in contact at each joint.
+   if(vane>0&&length>0)out.at(-1).l=length/1.2;
    prev=next;
   }
  }

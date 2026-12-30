@@ -11,6 +11,8 @@ const tracts={
  breast:contour(1080,.016,.0069,.185),crop:contour(335,.012,.0052,.187),
  throat:contour(1050,.0105,.0044,.161),crown:contour(440,.0068,.0032,.141),
  thigh:contour(86,.008,.00345,.155),tail:contour(120,.014,.0042,.045),
+ mantleBack:contour(265,.014,.005,.12),nape:contour(188,.009,.004,.13),
+ bibFront:contour(149,.010,.004,.15),cheek:contour(72,.007,.003,.12),
  fold:contour(482,.020,.008,.133),covert:contour(37,.015,.0053,.117),
  quill:contour(45,.018,.005,.102),primary:flight,secondary:flight,arm:lining,hand:lining,
  crest:contour(4,.008,.0028,.125),bib:contour(6,.0105,.00315,.125),
@@ -130,6 +132,13 @@ export class FeatherCoat {
    row.r=e.r*(e.proceduralPigment?tint.r:1);
    row.g=e.g*(e.proceduralPigment?tint.g:1);
    row.b=e.b*(e.proceduralPigment?tint.b:1);
+   const mark=e.bird.tag[1]===-2&&e.bird.tag[2];
+   if(mark){
+    const band=ramp(.5+Math.sign(mark)*(x-mark)*8);
+    row.r+=(.81*tint.r-row.r)*band;
+    row.g+=(.805*tint.g-row.g)*band;
+    row.b+=(.766*tint.b-row.b)*band;
+   }
    row.materialId=e.materialId;row.rough=e.rough;row.metal=e.metal;
   }
  }

@@ -49,6 +49,7 @@ import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
+import {buckeyeWingGLSL,wingBoundaryGLSL} from './buckeye-wing.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedMarshBed} from './ribbed-mussel.js';
 import {seedHares} from './sea-hare.js';
@@ -3443,7 +3444,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.teal)drawTeal(rec.teal,cameraPos,maxDist,out,birdPrimitives,record,outside,focalPixels,sim.poseLag,joinBodySkin);
-  if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land,joinBodySkin);
+  if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.blueberryBees)drawBlueberryBees(rec.blueberryBees,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
   if(rec.sandWasps)drawSandWasps(rec.sandWasps,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
@@ -4165,6 +4166,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   axis[i4+3]=e.barbSeed??(p.down.ordinal+p.down.rank);
  }
  else if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
+ if(e.scaleWing){
+  core.set([+e.scaleWing.fore,e.scaleWing.side,0,-9.5],i4);
+  axis.set(e.scaleWing.frame,i4);
+ }
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.bandPigment){
@@ -4459,6 +4464,15 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
+    #ifdef ISLAND_FORMS
+     if(instCore.w == -9.5){
+      // Invert the projected wing tangents once per vertex. Derivatives
+      // inside a clipped patch can straddle the two halves of its quad.
+      float area=abs(px.x*py.y-px.y*py.x);
+      vec2 scale=vec2(length(vec2(px.y,py.y)),length(vec2(px.x,py.x)))*instFrame.zw;
+      vMate.x=min(.24,max(scale.x,scale.y)/max(area,1.e-6));
+     }
+    #endif
     #ifdef THIN_TISSUE
      if(down){
       // The ordered tangent and span give the outward vane normal. Keep
@@ -4534,7 +4548,7 @@ export class CoastalFaunaView {
   `;
 
   const softDefines=view.islandShore?{ISLAND_FORMS:1,THIN_TISSUE:1}:{};
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL+cuticleReliefGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+clamGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL+cuticleReliefGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+clamGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+buckeyeWingGLSL+beachMouseGLSL:''):'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4711,6 +4725,7 @@ export class CoastalFaunaView {
       else if(vCore.w == -11.5)oysterSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      else if(vCore.w == -9.5)buckeyeWing(vFlatN,ray,axes,vCore.xy,vFrame,vMate.x,dome,formTint,formNormal);
       else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
@@ -5056,7 +5071,8 @@ export class CoastalFaunaView {
     attribute vec3 instCenter, instAxis, instSide;
     attribute vec4 instProps, instMat, instMate;
     #ifdef ISLAND_FORMS
-     attribute vec4 instCore;
+     attribute vec4 instCore, instFrame;
+     varying vec3 vPanel;
     #endif
     varying vec2 vG;
     varying float vCap;
@@ -5094,10 +5110,24 @@ export class CoastalFaunaView {
      float xy = av.x * av.y + bv.x * bv.y + cv.x * cv.y;
      float a = sqrt(xx), b = xy / a, minor = sqrt(max(min(0.000004,pad), yy - b * b));
      vG = position.xy * 1.25;
+     #ifdef ISLAND_FORMS
+      vPanel=vec3(0.);
+      if(instCore.w == -9.5)vG=position.xy*1.65;
+     #endif
      vec2 off = vec2(a * vG.x, b * vG.x + minor * vG.y);
      float depth=cV.z;
      #ifdef ISLAND_FORMS
-      if(macro||instCore.w <= -8.){
+      if(instCore.w == -9.5){
+       // Invert the two projected wing axes in the sun's view. The
+       // covariance padding bounds the quad and adds no wing thickness.
+       float area=av.x*bv.y-bv.x*av.y;
+       if(abs(area)<1.e-7*length(av)*length(bv))vPanel=vec3(-3.);
+       else{
+        vec2 uv=vec2(dot(off,vec2(bv.y,-bv.x)),dot(off,vec2(-av.y,av.x)))/area;
+        vPanel=vec3(instFrame.xy+uv*instFrame.zw,instCore.x>.5?1.:-1.);
+        depth+=dot(uv,vec2(av.z,bv.z));
+       }
+      }else if(macro||instCore.w <= -8.){
        // A small animal’s centre plane can lie within the beach shadow bias.
        // Cast from the sunward cap, including the depth slope of its
        // projected covariance on the bank.
@@ -5121,10 +5151,18 @@ export class CoastalFaunaView {
      gl_Position = projectionMatrix * vec4(cV.xy + off, depth, 1.0);
     }
    `,
-   fragmentShader: `varying vec2 vG;
+   fragmentShader: (view.islandShore?wingBoundaryGLSL:'')+`varying vec2 vG;
     varying float vCap;
+    #ifdef ISLAND_FORMS
+     varying vec3 vPanel;
+    #endif
     void main(){
      float r2=dot(vG,vG);
+     #ifdef ISLAND_FORMS
+      if(vPanel.z!=0.){
+       if(wingBoundary(vPanel.xy,vPanel.z>0.)>0.)discard;
+      }else
+     #endif
      if(r2>1.45)discard;
      #ifdef ISLAND_FORMS
       gl_FragDepth=gl_FragCoord.z-vCap*sqrt(max(0.,1.-r2/1.45));

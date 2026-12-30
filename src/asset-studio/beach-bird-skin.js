@@ -299,7 +299,25 @@ export const beachBirdGLSL=/* glsl */`
    color*=.89+.11*smoothstep(.04,.19,fract(p.x*7.+p.y*.31+.03*fine));
   }else if(part==7.)color*=.67+.45*smoothstep(-.4,.36,p.y);
   else if(part==1.)color*=1.-.87*(1.-smoothstep(.076,.147,length((p.xy-vec2(-.42,.13))*vec2(.44,1.))));
+  if(part==12.){
+   // The facial markings follow the rounded crown around to the bill.
+   float grain=barbNoise(p.xy*vec2(26.,44.));
+   float y=p.y+.13*p.x+.047*grain;
+   float cheek=smoothstep(.14,.49,abs(p.z));
+   float brow=1.-smoothstep(.014,.103,abs(y-.419+.068*p.x*p.x));
+   float line=1.-smoothstep(.022,.184,abs(y-.136));
+   color=mix(color,vec3(.63,.599,.525),.64*brow*cheek*smoothstep(-.54,-.2,p.x));
+   color=mix(color,vec3(.041,.044,.050),.86*line*cheek*smoothstep(-.52,.15,p.x));
+   color=mix(color,vec3(.646,.619,.56),1.-smoothstep(-.52,-.15,y));
+   color*=featherTint;
+  }
   if(part==10.&&data.y<0.){
+   // The sign of the boundary selects a pale tip or a pale base.
+   if(data.y==-2.&&data.z!=0.){
+    float x=p.x+.041*abs(p.y)+.035*barbNoise(p.xy*vec2(16.,23.));
+    float aa=.048+min(.135,fwidth(p.x)*.65);
+    color=mix(color,vec3(.81,.805,.766),smoothstep(-aa,aa,sign(data.z)*(x-data.z)));
+   }
    // Fine barbs deflect the normal across each vane. Their direction
    // follows the shaft as it turns. Filter them out at a distance.
    vec2 uv=vec2(p.x-.27*abs(p.y),p.y+.39*p.z)*size.xy*vec2(360.,1290.);

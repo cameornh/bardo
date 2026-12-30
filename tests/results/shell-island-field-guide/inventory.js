@@ -1173,7 +1173,7 @@ const inventory=[
   "id": "common-buckeye",
   "name": "Common buckeye",
   "latin": "Junonia coenia",
-  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band crosses each brown forewing. The largest eyespots on the hindwings have violet crescents. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
+  "note": "Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults search nearby stands for open flowers and share nectar with bees. Flower visits help the dunes set seed. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four long legs settle and the mouth reach the flowers."
  },
  {
   "status": "Beach",
@@ -1899,7 +1899,7 @@ const inventory=[
   "id": "northern-mockingbird",
   "name": "Northern mockingbird",
   "latin": "Mimus polyglottos",
-  "note": "Look for a pale breast, white wing bars and white edges on a long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter."
+  "note": "Look for two white bars formed by pale feather tips on each folded wing. When the bird takes off, watch for white patches on the open wings and white outer feathers on its long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter."
  },
  {
   "status": "Beach",

@@ -1,6 +1,6 @@
 import {birdMaterials as mat} from './organism-materials.js';
 import {sampleBird,tailSocket} from './shorebird-motion.js';
-import {birdAnatomy,faceFrame,shorebirdWing} from './shorebird-form.js';
+import {birdAnatomy,faceFrame,shorebirdWing,tailHalfSpan,tailVaneWidth} from './shorebird-form.js';
 
 const {cos,sin,hypot,min,PI}=Math;
 const ash=[.237,.242,.237],slate=[.098,.109,.122],wing=[.045,.054,.073],jet=[.015,.014,.017];
@@ -8,99 +8,166 @@ const white=[.88,.87,.82],pale=[.676,.65,.586],feet=[.04,.036,.033];
 const blend=(a,b,v)=>a.map((x,i)=>x+(b[i]-x)*v);
 const xyz=q=>[q.x,q.y,q.z];
 
-// The long central tail feathers share their spine with the white
-// outer pair. Feather overlap follows the four solved links.
+const up=[0,1,0],zero=[0,0,0,0];
+const subtract=(a,b)=>a.map((x,i)=>x-b[i]);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+
 function model(a,out,segment,oval,alpha,detail,fine){
  const s=sin(a.yaw),c=cos(a.yaw),scale=a.sizeScale??1,L=scale*a.len;
  const rig=a.bipedRig,p=birdAnatomy(a.speciesId),spread=rig.spread;
  const back=blend(ash,[.284,.236,.192],a.tint*.63);
  const at=(x,y,z=0)=>[a.x+L*(x*c-z*s),a.y+L*(y-x*(a.pitch||0)),a.z+L*(x*s+z*c)];
- function stroke(u,v,r,color,h=1,m=mat.feather,pad=.1){
-  const row=segment(out,...blend(u,v,-pad),...blend(v,u,-pad),L*r,...color,alpha,.035,0,h,m===mat.feather?.51:.35,0,0,.002);
-  if(row)row.materialId=m;
+ const lateral=[-s,0,c],tracts={};
+ // The two wide axes of a vane are its shaft and the tangent to its
+ // neighbours. Keep the tangent perpendicular even as the wrist rolls.
+ function section(name,u,v,w,h,tint,guide=up,mark=0,type=10,material=mat.feather){
+  const axis=subtract(v,u),length=hypot(...axis);
+  if(length<1e-7)return;
+  const dir=axis.map(x=>x/length);
+  if(Math.abs(dot(dir,guide))>=.999*hypot(...guide))guide=Math.abs(dir[1])<.9?up:lateral;
+  const along=dot(dir,guide),t=guide.map((x,i)=>x-dir[i]*along);
+  const k=w*L/hypot(...t);
+  const row=oval(out,...blend(u,v,.5),...axis.map(x=>x*.5),...t.map(x=>x*k),h/w,
+   ...tint,alpha,.054,0,material===mat.feather?.57:.32,0,0,.002);
+  if(!row)return;
+  row.micro=true;
+  row.materialId=material;
+  row.bird={name,tag:[type,-2,mark,-9],frame:zero,pose:zero};
+  if(material!==mat.feather)return;
+  row.plumage=true;
+  row.proceduralPigment=type===10||type===12;
+  const ordinal=tracts[name]??0;
+  tracts[name]=ordinal+1;
+  if(fine)row.down={L,ordinal,rank:a.tint};
  }
- function patch(q,l,w,h,color,angle=a.yaw,m=mat.feather){
-  const x=cos(angle),z=sin(angle);
-  const row=oval(out,...q,x*L*l,0,z*L*l,-z*L*w,0,x*L*w,h/w,...color,alpha,.035,0,m===mat.eye?.13:.49,0,0,.002);
-  if(row)row.materialId=m;
+ function leg(u,v,r,pad=.1){
+  const row=segment(out,...blend(u,v,-pad),...blend(v,u,-pad),L*r,...feet,alpha,.035,0,1,.35,0,0,.002);
+  if(row){row.materialId=mat.leg;row.micro=true;}
  }
- const tail=[tailSocket(a,L).root,...rig.motion.tail.nodes];
- for(let i=1;i<tail.length;i++){
-  const q=tail[i-1],r=tail[i],width=.052+.015*i/4;
-  const edge=(v,k)=>[v.x-L*s*k,v.y,v.z+L*c*k];
-  stroke(xyz(q),xyz(r),width,slate,.36,mat.feather,.37);
-  if(detail)for(const side of [-1,1]){
-   const offset=side*(width-.003);
-   stroke(edge(q,offset),edge(r,offset),.016,i>1?white:ash,.57,mat.feather,.24);
+ function eye(q,r,w,color){
+  const row=oval(out,...q,hfx*L*r,0,hfz*L*r,-hfz*L*w,0,hfx*L*w,r/w,...color,alpha,.035,0,.13,0,0,.002);
+  if(row){row.materialId=mat.eye;row.micro=true;}
+ }
+
+ // Each outer rectrix is pale through its full thickness. Let the
+ // central pair overlie the outer pairs as the fan closes.
+ const tail=[tailSocket(a,L).root,...rig.motion.tail.nodes].map(xyz);
+ const n=tail.length-1;
+ const pairs=detail?6:3;
+ for(let j=.5-pairs;j<pairs;j++){
+  const t=j/(pairs-.5),edge=Math.abs(t),outer=edge>.78;
+  const tint=outer?blend(white,ash,.052+1.64*(1-edge)):blend(wing,slate,.24+.26*sin(j*2.4));
+  const w=tailVaneWidth(p,spread)*(detail?1:2);
+  const points=tail.map((q,i)=>{
+   const dx=L*t*tailHalfSpan(p,spread,i/n);
+   return [q[0]-s*dx,q[1]+L*(.009-.010*edge*edge),q[2]+c*dx];
+  });
+  for(let i=0;i<n;i++){
+   const end=i===n-1;
+   const u=blend(points[i],points[i+1],i===0?-.14:-.33);
+   const v=blend(points[i],points[i+1],end?1-.52*edge*edge:1.34);
+   section('rectrix',u,v,w,end?.0055:.006,tint,lateral,0,end?10:3);
   }
  }
- // The breast narrows to a grey mantle and rump above the tail root.
- patch(at(.028,-.009),.172,.104,.105,pale);
- patch(at(-.087,.007),.173,.089,.082,pale);
- patch(at(-.059,.054),.195,.097,.068,back);
+ // A tapered mantle overlaps the breast, nape and rump. The small
+ // mantle feathers and crown barbs use the same tracts as the waders.
+ section('breast',at(.218,.006),at(-.267,-.008),.114,.108,pale);
+ section('crop',at(.229,.11),at(.045,-.089),.081,.089,blend(pale,white,.22));
+ section('mantleBack',at(.158,.126-.04*rig.neckPitch),at(-.302,.033),.081,.097,back);
  const {headPoint:head,hfx,hfz,tilt}=faceFrame(a,p,L,at,rig.neckPitch);
- const yaw=Math.atan2(hfz,hfx);
- stroke(at(.052,.03),head(-.018,-.022,0),.085,back,1.07);
- stroke(at(.128,-.014),head(.012,-.041,0),.068,pale,1);
- patch(head(0,0,0),.084,.076,.077,back,yaw);
- patch(head(.032,-.036,0),.066,.066,.043,pale,yaw);
+ section('nape',head(-.024,-.026,0),at(-.048,.053),.068,.07,back);
+ section('bibFront',at(.103,-.007),head(.074,.003,0),.066,.063,blend(pale,white,.37));
+ section('crown',head(-.122,-.009,0),head(.087,.003,0),.078,.074,back,up,0,12);
+ section('cheek',head(-.067,-.047,0),head(.079,-.024,0),.043,.069,blend(pale,back,.25));
  const tip=t=>head(.9*p.head+p.bill*t,-.011+p.bill*tilt*t,0);
- stroke(tip(-.18),tip(.67),.015,jet,.9,mat.bill,.04);
- stroke(tip(.31),tip(1.04),.008,jet,.89,mat.bill,.025);
+ section('bill',tip(-.26),tip(1.04),.013,.013,jet,up,0,11,mat.bill);
  for(const side of [-1,1]){
   const face=(x,y,z)=>head(x,y,z*side);
   if(detail){
-   stroke(face(-.018,.001,.066),face(.068,.001,.038),.011,slate);
-   stroke(face(-.039,.03,.060),face(.051,.026,.046),.006,blend(pale,back,.69));
-   patch(face(.021,.011,.073),.018,.007,.017,jet,yaw,mat.eye);
-   patch(face(.021,.011,.078),.014,.006,.013,[.64,.465,.137],yaw,mat.eye);
-   patch(face(.022+.002*side*(a.gazeYaw||0),.011+.002*(a.gazePitch||0),.082),.008,.004,.009,jet,yaw,mat.eye);
+   eye(face(.014,.006,.070),.015,.006,jet);
+   eye(face(.014,.006,.073),.012,.005,[.57,.408,.111]);
+   eye(face(.015+.002*side*(a.gazeYaw||0),.006+.002*(a.gazePitch||0),.077),.007,.004,jet);
   }
-  const w=shorebirdWing(a,p,side,L,{wingSpan:scale*a.wingSpan});
+
+  // Interpolate the roots and tips once between folded and extended
+  // landmarks. The wrist in shorebirdWing normally includes spread.
+  const w=shorebirdWing(a,p,side,L,{wingSpan:scale*a.wingSpan},1);
   const root=at(...w.sh),wrist=at(...w.wrist),outer=at(...w.tip);
-  const folded=at(-.183,.019,side*.09);
-  const elbow=blend(folded,wrist,spread);
-  stroke(root,elbow,.058,slate,1.19);
-  stroke(elbow,outer,.044,wing,.59);
-  if(detail){
-   // A fan of dark primaries exposes white bases as the wrist opens.
-   for(let i=0;i<7;i++){
-    const t=i/6;
-    const a0=blend(at(-.077,.064-.08*t,side*.115),wrist,spread);
-    const a1=blend(at(-.354+.145*t,.056-.069*t,side*(.068+.03*t)),
-     blend(outer,wrist,.76*t),spread);
-    a1[0]-=.146*L*c*t*spread;a1[2]-=.146*L*s*t*spread;
-    stroke(a0,a1,.012+.051*spread,i%2?slate:wing,.69);
-    if(spread>.06)stroke(a0,blend(a0,a1,.48),.014+.05*spread,white,.82);
-   }
-   if(spread<.8){
-    const cover=(x,h,z)=>blend(at(x,h,side*z),wrist,spread);
-    stroke(cover(.063,.054,.096),cover(-.118,.02,.123),.038,back,1.39);
-    // Pale edges across the folded rows of coverts.
-    for(const x of [-.068,-.129]){
-     const mid=cover(x,.04,.151);
-     stroke(cover(x-.021,.075,.136),mid,.0085,white);
-     stroke(mid,cover(x+.021,.002,.137),.0085,white);
-    }
-    if(fine)for(let i=0;i<5;i++)
-     stroke(cover(-.157,.006+i*.013,.118),cover(-.276+.014*i,.013+i*.01,.098),.004,blend(back,pale,.22));
-   }
+  const body=(x,y,z)=>at(x,y,side*z);
+  // The folded tangent can point opposite the outstretched one during
+  // an upstroke. Interpolate the roll angle so no vane turns inside out.
+  const armSpan=subtract(wrist,root),handSpan=subtract(outer,wrist);
+  const roll=span=>PI*.5+Math.atan2(span[1],side*dot(span,lateral));
+  const innerRoll=roll(armSpan),handRoll=roll(handSpan);
+  const open=spread*side*dot(armSpan,lateral);
+  const rollWeight=open/(open+(1-spread)*.14*L);
+  const arm=(t,aft,lift=0)=>{
+   const x=blend(root,wrist,t);
+   return [x[0]-L*aft*c,x[1]+L*lift,x[2]-L*aft*s];
+  };
+  const folded=(x,theta,h=.084,r=.061)=>body(x,.035+h*sin(theta),.072+r*cos(theta));
+  const tangent=(theta,from,to,extended=innerRoll)=>{
+   const angle=theta+rollWeight*(extended-theta);
+   const z=side*cos(angle);
+   const normal=[lateral[0]*z,sin(angle),lateral[2]*z];
+   return cross(normal,subtract(to,from));
+  };
+  const fold=(q,r)=>blend(q,r,spread);
+  // The rounded shoulder narrows into the hand. It sits under the
+  // coverts and the long flight feathers.
+  section('fold',fold(body(.139,.049,.074),arm(0,-.053)),
+   fold(body(-.287,.029,.065),arm(1,.062)),.076-.028*spread,.055-.038*spread,back,fold(up,[-c,0,-s]));
+  const count=detail?9:5;
+  for(let i=0;i<count;i++){
+   const t=i/(count-1),angle=.53-1.29*t;
+   const shade=blend(wing,slate,.17+.17*sin(3.67*i));
+   const hand=blend(wrist,outer,-.048+.087*t);
+   const lead=.043-.094*t;
+   hand[0]+=L*c*lead;hand[2]+=L*s*lead;
+   const from=fold(folded(-.066,angle,.055,.024),hand);
+   const end=blend(outer,wrist,.86*t);
+   const rake=.169*t+.085*sin(PI*t);
+   end[0]-=L*c*rake;end[2]-=L*s*rake;
+   const to=fold(body(-.358+.132*t**1.47,.052-.079*t,.068+.045*t),end);
+   const guide=tangent(angle,from,to,handRoll);
+   const width=(.02+.045*spread)*(detail?1:1.67);
+   section('primary',from,to,width,.0047,shade,guide,-.16);
+   // Secondaries fan out behind the elbow and tuck beside the flank.
+   const r=t*.98,theta=.72-t*1.68;
+   const x=fold(folded(.055,theta,.067,.047),arm(r,-.034));
+   const y=fold(folded(-.246+.094*t,theta,.068,.045),arm(r,.166+.066*sin(PI*r)));
+   section('secondary',x,y,(.022+.049*spread)*(detail?1:1.64),.0059,
+    blend(wing,slate,.55+.24*cos(3.11*i)),tangent(theta,x,y));
+  }
+  // Two staggered ranks. The distal pale pigment belongs to each
+  // individual vane, so its boundary curves and breaks at overlaps.
+  const coverts=detail?9:4;
+  for(let rank=0;rank<2;rank++)for(let j=0;j<coverts;j++){
+   const t=(j+.42*rank)/(coverts-.5),theta=.91-1.91*t;
+   const base=.056+.061*rank;
+   const reach=-.175+.065*rank+.062*t-.009*sin(PI*t)+.004*cos(4.4*j+rank);
+   const origin=fold(folded(base,theta,.073,.049),arm(t,-.051,.007+.008*rank));
+   const end=fold(folded(reach,theta-.045,.082+.005*rank,.064+.006*rank),
+    arm(t,.127-.046*rank+.029*sin(PI*t),.019+.008*rank));
+   const col=blend(slate,back,.29+.28*rank+.12*sin(j*4.));
+   section('covert',origin,end,(.025+.032*spread)*(detail?1:2.12),.0055,col,tangent(theta,origin,end),.735-.041*rank+.035*cos(j*3.6));
   }
  }
  for(const b of rig.legs){
   const joint=part=>[b[part+'X'],b[part+'Y'],b[part+'Z']];
   const knee=joint('knee'),foot=joint('foot');
-  stroke(joint('hip'),knee,.012,feet,1,mat.leg);
-  stroke(knee,foot,.009,feet,1,mat.leg,.02);
+  leg(joint('hip'),knee,.009);
+  leg(knee,foot,.007,.02);
   if(detail)for(const theta of [-.61,0,.61,PI]){
    const yaw=b.footYaw+theta,reach=theta===PI?.04:theta?.055:.074;
    const toe=[foot[0]+L*reach*cos(yaw),foot[1]-.001*L,foot[2]+L*reach*sin(yaw)];
-   stroke(foot,toe,.005,feet,1,mat.leg);
+   leg(foot,toe,.0045);
   }
  }
 }
 
-export function drawSongbirds(rec,camera,limit,out,segment,oval,record,outside,focal,lag,display,land,joinBodySkin){
+export function drawSongbirds(rec,camera,limit,out,segment,oval,record,outside,focal,lag,display,land){
  const distance=a=>camera?hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
  for(const p of rec.windfalls??[]){
   const q=p.fruit;
@@ -116,8 +183,7 @@ export function drawSongbirds(rec,camera,limit,out,segment,oval,record,outside,f
   const first=out.length,a=sampleBird(raw,lag);
   const dy=display&&land&&display!==land&&!a.carried&&!a.airborne?display.height(a.x,a.z)-land.height(a.x,a.z):0;
   const pixels=focal&&d?focal*a.len/d:Infinity;
-  model(a,out,segment,oval,min(1,5*(1-d/range)),pixels>12,pixels>70);
-  joinBodySkin(out,first,a,true,true);
+  model(a,out,segment,oval,min(1,5*(1-d/range)),pixels>34,pixels>70);
   if(dy)for(let i=first;i<out.length;i++)out[i].cy+=dy;
   record?.(raw,first,out.length);
  }
