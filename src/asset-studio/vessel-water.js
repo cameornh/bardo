@@ -51,6 +51,12 @@ function receive(sim,liquids,p,port,source,volume,pooled){
  return s;
 }
 
+// Inertial discharge limited by Darcy flow through permeable stock.
+export function waterFlux(material,area,dp,resistance){
+ const flow=.66*area*Math.sqrt(2*dp/material.density);
+ return resistance?Math.min(flow,area*dp/(resistance*material.viscosity)):flow;
+}
+
 export function moveWater(sim,liquids,port,wet,dt,gravity,budget){
  const sea=sim.pondSea??sim.sea;
  const a=port.source.pocket,b=port.destination?.pocket;
@@ -65,8 +71,7 @@ export function moveWater(sim,liquids,port,wet,dt,gravity,budget){
  const donor=src?.members.find(s=>s.drop&&!s.drop.held&&s.melt>0&&s.material===sim.waterMaterial);
  if(src&&!donor||!src&&!sea?.pools?.withdrawAt)return;
  const area=port.area*wet,dp=Math.abs(delta);
- let flow=.66*area*Math.sqrt(2*dp/rho);
- if(port.resistance)flow=Math.min(flow,area*dp/(port.resistance*sim.waterMaterial.viscosity));
+ const flow=waterFlux(sim.waterMaterial,area,dp,port.resistance);
  // Gas springs on either side limit the step before head reversal.
  const stiffness=p=>p?(1+p.gasConstant/p.capacity())*p.pressure/p.V:0;
  let v=Math.min(flow*dt,dp/(stiffness(a)+stiffness(b)));

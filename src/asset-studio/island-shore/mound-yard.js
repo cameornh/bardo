@@ -1,12 +1,15 @@
 import {randomSequence} from '../family.js';
 import {ALONG_DIR_X as X,ALONG_DIR_Z as Z} from '../coastal-climate.js';
 import {looseGrain} from '../shore-bedload.js';
-import {openCavity} from './open-water.js';
 import {weaveBasket} from './basket.js';
 import {houseLots} from './mound-huts.js';
 import {sitesNear} from './mound-survey.js';
 import {joinedRadiusScale} from './timber-surface.js';
 import {jointPlanes} from './rock-shape.js';
+
+// Optional observer used only by the archived analytical survey.
+let observeSection;
+export function inspectSections(fn){observeSection=fn;}
 
 const tau=Math.PI*2,vertical={nx:0,ny:1,nz:0};
 
@@ -122,7 +125,7 @@ function vessel(g,item,emit,rand){
   }
  }
  const lip=profile(1),bead=thick*.68;
- g.basin=openCavity(y=>profile((y-thick)/(h-thick))-.68*thick,thick,h);
+ observeSection?.(g,profile,thick,h);
  for(let i=0;i<n;i++)band(angle+i*pitch,lip,h,lip*pitch*.91,bead,bead,0,1,warp[i]*1.08);
  return {volume:area*thick+tau*lip*Math.PI*bead**2,area:2*area+tau*tau*lip*bead};
 }
@@ -180,7 +183,6 @@ function furnish(tile,item,y,append){
   }
  }else{
   const {volume,area}=vessel(g,item,emit,rand);
-  if(g.basin)(tile.vessels??=[]).push(g);
   g.mass=density*volume;
   g.grain=looseGrain(2*r,h,density/1000,vertical,false);
   g.r=Math.hypot(r,h);

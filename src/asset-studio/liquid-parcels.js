@@ -90,7 +90,7 @@ export class LiquidParcels{
  }
  update(sea,camera){
   this.vessels.update(sea.cavities);
-  const drops=sea.drops.filter(p=>!p.crest&&!this.vessels.immersed.has(p)),data=this.data;
+  const drops=sea.drops.filter(p=>!p.crest&&!this.vessels.immersed.has(p)&&!sea.shoreWater?.contacts.has(p)),data=this.data;
   let instances=0;
   for(let i=0;i<drops.length;i++){
    const d=drops[i],v=Math.hypot(d.vx,d.vy,d.vz),stretch=d.crest?1.85:d.held?1.15:1+Math.min(1.05,v*.16);

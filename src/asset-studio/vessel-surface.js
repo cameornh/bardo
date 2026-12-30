@@ -44,7 +44,7 @@ function width(g,axis){
 // to a plane for wall, thermal, flooding and free-volume queries.
 export function advanceSurface(p,dt,gravity){
  const g=p.g;
- if(!p.fill||gravity<1e-6||p.fill>=g.volume){
+ if(!p.fill||gravity<1e-6||(!g.outlets&&p.fill>=g.volume)){
   if(p.surface){p.surface=null;sectionAt(p,p.fill+(p.voidVolume??0));}
   return;
  }

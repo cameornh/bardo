@@ -1,3 +1,4 @@
+import {ShoreWater} from './water-support.js';
 import {initPores,strength,takeWater,wetMass} from './grain-bridges.js';
 import {surveyFires} from './hearth.js';
 import {SandBearing} from './sand-bearing.js';
@@ -96,6 +97,8 @@ export class ShoreCoupling{
   this.stones.motion.soil=this.soil;
   if(this.props?._loadTile){
    this.stones.motion.rocks=new RockContacts(this);
+   if(this.sim.waterMaterial&&this.sim.materialWorld?.liquids)
+    this.sea.shoreWater=new ShoreWater(this.sim,this.props);
    this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
    this.timber=this.stones.motion.timber=new TimberSwash(this);
    if(this.props.view?.islandShore){
@@ -196,10 +199,7 @@ export class ShoreCoupling{
   surveyFires(this);
   this.timber?.prepare(this.timer);
   this.props?.canopyWater?.(this.timer);
-  let active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
-  if(!active&&this.props?.tiles)for(const tile of this.props.tiles.values()){
-   if(tile.vessels){active=true;break;}
-  }
+  const active=this.props?.dynamicGroups?.size||this.props?.cuts?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,relief=st.base.aeolian;
@@ -233,6 +233,7 @@ export class ShoreCoupling{
    observeSettlement(this,this.timer);
    if(this.stones.motion.rocks)advanceEdges(this,this.timer);
   }
+  this.sea.shoreWater?.step(this.timer);
   this.timer=0;this.version=version;this.relief=relief;this.fineVersion=relief?.version;
  }
  dispose(){
@@ -249,7 +250,8 @@ export class ShoreCoupling{
   if(this.sea.parkedHand===this.sim.beachHands?.parked)delete this.sea.parkedHand;
   if(this.sea.stones===this.stones)delete this.sea.stones;
   if(this.sea.pools===this.pools){
-   delete this.sea.openVessels;
+   this.sea.shoreWater?.retire(true);
+   delete this.sea.shoreWater;
    delete this.sea.pools;
    for(const d of this.sea.drops)delete d.poolVolume;
   }

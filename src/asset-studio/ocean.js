@@ -1,4 +1,3 @@
-import {catchWater} from './island-shore/open-water.js';
 import {resolvedFraction} from './island-shore/hydraulic-grid.js';
 import {entrain} from './coastal-bubbles.js';
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
@@ -549,6 +548,7 @@ export class WindSea {
   if(!candidates.length)return false;
   if(!this.held){this.held=[];this.grip={x:point.x,y:point.y,z:point.z,t:this.time,vx:0,vy:0,vz:0};}
   for(const drop of candidates){
+   this.shoreWater?.release(drop);
    drop.held=true;this.held.push({drop,offset:[drop.x-point.x,drop.y-point.y,drop.z-point.z]});
   }
   return true;
@@ -600,7 +600,7 @@ export class WindSea {
   relaxHeld(this);relaxHeld(this.parkedHand);
   for(let i=this.drops.length-1;i>=0;i--){
    const d=this.drops[i];
-   if(d.held)continue;
+   if(d.held||this.shoreWater?.contacts.has(d))continue;
    if(d.crest){
     const c=d.crest,age=this.time-c.t;
     if(age<c.duration*.57){const p=lipPoint(c,0,0,age);d.x=p.x;d.z=p.z;d.y=this.height(p.x,p.z)-.03;continue;}
@@ -615,10 +615,13 @@ export class WindSea {
    d.vx+=((local?.x??this.airX*.26)-d.vx)*drag;
    d.vz+=((local?.z??this.airZ*.26)-d.vz)*drag;
    if(local)d.vy+=(local.y-d.vy)*drag;
-   const finite=this.openVessels?.size&&(d.poolVolume||d.flow);
+   const finite=this.shoreWater&&(d.poolVolume||d.flow||d.releaseId);
    const from=collide||finite?{x:d.x,y:d.y,z:d.z}:null;
    d.vy-=9.81*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
-   if(finite&&catchWater(this,d,from)){this.drops.splice(i,1);continue;}
+   if(finite){
+    if(this.shoreWater.collide(d,from)){this.drops.splice(i,1);continue;}
+    if(this.shoreWater.contacts.has(d))continue;
+   }
    if(collide)collide(d,from,onHit);
    if(this.cavities?.at(d))continue;
    if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){

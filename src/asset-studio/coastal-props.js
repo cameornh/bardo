@@ -53,7 +53,6 @@ import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {facePlanes,jointPlanes,hitCell,rockTop,projectSurface} from './island-shore/rock-shape.js';
-import {stepVessels,waterRows,restoreFill,savedFill} from './island-shore/open-water.js';
 import {fallingSheets} from './island-shore/shelf-flow.js';
 import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades,resumeFlight} from './island-shore/fronds.js';
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
@@ -2918,7 +2917,8 @@ export class CoastalPropsView {
     g.cord.cuts=settled.severed.slice();
     for(const i of g.cord.cuts)tile.ellipsoids[g.indices[i]].severed=true;
    }
-   if(g.basin&&settled.fill)restoreFill(g,settled.fill,this.view.activePhysics);
+   st.water=settled.water??(settled.fill?[settled.fill]:undefined);
+   if(st.water)g.restoreSurvey?.(st.water,this.view.activePhysics);
    st.savedCord=settled.cord;st.reed=settled.reed;
    st.validateContacts=settled.supportedByBody;
    st.parcel=settled.parcel;
@@ -3380,7 +3380,7 @@ export class CoastalPropsView {
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0,k.shed,k.moisture]]))}:{}),
    ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
    ...(st.restingOn?.length?{supportedByBody:true}:{}),
-   ...(st.g.basin?.water?.mass?{fill:savedFill(st.g.basin.water)}:{}),
+   ...(st.water?{water:st.water}:{}),
    ...(st.line&&st.g.cord.bend?{reed:{
     frames:st.line.rod.edges.map(e=>e.frame.toArray()),
     velocity:st.sleeping?null:st.line.rod.vel.map(v=>v.toArray()),
@@ -3397,7 +3397,6 @@ export class CoastalPropsView {
   localCanopy(this,appendProp,dt);
  }
  stepDynamic(dt, land, sandTerrain = null) {
-  stepVessels(this,dt);
   advanceShoots(this,land,sandTerrain);
   let anyMoved = solveStock(this,dt,land,sandTerrain);
   const eStep = 0.24;
@@ -3542,21 +3541,6 @@ export class CoastalPropsView {
  }
 
  updateWash(land,sand,fullUpload=false){
-  const falls=this.view.sea?.pools?.falls;
-  const vessels=this.view.sea?.openVessels;
-  if(falls?.length||vessels?.size||this.spillMesh?.visible){
-   const sheets=fallingSheets(falls,this.view.camera.position,this.sheets??=[]);
-   const fallsCount=sheets.length;
-   if(vessels?.size)waterRows(vessels,this.view.camera.position,sheets);
-   if(sheets.length&&!this.spillMesh){
-    this.spillMesh=new T.Mesh(makePropsGeometry(),this.softMaterial);
-    this.spillMesh.frustumCulled=false;
-    this.spillMesh.renderOrder=this.softMesh.renderOrder;
-    this.view.scene.add(this.spillMesh);
-   }
-   if(this.spillMesh)uploadPropRows(this.spillMesh,sheets);
-   sheets.length=fallsCount;
-  }
   if(this.gelRows.length){
    const geometry=this.softMesh.geometry,first=geometry.instanceCount-this.gelRows.length;
    const stamp=++this.poseStamp;
@@ -3677,6 +3661,21 @@ export class CoastalPropsView {
    }
    if(dirty)shift.needsUpdate=true;
    if(this.view.islandShore)contactLeaves(this,geometry,full);
+  }
+  const falls=this.view.sea?.pools?.falls;
+  const water=this.view.sea?.shoreWater;
+  if(falls?.length||water?.contacts.size||this.spillMesh?.visible){
+   const sheets=fallingSheets(falls,this.view.camera.position,this.sheets??=[]);
+   const fallsCount=sheets.length;
+   water?.rows(this.view.camera.position,sheets);
+   if(sheets.length&&!this.spillMesh){
+    this.spillMesh=new T.Mesh(makePropsGeometry(),this.softMaterial);
+    this.spillMesh.frustumCulled=false;
+    this.spillMesh.renderOrder=this.softMesh.renderOrder;
+    this.view.scene.add(this.spillMesh);
+   }
+   if(this.spillMesh)uploadPropRows(this.spillMesh,sheets);
+   sheets.length=fallsCount;
   }
   if(this.carvings?.moving.length)this.carvings.updateMoving();
  }
@@ -3867,7 +3866,7 @@ export class CoastalPropsView {
    const [x, z] = key.split(',').map(Number);
    if (!displaced.has(key)&&(Math.abs(cx - x) > rad || Math.abs(cz - z) > rad)) {
     const tile=this.tiles.get(key);
-    if(tile.fireSites?.some(s=>s.burning||s.t>350)||tile.vessels?.some(g=>g.basin.water?.mass))continue;
+    if(tile.fireSites?.some(s=>s.burning||s.t>350)||tile.groups.some(g=>g.manual?.water))continue;
     if(tile.groups.some(g=>g.cord?.bend&&g.manual&&!g.manual.sleeping))continue;
     this.tiles.delete(key);
     const pref = key + ':';

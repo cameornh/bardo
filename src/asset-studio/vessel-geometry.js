@@ -72,8 +72,7 @@ function index(cuts,x){
  return a;
 }
 
-function throughPermeability(sites){
- const m=sites?.[0]?.material;
+export function throughPermeability(m){
  const connected=Math.max(0,((m?.porosity??0)-.2)/.8);
  return connected*connected*(m?.permeability??0);
 }
@@ -278,7 +277,7 @@ function localShape(c,R){
 function unchangedShape(s){
  const {c,offset,rotation,record,slot,sites}=s;
  if(!c.isValid()||!c.isEnabled()||c.isSensor()||c.shape!==s.geometry||
-    sites!==record.field?.mapping[slot]||s.permeability!==throughPermeability(sites))return false;
+    sites!==record.field?.mapping[slot]||s.permeability!==throughPermeability(sites?.[0]?.material))return false;
  const p=c.translationWrtParent(),q=c.rotationWrtParent();
  return p&&offset&&q&&rotation&&p.x===offset.x&&p.y===offset.y&&p.z===offset.z&&
   q.x===rotation.x&&q.y===rotation.y&&q.z===rotation.z&&q.w===rotation.w&&
@@ -486,7 +485,7 @@ export function voids(sim,entries,previous,discovery=false){
   let j=0;
   while(j<b.numColliders()&&b.collider(j).handle!==c.handle)j++;
   const sites=record.field?.mapping[j];
-  shapes.push({...s,...localShape(c,sim.R),c,record,slot:j,sites,permeability:throughPermeability(sites)});
+  shapes.push({...s,...localShape(c,sim.R),c,record,slot:j,sites,permeability:throughPermeability(sites?.[0]?.material)});
  }
  if(!shapes.length||shapes.some(s=>s.bounds.some(([lo,hi])=>!(hi-lo>epsilon&&Number.isFinite(hi-lo)))))return;
  if(discovery&&!rigid&&!possibleChamber(shapes))return;

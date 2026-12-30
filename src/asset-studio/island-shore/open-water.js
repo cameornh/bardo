@@ -1,9 +1,17 @@
+// Historical analytical yard survey. Only the original standalone
+// experiment imports this entry point. Live water uses water-support.js.
+import {inspectSections} from './mound-yard.js';
 import {Vector3 as V} from 'three';
 import {posedLobe} from './prop-contact.js';
 import {emptyInventory,mixInventory,withdraw} from '../material-transfer.js';
 import {surfaceState,phaseState} from '../material-reactions.js';
 
 const pi=Math.PI,sphere=4*pi/3,zero=new V();
+
+inspectSections((g,profile,thick,h)=>{
+ g.basin=openCavity(y=>profile((y-thick)/(h-thick))-.68*thick,thick,h);
+ g.restoreSurvey=(rows,sim)=>restoreFill(g,rows[0],sim);
+});
 
 // A turned shell is a particularly simple open cavity. Integrate disks
 // normal to its axis, clipped by a horizontal free surface. Midpoint
@@ -193,8 +201,9 @@ export function stepVessels(props,dt){
  const sim=props.view.activePhysics,sea=sim?.pondSea;
  if(!sim?.waterMaterial||!sea)return;
  const active=sea.openVessels??=new Map();
- for(const [key,tile] of props.tiles)for(const g of tile.vessels??[]){
+ for(const [key,tile] of props.tiles)for(const g of tile.groups){
   const b=g.basin;
+  if(!b)continue;
   if(g.spent&&!b.water?.mass)continue;
   let v=active.get(g);
   if(!v){
@@ -211,6 +220,7 @@ export function stepVessels(props,dt){
   if(v.dirty){
    const st=g.manual??props._activateGroup(key,tile,g);
    if(!st.held&&v.body)st.sleeping=true;
+   st.water=b.water.mass?[savedFill(b.water)]:undefined;
    props._savePose(st);v.dirty=false;
   }
  }
