@@ -1,3 +1,4 @@
+import {pivot,seat,span} from './clam-vault.js';
 import {mantleTop,seatX,seatZ} from './clam-form.js';
 
 // Both layers share the ligament and rib phase of valveSection. Work in
@@ -9,14 +10,22 @@ export const clamGLSL=/* glsl */`
   return min(a,b)-.25*t*t/k;
  }
  vec4 clamField(vec3 p,vec4 tag){
-  float u=clamp(p.x/.483,-1.,1.);
+  float leaf=floor(tag.z/8.);
+  bool vault=leaf>0.;
+  float u=clamp(p.x/${span},-1.,1.);
   float r=sqrt(max(.002,1.-u*u));
-  float phase=3.14159265*tag.z*(u+.032*sin(5.*u+tag.y))+tag.y;
+  float phase=3.14159265*mod(tag.z,8.)*(u+.032*sin(5.*u+tag.y))+tag.y;
   float wave=cos(phase);
   float base=-.15+.13*u*u;
   float rise=.105+(.14+.032*wave)*r-base;
   float breadth=(.162+.024*wave)*r;
   float turn=tag.x*(.18+.82*r);
+  if(vault){
+   base=${pivot};
+   rise=.18+(.398+.036*wave)*r;
+   breadth=(.174+.018*wave)*r;
+   turn=tag.x;
+  }
   float c=cos(turn),s=sin(turn),z=abs(p.z);
   vec2 local=mat2(c,-s,s,c)*vec2(p.y-base,z);
   float t=local.x/rise;
@@ -30,6 +39,7 @@ export const clamGLSL=/* glsl */`
    // Thick ligament and basal carbonate below the saddle.
    float heel=length(vec2(p.x*.35,z+.025))-.153;
    shell=clamJoin(shell,max(heel,abs(p.y-base)-.031),.021);
+   if(vault)shell=max(shell,leaf==1.?p.z:-p.z);
    return vec4(max(cut,shell),t,layer,phase);
   }
 
@@ -37,9 +47,9 @@ export const clamGLSL=/* glsl */`
   // margin. A narrow inhalant slit and one raised excurrent aperture.
   float extension=tag.x/.61;
   vec2 lip=vec2(base+c*rise,s*rise);
-  float floorY=${mantleTop}+${seatX}*p.x*p.x+${seatZ}*z*z;
+  float floorY=(vault?${seat}:${mantleTop})+${seatX}*p.x*p.x+${seatZ}*z*z;
   float seat=max(.68*(p.y-min(floorY,lip.x-.047)),
-                 (length(vec3(p.x/.464,(p.y+.048)/.167,z/.186))-1.)*.156);
+                 (length(vec3(p.x/.464,(p.y+(vault?.092:.048))/(vault?.236:.167),z/.186))-1.)*.156);
   float funnel=length((p.xz-vec2(-.273,0.))*vec2(.69,1.));
   float slit=length((p.xz-vec2(.275,0.))*vec2(.29,1.));
   float trumpet=length(vec2(funnel-.035,.70*(p.y-.060)))-.016;
@@ -58,25 +68,44 @@ export const clamGLSL=/* glsl */`
   // extends over the lip in the open pose.
   float liner=(length(vec2(2.*t-1.,max(0.,local.y)/breadth))-1.)*min(breadth,.5*rise);
   float body=max(clamJoin(seat,skirt,.022),max(base+.018-p.y,liner+.011));
+  if(vault){
+   // Follow the concave face of each real leaf. A straight line
+   // from shoulder to lip would bisect the standing space when shut.
+   float lining=max(max(-arc-.043,arc+.012),-local.y);
+   body=max(clamJoin(seat,lining,.024),max(base+.018-p.y,liner+.009));
+  }
   float tissue=clamJoin(body,frill,.025);
+  // Use mantle coordinates away from the growing edge. Continuing
+  // the lip coordinates onto the saddle stretches spots into rays.
+  if(vault){
+   float interior=smoothstep(.055,.18,length(q));
+   across=mix(across,z*6.,interior);
+   phase=mix(phase,phase*.51+6.*p.y,interior);
+  }
   return vec4(max(cut,tissue),across,phase,q.x);
  }
 
  void clamSurface(vec3 o,vec3 ray,mat3 axes,vec4 tag,out float depth,inout vec3 color,out vec3 normal){
-  vec3 scale=vec3(.49,.24,.33);
-  float pixel=max(length(dFdx(o*scale)),length(dFdy(o*scale)));
+  bool vault=tag.z>7.;
+  vec3 scale=vault?vec3(.49,.335,.42):vec3(.49,.24,.33);
+  vec3 screenPoint=(vault?o-ray*dot(o,ray):o)*scale;
+  float pixel=max(length(dFdx(screenPoint)),length(dFdy(screenPoint)));
   float fine=1.-smoothstep(.002,.014,pixel);
   float mid=-dot(o,ray);
   vec3 q=o+ray*mid;
   float span=2.56-dot(q,q);
   if(span<0.)discard;
   float rad=sqrt(span),tol=clamp(.36*pixel,.00045,.004);
-  depth=mid+rad;
+  // The live ray starts at the eye. Clip its near end to the eye
+  // even when the camera is between the leaves or below the rim.
+  depth=vault?min(-.0005,mid+rad):mid+rad;
+  if(depth<mid-rad)discard;
   vec4 f;
-  for(int i=0;i<72;i++){
+  for(int i=0;i<96;i++){
+   if(i==72&&!vault)break;
    f=clamField((o+depth*ray)*scale,tag);
    if(f.x<tol)break;
-   depth-=max(.00072,1.03*f.x);
+   depth-=max(.00072,(vault?.94:1.03)*f.x);
    if(depth<mid-rad)discard;
   }
   if(f.x>=tol)discard;

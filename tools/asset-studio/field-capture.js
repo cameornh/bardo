@@ -277,8 +277,9 @@ export async function openField(){
  // Survey settled adults without moving a pearl or changing the light response.
  const shelf=resolveEffectiveLand(land,{sandTerrain:view.activePhysics?.sandTerrain??{base:view.sand,version:0}});
  for(let i=0;i<48&&!animals.has(giantPearl.id);i++){
-  const bed=shellBedAt(shelf,i);
-  const p=bed.find(a=>a.loose&&a.len>.16);
+  const bed=shellBedAt(shelf,i,shelf.seed,true);
+  // Frame the whole animal without putting the camera above the waves.
+  const p=bed.find(a=>a.loose&&a.len>.18&&bed.some(b=>b.hinge&&b.x===a.x&&b.y<-.63*b.len));
   if(!p)continue;
   const a=bed.find(b=>b.hinge&&b.x===p.x&&b.z===p.z);
   const shellBed=[a,p];
@@ -385,10 +386,12 @@ export async function openField(){
   }else if(record?.shellBed){
    const [a,p]=record.shellBed,L=a.len,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
    wildlife.sectorRecords.set(gulfSector(a),{shellBed:record.shellBed});
-   const pearl=subject===p,tilt=pearl?.3:.46;
-   dir.set(tilt*c-s,pearl?2.8:1.85,tilt*s+c);
-   const w=pearl?2.52*p.len:1.02*L;
+   const pearl=subject===p;
+   if(pearl)dir.set(c+.18*s,.79,s-.18*c);
+   else dir.set(.46*c-.73*s,.53,.46*s+.73*c);
+   const w=pearl?3.05*p.len:1.09*L;
    box.setFromCenterAndSize(new Vector3().copy(subject),new Vector3(w,w*.52,w));
+   if(!pearl)box.translate(new Vector3(0,.05*L,0));
   }else if(id==='green-porcelain-crab'&&porcelain){
    allowProps=true;
    wildlife.sectorRecords.set(porcelain.sector,porcelain.r);
@@ -818,7 +821,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=record?.shellBed?height*1.29:id==='beach-darkling-beetle'?.048:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -854,7 +857,7 @@ export async function openField(){
   if(id==='checker-curl')view.headlampIntensity=.37;
   if(portrait)view.headlampIntensity=portrait.subject.paddles?.34:.14;
   if(id==='crown-coral')view.headlampIntensity=.72;
-  if(record?.shellBed)view.headlampIntensity=id===giantPearl.id?.48:1.1;
+  if(record?.shellBed)view.headlampIntensity=id===giantPearl.id?.66:2.35;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;
   if(id==='sand-dollar')view.headlampIntensity=1.35;

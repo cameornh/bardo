@@ -195,7 +195,8 @@ export class RollingStones{
  snapshot(){
   const local=new Map();
   for(const [id,s] of this.local)local.set(id,{travel:s.travel,px:s.px,pz:s.pz,floor:s.floor,
-   wet:s.wet,speed:s.speed,lift:s.lift,held:s.held,skipper:s.skipper,invMass:s.invMass});
+   wet:s.wet,speed:s.speed,lift:s.lift,held:s.held,skipper:s.skipper,invMass:s.invMass,
+   radius:s.radius,thickness:s.thickness,bearingHeight:s.bearingHeight});
   return {profiles:this.profiles.map(s=>({travel:s.travel,rolled:s.rolled})),local};
  }
  static fromSnapshot(data){return Object.assign(Object.create(RollingStones.prototype),data);}

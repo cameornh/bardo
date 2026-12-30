@@ -7,6 +7,7 @@ import {startBell,primeBell,carryBell} from './night-life/bell.js';
 import {seedNight,seedSubtidal,seedWaterColumn,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
 import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
+import {shellObstacles} from './clam-physiology.js';
 import {surveyShellBed,stepShellBeds,resumeShellBed,rehomeShellBeds} from './giant-clam.js';
 import {clamGLSL} from './clam-surface.js';
 import {drawShellBed} from './clam-form.js';
@@ -314,8 +315,8 @@ function sectorHash(simSeed, landSeed, sIdx, salt) {
  return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function shellBedAt(land,index,seed=land.seed){
- return surveyShellBed(land,index,worldAtShore,makeRng(sectorHash(seed,land.seed,index,87553)));
+export function shellBedAt(land,index,seed=land.seed,subtidalLife=false){
+ return surveyShellBed(land,index,worldAtShore,makeRng(sectorHash(seed,land.seed,index,87553)),subtidalLife);
 }
 
 export function vaultSite(land,index,seed=land.seed){
@@ -1397,9 +1398,9 @@ export class CoastalFaunaSim {
      const savedBed=old?.shellBed;
      if(savedBed||band==='gulf'){
       const rec=this.sectorRecords.get(secKey);
-      rec.shellBed=savedBed?structuredClone(savedBed):shellBedAt(shelf,sectorIdx,this.seed);
+      rec.shellBed=savedBed?structuredClone(savedBed):shellBedAt(shelf,sectorIdx,this.seed,this.subtidalLife);
       for(const a of rec.shellBed)a.carried=false;
-      if(old?.shellTime<this.time)resumeShellBed(rec,this.time-old.shellTime,shelf);
+      if(old?.shellTime<this.time)resumeShellBed(rec,this.time-old.shellTime,shelf,this);
      }
     }
     const bed=this.sectorRecords.get(secKey);
@@ -2278,7 +2279,8 @@ export class CoastalFaunaSim {
     activeLand = this._proxyLand;
    }
    if(this.habitatTravel&&physics)bindBarriers(activeLand,physics);
-   const obstacles=this.habitatTravel&&barriers(activeLand);
+   const shellField=this.subtidalLife&&shellObstacles(this.sectorRecords);
+   const obstacles=this.habitatTravel&&barriers(activeLand)||shellField;
    this.land = activeLand;
    if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand,ecology);
    // A scheduled decision covers all of its completed fixed steps. The
@@ -2294,7 +2296,7 @@ export class CoastalFaunaSim {
    const night=nocturnal?darkness(activeLand.climate,weather):0;
    const films=this._films??=new Map();
    films.clear();
-   const water={land:activeLand,sea,seaLevel,physics};
+   const water={land:activeLand,sea,seaLevel,physics,shellField};
    if(dt>0&&sea&&(this.articulatedWorms||this.articulatedBirds||this.subtidalLife||this.marineCarrion||ecology?.origins))
     water.exchange=new WaterExchange(water,dt,physics?.pendingWater);
    advanceRemains(this,dt,elapsedHours,seaLevel,nocturnal?night:undefined,water);
@@ -2758,7 +2760,7 @@ export class CoastalFaunaSim {
     this.carcasses.filter(c=>!c.subtidal):this.carcasses;
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
-    raccoons:[],films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    shellField,raccoons:[],films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     plantSites:this.marshCrowns,plantAssets:this.marshAssets,placedPlants:this.marshPlaced,
     seaLevel, windSpd, windX, windZ,
@@ -2837,7 +2839,7 @@ export class CoastalFaunaSim {
    }
    if(dt>0&&elapsedHours>0&&this.archive.size)driftCensus(this.archive,ecology,ctx);
    if(dt>0&&this.sketchWildlife&&this.habitatTravel){
-    stepShellBeds(this.sectorRecords.values(),dt,ctx);
+    stepShellBeds(this.sectorRecords.values(),dt,ctx,this);
     rehomeShellBeds(this);
    }
    const raftMeals=new Map();
@@ -2859,7 +2861,7 @@ export class CoastalFaunaSim {
    settleMeals(raftMeals,ecology);
    if(ctx.raftCrabs?.length)pairCrabs(ctx.raftCrabs,ctx,dt);
    for(let i=0;i<confinedSites.length;i+=4)
-    checkReturnStep(confinedSites[i],confinedSites[i+1],confinedSites[i+2],confinedSites[i+3],activeLand,seaLevel,t);
+    checkReturnStep(confinedSites[i],confinedSites[i+1],confinedSites[i+2],confinedSites[i+3],activeLand,seaLevel,t,shellField);
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
    wildlife?.begin(this.agents.length,dt);
    for (let i = 0; i < this.agents.length; i++) {
@@ -2871,13 +2873,13 @@ export class CoastalFaunaSim {
     if(a.vault){
      const {x,y,z}=a;
      stepLantern(a,dt,ctx,this);
-     if(!a.sessile&&!a.carried&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+     if(!a.sessile&&!a.carried&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t,shellField);
      continue;
     }
     if(a.decomposer){
      const {x,y,z}=a;
      stepNight(a,dt,ctx);
-     if(a.emerged&&!a.carried&&!a.sessile&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+     if(a.emerged&&!a.carried&&!a.sessile&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t,shellField);
      continue;
     }
     a.age=(a.age??0)+elapsedHours;
@@ -2945,7 +2947,7 @@ export class CoastalFaunaSim {
     }
     if(a.bipedRig?.intent)finishBird(a,dt,ctx);
     if((a.confined||obstacles)&&ctx.shieldSteps?.at(-1)?.a!==a)
-     checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
+     checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t,shellField);
    }
 
    // Both paths now span the same step. Avoidance feeds the next swim update.
@@ -2982,7 +2984,7 @@ export class CoastalFaunaSim {
     }
    }
    if(ctx.shieldSteps?.length)finishShields(ctx,dt,this._flat.spawners,(a,x,y,z)=>{
-    if(a.confined||obstacles)checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+    if(a.confined||obstacles)checkReturnStep(a,x,y,z,activeLand,seaLevel,t,shellField);
    });
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(settleHunts(ctx))this.hasRecoil=true;
@@ -4153,11 +4155,16 @@ export class CoastalFaunaView {
     float reach = 2.6 * (lA + lB + lC);
     vec4 v = viewMatrix * vec4(centerW, 1.0);
     float z = -v.z;
-    if (z < 0.03 || any(greaterThan(abs(v.xy), (z + reach) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + reach))) {
+    bool vaulted=(instCore.w == -11.125||instCore.w == -11.375)&&instCore.z>7.;
+    // The tangent projection of a covariance is unbounded from
+    // inside. In that case bound it by the viewport and clip each ray.
+    bool interior=vaulted&&dist<2.25*lA;
+    if (!interior&&(z < 0.03 || any(greaterThan(abs(v.xy), (z + reach) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + reach)))) {
      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
      vDensity = 0.0;
      return;
     }
+    if(interior)z=max(z,lA);
     mat3 M = mat3(instAxis, instSide, third);
     mat3 basis = mat3(viewMatrix) * M;
     vec2 slope = v.xy / z;
@@ -4249,6 +4256,20 @@ export class CoastalFaunaView {
      }
      #endif
     #endif
+    if(vaulted){
+     if(interior){
+      gl_Position=vec4(position.xy,0.,1.);
+      vGaussian=vec2(0.);
+     }
+     // Interpolate an unnormalised view ray in covariance coordinates.
+     // This also handles the singular case of coincident eye and centre.
+     mat3 worldToLocal=transpose(mat3(vRimNormal,vDomeNormal,thirdDir));
+     vec2 ndc=gl_Position.xy/gl_Position.w;
+     vec3 look=vec3(ndc/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
+     vec3 reverse=worldToLocal*transpose(mat3(viewMatrix))*(-look)/radii;
+     vFlatN=worldToLocal*(cameraPosition-centerW)/radii;
+     vBrushFront=reverse.xy;vFlatBlend=reverse.z;
+    }
     vJoinRadius=min(lA,min(lB,lC));
     vTint = instTint.rgb;
     vMat = instMat;
@@ -4408,7 +4429,8 @@ export class CoastalFaunaView {
       // Each splat has its own centre ray. Reconstruct the ray through
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
-      vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
+      bool vaulted=(vCore.w == -11.125||vCore.w == -11.375)&&vCore.z>7.;
+      vec3 ray=vaulted?front:normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
       if(vCore.w <= -14.)seaSurface(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal,finish);
       #ifdef THIN_TISSUE
        vec3 offset=axes*(vBrush.xyz*(vFlatN+ray*dome));

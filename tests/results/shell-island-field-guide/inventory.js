@@ -631,7 +631,7 @@ const inventory=[
   "id": "giant-clam",
   "name": "Giant clam",
   "latin": "Imagined species",
-  "note": "Look for a ripple of blue, green or violet between two fluted valves on the outer Gulf shelf. A full-grown shell spans about a metre. In daylight the mantle spreads to collect light. Touch the shell and the valves draw together. A few cradle a giant pearl."
+  "note": "Look for a ripple of blue, green or violet between two fluted valves on the outer Gulf shelf. Adults grow six to nine metres long. In daylight, dive between the open valves to find a chamber tall enough to stand in. A large visitor triggers a strong contraction. Once the muscle tires, the valves open again. A few clams cradle a giant pearl. After death each valve can be lifted separately."
  },
  {
   "status": "Beach",
@@ -1522,7 +1522,7 @@ const inventory=[
   "id": "giant-pearl",
   "name": "Giant pearl",
   "latin": "",
-  "note": "An ivory sphere rests between the folds of a giant clam. Look down into the open shell. Lift the pearl separately and it sinks through the water when released.",
+  "note": "An ivory sphere can rest in the low saddle between a giant clam’s two valves. Look down into the open shell. Lift the pearl separately and it sinks through the water when released.",
   "sources": [
    "giant-clam"
   ]

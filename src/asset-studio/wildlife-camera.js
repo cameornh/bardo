@@ -92,6 +92,10 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   }
   if(!subject)return null;
   const {x,y,z,yaw,len}=subject,u=len*Math.cos(yaw),v=len*Math.sin(yaw);
+  if(subject.valves){
+   const top=(sim.swaleLevel??land.climate.seaLevelOffset??0)-.95;
+   return {sample:true,subject,target:[x,y+.03*len,z],position:[x+.54*u-.89*v,Math.min(top,y+.65*len),z+.54*v+.89*u]};
+  }
   return {sample:true,subject,target:[x,y+.02*len,z],position:[x+.47*u-1.12*v,y+1.18*len,z+.47*v+1.12*u]};
  }
  if(key==='gulf-menhaden'){

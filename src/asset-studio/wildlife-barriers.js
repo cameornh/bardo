@@ -90,6 +90,15 @@ export function setBarriers(land,frame,sand){
  const base=root(land),old=fields.get(base);
  if(!frame&&!sand?.islands?.length){if(old)fields.delete(base);return;}
  if(old&&old.version===frame?.version&&old.sandVersion===sand?.version)return old;
+ const field=barrierIndex(frame?.parts,sand);
+ field.version=frame?.version;field.sandVersion=sand?.version;
+ fields.set(base,field);
+ return field;
+}
+
+// Short-lived animal poses can share the search cells without invalidating
+// or publishing the stationary frame of rigid bodies on every tick.
+export function barrierIndex(parts,sand){
  const bins=new Map();
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  function insert(p){
@@ -100,15 +109,13 @@ export function setBarriers(land,frame,sand){
    if(list)list.push(p);else bins.set(k,[p]);
   }
  }
- for(const p of frame?.parts??[])insert(p);
+ for(const p of parts??[])insert(p);
  // Resting sand packets supply solid volumes, including suspended arches.
  for(const island of sand?.islands??[])for(const p of island.packets){
   const r=p.radius;
   insert({...p.position,hx:r,hy:r,hz:r,g:{radius:r,half:0}});
  }
- const field={version:frame?.version,sandVersion:sand?.version,bins,minX,maxX,minZ,maxZ};
- fields.set(base,field);
- return field;
+ return {bins,minX,maxX,minZ,maxZ};
 }
 
 export function bindBarriers(land,physics){
@@ -120,6 +127,17 @@ export function bindBarriers(land,physics){
 // Segment vs a dilated box or hull in local coordinates. A capsule uses
 // the closest distance between the sweep and the collider's central segment.
 export function hits(p,x,y,z,dx,dy,dz,r,separating){
+ if(p.gap){
+  const length=Math.hypot(dx,dy,dz),n=Math.max(1,Math.ceil(length/p.pitch));
+  let gap=p.gap(x,y,z,r);
+  if(gap<=0&&(!separating||!length))return true;
+  for(let i=1;i<=n;i++){
+   const t=i/n,d=p.gap(x+t*dx,y+t*dy,z+t*dz,r);
+   if(d<Math.min(0,gap))return true;
+   gap=d;
+  }
+  return false;
+ }
  const a=p.axes,g=p.g;
  x-=p.x;y-=p.y;z-=p.z;
  if(!a){

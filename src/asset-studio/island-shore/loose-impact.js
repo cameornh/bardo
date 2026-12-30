@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {mantleImpact} from '../clam-physiology.js';
 import {occupied,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,contactReach} from '../wildlife-anatomy.js';
 import {envelope} from '../wildlife-envelope.js';
@@ -55,7 +56,7 @@ function crossing(s,h,b,elapsed,hit,land){
   const {time,normal,armA}=contact;
   const rate=closing(normal,armA,time);
   if(time===hit.time&&rate>=hit.closing)return;
-  hit.time=time;hit.body=b;hit.normal.copy(normal);hit.closing=rate;hit.axis=axis;
+  hit.time=time;hit.body=b;hit.normal.copy(normal);hit.closing=rate;hit.axis=axis;hit.part=null;
   hit.freeY=normal.y<0||!grounded;hit.rockY=normal.y>0||s.held||s.lift+time*s.vy>1e-6;
   return;
  }
@@ -79,7 +80,7 @@ function crossing(s,h,b,elapsed,hit,land){
   const rockY=n.y>0||s.held||s.lift+t*s.vy>1e-6;
   const closing=n.x*v.x+n.z*v.z+n.y*((rockY?s.vy:0)-(freeY?vy:0));
   if(!(closing< -1e-7)||t===hit.time&&closing>=hit.closing)continue;
-  hit.time=t;hit.normal.copy(n);hit.body=b;hit.closing=closing;
+  hit.time=t;hit.normal.copy(n);hit.body=b;hit.closing=closing;hit.part=e;hit.axis=null;
   hit.freeY=freeY;hit.rockY=rockY;
  }
 }
@@ -232,6 +233,7 @@ export class AnimalContacts{
    const weight=w+inv*(freeY?1:lateral);
    if(!(weight>0))break;
    const j=-closing/weight;
+   if(a.valves)mantleImpact(a,this.hit.part,-.5*j*closing,s.radius);
    s.px+=time*s.vx;s.pz+=time*s.vz;
    if(s.held)s.floor+=time*s.vy;else s.lift+=time*s.vy;
    // The old spin carries the striking patch up to contact. The new

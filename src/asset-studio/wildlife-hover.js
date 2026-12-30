@@ -30,6 +30,7 @@ function describe(a){
  const name=a.commonName??visitors[a.speciesId]??a.speciesId?.replaceAll('-',' ');
  const state=singingInsects.has(a)?'calling':a.stateLabel||a.state;
  return [a.scientific?name+' ('+a.scientific+')':name,a.adult===false?'nymph':a.stage,state,
+  a.hinge?.capacityJ&&'closing energy '+Math.round(100*a.hinge.energyJ/a.hinge.capacityJ)+'%',
   a.gazeWeight>.35&&a.attention&&'attending to '+a.attention.kind,
   a.handMemory&&!a.carried&&!a.releaseAlarm&&'wary of handling',
   a.fear>.25&&'fear '+Math.round(a.fear*100)+'%'].filter(Boolean).join(' · ');
@@ -57,9 +58,10 @@ export class WildlifeHover {
    const owner=this.owners[i],e=rows[i];
    if(!owner||owner.alive===false||e.density<=.005)continue;
    if(e.clam){
-    // Two covariances share the hollow volume. Resolve both materials
+    // Several covariances share the hollow volume. Resolve both materials
     // once against the same posed sections used to reach into the gap.
-    if(e.materialId!==owner.materialId||ray.distanceSqToPoint(owner)>owner.len**2)continue;
+    if(e.materialId!==owner.materialId||i>0&&this.owners[i-1]===owner&&rows[i-1].clam||
+       ray.distanceSqToPoint(owner)>owner.len**2)continue;
     for(const part of envelope(owner,dimensions(owner))){
      const t=rayDistance(part,ray);
      if(t>.001&&t<distance){animal=owner;surface=part;distance=t;}

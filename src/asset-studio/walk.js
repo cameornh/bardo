@@ -1,12 +1,13 @@
+import {sweepShellBeds,walker} from './clam-vault.js';
 import {sweepHuts} from './island-shore/mound-huts.js';
 import {sweepChambers} from './sketch-fauna/vault.js';
 import {Euler,Vector3} from 'three';
 
 import {resistance,settle} from './island-shore/pore-stress.js';
 
-const EYE=1.62;
+const {eye:EYE,radius:R,height:HEIGHT}=walker;
 // Equivalent standing footprint and displaced volume for the walk camera.
-const MASS=73, R=.118, AREA=Math.PI*R*R, HEIGHT=.074/AREA;
+const MASS=73, AREA=Math.PI*R*R;
 function footing(walk,soil,p,bed,water,distance,dt){
  const start=Math.max(0,bed+EYE-p.y);
  if(!soil||p.y+dt*walk.speedY>bed+EYE&&!start)return false;
@@ -44,9 +45,16 @@ export class StudioWalk {
   if(this.enabled)return;
   const {camera,controls}=this.view;
   this.saved={position:camera.position.clone(),target:controls.target.clone()};
-  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;this.waterborne=false;this.wasGrounded=false;this.stride=0;this.footSide=1;
+  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;this.diving=false;this.waterborne=false;this.wasGrounded=false;this.stride=0;this.footSide=1;
   const {bed,water}=this.surfaces(camera.position);
   camera.position.y=Math.max(bed+EYE,Number.isFinite(water)?water+.14:-Infinity);
+  if(this.view.islandShore&&this.saved.position.y<water-.2){
+   // Join an underwater orbit view at depth when the swimmer fits.
+   const start=camera.position.clone();
+   camera.position.y=Math.max(bed+EYE,this.saved.position.y);
+   sweepShellBeds(this.view.garden?.fauna?.sim?.sectorRecords,start,camera.position);
+   this.diving=camera.position.y<water-.2;
+  }
   this.view.firstPerson=true;controls.enabled=false;this.aim();
  }
  exit(){
@@ -84,12 +92,23 @@ export class StudioWalk {
   const shore=this.view.islandShore&&this.view.garden?.land;
   const wall=sweepHuts(shore,from,p,EYE,HEIGHT,R);
   const contact=sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked)||wall;
-  const distance=contact?Math.hypot(p.x-from.x,p.z-from.z):step*Math.hypot(strafe,ahead);
+  const shells=this.view.islandShore?fauna?.sim?.sectorRecords:null;
+  const shell=sweepShellBeds(shells,from,p);
+  const distance=contact||shell?Math.hypot(p.x-from.x,p.z-from.z):step*Math.hypot(strafe,ahead);
   from.copy(p);
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
   if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true,'entry');
   this.waterborne=waterborne;
-  if(waterborne){
+  const up=jump||keys.has('KeyE');
+  if(!waterborne||up&&p.y>=water-.12)this.diving=false;
+  const down=this.view.islandShore&&keys.has('KeyQ');
+  if(waterborne&&down)this.diving=true;
+  if(waterborne&&this.diving){
+   // Deliberate swimming below the surface. At neutral buoyancy the
+   // swimmer can stop at depth, with drag damping the last stroke.
+   const rise=Number(up)-Number(down);
+   this.speedY+=(2.4*rise-this.speedY)*(1-Math.exp(-9*dt));
+  }else if(waterborne){
    const target=water+(jump ? .28 : .12);
    this.speedY+=(12*(target-p.y)-6*this.speedY)*dt;
   }else if(jump&&!this.space&&p.y<=bed+EYE+.035)this.speedY=4.8;
@@ -104,7 +123,8 @@ export class StudioWalk {
    soil?.release(this);
   }
   const ceiling=sweepHuts(shore,from,p,EYE,HEIGHT,R);
-  if(sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked)||ceiling)this.speedY=0;
+  const chamber=sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked);
+  if(sweepShellBeds(shells,from,p)||chamber||ceiling)this.speedY=0;
   const grounded=p.y<=bed+EYE;
   if(grounded){
    if(!this.wasGrounded&&this.speedY<-.75){

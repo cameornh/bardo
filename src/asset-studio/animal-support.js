@@ -14,6 +14,7 @@ export function applyLoads(physics,loads,sea=physics?.pondSea){
 }
 
 export function reaction(space,p,at,x,y,z){
+ if(p?.impulse)return p.impulse(x,y,z);
  if(p?.id==null||!space.loads)return;
  space.loads.push({id:p.id,handle:p.handle,at:{x:at.x,y:at.y,z:at.z},impulse:{x,y,z}});
 }
@@ -23,6 +24,7 @@ export function reaction(space,p,at,x,y,z){
 export function contactSpace(ctx,a,reach){
  const {land,physics}=ctx,field=barriers(land);
  const parts=field?[...nearbyBarriers(field,a.x,a.z,reach)]:[];
+ if(ctx.shellField)for(const p of nearbyBarriers(ctx.shellField,a.x,a.z,reach))parts.push(p);
  const loads=physics&&(physics.animalLoads??[]);
  return {land,parts,loads,finish(){
   if(loads?.length&&!physics.animalLoads)applyLoads(physics,loads);
@@ -87,6 +89,16 @@ export function resolveTrunk(space,a,r,mass){
 // spherical margin. Use the same half spaces and capsule as hits().
 // A positive gap can close during a link solve, so keep near misses too.
 export function supportPlane(p,x,y,z,r){
+ if(p.gap){
+  const gap=p.gap(x,y,z,r),h=.01*p.pitch;
+  if(gap===Infinity)return {gap,nx:0,ny:1,nz:0};
+  const d=(u,v)=>Number.isFinite(u-v)?u-v:Math.sign(u-v||0)*h;
+  const dx=d(p.gap(x+h,y,z,r),p.gap(x-h,y,z,r));
+  const dy=d(p.gap(x,y+h,z,r),p.gap(x,y-h,z,r));
+  const dz=d(p.gap(x,y,z+h,r),p.gap(x,y,z-h,r));
+  const n=Math.hypot(dx,dy,dz);
+  return n?{gap,nx:dx/n,ny:dy/n,nz:dz/n}:{gap,nx:0,ny:1,nz:0};
+ }
  const {axes:a,g}=p;
  x-=p.x;y-=p.y;z-=p.z;
  if(!a){

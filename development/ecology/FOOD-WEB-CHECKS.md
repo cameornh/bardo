@@ -523,6 +523,18 @@ The same 92 samples [before willets](https://github.com/cameornh/bardo/tree/6cb1
 
 ## Giant clams on the Gulf shelf
 
+### Living bivalves in Shell Island Beach
+
+New beds use the adult residence, settlement and pearl onset model below. A five-metre margin keeps shell outlines inside each survey cell, putting centres 159–449 m offshore. The invented length range is 6.2–9.09 m. Paired valves and wet tissue occupy 0.045 and 0.022 times length cubed respectively, excluding water in the chamber. The pearl draws on that same mineral mass, with deposition limited by secreting area. Existing beds keep their saved dimensions.
+
+On day 155 at noon, seed 2187, Gulf sectors −80 through 80 yielded 1,119 adults and 158 pearls. Shells measured 6.31–9.07 m, averaging 7.79 m. The 1.69 m standing capsule fit at the centre of every closed chamber with at least 27 cm to spare. The first 40 residents and their pearls stayed within a millimetre of their initial heights for 20 seconds of still daylight. Unoccupied adults start at the local relaxed gape with full reserves, the undisturbed limit under repeated daylight. This does not reconstruct earlier encounters, births or deaths.
+
+The adductor contracts once projected area inside the chamber reaches 0.003 times length squared. A body bridging the lips can stop the stroke. Working against the ligament and maintaining tension consume a reserve of 3 J/kg of wet tissue, including 0.24 W/kg to hold. This gives about 12 seconds from full charge. Exhaustion lets the ligament reopen even in darkness. Light reaching the open mantle restores energy and a 70% reserve permits another contraction. These are invented parameters. Distant beds use still water and light at return for the unsampled interval.
+
+The CPU sweeps the chamber profile for swimmers and samples the closing stroke at intervals of at most 0.018 radians. Handling and impact queries sample 30 or 36 sections with ten spans per valve. A sufficiently energetic impact on exposed tissue can rupture the joint. The two mineral bodies retain their individual identities, and the soft mass enters marine carrion. Each inherits the original linear velocity. Detached valves translate at their last orientation, with no independent spin. The [chamber checks](../../tests/studio-clam-vault.test.js) cover entry, obstruction, escape, light and time step controls, impact location, mass, momentum, handling, travel and restore.
+
+### Earlier metre-scale survey
+
 This [imagined species](SOURCES.md#giant-clams-on-the-gulf-shelf) occupies stable, clear marine bottoms in the surveyed band 155–453 m out from the Gulf shore. Each 48 m stretch gets ten independently jittered sampling locations. Depth limits shallow settlement and attenuates the light available to the mantle. Steep slopes, fresh water and mobile sediment reduce occupancy. An independent random stream leaves other surveys intact.
 
 The adult population enters at mature size. Constant recruitment and loss before observation give exponentially distributed residence times (17 model years on average). Length tends to increase with residence. The first irritation arrives independently with a mean wait of 96 years. Time since irritation determines what share of a finite mineral inventory has become a pearl. Under this prior the chance of a pearl is 17 / (96 + 17), about 15%. Its mass comes out of the shell budget. These parameters describe an invented population. During a visit, mature sizes and mineral inventories are fixed. There is no simulated juvenile stage, feeding budget, mortality or replacement growth.
