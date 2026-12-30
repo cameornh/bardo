@@ -12,7 +12,7 @@ export const shorebirdForms = {
 };
 export const liveBirdForms={...shorebirdForms,
  willet:{slenderBill:true,width:.149,keel:.154,head:.097,neck:.246,crown:.210,bill:.188,tail:.45,chord:.146,wrist:.54,sweep:.195},
- 'snowy-egret':{slenderBill:true,longNeck:true,width:.094,keel:.099,head:.046,neck:.266,crown:.372,arc:.552,bill:.154,tail:.355,chord:.168,wrist:.54,sweep:.084}
+ 'snowy-egret':{slenderBill:true,longNeck:true,width:.107,keel:.117,head:.054,neck:.338,crown:.308,arc:.432,bill:.165,tail:.365,chord:.168,wrist:.50,sweep:.114,toe:.118}
 };
 const mix=(a,b,t)=>a+(b-a)*t;
 const ramp=(lo,hi,t)=>{const x=Math.max(0,Math.min(1,(t-lo)/(hi-lo)));return x*x*(3-2*x);};
@@ -63,7 +63,10 @@ export function faceFrame(a,p,L,point,probing){
  const flat=a.speciesId==='royal-tern'||p.slenderBill;
  const beg=a.begPose||0,look=(a.gazeWeight||0)*(1-ramp(.30,.84,probing))*(1-.85*beg);
  const poseYaw=mix(a.headYaw||0,a.gazeYaw||0,look),hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
- const tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(flat?.025:.13);
+ // The resting line of sight of a stalking bird falls below the horizon.
+ const tuck=a.bipedRig?.spread??(a.airborne?1:0);
+ const lower=p.longNeck?(1-look)*(1-beg)*(1-tuck)*(1-ramp(0,.62,probing)):0;
+ const tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(flat?.025:.13)-.35*lower;
  const peck=a.bipedRig?.motion?probing>0:a.state==='pecking'||a.state==='probing';
  const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
  const neutral=p.crown+beg*.075-probing*neckStroke.down;
@@ -243,8 +246,8 @@ export function shorebirdWing(a,p,s,L,dimensions){
   // the available span and share the wrist with the contact envelope.
   const sh=[.048,.043,s*p.width*.60],w=half*p.wrist;
   const inner=w-Math.abs(sh[2]),hand=half-w;
-  const lift=Math.max(-.9,Math.min(.9,flap))*inner;
-  const rise=hand*Math.max(-.92,Math.min(.92,2*outer-flap));
+  const lift=Math.max(-.9,Math.min(.9,flap+.15*(1-flap*flap)))*inner;
+  const rise=hand*Math.max(-.92,Math.min(.92,2*outer-flap+.10*(1-outer*outer)));
   const radius=Math.sqrt(inner*inner-lift*lift),reach=Math.sqrt(hand*hand-rise*rise);
   const wrist=[mix(-.173,.092,spread),.043+lift*spread,sh[2]+s*radius*spread];
   const tip=[mix(-.359,-p.sweep,spread),wrist[1]+rise*spread,wrist[2]+s*reach*spread];

@@ -3938,11 +3938,12 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  core[i4+3]=trunk?.width ?? 0;
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
  if(e.mouse){core.set(e.mouse.tag,i4);axis.set(e.mouse.frame,i4);buffers.mate.set(e.mouse.pose,i4);}
- if(e.featherRoot){
-  const p=e.featherRoot;
+ if(e.featherRoot||e.down?.plume){
+  const p=e.featherRoot??e;
   core[i4]=p.cx;core[i4+1]=p.cy;core[i4+2]=p.cz;core[i4+3]=-.25;
+  axis[i4+3]=e.barbSeed??(p.down.ordinal+p.down.rank);
  }
- if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
+ else if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.valve)core.set(e.valve,i4);
@@ -4221,6 +4222,16 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
+    #ifdef THIN_TISSUE
+     if(down){
+      // The ordered tangent and span give the outward vane normal. Keep
+      // barb relief in this frame as the neck bends and the wings open.
+      vFlatN=thirdDir;
+      vFrame=vec4(instSide/lB,instFrame.w);
+      vBrush.xy=sNorm.xy*cutoff;
+      vBrushFront=front.xy;
+     }
+    #endif
     if(instMat.z == -4.){
      vCore=vec4(instAxis/lA,0.);
      vFrame=vec4(instSide/lB,0.);
@@ -4323,7 +4334,18 @@ export class CoastalFaunaView {
     if (g2 > (cut+.4)*(cut+.4)) discard;
     vec2 edgeUV=vec2(vBrush.x*.75+vBrush.z*.28,vBrush.y+vBrush.z*.85)*vec2(9.,23.);
     float pigmentDome=sqrt(max(0.,1.-g2/mix(1.75,cut*cut,softC)));
-    float bristle=coastalMark(edgeUV+vBrushFront*vec2(9.,23.)*pigmentDome);
+    edgeUV+=vBrushFront*vec2(9.,23.)*pigmentDome;
+    #ifdef THIN_TISSUE
+     bool down=vCore.w==-.25;
+     if(down){
+      // Fine overlapping barbs fan out away from the insertion. The
+      // height map's mip levels smooth subpixel gaps between them.
+      vec2 q=vBrush.xy+vBrushFront*pigmentDome;
+      edgeUV=vec2(.036*q.x,.19*q.y*(1.-.19*q.x))+vFrame.w*vec2(.73,1.53);
+     }
+    #endif
+    vec4 grainSample=texture2D(grainMap,edgeUV);
+    float bristle=grainSample.a*2.-1.;
     vec3 vFrontW=normalize(cameraPosition-vCenter);
     if(!connected)g2/=1.+.48*bristle*vBrush.w*vBrush.w;
     float k = mix(0.84, 0.22, softC);
@@ -4410,6 +4432,7 @@ export class CoastalFaunaView {
     if(!covered)discard;`
     : `float alpha=clamp(surf,0.,1.);
        #ifdef THIN_TISSUE
+        if(down)alpha=clamp(alpha*(1.+4.8*(grainSample.r-.52)),0.,1.);
         // The covariance bounds a folded wall. Its density profile
         // must not fade the rim before the wall has been intersected.
         if(shaped){
@@ -4490,6 +4513,12 @@ export class CoastalFaunaView {
 
     bool feathered=vBrush.w>.8||vCore.w==-.25;
     if(feathered||vBrush.w<=0.||paired||connected)nSurf=normalize(rimGradient+domeGradient*dome);
+    #ifdef THIN_TISSUE
+     if(down){
+      float slope=clamp(9.*(grainSample.b-.5),-.47,.47);
+      nSurf=normalize(mix(vFlatN,nSurf,.23)-slope*vFrame.xyz);
+     }
+    #endif
     if(vCore.w<=-1.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 offset=pSurf-vCore.xyz;
@@ -5027,6 +5056,8 @@ export class CoastalFaunaView {
    if(e.aggregate){
     e.depth=forward?forward.x*e.cx+forward.y*e.cy+forward.z*e.cz:0;
     this.aggregateRows.push(e);
+   }else if(coat&&e.down?.plume){
+    coat.collect(e,pos,focalPixels||600);
    }else if (e.soft >= 0.42) {
     if (soft.length < MAX_SOFT_FAUNA_ELLIPSOIDS) {
      if(e.seaForm?.optics)this.hasWalls=true;
@@ -5040,8 +5071,9 @@ export class CoastalFaunaView {
 
   // Three sorts meshes, but the translucent bodies share one instanced draw.
   // Reorder only the upload so picking still indexes the original animal ranges.
-  if(coat?.visible.length){
+  if(coat&&(coat.visible.length||coat.plumes.length)){
    const count=coat.finish(this.uniforms.featherTint.value);
+   for(const e of coat.plumes)soft.push(e);
    for(let i=0;i<count;i++)soft.push(coat.pool[i]);
   }
   const sCount=soft.length;

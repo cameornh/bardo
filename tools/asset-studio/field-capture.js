@@ -672,6 +672,8 @@ export async function openField(){
      }
     }else if(wader){
      for(let j=0;j<12;j++)stepBird(a,1/60,{land},{heading:a.yaw,speed:0});
+     // Catch the long toes clear of the sand during the first stride.
+     if(id==='snowy-egret')for(let j=0;j<19;j++)stepBird(a,1/60,{land},{heading:a.yaw,speed:.29});
      dir.set(.224,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
     }else if(a.crabRig){
      // A newly seated rig starts with both digits at the body centre.
@@ -741,7 +743,7 @@ export async function openField(){
   if(ray)dir.set(.85,1.58,1.3);
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='raccoon')dir.set(1,.26,.69);
-  if(id==='snowy-egret')dir.set(-1,.105,.57);
+  if(id==='snowy-egret')dir.set(1,.12,.05);
   if(id==='willet')dir.set(-.91,.37,.64);
   if(id==='pickerelweed')dir.set(.48,.39,1);
   if(id==='sweat-bee')dir.set(.62,.71,-1);
@@ -839,7 +841,7 @@ export async function openField(){
   const daylight=id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
-   view.applyClimate({...land.climate,solarHour:exposure.solarHour??(wader?10.9:id==='sweat-bee'?11.6:10.6),cloudCover:.03},view.groundSurface);
+   view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='snowy-egret'?15.5:wader?10.9:id==='sweat-bee'?11.6:10.6),cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;

@@ -198,7 +198,7 @@ for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants 
 
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
-add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Soft white tufts follow the curve of the neck and sweep back over the folded wings. Longer plumes stand out on the crown, breast and back in spring. Look for a slim black bill, black legs and bright yellow feet. Watch the S-shaped neck straighten as the bird strikes at grass shrimp in the shallows.');
+add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back.');
 
 // Keep proposals in the human-readable ecology backlog. One row is a
 // batch with shared habitat and a first check. Give each candidate a card.

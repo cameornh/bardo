@@ -35,7 +35,7 @@ export function beachBirdDepth({tag,frame,pose},o,d){
   const hit=Math.min(t+dt,Math.abs(d.x)<.0001?5:(Math.sign(d.x)-o.x)/d.x);
   return hit>=t-dt&&Math.abs(o.x+hit*d.x)<=1.001?hit:-Infinity;
  }
- const k=part===8?.94:part===6?.86:part===1||part===2||part===10?.78:0;
+ const k=part===11?.988:part===8?.94:part===6?.86:part===1||part===2||part===10?.78:0;
  if(!k)return r2<=1?Math.sqrt(1-r2):-Infinity;
  // The tapered section has a cubic boundary. Bracket the visible root
  // between the minimum and the end of the lobe, as in the shader.
@@ -220,7 +220,7 @@ export const beachBirdGLSL=/* glsl */`
   }
   // The folded wing is broad at the wrist and narrows into projecting
   // primaries. Both bill halves taper from their shared hinge.
-  bool taper=part==1.||part==2.||part==8.||part==6.||part==10.;
+  bool taper=part==1.||part==2.||part==8.||part==6.||part==10.||part==11.;
   float mid=-dot(o,d);
   vec3 p=o+d*mid;
   float r2=dot(p,p);
@@ -236,10 +236,16 @@ export const beachBirdGLSL=/* glsl */`
    if(abs(p.x)>1.001||abs(o.x)>1.&&abs(d.x)<.0001)discard;
    normal=normalize(axes*(p*u*u/size));
    color*=.97+.056*sin(67.*p.x);
+   if(data.y<0.&&data.z>0.){
+    // The proximal scales carry dark pigment. The transition follows
+    // the curved shank, retaining the editable base colour of the foot.
+    float edge=1.-2.*data.z+.047*p.y+.014*sin(8.*p.z);
+    color*=mix(vec3(.014,.030,.35),vec3(1.),smoothstep(edge-.054,edge+.059,p.x));
+   }
   }else if(taper){
    // Section area is (1-x²)(1-kx). Find the minimum of the
    // resulting cubic along the ray before bracketing its front root.
-   float k=part==8.?.94:part==6.?.86:.78;
+   float k=part==11.?.988:part==8.?.94:part==6.?.86:.78;
    float a=-k*d.x*d.x*d.x,b=1.-3.*k*p.x*d.x*d.x;
    float c=k*d.x*(1.-3.*p.x*p.x),f=r2-1.+k*p.x*(1.-p.x*p.x);
    float disc=b*b-3.*a*c;

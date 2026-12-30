@@ -1,20 +1,22 @@
 import {throatPoint,throatRadius} from './wader-neck.js';
 import {birdMaterials} from './organism-materials.js';
 
-const white=[.92,.916,.885],ink=[.022,.021,.024],gold=[.97,.59,.039];
+const white=[.94,.933,.913],ivory=[.874,.861,.812];
+const ink=[.009,.009,.015],gold=[.932,.495,.016];
 const up=[0,1,0],zero=[0,0,0,0];
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b,k)=>a.map((x,i)=>x+k*b[i]);
 const lerp=(a,b,t)=>add(a,sub(b,a),t);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
 const unit=v=>{const length=Math.sqrt(dot(v,v));return v.map(x=>x/length);};
 
 // The stated length includes the bill. Keep that empty reach out of
 // the torso for both physical contact and drawing.
 export function waderTrunk(p,body,link){
- link('breast',10,body(.222,.023,0),body(-.295,.02,0),p.keel,p.width);
- link('crop',3,body(.222,.053,0),body(-.058,-.008,0),.086,.079);
- link('tail',10,body(-.137,.018,0),body(-p.tailLength,.044,0),.021,.059);
+ link('breast',10,body(.233,-.009,0),body(-.327,.028,0),p.keel,p.width);
+ link('crop',3,body(.312,.016,0),body(-.058,-.044,0),.101,.089);
+ link('tail',10,body(-.118,.02,0),body(-p.tailLength,.012,0),.025,.075);
 }
 
 // A shaft follows its two actual endpoints. Use the same sections as
@@ -50,12 +52,17 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
   row.micro=true;
   return row;
  }
- // Thin quills turn in the plane of their tract. Overlap the vanes
- // around the bend so the fine tip grows out of a broader root.
- function spray(name,start,mid,end,r,guide){
-  const elbow=lerp(lerp(start,mid,.5),lerp(mid,end,.5),.5);
-  link(name,10,start,lerp(elbow,end,.29),r,r*.63,white,feather,guide,detail);
-  link(name,10,lerp(start,elbow,.67),end,.51*r,.36*r,white,feather,guide,detail);
+ // A loose plume has no solid core. Its overlapping fans bend in
+ // the tract plane and thin towards the end as the barbs spread.
+ function spray(name,start,mid,end,r,outward){
+  const at=t=>lerp(lerp(start,mid,t),lerp(mid,end,t),t);
+  for(let i=0;i<4;i++){
+   const A=at(Math.max(0,i*.25-.11)),B=at(Math.min(1,(i+1)*.25+.11));
+   const width=r*(1-.189*i);
+   const span=unit(cross(outward,sub(B,A)));
+   const row=link(name,3,A,B,width,.48*width,white,feather,span,detail*(.67-.08*i));
+   if(row){row.down.plume=true;row.soft=.82;}
+  }
  }
  // The rising rump tapers into the tail. The neck starts inside the crop.
  waderTrunk(p,body,link);
@@ -63,103 +70,164 @@ export function drawWader(a,p,L,body,face,tip,neck,wing,out,oval,options){
  const row=oval(out,...add(start,d,.5),...d.map(x=>.625*x),...neck.side.map(x=>.16*L*x),
   .079/.16,...white,density,.057,0,.52);
  if(row){
-  row.bird={name:'throat',tag:[offset/L,length/L,0,-11.75],frame:zero,pose:zero};
+  row.bird={name:'throat',tag:[offset/L,length/L,neck.drift/L,-11.75],frame:zero,pose:zero};
   row.materialId=feather;row.micro=true;
   dress(row,'throat');
  }
- // A shallow crown and narrowing cheeks lead into the bare yellow lores.
+ // Carry the eye and the wedge of bare lores on the same skull frame
+ // as the bill tip used for sight and contact.
  const r=p.head;
- link('crown',10,face(-1.41*r,0,0),face(1.37*r,0,0),.83*r,.84*r,white,feather,normal);
- const hinge=face(.017,-.006,0);
- link('bill',2,hinge,face(...tip,0),.0092,.0082,ink,bill,normal);
- const angle=.36*gape,run=tip[0]-.017;
- if(mid)link('bill',2,face(.017,-.012,0),face(.017+run*Math.cos(angle),-.012-run*Math.sin(angle),0),
-  .0064,.0075,ink,bill,normal);
+ link('crown',10,face(-1.29*r,-.049*r,0),face(1.27*r,.085*r,0),.87*r,.84*r,white,feather,normal);
+ const base=.43*r,hinge=face(base,-.002,0);
+ link('bill',11,hinge,face(...tip,0),.0083,.0081,ink,bill,normal);
+ if(mid){
+  const angle=.36*gape,run=tip[0]-base;
+  link('bill',11,face(base,-.013,0),face(base+.969*run*Math.cos(angle),-.0114-run*Math.sin(angle),0),
+   .0057,.0072,[.033,.029,.025],bill,normal);
+ }
  // A seasonal feather envelope on the crown, chest and scapulars.
  const summer=Math.max(0,Math.cos(2*Math.PI*((day??155)-138)/365));
  const plume=(.26+.74*summer)*(1-.68*spread);
+ // The breast feathers grow around the lower bend and lie back towards
+ // the crop. When the neck unfolds they sweep along its underside.
+ const along=unit(sub(throatPoint(neck,.245),throatPoint(neck,.13)));
+ const ventral=unit(cross(along,side)),lateral=cross(ventral,along);
  for(const s of [-1,1]){
   if(full){
-   const x=.27*r,y=.14*r,z=s*.79*r;
-   link('lore',2,face(x-.012,y,z),face(.066,-.006,s*.005),.010,.0063,gold,bill,normal);
-   link('iris',3,face(x-.009,y,z),face(x+.009,y,z),.009,.005,[.98,.73,.105],eye,normal);
-   link('pupil',3,face(x-.0055,y,z+s*.0035),face(x+.0055,y,z+s*.0035),.0055,.003,[.005,.005,.006],eye,normal);
+   const x=.27*r,y=.14*r,z=.753*r;
+   const cheek=(f,h,w)=>face(f,h,s*w);
+   const skin=[.825,.324,.009];
+   link('lore',2,cheek(x-.011,y-.003,z+.002),cheek(1.31*r,-.004,.004),.0104,.0055,skin,bill,normal);
+   link('lore',2,cheek(x-.008,y-.008,z),cheek(1.09*r,-.014,.006),.004,.003,[.51,.168,.008],bill,normal);
+   const orbit=(name,radius,zOffset,width,color,material)=>{
+    link(name,3,cheek(x-radius,y,z+zOffset),cheek(x+radius,y,z+zOffset),
+     radius,width,color,material,normal);
+   };
+   orbit('rim',.0109,-.0012,.0046,skin,bill);
+   orbit('lid',.0096,.0016,.0047,ink,bill);
+   orbit('iris',.0075,.0035,.0042,[.91,.468,.026],eye);
+   orbit('pupil',.0048,.0062,.0032,[.003,.002,.002],eye);
   }
   if(detail>.002)for(let i=0;i<9;i++){
-   const f=i/8,t=.84+.17*Math.sin(3.8*i+s);
-   spray('crest',face(-.007,.029-.013*f,.023*f*s),
-    face(-.063,.054-.027*f,s*.027*f),
-    face(-.055-plume*t*(.058+.031*f),.019+plume*(.013-.058*f),s*(.007+.025*f)),
-    .0056,normal);
+   const f=i/8,t=.92+.068*Math.sin(3.8*i+s);
+   spray('crest',face(-.007,.034-.015*f,.024*f*s),
+    face(-.061,.047-.026*f,s*.041*f),
+    face(-.058-plume*t*(.095+.006*f),-.036-plume*(.084+.019*f),s*(.014+.031*f)),
+    .0045,sub(face(0,1,(.42+f)*s),face(0,0,0)));
   }
-  if(spread<.35){
-   link('fold',10,body(.145,.027,s*.054),body(-.359,.041,s*.022),.073,.047,
-    white,feather,up,1-spread/.35);
-   if(detail>.002)for(let i=0;i<7;i++){
-    const t=i/6,edge=Math.sin(t*Math.PI),height=.085-.113*t;
-    const w=.079+.024*edge;
-    link('covert',10,body(.112-.028*t,height,s*(w-.031)),
-     body(-.117-.064*edge,height-.009,s*w),.021,.012,white,feather,up,detail);
-    link('quill',10,body(-.028,height,s*(w-.012)),
-     body(-.346+.079*t,.047-.061*t,s*(.046+.026*edge)),.022,.011,white,feather,up,detail);
+  if(spread<.44){
+   const fold=1-spread/.44;
+   link('fold',10,body(.179,.026,s*.073),body(-.367,.019,s*.047),.088,.065,
+    white,feather,up,fold);
+   // Shingle two ranks around the convex flank. Broad vanes lie flat
+   // on this surface, with only their outer portions emerging.
+   if(detail>.002)for(let i=0;i<9;i++){
+    const t=i/8,theta=(.41-t)*2.11,h=Math.sin(theta),w=Math.cos(theta);
+    const tangent=add(up.map(x=>x*w),side,-s*h);
+    const shade=lerp(white,ivory,.58+.32*Math.sin(3.64*i));
+    link('quill',10,body(.022,.04+.078*h,s*(.056+.057*w)),
+     body(-.349+.102*t*t,.028+.046*h-.022*t,s*(.032+.05*w)),.030,.005,
+     shade,feather,tangent,detail*fold);
+    link('covert',10,body(.134,.046+.055*h,s*(.052+.034*w)),
+     body(-.24+.131*t*t,.031+.073*h,s*(.046+.056*w)),.031,.006,
+     white,feather,tangent,detail*fold);
    }
   }
   if(spread>.02){
    const {sh,wrist,tip:end}=wing(s);
    const root=body(...sh),wristPt=body(...wrist),ext=body(...end);
-   // A continuous leading edge rounds the carpal joint. Carry each
-   // overlapping vane in its local plane, including on the upstroke.
+   // Round the wrist between the two bones. Both rows of coverts turn
+   // with the local airfoil, including when the primaries lag the wrist.
    function edge(t){
-    const u=Math.max(0,Math.min(1,(t-.32)/.36));
+    const u=Math.max(0,Math.min(1,(t-.36)/.28));
     const inner=lerp(root,wristPt,2*t),outer=lerp(wristPt,ext,2*t-1);
     return lerp(inner,outer,u*u*(3-2*u));
    }
-   const n=detail>.002?20:12;
-   const width=p.chord*spread;
-   for(let i=0;i<n;i++){
-    const t=(i+.5)/n,v=Math.max(0,2*t-1);
-    const axis=unit(sub(edge(t+.01),edge(t-.01)));
-    const reach=width*(1.19+.21*Math.sin(Math.PI*t)-.84*v**3);
-    const shaft=edge(t-.19*v*v);
-    const leading=add(shaft,forward,width*L*(.53-.27*v*v));
-    const trailing=add(edge(t),forward,-L*reach);
-    const radius=(1.19-.19*v)*spread/n+.006;
-    link(v?'primary':'secondary',10,leading,trailing,radius,.009,white,feather,axis);
-    if(detail>.002)link(v?'hand':'arm',10,leading,lerp(leading,trailing,.71),radius*1.14,
-     .023-.014*v,white,feather,axis,detail);
+   const count=detail>.002?14:8,primaries=detail>.002?10:6;
+   const chord=p.chord*spread,span=Math.hypot(...sub(ext,root))/L;
+   const fade=Math.min(1,spread/.34);
+   // The long feathers of the hand radiate from the metacarpus.
+   // Their tips round the end of the wing and turn forward again.
+   // The secondaries have an almost parallel insertion on the arm.
+   for(let i=0;i<count+primaries;i++){
+    const primary=i>=count,v=primary?(i-count+.5)/primaries:0;
+    const angle=2.12*v,fan=Math.sin(1.78*v);
+    const t=primary?.5+.5*fan:.5*(i+.5)/count;
+    const shaft=primary?.5+.205*v:t*.96;
+    const axis=unit(sub(edge(shaft+.01),edge(shaft-.01)));
+    const across=unit(cross(axis,forward)).map(x=>s*x);
+    const leading=add(add(edge(shaft),forward,chord*L*(.54-.21*v)),across,.009*L*spread);
+    const reach=primary?chord*(1.21*Math.cos(angle)+.27*Math.sin(2*angle)):
+     chord*(1.10+.11*Math.sin(Math.PI*t));
+    const trailing=add(add(edge(t),forward,-L*reach),across,-.021*L*spread);
+    const width=primary?(.79-.46*v)*span/primaries:.79*span/count;
+    const shade=lerp(white,ivory,.55+.39*Math.sin(4.21*i));
+    const tangent=cross(across,sub(trailing,leading));
+    link(primary?'primary':'secondary',3,leading,trailing,width,.005,shade,feather,tangent,fade);
+    // The shorter feathers cover the insertions. The leading edge has
+    // a rounded section over the arm and tapers down towards the tip.
+    const bow=add(edge(shaft),forward,chord*L*(.56-.12*v));
+    if(detail>.002)link(primary?'hand':'arm',10,bow,lerp(bow,trailing,.79-.25*v),
+     width*1.17,.020-.014*v,white,feather,tangent,detail*fade);
    }
+   const nose=t=>add(edge(t),forward,chord*L*(.37-.51*t**4));
+   link('forearm',3,nose(-.09),nose(.60),.42*chord,.031,white,feather,forward,fade);
+   link('carpus',10,nose(.35),nose(.86),.33*chord,.024,white,feather,forward,fade);
   }
   if(detail>.002)for(let i=0;i<9;i++){
    const t=i/8,ripple=.014*Math.sin(i*4.6+s);
-   spray('mantle',body(.078,.072-.021*t,s*(.025+.043*t)),
-    body(-.166,.127-.058*t,s*(.047+.052*t)),
-    body(-.194-(.145+ripple*2)*plume,.056-.035*t+ripple,s*(.024+.031*t)),.009,up);
-   const u=.166+.165*t,tuft=throatPoint(neck,u);
-   const base=add(tuft,side,s*(.006+.024*t)*L);
-   const front=add(base,forward,L*(throatRadius(u)-.054*spread));
-   spray('bib',base,add(add(front,up,-L*.048),forward,.024*L),
-    add(add(add(front,up,-L*(.069+(.043+ripple)*plume)),forward,L*(-.024-.054*t+ripple-.069*spread)),side,s*(.009+.052*t)*L),.009,side);
+   spray('mantle',body(-.074,.117-.019*t,s*(.025+.041*t)),
+    body(-.31,.043-.041*t,s*(.035+.056*t)),
+    body(-.203-(.171+ripple)*plume,.053-.035*t+plume*(.062+ripple),s*(.024+.031*t)),.0045,add(up,side,s*(.65+t)));
+   const u=.247-.025*t,tuft=throatPoint(neck,u),r=throatRadius(u);
+   const phi=s*(.05+1.07*t);
+   const out=add(ventral.map(x=>x*Math.cos(phi)),lateral,Math.sin(phi));
+   const length=.127+.076*plume+.48*ripple;
+   spray('bib',add(tuft,out,.81*r*L),
+    add(add(tuft,out,2.11*r*L),along,-.45*length*L),
+    add(add(add(tuft,along,-length*L),ventral,(.045-.065*t)*L),lateral,s*(.016+.063*t)*L),
+    .010,out);
   }
  }
  if(!mid||a.tucked)return;
  for(const b of rig?.legs??[]){
   const joint=key=>[b[key+'X'],b[key+'Y'],b[key+'Z']];
   const hip=joint('hip'),heel=joint('knee'),foot=joint('foot');
-  link('thigh',10,add(hip,up,.056*L),lerp(hip,heel,.30),.026,.027,white,feather,side);
-  link('leg',9,hip,heel,.0069,.0069,ink,leg,side);
-  link('leg',9,heel,foot,.006,.006,ink,leg,side);
-  link('joint',3,add(heel,up,-.012*L),add(heel,up,.012*L),.009,.009,ink,leg,side);
+  link('thigh',10,add(hip,up,.067*L),lerp(hip,heel,.36),.031,.032,white,feather,side);
+  link('leg',9,hip,heel,.0076,.0075,ink,leg,side);
+  const shank=link('leg',9,heel,foot,.0068,.0067,gold,leg,side);
+  if(shank)shank.bird.tag[2]=.105; // fraction of the tarsus bearing foot pigment
+  const jointAxis=unit(sub(foot,hip));
+  link('joint',3,add(heel,jointAxis,-.015*L),add(heel,jointAxis,.014*L),.011,.010,ink,leg,side);
   if(!full)continue;
   const yaw=b.footYaw??a.yaw,c=Math.cos(yaw),sn=Math.sin(yaw);
-  link('foot',3,add(foot,up,-.006*L),add(foot,up,.012*L),.01,.01,gold,leg,side);
-  // Three spreading front toes and a shorter opposing hind toe. Fold
-  // them back with the trailing foot as it leaves the bed.
-  const trail=b.inSwing?spread:0;
+  const fore=[c,0,sn],lateral=[-sn,0,c];
+  // Let the digits hang as the sole rises. The trailing foot sweeps
+  // aft behind the hip, bringing the three front digits together.
+  const clear=Math.max(0,(foot[1]-(a.bedY??a.y))/L-.006);
+  const lift=Math.min(1,clear/p.toe);
+  const trail=lift*spread*Math.min(1,Math.max(0,dot(sub(hip,foot),fore)/(.26*L)));
+  const fold=.55*lift+2.12*trail;
+  const pad=add(fore.map(x=>x*Math.cos(fold)),up,-Math.sin(fold));
+  link('foot',3,add(foot,pad,-.011*L),add(foot,pad,.022*L),.009,.0072,gold,leg,lateral);
   for(const k of [-1,0,1,2]){
-   const f=k===2?-.052:.116-.038*Math.abs(k),w=k===2?0:k*.058;
-   const x=f*(1-trail)-trail*Math.abs(f),z=w*(1-.76*trail);
-   const end=add(foot,[c*x-sn*z,b.inSwing?-.024*(1-trail):-.003,sn*x+c*z],L);
-   link('toe',2,lerp(foot,end,-.085),end,.0042,.0053,gold,leg);
+   const back=k===2;
+   const len=p.toe*(back?.49:k?.81:1);
+   const fan=back?Math.PI:k*(.62-.433*lift);
+   const dir=add(fore.map(x=>x*Math.cos(fan)),lateral,Math.sin(fan));
+   const angle=back?.77*lift:fold;
+   function advance(point,amount,pitch){
+    return add(add(point,dir,L*amount*Math.cos(pitch)),up,-L*amount*Math.sin(pitch));
+   }
+   const bend=advance(foot,len*.53,angle);
+   const nail=advance(bend,len*.47,angle+.042+.16*lift);
+   const curl=advance(nail,.010,angle+.18+.16*lift);
+   const end=advance(curl,.011,angle+.33+.56*lift);
+   link('toe',9,foot,bend,.0049,.0053,gold,leg,lateral);
+   link('toe',9,bend,nail,.004,.0044,gold,leg,lateral);
+   link('knuckle',3,lerp(foot,bend,.85),lerp(bend,nail,.16),.005,.0054,gold,leg,lateral);
+   link('claw',9,lerp(bend,nail,.96),curl,.0031,.0031,ink,leg,lateral);
+   link('claw',11,lerp(nail,curl,.5),end,.0025,.0026,ink,leg,lateral);
   }
  }
 }

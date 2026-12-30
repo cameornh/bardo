@@ -529,3 +529,8 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - [Wild Florida Photo, brown-winged striped sweat bee](https://www.wildflphoto.com/species.php?id=295&k=a) · Chat · Female *Agapostemon splendens* as a reference for the dark abdominal margins, blue-green plates and two wing pairs.
 - [Humidity and structural colour in sweat bees](https://pubmed.ncbi.nlm.nih.gov/42017220/) · Chat · Reversible colour shifts in *A. subtilior* specimens and the limits of an inference about the cuticle. The [optical analogues](../rendering/SOURCES.md#2026-12-29) inform the rendering model.
+
+### Snowy egret in stride and in flight
+
+- Three photographs supplied in chat · The lowered bill, unequal bends of the neck, loose plumes, folded wing, long toes and the transition to a tucked neck with the wings raised.
+- [Audubon, Snowy Egret](https://www.audubon.org/field-guide/bird/snowy-egret) · Adult dimensions, black bill and legs, yellow lores and feet, and active feeding in shallow water. The fold angles, digit lengths and sweep with airspeed are model estimates.

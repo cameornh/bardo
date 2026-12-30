@@ -27,6 +27,12 @@ function frameOf(a){
  const [adult,kg,web]=build[a.speciesId];
  const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
  const base=R+.38*H;
+ // The supporting leg needs enough slack for the other foot to clear
+ // its toes and swing forward. Project its extension limit onto the bed.
+ const toes=(p.toe??0)*L,b=rig.legs[0];
+ const reach=.99*(b.L1+b.L2)*scale;
+ const travel=max(.1*R,sqrt(max(0,reach**2-(base-.35*H-.006*L)**2))-abs(b.hipFwd*scale));
+ const stanceTravel=travel<.79*R?travel:0;
  const span=(a.wingSpan??2*a.len)*scale;
  const area=1.55*L*p.chord*span;
  // Scale the muscle cycle to adult wing loading, even in a chick with
@@ -38,7 +44,8 @@ function frameOf(a){
  return {length:L,leg:R,kg:kg*(L/adult)**3,span,area,feather:p.wing,hz,base,
   feet:rig.legs.map(b=>({pair:b.side,side:b.side,f:0,z:b.hipSide*scale,hip:b.hipFwd*scale,
    up:-.35*H,hipZ:b.hipSide*scale,l1:b.L1*scale,l2:b.L2*scale,pole:-1})),
-  reach:R*.91,stride:R*.79,clearance:R*.28,stepTime:.145*sqrt(L),sole:.006*L,
+  reach:R*.91,stride:stanceTravel?.89*travel:.79*R,stanceTravel,legExposed:R>H,
+  clearance:max(.28*R,1.13*toes),stepTime:(.145+.56*toes/L)*sqrt(L),sole:.006*L,
   contactTolerance:R*.20,variableCadence:true,maxTurn:7,inertia:.038*L*L,
   webArea:web*L*L,planArea:.105*L*L,frontalArea:.048*L*L,depth:.29*L,density:370};
 }
@@ -183,13 +190,26 @@ function wingStroke(a,frame,ctx,order,space,h,held){
  s.rate+=bound((bound(error*6,5)-s.rate)*10,budget*maxSpan*.14/frame.inertia)*h;
 }
 
-function foldLegs(a,frame,h,tuck){
+function foldLegs(a,frame,h,tuck,air){
  const s=a.bipedRig.motion;
  const c=cos(a.yaw),sn=sin(a.yaw),g=1-exp(-h*27);
+ let back=-tuck*frame.leg*1.07,drop=frame.base-frame.leg*tuck*.8;
+ let x=a.x,y=a.y,z=a.z;
+ if(tuck&&frame.legExposed){
+  // A long free leg trails progressively as horizontal airspeed
+  // builds. Balance drag against weight at the scale of the limb.
+  const speed=max(0,(a.vx-(air.windX??0))*c+(a.vz-(air.windZ??0))*sn);
+  const sweep=atan2(speed*speed,9.81*frame.leg);
+  back=-sin(sweep)*frame.leg;
+  drop=frame.base-frame.leg*(1-cos(sweep));
+  // Relax in the hip frame so translational speed cannot pull the
+  // ankle past full extension on a steady glide.
+  x+=a.vx*h/g;y+=a.vy*h/g;z+=a.vz*h/g;
+ }
  for(let i=0;i<2;i++){
-  const f=s.feet[i],b=frame.feet[i],back=-tuck*frame.leg*1.07;
-  f.x+=g*(a.x+c*back-sn*b.z-f.x);f.z+=g*(a.z+sn*back+c*b.z-f.z);
-  f.y+=g*(a.y-frame.base+frame.leg*tuck*.8-f.y);
+  const f=s.feet[i],b=frame.feet[i];
+  f.x+=g*(x+c*back-sn*b.z-f.x);f.z+=g*(z+sn*back+c*b.z-f.z);
+  f.y+=g*(y-drop-f.y);
   f.yaw+=g*turn(a.yaw-f.yaw);
   f.anchor=null;f.plant=false;f.load=f.swing=0;
  }
@@ -224,7 +244,7 @@ export function stepBird(a,dt,ctx,order){
   const high=a.y-a.bed-frame.base>frame.reach;
   if(high&&(!space.water||space.water.surface<a.y-.5*frame.depth)){
    s.immersion=s.paddling=0;
-   foldLegs(a,frame,h,order.flight?1:0);
+   foldLegs(a,frame,h,order.flight?1:0,ctx);
    a.vy-=9.81*h;
   }else contactForces(a,s,frame,space,order,h,dt,j/steps);
   if(order.flight||high||rig.spread>.001||a.wingPractice>0)

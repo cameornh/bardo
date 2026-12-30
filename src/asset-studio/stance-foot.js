@@ -38,10 +38,16 @@ export function stepFoot(a,s,f,b,frame,space,h,speed,rate,hand,goal,lateral=0){
   return;
  }
  const drift=hypot(nominal.x-f.x,nominal.z-f.z);
- if(!f.swing&&(!f.plant||b.pair===s.pair&&drift>frame.stride*.64)){
+ const swingTime=frame.variableCadence?frame.stepTime/(1+abs(speed)*1.3):frame.stepTime;
+ const travel=frame.stanceTravel;
+ const release=travel?min(frame.stride*.64,max(.2*frame.stride,travel-abs(speed)*swingTime)):frame.stride*.64;
+ if(!f.swing&&(!f.plant||b.pair===s.pair&&drift>release)){
   f.startX=f.x;f.startY=f.y;f.startZ=f.z;f.swing=1;f.plant=false;f.anchor=null;
-  const swingTime=frame.variableCadence?frame.stepTime/(1+abs(speed)*1.3):frame.stepTime;
-  const lead=frame.variableCadence?clamp(speed*swingTime,frame.stride*.76):min(frame.stride*.84,speed*swingTime);
+  // Allow the hip to pass over the new contact during stance. Without
+  // this allowance a nearly extended leg can pull both feet off the bed.
+  const aheadOfHip=travel?clamp(speed*swingTime,release*.88):0;
+  const lead=travel?clamp(speed*swingTime+aheadOfHip,travel):
+   frame.variableCadence?clamp(speed*swingTime,frame.stride*.76):min(frame.stride*.84,speed*swingTime);
   const ahead=a.yaw+rate*swingTime;
   const side=b.z+clamp(lateral*swingTime,frame.stride*.6);
   f.tx=a.x+(b.f+lead)*cos(ahead)-side*sin(ahead);

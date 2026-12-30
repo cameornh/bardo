@@ -1675,7 +1675,7 @@ const inventory=[
   "id": "snowy-egret",
   "name": "Snowy egret",
   "latin": "Egretta thula",
-  "note": "Soft white tufts follow the curve of the neck and sweep back over the folded wings. Longer plumes stand out on the crown, breast and back in spring. Look for a slim black bill, black legs and bright yellow feet. Watch the S-shaped neck straighten as the bird strikes at grass shrimp in the shallows. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+  "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Planned",
