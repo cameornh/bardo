@@ -27,6 +27,11 @@ export const pipefish={id:'gulf-pipefish',pool:'gulfPipefish',name:'Gulf pipefis
 // Both tube-snouted hunters draw from the regional seagrass fish guild.
 export const seahorse={...pipefish,id:'lined-seahorse',name:'Lined seahorse',scientific:'Hippocampus erectus',
  form:'Taking prey from blades',span:.118,speed:.041,width:.115,height:.24,upright:true,minCover:.5,meadowDepth:2.6};
+// The regional filtering amphipod budget supports open-sand burrowers
+// and tube dwellers in vegetated sediment. No new food column or reserve.
+export const tubeAmphipod={...smallBed.find(s=>s.pool==='sandAmphipods'),id:'tube-amphipod',
+ name:'Tube-building amphipod',scientific:'Ampelisca abdita',form:'Filtering above a sediment pocket',
+ span:.0076,width:.216,height:.382,speed:.011,reverse:false,meadow:true,builder:true,minCover:.29};
 export const bedAnimals=smallBed.filter(s=>s.animal);
 
 // Small crustaceans among the blades are a fraction of the bed's
@@ -81,7 +86,7 @@ export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,doubleCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.

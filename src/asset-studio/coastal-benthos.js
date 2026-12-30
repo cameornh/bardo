@@ -1,4 +1,4 @@
-import {flatLeaf,sheetSpans} from './seagrass-blades.js';
+import {flatLeaf,sheetSpans,whorl} from './seagrass-blades.js';
 import {OCEAN_SIZE} from './ocean.js';
 
 // Shell Island subtidal colonies. Lengths are in metres. Candidate habitat is a
@@ -20,6 +20,7 @@ export function benthicHabitat(depth, shore, slope, patch) {
 
 const grasses = {
  'seagrass-bed': {length:.40, width:.0056, thickness:.0010, color:[.074,.23,.077]},
+ 'star-grass': {internodeScale:.52},
  'widgeon-grass': {length:.18, internodeScale:.49, width:.00053, thickness:.00011, color:[.14,.325,.045]},
  'shoal-grass': {length:.24, internodeScale:.54, width:.0024, thickness:.0009, color:[.13,.28,.085]},
  'manatee-grass': {length:.47, width:.0025, thickness:.0025, color:[.082,.24,.12]}
@@ -38,12 +39,17 @@ function strand(emit, from, to, width, thickness, color, root, trait, range, rou
   color,rough,range,root,trait,blade);
 }
 
+export function runnerForm(habitat,random){
+ const broad=habitat.turtle+habitat.manatee;
+ const choice=random()*(broad+habitat.shoal+(habitat.star??0)+(habitat.widgeon??0));
+ return choice<habitat.turtle?'seagrass-bed':choice<broad?'manatee-grass':choice<broad+habitat.shoal?'shoal-grass':
+  choice<broad+habitat.shoal+(habitat.star??0)?'star-grass':'widgeon-grass';
+}
+
 // Alternating short shoots advance along a curved rhizome. The youngest leaf
 // emerges inside older splayed leaves; a clone shares blade width and posture.
 export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=live) {
- const broad=habitat.turtle+habitat.manatee;
- const choice=random()*(broad+habitat.shoal+(habitat.widgeon??0));
- const id=choice<habitat.turtle?'seagrass-bed':choice<broad?'manatee-grass':choice<broad+habitat.shoal?'shoal-grass':'widgeon-grass';
+ const id=runnerForm(habitat,random);
  const form=grasses[id],size=.65+.54*random(),breadth=.77+.46*random();
  let heading=random()*TAU,rx=x,rz=z,branch;
  const female=random()<.5,reproductive=random()<.23,bloom=random()*.999;
@@ -61,7 +67,8 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=
   const fan=initialFan+(finePatch?3.8:1.9)*(random()-.5),leaves=3+(random()<habitat.cover?1:0),cohort=random();
   if(room>.11)roots.push(root);
   if(s===Math.floor(shoots/2))branch={x:rx,z:rz,heading:heading+(random()<.5?-1:1)*(1.05+.52*random())};
-  if(room>.11)for(let b=0;b<leaves;b++){
+  if(room>.11&&id==='star-grass')whorl(emit,root,fan,size,breadth,cohort,random);
+  else if(room>.11)for(let b=0;b<leaves;b++){
    const rank=b/(leaves-1),length=Math.min(room*.90,form.length*size*(.44+.55*rank)*(.88+.24*random()));
    const angle=fan+(b%2)*Math.PI+(id==='manatee-grass'?b*.72:0)+1.05*(random()-.5);
    const curl=.15+rank*.55+.23*random(),twist=(random()-.5)*1.05;

@@ -77,7 +77,7 @@ import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
 import {advanceShoots} from './island-shore/leaf-renewal.js';
 import {canopy,contactLeaves,updateSponge} from './island-shore/leaf-contact.js';
-import {localCanopy,gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
+import {localCanopy,findShoot,gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -102,6 +102,7 @@ export const PROP_LABELS = Object.freeze({
  'pebble-quartz': 'Quartz pebbles',
  'pebble-dark': 'Dark mineral pebbles',
  'seagrass-bed': 'Submerged turtle grass',
+ 'star-grass': 'Star grass',
  'widgeon-grass': 'Widgeon grass',
  'shoal-grass': 'Shoal grass (Halodule)',
  'manatee-grass': 'Manatee grass (Syringodium)',
@@ -2357,6 +2358,10 @@ export class CoastalPropsView {
       float cells=coastalMark(uv*2.6)+.5*coastalMark(uv*6.8);
       painted*=vec3(.91,1.,.87)+vec3(.33,.26,.21)*cells;
      }
+     if(vFinish<-2. && vFinish>-3.){
+      float rib=1.-smoothstep(.025,.072+fwidth(uvG.y),abs(uvG.y));
+      painted=mix(painted,vec3(.28,.42,.109),.68*rib);
+     }
      if(vFinish<=-2. && vBrushUV.w>0.){
       // Scatter small colonies in leaf space so they move with the blade.
       // Filter to the average film tint as individual flecks go subpixel.
@@ -2684,6 +2689,13 @@ export class CoastalPropsView {
   }
  }
  habitatView(land, origin, key){
+  if(key==='star-grass'){
+   const it=findShoot(land,origin,key,(k,cell)=>this.tiles.get(k)?.liftedRoots?.has(cell)||
+    this.cuts.get(k)?.some(e=>e.rhizome?.cell===cell));
+   if(!it)return;
+   const {x,y,z}=it;
+   return {position:[x+.048,y+.103,z+.056],target:[x,y,z]};
+  }
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bleached=key==='sand-dollar',dollar=bleached||key==='live-sand-dollar';
   const shoal=key==='shoal'||key==='widgeon-grass',meadow=key==='meadow',nacre=key==='nacre';
@@ -3092,7 +3104,10 @@ export class CoastalPropsView {
   const tile=this._loadTile(key,land,sand);
   if(!desc){
    desc={root:{...p},datum:land.climate?.seaLevelOffset??0,shore:land.shoreDistance(p.x,p.z),scale};
-   if(p.kind==='grass'&&land.barrierRunup)desc.salt=meadowSalt(land,p.x,p.z,p.y,desc.shore);
+   if(p.kind==='grass'&&land.barrierRunup){
+    desc.salt=meadowSalt(land,p.x,p.z,p.y,desc.shore);
+    desc.understory=true;
+   }
    if(p.owner?.startsWith?.(key+':')){
     const i=Number(p.owner.slice(key.length+1)),support=tile.groups[i];
     if(support?.hardbottom||support?.outcrop||support?.grain?.stone)desc.support=i;
@@ -3669,13 +3684,13 @@ export class CoastalPropsView {
     }
     if(root!==e.anchor)e.anchor.shift=root.shift;
     let offset=root.seatMat||root.restDrop?displayShift(e):root.shift;
-    if(e.blade && e.grassRoot && e.benthic[3]<2 && !root.manual && !root.load && !root.recruit){
+    if(e.grassRoot && (e.blade||e.grassRoot.bedY!=null) && e.benthic[3]<2 && !root.manual && !root.load && !root.recruit){
      // Each shoot has its own rhizome node. A bed ripple can hide a whole
      // short blade if every shoot inherits the height of the patch center.
      const node=e.grassRoot;
      if(node.contactStamp!==stamp){
       node.contactStamp=stamp;
-      node.bedOffset=this.contact.height(node[0],node[2])-node[1];
+      node.bedOffset=this.contact.height(node[0],node[2])-(node.bedY??node[1]);
      }
      offset=node.bedOffset;
     }

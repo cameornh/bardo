@@ -3,7 +3,7 @@ import {randomSequence} from '../family.js';
 import {benthicHabitat,meadow,seaWhip,reefSponge,macroalga,seaLettuce} from '../coastal-benthos.js';
 import {hollowSponges} from '../refuge-interiors.js';
 import {growCrown,crownSite} from './crown-coral.js';
-import {brackishShare,fineRunners} from '../submerged-cover.js';
+import {brackishShare,fineRunners,understoryShare} from '../submerged-cover.js';
 import {antlerSite} from './tidal-antlers.js';
 
 const axes=['ax','ay','az','bx','by','bz','nx','ny','nz'];
@@ -57,7 +57,8 @@ export function appendRecruit(tile,desc,append,segments,labels){
   growCrown(site,random,()=>g,segments(push),item,rows);
  }else{
   const habitat=benthicHabitat(room,shore,0,.78);
-  if(desc.salt!=null)fineRunners(habitat,brackishShare(desc.salt,room));
+  if(desc.salt!=null)fineRunners(habitat,brackishShare(desc.salt,room),
+   desc.understory?understoryShare(desc.salt,room,habitat.scour):0);
   function emit(cx,cy,cz,axes,color,rough,range,base,trait,blade){
    push(cx,cy,cz,axes,...color,rough,range,0);
    const e=rows.at(-1);

@@ -6,7 +6,7 @@ import {holdFrond} from './fronds.js';
 import {rootEdge} from './blade-contact.js';
 import {bladeWater,exchangeBlade} from './blade-water.js';
 import {CELL} from './hydraulic-grid.js';
-import {meadow,benthicWave} from '../coastal-benthos.js';
+import {meadow,runnerForm,benthicWave} from '../coastal-benthos.js';
 import {meadowSite} from '../submerged-cover.js';
 import {randomSequence} from '../family.js';
 import {REED_TILE} from '../wetland.js';
@@ -17,6 +17,7 @@ import {overlapsLobe,displayedLobe} from './prop-contact.js';
 // individual blades within reach. Beyond that the same cover attenuates
 // the bottom. Retain only disturbed rhizomes when streaming out.
 const SIDE=144, STEP=REED_TILE/SIDE, RANGE=4.8;
+const siteSeed=(land,i,j)=>land.seed^Math.imul(i,0x1f123bb5)^Math.imul(j,0x5f356495);
 const reachOf=seed=>{
  // Sub-pixel blades thin progressively in projection. This sample
  // never enters establishment, species, gripping or the journal.
@@ -34,6 +35,37 @@ function recruit(land,i,j,cell,seed){
  return {x,z,bed,cell,seed:seed^0x6b818ab3,habitat,heights:[]};
 }
 
+// Survey the same unmodified runners as the hand query without loading
+// any render tiles. Look for an open view of a well developed crown.
+export function findShoot(land,origin,id,lifted){
+ const ox=Math.floor(origin[0]/STEP),oz=Math.floor(origin[2]/STEP);
+ let best,score=-Infinity;
+ for(let ring=0;ring<=128;ring++){
+  for(let v=-ring;v<=ring;v++)for(let u=-ring;u<=ring;u+=Math.abs(v)===ring?1:2*ring){
+   const i=ox+u,j=oz+v,tx=Math.floor(i/SIDE),tz=Math.floor(j/SIDE);
+   const cell=i-tx*SIDE+(j-tz*SIDE)*SIDE;
+   if(lifted?.(tx+','+tz,cell))continue;
+   const site=recruit(land,i,j,cell,siteSeed(land,i,j));
+   if(!site||site.bed>-.45||runnerForm(site.habitat,randomSequence(site.seed))!==id)continue;
+   const counts=new Map();
+   meadow(land,site.x,site.z,0,site.habitat,randomSequence(site.seed),
+    (x,y,z,axes,color,rough,range,root,t,blade)=>{
+     if(blade)counts.set(root,(counts.get(root)??0)+1);
+    },true);
+   for(const [node,n] of counts){
+    const [x,y,z]=node;
+    const q=n-11*site.habitat.cover+(y-(node.bedY??y))*60;
+    if(q>score){
+     best={x,y,z,materialId:id,cell,key:tx+','+tz};
+     score=q;
+    }
+   }
+  }
+  if(best&&ring>=32)break;
+ }
+ return best;
+}
+
 function resolve(site,land,append){
  const g={indices:[],rows:[],fixed:true,seat:0,site};
  const {x,z,habitat,heights,seed}=site;
@@ -47,7 +79,7 @@ function resolve(site,land,append){
   const e=g.rows.at(-1);
   if(blade)e.blade=blade;
   e.benthic=[cx-root[0],cy-root[1],cz-root[2],trait];
-  if(Math.floor(trait)===1)e.grassRoot=root;
+  if(Math.floor(trait)===1||root.bedY!=null)e.grassRoot=root;
  },true);
  if(!it)return null;
  g.item=it;g.x=it.x;g.z=it.z;g.baseH=it.y-.085;
@@ -73,7 +105,7 @@ function* within(tile,land,tx,tz,center,radius,append,frustum){
  for(let j=lowZ;j<=highZ;j++)for(let i=lowX;i<=highX;i++){
   const cell=i-tx*SIDE+(j-tz*SIDE)*SIDE;
   if(tile.liftedRoots?.has(cell))continue;
-  const seed=land.seed^Math.imul(i,0x1f123bb5)^Math.imul(j,0x5f356495);
+  const seed=siteSeed(land,i,j);
   const reach=reachOf(seed^0x6b818ab3);
   if(frustum&&center.y>reach+.46)continue;
   const x=(i+.5)*STEP,z=(j+.5)*STEP;

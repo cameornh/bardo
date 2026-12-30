@@ -34,9 +34,19 @@ export function meadowSalt(land,x,z,h,d){
  const along=.906308*(x+land.x)-.422618*(z+land.z);
  return .92*Math.exp(-Math.max(0,d)/18)+baySalt(land.coastProfile,along,d,h,0,land.barrierRunup);
 }
-export function fineRunners(bed,share){
+// Low whorls occupy a fraction of the marine runners. Deeper water
+// weakens competition for light with the taller canopy. Retain the
+// meadow's shared light limit and its total area of rootable sediment.
+export function understoryShare(salt,depth,scour){
+ return ramp(.58,.86,salt)*(1-scour)*(.12+.60*ramp(.84,2.55,depth));
+}
+export function fineRunners(bed,share,understory=0){
  bed.widgeon=bed.shoal*share;
  bed.shoal-=bed.widgeon;
+ if(understory>0){
+  bed.star=bed.shoal*understory;
+  bed.shoal-=bed.star;
+ }
  return bed;
 }
 export function meadowSite(land,x,z,h=land.height(x,z),slope){
@@ -60,9 +70,9 @@ export function meadowSite(land,x,z,h=land.height(x,z),slope){
  if(fine>0){
   bed.turtle*=marine;bed.manatee*=marine;
   bed.shoal*=1+2*fine;
-  return fineRunners(bed,fine);
  }
- return bed;
+ const star=land.barrierRunup?understoryShare(salt,-h,bed.scour):0;
+ return fine||star?fineRunners(bed,fine,star):bed;
 }
 
 // Same probability as the rooted colonies, evaluated at the seabed. The

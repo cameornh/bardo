@@ -1426,6 +1426,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "tube-amphipod",
+  "name": "Tube-building amphipod",
+  "latin": "Ampelisca abdita",
+  "note": "Look for a curved amber body and two pairs of eyes at the mouth of a sediment pocket. The front limbs fan water over the mouth to catch phytoplankton. Lift the animal and the rim stays in the sand. An untended rim breaks down faster in a strong current. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "lined-seahorse",
   "name": "Lined seahorse",
   "latin": "Hippocampus erectus",
@@ -1450,6 +1459,15 @@ const inventory=[
   "name": "Spionid worm",
   "latin": "Spionidae",
   "note": "Paired palps feed at a tube opening. Shown as a sample of the local worm population."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Seagrass & seabed",
+  "id": "star-grass",
+  "name": "Star grass",
+  "latin": "Halophila engelmannii",
+  "note": "Look between the taller blades for a star of four to eight small leaves on a short stalk. Each leaf has a pale midrib. A creeping runner connects neighbouring stars in saltier parts of the meadow. Pick a leaf and the others stay on the shoot."
  },
  {
   "status": "Beach",
@@ -2165,17 +2183,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Star grass",
-  "latin": "",
-  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Mermaid’s wineglass",
   "latin": "",
   "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
@@ -2342,17 +2349,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Skeleton shrimp",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Tube-building amphipod",
   "latin": "",
   "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,

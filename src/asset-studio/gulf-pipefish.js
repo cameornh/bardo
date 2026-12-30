@@ -5,10 +5,9 @@ import {notice,advanceGaze,obscured} from './animal-attention.js';
 import {meadowSite} from './submerged-cover.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
-import {advanceReserves,packReserves,reserveRates} from './wildlife-metabolism.js';
-import {ecologyHoursPerSecond} from './coastal-origins.js';
+import {surveyMeals} from './coastal-bed-meals.js';
 import {intervalClimate} from './coastal-ecology.js';
-import {bladePrey,pipefish,seahorse,aerobicScope,mealInterval,mealGain} from './coastal-bed-stocks.js';
+import {bladePrey,pipefish,seahorse,aerobicScope} from './coastal-bed-stocks.js';
 import {advanceAlarm,respondToCue,exert,power} from './wildlife-defence.js';
 
 const {sin,cos,atan2,hypot,min,max,PI}=Math;
@@ -248,30 +247,11 @@ export function startPipefish(a,land,level,ecology,time){
 // already belong to the regional history, so only condition the individual.
 export function surveyPipefish(a,land,level,ecology){
  if(!ecology?.forcing||!Number.isFinite(land.climate?.solarHour)||!(a.age>0)||a.confined)return;
- const ctx={land,ecology},row=[],rates=[],state=[];
- const seconds=min(24,a.age)/ecologyHoursPerSecond,n=Math.ceil(seconds/.05),dt=seconds/n;
- packReserves(a,dt,ctx,0,row);
- reserveRates(row,0,rates,0);
- let timer=0,portion=0,slot;
- for(let i=n-1;i>=0;i--){
-  const ago=i*dt,hours=ago*ecologyHoursPerSecond;
-  const band=Math.floor(4*hours);
-  if(band!==slot){
-   slot=band;
-   ctx.marineLight=ecology.forcing(intervalClimate(land.climate,-(band+.5)/4),null,0).marineLight;
-   portion=pipeRation(a,ctx,level);
-  }
-  advanceReserves(row,rates,state);
-  row[1]=state[0];row[2]=state[1];row[3]=state[2];
-  timer=max(0,timer-dt);
-  if(!timer&&portion>0&&row[2]<.72){
-   row[2]=min(1,row[2]+portion*mealGain);
-   timer=mealInterval(a,a.phase-ago*(2.5+4*(a.activity??1)));
-  }
- }
- a.energy=row[1];a.satiation=row[2];a.stamina=row[3];a.fatigue=1-a.stamina;
- a.hunger=a._calcHunger=1-(.65*a.energy+.35*a.satiation);
- a.feedTimer=timer;
+ const ctx={land,ecology};
+ surveyMeals(a,ctx,hours=>{
+  ctx.marineLight=ecology.forcing(intervalClimate(land.climate,-hours),null,0).marineLight;
+  return pipeRation(a,ctx,level);
+ });
 }
 
 // Only microscopic prey are unresolved. Sample their density at the

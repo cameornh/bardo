@@ -29,6 +29,9 @@ import {orientTenant} from './refuge-interiors.js';
 import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
+import {amphipodShape} from './amphipod-form.js';
+import {startAmphipod} from './amphipod.js';
+import {stepPockets,drawPockets} from './sediment-pocket.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
 import {floorBelow} from './wildlife-routes.js';
@@ -653,6 +656,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
+  if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
   if(bedById.get(sp)?.swimmer){
    startPipefish(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0);
    return;
@@ -1465,7 +1469,7 @@ export class CoastalFaunaSim {
    const tidal=tidalShore(this),knownFlat=this.tidalFlats.has(secKey);
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
-    fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal);
+    fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets);
    if(tidal&&fresh&&!knownFlat){
     const {at,low}=recentTide(land,this.ecology);
     const sites=surveyFlats(land,this.ecology,secKey,at(low).effectiveDatumM,worldAtShore,
@@ -2970,7 +2974,7 @@ export class CoastalFaunaSim {
     nearList,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
     fiddlers: this._flat.fiddlers, swimmingCrabs: this._flat.swimmingCrabs, scallops: this._flat.scallops,
-    bedPrey:this._flat.bedPrey,
+    sectors:this.sectorRecords,bedPrey:this._flat.bedPrey,
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
     fishSurface: this._flat.fishSurface, shrimp: this._flat.shrimp, snails: this._flat.snails,
     dunePrey: this._flat.dunePrey, dunePredators: this._flat.dunePredators, carcasses: strand, remains:this.carcasses,
@@ -3193,6 +3197,7 @@ export class CoastalFaunaSim {
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(settleHunts(ctx))this.hasRecoil=true;
    if(dt>0&&ecology?.origins){rehomeSwimmers(this);transferVisitors(this);}
+   if(dt>0&&ecology?.barrierWildlife&&this.smallBedWildlife)stepPockets(this.sectorRecords,this._flat.bedPrey,ctx,dt);
    ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
@@ -3440,6 +3445,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
+  if(rec.pockets?.length)drawPockets(rec.pockets,cameraPos,displayBed,out,pushSegment);
   if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
@@ -3579,7 +3585,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else if(a.bedAnimal){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
    if(pixels<.65)continue;
-   drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
+   if(a.stride?.walker==='amphipod'){
+    const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
+    amphipodShape(a,out,pushSegment,dy,pixels>=8,vis*fade);
+   }else drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(a.refuge?.door&&!a.carried&&!a.worm)orientTenant(out,first,a,props);
   let position=a;

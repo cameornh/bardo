@@ -51,3 +51,20 @@ export function isopodFrame(a){
   stride:.124*L,clearance:.046*L,stepTime:.037,solverHz:180,maxTurn:8,sole:.011*L,
   contactTolerance:.136*L,turnResponse:19,variableCadence:true};
 }
+
+// Five walking pairs behind two pairs of feeding appendages. The curved
+// rear abdomen carries a small part of the mass and trails in the flow.
+export function amphipodFrame(a){
+ const L=a.len*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(let i=-2;i<=2;i++){
+  const hip=.087*i-.009;
+  feet.push({hip:hip*L,up:-.059*L,hipZ:.079*L*side,
+   f:(hip+.075*i)*L,z:side*(.226-.012*i*i)*L,
+   l1:.153*L,l2:.178*L,pole:i<0?-.65:.58,outward:side*.37,pair:i%2?side:-side,side});
+ }
+ return {walker:'amphipod',feet,length:L,span:.34*L,root:-.245*L,lift:-.035*L,tailSpan:.255*L,
+  massFraction:.097,links:3,tailRadius:.089*L,bend:.85,stiffness:26,drag:18,friction:14,
+  base:.191*L,reach:.242*L,bodyRadius:.128*L,inertia:.084*L*L,contactTolerance:.13*L,
+  stride:.137*L,clearance:.048*L,stepTime:.039,solverHz:180,maxTurn:8,sole:.009*L,
+  turnResponse:24,variableCadence:true,wade:true,depth:.32*L,frontalArea:.048*L*L,planArea:.139*L*L};
+}

@@ -30,7 +30,7 @@ register('checker-curl',.17,.84,'shore',true);
 register('milk-star',.08,.38,'shore',true);
 register('violet-lookout',.32,.82,.012);
 register('hobbleshell',.12,.61,.015);
-register('sand-amphipod grass-isopod',.057,.35,'wet',true);
+register('sand-amphipod grass-isopod tube-amphipod',.057,.35,'wet',true);
 register('grass-cerith dwarf-brittle-star',.021,.19,'wet',true);
 register('ribbon-worm clam-worm',.034,.23,'wet',true);
 register('variegated-urchin florida-sea-cucumber',.012,.15,'wet');

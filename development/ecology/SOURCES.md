@@ -659,3 +659,8 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Missouri Department of Conservation, Northern mockingbird](https://mdc.mo.gov/discover-nature/field-guide/northern-mockingbird) · Chat · White bases on dark primaries, gray back and pale underside.
 
 For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/in801) already listed above for the placement of the cream bands, eyespots and orange bars on open wings and the less conspicuous underside.
+
+- [Florida Fish and Wildlife Conservation Commission, seagrass research](https://myfwc.com/research/habitat/seagrasses/) · Chat · Star grass in the understory of taller seagrasses and at depth.
+- [Texas A&M at Galveston, star grass](https://txmarspecies.tamug.edu/vegdetails.cfm?scinameID=Halophila+engelmannii) · Chat · Blade dimensions and form, alongside the Florida Museum species profiles above.
+- [Smithsonian Environmental Research Center, Ampelisca abdita](https://invasions.si.edu/nemesis/species_summary/93329) · Chat · Eye pairs, antennae, body proportions, feeding and the narrow mouth of the sediment tube.
+- [US EPA, marine amphipods, p. 69 of the PDF](https://archive.epa.gov/water/archive/polwaste/web/pdf/marinemethod.pdf#page=69) · Chat · Gulf occurrence and feeding in soft sediment.
