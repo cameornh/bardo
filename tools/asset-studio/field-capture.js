@@ -157,6 +157,11 @@ export async function openField(){
  if(mussel)animals.set(mussel.speciesId,{a:mussel});
  let drill,reef,reefKey,porcelain;
  for(const [sector,r] of coastal.sectorRecords){
+  for(const a of r.encrusters??[])if(a.reefMobile&&a.alive&&!a.falling){
+   const previous=animals.get(a.speciesId);
+   const score=a.len*(a.refuge?.25:1)*a.ny*(a.swim?1:1+.8*a.rank);
+   if(!previous||score>previous.score)animals.set(a.speciesId,{a,sector,score});
+  }
   for(const a of r.encrusters??[])if(a.speciesId==='green-porcelain-crab'&&!a.refuge&&a.openness>.8&&
    (!porcelain||a.len>porcelain.a.len))porcelain={a,sector,r};
   for(const a of r.encrusters??[])if(a.speciesId==='atlantic-oyster-drill'&&(!drill||a.state==='boring'&&drill.state!=='boring')){
@@ -400,6 +405,15 @@ export async function openField(){
    const w=pearl?3.05*p.len:1.09*L;
    box.setFromCenterAndSize(new Vector3().copy(subject),new Vector3(w,w*.52,w));
    if(!pearl)box.translate(new Vector3(0,.05*L,0));
+  }else if(subject?.reefMobile){
+   allowProps=true;
+   wildlife.sectorRecords.set(record.sector,{encrusters:[subject]});
+   const {yaw,len:L,swim}=subject,c=Math.cos(yaw),s=Math.sin(yaw);
+   if(swim)dir.set(.24*c-s,.52,.24*s+c);
+   else dir.set(c+.46*s,1.47,s-.46*c);
+   const w=L*(swim?1.04:3.19);
+   box.setFromCenterAndSize(new Vector3().copy(subject),new Vector3(w,.32*w,w));
+   if(!swim)box.translate(new Vector3(.1*L*c,0,.1*L*s));
   }else if(id==='green-porcelain-crab'&&porcelain){
    allowProps=true;
    wildlife.sectorRecords.set(porcelain.sector,porcelain.r);
@@ -846,7 +860,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=subject?.reefMobile?.092:record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    id==='widgeon-grass'?.223:id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -861,7 +875,7 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=id==='common-buckeye'||id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=subject?.reefMobile||id==='common-buckeye'||id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:exposure.solarHour??(id==='snowy-egret'?15.5:wader?10.9:id==='sweat-bee'?11.6:autumn?12.2:10.6),cloudCover:.03},view.groundSurface);
@@ -876,6 +890,7 @@ export async function openField(){
   if(exposure.lamp!=null)view.headlampIntensity=exposure.lamp;
   if(grasses.has(id))view.headlampIntensity=id==='widgeon-grass'?.68:.42;
   if(id==='gulf-pipefish')view.headlampIntensity=.52;
+  if(subject?.reefMobile){view.headlamp=true;view.headlampIntensity=.72;}
   if(id==='benthic-algae')view.headlampIntensity=.34;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;

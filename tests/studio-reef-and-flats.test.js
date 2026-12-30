@@ -182,7 +182,8 @@ test('a live reef inherits ongoing predation and balances arrivals, tissue, filt
  const rec=seedEncrusters(land,4,worldAtShore,null,eco,true);
  assert.ok(drills(rec).some(a=>a.age>0));
  assert.ok(rec.encrusters.some(a=>a.bore?.depth>0));
- const total=()=>eco.resources.plankton+eco.resources.phytoplankton+eco.resources.sedimentFood+
+ // Include the benthic prey withdrawn by gobies in the closed patch.
+ const total=()=>eco.resources.plankton+eco.resources.phytoplankton+eco.resources.meiofauna+eco.resources.sedimentFood+
   (rec.biodeposits??0)+rec.encrusters.reduce((s,a)=>s+a.massStock,0)-rec.bases.reduce((s,b)=>s+(b.drillIn??0),0);
  const opening=total();
  const ctx={land,ecology:eco,seaLevel:.4,elapsedHours:1};

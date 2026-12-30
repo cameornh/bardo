@@ -1,4 +1,4 @@
-import {porcelainFrame} from './porcelain-form.js';
+import {reefFrame} from './reef-frame.js';
 import {raccoonFrame} from './raccoon-form.js';
 import {beetleFrame,hopperFrame} from './hopper-frame.js';
 import {clubFrame} from './sketch-fauna/eyed-crab.js';
@@ -235,7 +235,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?porcelainFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -257,7 +257,7 @@ export function initPair(a,land){
 
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
  if(a.stride?.walker==='beetle')return stepStride(a,dt,ctx,order,beetleFrame(a));
- if(a.stride?.walker==='reef')return stepStride(a,dt,ctx,order,porcelainFrame(a));
+ if(a.stride?.walker==='reef')return stepStride(a,dt,ctx,order,reefFrame(a));
  if(a.stride?.hopper)return stepStride(a,dt,ctx,order,hopperFrame(a));
  if(a.stride?.biped)return stepStride(a,dt,ctx,order,pairFrame(a));
  if(a.vault||a.clubbed||a.kind==='raccoon'){

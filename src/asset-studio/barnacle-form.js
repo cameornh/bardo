@@ -1,3 +1,4 @@
+import {drawResident} from './reef-form.js';
 import {porcelainId,drawPorcelain} from './porcelain-form.js';
 import {displayBedOffset} from './fauna-contact.js';
 import {Vector3 as V} from 'three';
@@ -85,9 +86,10 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
-  if(a.speciesId===porcelainId){
+  if(a.reefMobile||a.speciesId===porcelainId){
    const first=out.length;
-   drawPorcelain(a,width,out,oval);
+   if(a.reefMobile)drawResident(a,width,out,oval);
+   else drawPorcelain(a,width,out,oval);
    record?.(a,first,out.length);
    continue;
   }

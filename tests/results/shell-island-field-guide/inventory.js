@@ -1449,10 +1449,29 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "flatback-mud-crab",
+  "name": "Flatback mud crab",
+  "latin": "Eurypanopeus depressus",
+  "note": "Look for a low, mottled shield and two unequal claws with pale tips. This crab picks through organic deposits with the smaller claw. Four pairs of walking legs let it sidestep beneath an oyster lip. After a drop it needs a foothold to push off."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "naked-goby",
+  "name": "Naked goby",
+  "latin": "Gobiosoma bosc",
+  "note": "Dark bands cross the smooth, scaleless sides of this little fish. Look for the two eyes high on its broad head. By day it takes tiny prey from the bed. Watch it dart beneath a tilted shell when disturbed, then settle against the rock.",
+  "group": "Bony fish"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "green-porcelain-crab",
   "name": "Green porcelain crab",
   "latin": "Petrolisthes armatus",
-  "note": "Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through."
+  "note": "Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through. Drop one onto the upper valve and watch its feet catch on the curved shell."
  },
  {
   "status": "Beach",
@@ -2085,17 +2104,6 @@ const inventory=[
   "name": "Plumed worm",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Flatback mud crab",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3370,17 +3378,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Lined seahorse",
-  "latin": "",
-  "note": "Check grass refuge, reef shelter and schooling across age classes.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Naked goby",
   "latin": "",
   "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,

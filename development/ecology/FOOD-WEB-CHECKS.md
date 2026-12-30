@@ -691,3 +691,30 @@ Flight runs on the CPU with steps of at most 1/120 second. The bee and butterfly
 In a steady patch with 60 visiting adults, mean height above ground was 22.2 cm on opening and 22.5 cm in later samples. Root mean square height was 24.0 and 24.2 cm. The fractions at the flower were 52% and 49%. The mean product of wing amplitude and height was 6.4 and 6.6 cm. These checks cover a short foraging cycle under steady conditions. They do not establish invariance across changing weather.
 
 The [hand checks](../../tests/studio-animal-grab.test.js) exercise pickup, carry, wing effort and escape. The [travel checks](../../tests/studio-wildlife-travel.test.js) compare repeat visits from the same archive. The patch checks cover a cut stem, wind, darkness, a displaced adult feeding in its receiving patch, and the handoff from the generated population to live flight.
+
+## Oyster reef residents
+
+The [flatback mud crab](../../tests/results/shell-island-field-guide/flatback-mud-crab.webp) reaches into deposits with its smaller claw. The [naked goby](../../tests/results/shell-island-field-guide/naked-goby.webp) takes small bottom prey by daylight. Use the two animal views on a flooded Gulf reef to find them. The guide isolates each animal in its own pose. The field views keep the neighbours, so a shell can hide part of the body.
+
+Each attached oyster contributes exposed rim as it grows. The two populations have independent arrival clocks, with rates set by usable rim length, depth, salinity, oxygen and plankton. A missed landing on the shelf costs an encounter. Settlers on a live reef draw their starting tissue from the patch's plankton. The regional pool represents supply from outside the reef. Local spawning, eggs and larval development are unresolved. Body sizes, residence times and rate coefficients are model assumptions. Residence ends after 23–60 ecological days at most, or sooner if reserves run out.
+
+Food intake needs a submerged feeding tip within reach of the bed. The crab draws on sediment organics and the goby on pooled meiofauna. Both repay unused food, upkeep and lost tissue to sediment. The [reef budget check](../../tests/studio-reef-and-flats.test.js) includes those prey and follows the sum of water, bed, tissue and pending returns over 1,300 hours, accounting for arriving drills.
+
+The two crabs and the fish share the shelf and both posed valve surfaces. A gap must fit the animal along its approach. The same valve can support an animal descending onto it. Lifting it removes that support and any shelter it provided. Four pairs of legs push against the bed for the flatback. The goby turns its paired fins and drives a chain of three tail links against the current. The body exchanges impulses with the local water cell where available. The shelf acts as a fixed boundary. Clearance approximates the two valves as ellipsoids and checks the fish along its length. It does not resolve individual fin rays against ridges in the shell. Motion runs on the CPU at steps of at most 1/60 second for the crab and 1/120 second for the fish.
+
+### Opening and handoff
+
+The [resident checks](../../tests/studio-reef-residents.test.js) compare 14 stretches in seeds 2187, 704, 123 and 491 at matching tide and calendar phase. The shell history uses four-hour intervals. Only the final 60 days can contribute surviving residents. Earlier feeding assumes an undisturbed bed at the current patch supply. The last eight seconds resolve movement, with early termination for a resting crab with cover and all eight feet planted. Opening tissue is inherited, so the first live step pays only for new arrivals and meals.
+
+| Population | Oyster history | Count | Mean age ± standard deviation in hours | Under cover | Mean body length |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Flatback mud crab | 5 years | 128 | 508 ± 335 | 79 | 10.9 mm |
+| Flatback mud crab | 8 years | 122 | 585 ± 348 | 80 | 10.7 mm |
+| Naked goby | 5 years | 28 | 382 ± 242 | 15 | 35.4 mm |
+| Naked goby | 8 years | 32 | 358 ± 259 | 11 | 35.4 mm |
+
+After two more seconds in still water the opening counts under cover were unchanged. The fraction of gobies under cover varied from 34% to 54% between histories. The small sample leaves considerable uncertainty about the relationship between age and shelter. This compares the generator at two history lengths and its immediate handoff. It cannot establish a stationary distribution under sustained currents or a changing food supply.
+
+In a separate turnover check, Gulf stretch 3 in seed 2187 started with 24 crabs and seven gobies. Holding the water level at 0.4 m and the daylight phase fixed for 1,500 ecological hours (one hour per 0.125 seconds of motion) admitted 48 crabs and 26 gobies. All opening residents had turned over. The final 33 crabs and 22 gobies reflect the sustained feeding and settlement opportunity. The largest discrepancy across the food, tissue and sediment accounts after removing external drill imports was 2.6 × 10⁻¹⁴ regional stock units.
+
+The same suite changes salinity, food supply, current, daylight, clearance and support. It also moves one animal of each kind to another sector, restores a save during descent and revisits the coast after travel. The [shared hand checks](../../tests/studio-animal-grab.test.js) cover restraint and release alongside the other mobile forms. See the [field references](SOURCES.md#oyster-reef-residents) for the observations behind the models.

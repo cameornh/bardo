@@ -1,21 +1,7 @@
 import {Vector3 as V} from 'three';
 
 export const porcelainId='green-porcelain-crab';
-// Carapace length in metres. The reduced last pair doesn't carry weight.
-// Use alternating tripods, pushing laterally or reversing under a lip.
-export function porcelainFrame(a){
- const L=a.len,feet=[];
- for(const side of [-1,1])for(const i of [-1,0,1]){
-  feet.push({hip:(.21*i-.12)*L,hipZ:side*(.41-.055*i*i)*L,up:-.045*L,
-   f:(.52*i-.22)*L,z:side*(1.04-.095*i*i)*L,l1:.435*L,l2:.451*L,
-   pole:.38*i-.16,outward:.34*side,pair:i?side:-side,side});
- }
- return {walker:'reef',solverHz:60,tailless:true,lateral:true,length:L,feet,span:.39*L,
-  massFraction:0,root:0,tailSpan:0,base:.52*a.height,reach:.31*L,bodyRadius:.39*L,
-  inertia:.31*L*L,stride:.24*L,stepTime:.073,clearance:.105*L,sole:.023*L,
-  contactTolerance:.32*L,maxTurn:5,turnResponse:14,variableCadence:true,
-  wade:true,depth:a.height,frontalArea:a.height*a.width,planArea:L*a.width};
-}
+export {reefFrame as porcelainFrame} from './reef-frame.js';
 
 const pale=[.75,.66,.41],rust=[.51,.27,.10],black=[.034,.023,.015];
 const up=new V(0,1,0);

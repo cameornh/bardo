@@ -234,10 +234,11 @@ export function archiveSector(sim,key) {
   // after the larger scenery record is evicted, without repeating a flood.
   // The stem survey includes empty and broken anchors. A carried shell
   // may now belong to a reef far from the culm where it settled.
-  const marsh=old.marshBed||old.encrusters?.some(a=>a.byssus);
-  if(old.shellBed||marsh){
+  // Keep each reef's resident bodies and partially spent arrival clocks together.
+  const shore=old.marshBed||old.bases?.some(b=>b.openReef)||old.encrusters?.some(a=>a.byssus||a.reefMobile);
+  if(old.shellBed||shore){
    const {shellTime,shellBed,marshBed,bases,encrusters,biodeposits}=old;
-   sim.shellArchive.set(oldest,{shellTime,shellBed,...(marsh?{marshBed,bases,encrusters,biodeposits}:null)});
+   sim.shellArchive.set(oldest,{shellTime,shellBed,...(shore?{marshBed,bases,encrusters,biodeposits}:null)});
   }
   if(old.tidalFlat)sim.tidalFlats.set(oldest,{
    hour:old.hour,bedAwaySince:old.bedAwaySince,bedHatches:old.bedHatches,

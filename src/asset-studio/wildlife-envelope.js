@@ -2,6 +2,7 @@ import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
+import {reefParts} from './reef-form.js';
 import {porcelainParts,porcelainId} from './porcelain-form.js';
 import {raccoonParts} from './raccoon-form.js';
 import {drawSwimmer} from './raft-forms.js';
@@ -107,6 +108,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return parts;
  }
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.reefMobile)return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
  if(a.pipe){
   const parts=[];

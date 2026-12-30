@@ -1,4 +1,5 @@
 import {beatWings} from '../dune-flight.js';
+import {holdGoby} from '../reef-motion.js';
 import {holdPipefish} from '../gulf-pipefish.js';
 import {finStroke} from '../bottom-swimming.js';
 import {bond,cementHolds} from '../ivory-barnacle.js';
@@ -19,6 +20,7 @@ import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpin
 function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
+ if(a.swim)return holdGoby(a,dt,burst,actor.flow,actor.surface);
  if(a.pipe)return holdPipefish(a,dt,burst,actor.flow,actor.surface);
  if(a.motor)return holdSwimmer(a,dt,burst);
  if(a.buzz)return beatWings(a,dt,burst);

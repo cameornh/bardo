@@ -124,10 +124,10 @@ function surface(e,key){
 
 // The two contact ellipsoids already have physical radii. Convert to
 // the covariance units used by the same clearance tests as fallen wood.
-export function shellCover(a){
+export function shellCover(a,pair=valves(a)){
  const k=1/Math.sqrt(propRadiusSquared);
  const parts=[];
- for(const {center:c,x,y,z,l,h,w} of valves(a)){
+ for(const {center:c,x,y,z,l,h,w} of pair){
   const p=surface({cx:c.x,cy:c.y,cz:c.z,ax:x.x*l*k,ay:x.y*l*k,az:x.z*l*k,
    bx:z.x*w*k,by:z.y*w*k,bz:z.z*w*k,nx:y.x*h*k,ny:y.y*h*k,nz:y.z*h*k},a.id);
   if(p){p.kind='shell';parts.push(p);}

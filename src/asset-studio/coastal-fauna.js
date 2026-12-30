@@ -3961,6 +3961,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  else if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
+ if(e.reefPigment){
+  const [u,v,k,f,seed,bars]=e.reefPigment;
+  core.set([u,v,k,-.75],i4);axis.set([f,seed,bars,0],i4);
+ }
  if(e.valve)core.set(e.valve,i4);
  if(e.clam)core.set(e.clam,i4);
  if(e.relief)core.set(e.relief,i4);
@@ -4549,6 +4553,26 @@ export class CoastalFaunaView {
      if(shaped)nSurf=formNormal;
     #endif
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
+    #ifdef ISLAND_FORMS
+     if(vCore.w == -.75){
+      // Body coordinates in units of total length, transported through
+      // each caudal link. Pigment alone varies here, never the lighting.
+      vec3 q=(vRimWorld+vFrontW*(thick*dome))*vCore.z;
+      vec2 p=vec2(vFrame.x+dot(q.xz,vCore.xy),dot(q.xz,vec2(-vCore.y,vCore.x)));
+      if(vFrame.z>.5){
+       float grain=coastalMark(vec2(p.x,q.y)*4.+vFrame.y);
+       float bend=.17*sin(39.*q.y+vFrame.y)+.11*grain;
+       float stripe=sin(77.*p.x+bend+vFrame.y);
+       float edge=clamp(fwidth(stripe),.11,.93);
+       float lightBar=smoothstep(.16-edge,.16+edge,stripe);
+       pigment*=mix(vec3(.56,.52,.50),vec3(1.72,1.73,1.79),lightBar)*(1.+.18*grain);
+       pigment=mix(pigment,1.68*vTint,smoothstep(.019,.072,-q.y));
+      }else{
+       float mottling=.65*coastalMark(.61*p+vFrame.y)+.35*coastalMark(2.6*p);
+       pigment*=mix(vec3(.48,.44,.51),vec3(2.32,2.16,1.82),smoothstep(-.34,.55,mottling));
+      }
+     }
+    #endif
     if(vCore.w == -3.375){
      // Position and normal on the curved lens in the animal's frame.
      // A dorsal iris flap closes over the pupil in bright conditions.

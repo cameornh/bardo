@@ -547,3 +547,12 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [UF/IFAS, seaside goldenrod](https://ask.ifas.ufl.edu/publication/sg185) · Chat · Salt tolerance, clumping habit, runners, seed and flowers on coastal dunes. The share of late flowers and the establishment and loss rates are model estimates.
 - [UF/IFAS, common buckeye](https://ask.ifas.ufl.edu/publication/in801) · Chat · Florida migration in late summer and autumn, adult size, wing markings and larval hosts. The passage curve is a seasonal approximation.
 - [Butterflies and Moths of North America, common buckeye](https://www.butterfliesandmoths.org/species/Junonia-coenia?quicktabs_8=1) · Chat · Perching on bare ground and low plants, visiting composites for nectar, and the arrangement of eye spots and wing bands.
+
+### Oyster reef residents
+
+- [Texas A&M, flatback mud crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Eurypanopeus+depressus) · Chat · The flat, broad shield, pale mottling, uneven claws and scoop on the smaller one inform the form and feeding reach.
+- [Texas General Land Office, Galveston Bay field guide](https://www.glo.texas.gov/sites/default/files/coastal-grants/_documents/grant-project/21-060-003-c643-final-rpt.pdf#page=97) · Chat · Small mud crabs forage on oyster reefs. Detritus represents one part of their varied diet.
+- [Van Horn and Tolley, southwest Florida oyster reefs](https://aquila.usm.edu/goms/vol26/iss1/6/) · Chat · The salinity gradient informs the distribution of flatback mud crabs. The response curve and arrival rates here are estimates.
+- [Texas A&M, naked goby](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Gobiosoma+bosc) · Chat · Broad bars, high eyes, smooth sides, joined pelvic fins and preference for marshes and oyster reefs.
+- [Chesapeake Bay Program, gobies](https://www.chesapeakebay.net/discover/field-guide/entry/gobies) · Chat · Small bottom prey and use of crevices in shell beds.
+- [Naked goby diet across four estuaries](https://onlinelibrary.wiley.com/doi/10.1111/jfb.12425) · Chat · Daytime visual feeding informs the daily cycle. The simulation pools small prey and leaves the exact mix unresolved.

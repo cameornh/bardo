@@ -1,3 +1,5 @@
+import {flatback,goby,colonists,recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
+import {moveResident} from './reef-motion.js';
 import {stemIntact} from './coastal-periwinkles.js';
 import {randomSequence} from './family.js';
 import {changeFood,localStock} from './coastal-food.js';
@@ -73,7 +75,8 @@ export function liftEncruster(a,x,y,z){
  a.alarm=1;
  if(a.cement&&bond(a,x,y,z))return;
  Object.assign(a,{x,y,z,falling:true,vy:0});
- if(a.stride){carryStride(a);a.refuge=a.coverGoal=null;}
+ if(a.stride)carryStride(a);
+ if(a.stride||a.reefMobile)a.refuge=a.coverGoal=null;
 }
 export function releaseEncruster(a,sim,sector){
  a.alarm=1;a.carried=false;
@@ -162,7 +165,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  const h=elapsedHours??dt*.08;
  const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
  const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;
- const requests=[],valves=[],crabs=[];
+ const requests=[],valves=[],crabs=[],residents=[];
  let sum=0,waste=rec.biodeposits??0,total=0,water;
  const sites=new Map();
  for(const b of rec.bases??[]){
@@ -205,6 +208,10 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const base=a.cement&&sites.get(a.baseId);
   if(base?.broken){a.cement=false;a.falling=true;}
   const level=surface(a);
+  if(a.reefMobile){
+   residents.push(a);rec.encrusters[keep++]=a;
+   continue;
+  }
   if(a.speciesId===porcelainId){
    crabs.push({a,level});rec.encrusters[keep++]=a;
    continue;
@@ -240,12 +247,12 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   rec.encrusters[keep++]=a;
  }
  rec.encrusters.length=keep;
- let prey,deaths=0;
+ let prey,covers,deaths=0;
  for(const entry of crabs){
   const {a,level}=entry;
   prey??=valves.map(v=>v.a);
   water??=e?.foodPatches?waterFood(e,key):{algae:0,oxygen:0};
-  walkPorcelain(a,dt,ctx,level,prey,cuts);
+  walkPorcelain(a,dt,ctx,level,prey,cuts,covers??=new Map());
   entry.demand=fanClearance(a,dt,h,level,water);
   total+=entry.demand;
  }
@@ -258,6 +265,29 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  for(const a of rec.encrusters)if(a.speciesId===drillId){
   prey??=valves.map(v=>v.a);
   waste+=forageDrill(a,prey,h,dt,surface(a),land,cuts);
+  if(!a.alive)deaths++;
+ }
+ // The same valve can supply shelter for multiple cohorts. Pay for
+ // incoming tissue once. Returning a saved reef never settles it again.
+ if(food&&h)for(const {a,base} of valves)if(base?.openReef){
+  for(const traits of colonists){
+   const newcomer=recruitRim(base,a,traits,h,surface(base),land,cuts,water);
+   if(!newcomer)continue;
+   const stock=filter(e,key,newcomer.massStock);
+   if(stock<newcomer.massStock)waste+=stock;
+   else{rec.encrusters.push(newcomer);residents.push(newcomer);}
+  }
+ }
+ covers?.clear(); // assimilation and drilling can change the shell geometry
+ for(const a of residents){
+  prey??=valves.map(v=>v.a);
+  water??=e?.foodPatches?waterFood(e,key):{oxygen:0};
+  const level=surface(a),spec=a.swim?goby:flatback;
+  const contact=moveResident(a,dt,ctx,level,prey,cuts,covers??=new Map());
+  const demand=reefDemand(a,h,level,land.climate?.solarHour??12,water,contact);
+  const eaten=demand>0?-changeFood(e,spec.food,key,-demand):0;
+  if(e?.marineBudget)e.marineBudget.meals+=eaten;
+  waste+=reefBalance(a,h,eaten);
   if(!a.alive)deaths++;
  }
  for(const {a,base} of valves)if(!a.alive){

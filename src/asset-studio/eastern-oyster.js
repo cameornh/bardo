@@ -1,3 +1,5 @@
+import {reefFood,reefResidence,colonists,recruitRim,reefBalance,reefDemand} from './reef-settlement.js';
+import {moveResident} from './reef-motion.js';
 import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
 import {lunarClockHours} from './coastal-astronomy.js';
@@ -17,7 +19,7 @@ export const spatMass=tissue(.004);
 export const immersion=(a,level)=>clamp((level-a.y-.5*a.height*a.ny)/(.14*a.len));
 export function waterFood(e,key){
  const supply=k=>max(0,(localStock(e,k,key)??0)-.02);
- return {larvae:supply('plankton'),algae:supply('phytoplankton'),oxygen:localStock(e,'marineOxygen',key)??0};
+ return {...reefFood(e,key),larvae:supply('plankton'),algae:supply('phytoplankton'),oxygen:localStock(e,'marineOxygen',key)??0};
 }
 
 // A common suspended larval concentration gives a higher encounter rate
@@ -117,14 +119,16 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
  if(!sites.length)return;
  const heights=tideHistory(land,years);
  const now=coastalDatum(gulfTideState(land.climate));
- const living=[],visitors=[],crabs=[];
+ const living=[],visitors=[],crabs=[],residents=[];
  for(const b of sites)b.cohort=0;
+ const hour=land.climate.solarHour??12;
  // Process each tide across the entire patch so a mobile predator can
  // reach a neighbouring valve. Prehistory has its own external budgets.
  for(const [step,level] of heights.entries()){
   // Before the longest residence all earlier visitors have gone. The
   // residual exposure to a Poisson arrival is itself exponential.
-  const recent=mobile&&4*(heights.length-step)<=residenceHours;
+  const ago=4*(heights.length-step);
+  const recent=mobile&&ago<=residenceHours;
   let n=0;
   for(const b of sites){
    if(mobile){
@@ -143,6 +147,10 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    const intake=clearance(a,50,4,water,immersion(a,level));
    assimilate(a,4,intake,false);
    if(a.alive)living[n++]=a;
+   if(mobile&&ago<=reefResidence)for(const traits of colonists){
+    const incoming=recruitRim(b,a,traits,4,level,land,null,water);
+    if(incoming)residents.push(incoming);
+   }
   }
   living.length=n;n=0;
   for(const a of visitors){
@@ -156,6 +164,13 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    if(a.alive)crabs[n++]=a;
   }
   crabs.length=n;
+  n=0;
+  for(const a of residents){
+   const intake=reefDemand(a,4,level,hour-ago+2,water);
+   reefBalance(a,4,intake);
+   if(a.alive)residents[n++]=a;
+  }
+  residents.length=n;
  }
  for(const b of sites){
   const a=b.resident?.alive?b.resident:null;
@@ -172,14 +187,27 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
  }
  // Resolve foot contacts and reachable cover over the last seconds of
  // the tide. Extinct cohorts never need an articulated body.
+ const covers=new Map();
  for(const a of crabs){
   // Up to eight seconds of approach. Terminate a resting pose early.
   for(let i=0;i<64;i++){
-   walkPorcelain(a,.125,{land,time:(i-63)*.125},now,living);
+   walkPorcelain(a,.125,{land,time:(i-63)*.125},now,living,null,covers);
    if(i>=4&&!a.coverGoal&&a.stride.contacts===6&&Math.hypot(a.vx,a.vy,a.vz)<1e-5)break;
   }
   a.nextProbe=0;
   fanClearance(a,25,0,now,water);
+  rec.encrusters.push(a);
+ }
+ for(const a of residents){
+  let contact;
+  for(let i=0;i<64;i++){
+   contact=moveResident(a,.125,{land,time:(i-63)*.125},now,living,null,covers);
+   // A pause between bursts can look stationary before the fish
+   // has reached the opening. Only skip a fully settled stance.
+   if(i>=5&&a.refuge&&contact&&a.stride?.contacts===8&&Math.hypot(a.vx,a.vy,a.vz)<1e-5)break;
+  }
+  a.clock=0;
+  reefDemand(a,0,now,hour,water,contact);
   rec.encrusters.push(a);
  }
  for(const a of visitors){

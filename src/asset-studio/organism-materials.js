@@ -25,6 +25,10 @@ export const greenShellFinish={structuralFinish:cuticleStack.id,opticalScale:1,
 export const greenShellBase='#2a2616';
 const definitions=[
  [greenShell,cuticleStack.name,greenShellBase,greenShellFinish],
+ ['smooth-hide','Smooth hide','#927553',{...wet,density:1043,roughness:.32,
+  youngModulus:1.6e6,tensileStrength:1.2e6,yieldStress:8e5}],
+ ['fin-web','Fin web','#bba887',{...wet,density:1030,roughness:.29,
+  youngModulus:3.2e6,tensileStrength:1.3e6,yieldStress:9e5}],
  ['clam-mantle','Clam mantle','#317f9d',mantleProperties],
  ['porcelain-pearl','Porcelain pearl','#fff4df',pearlProperties],
  ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
