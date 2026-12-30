@@ -52,6 +52,7 @@ function bankRates(id,cover,burial,colonization,turnover){
 export const spikerushRates=bankRates('gulf-coast-spikerush',.04,.17,1.25,.52);
 export const arrowheadRates=bankRates('duck-potato',.03,.13,.91,.37);
 export const cattailRates=bankRates('southern-cattail',.055,.25,1.42,.268);
+export const maidencaneRates=bankRates('maidencane',.042,.18,1.42,.33);
 export const swalePlants=[
  {id:'pickerelweed',name:'Pickerelweed',scientificName:'Pontederia cordata',
   salt:[0,.18],depth:[-.045,.32],moisture:.83,spacing:.32,spread:1.18,shoots:7,
@@ -71,7 +72,14 @@ export const swalePlants=[
   salt:[0,.35],depth:[-.06,.56],moisture:.79,naturalScale:.42,
   rates:cattailRates,layer:'tall',gap:.31,scale:[.30,.14],survey:'typha',reach:177,stream:0x3271248f,
   buds:7,origin:'rhizome',
-  note:'Look for narrow green blades and a tall cinnamon-brown spike in the shallows. A gap separates the dense lower flowers from the slimmer pollen-bearing tip. Underground stems send up new fans on wet banks.'}
+  note:'Look for narrow green blades and a tall cinnamon-brown spike in the shallows. A gap separates the dense lower flowers from the slimmer pollen-bearing tip. Underground stems send up new fans on wet banks.'},
+ {id:'maidencane',name:'Maidencane',scientificName:'Panicum hemitomon',
+  salt:[0,.17],depth:[-.13,.44],moisture:.75,naturalScale:.39,
+  rates:maidencaneRates,layer:'tall',gap:.245,scale:[.29,.14],survey:'hemitomon',reach:177,stream:0x49af60db,
+  // Narrow stems can emerge through mixed vegetation. Only other
+  // shoots of the same grass fill a gap in its rhizome network.
+  understorey:true,buds:8,origin:'rhizome',
+  note:'Broad, pointed blades alternate up jointed stems. Look for narrow sprays of grain above the leaves in summer. Creeping rhizomes spread through saturated sand and shallow water along the fresher edges of dune ponds.'}
 ];
 export const swaleBank=swalePlants.filter(s=>!s.rates);
 export const swaleById=new Map(swalePlants.map(p=>[p.id,p]));

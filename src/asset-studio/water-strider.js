@@ -1,26 +1,18 @@
-import {surfaceHabitat,tideAt,levelAt} from './swale-surface.js';
+import {surfaceHabitat,levelAt} from './swale-surface.js';
 export {surfaceHabitat} from './swale-surface.js';
 import {randomSequence} from './family.js';
-import {advanceGaze,notice,visibleTarget} from './animal-attention.js';
-import {advanceAlarm,exert,observeDanger,power,respondToCue} from './wildlife-defence.js';
-import {watchHandler} from './island-shore/handling-memory.js';
-import {gulfSector,surveySite,visitDue} from './wildlife-presence.js';
+import {advanceGaze,notice} from './animal-attention.js';
+import {advanceAlarm,exert,power} from './wildlife-defence.js';
+import {pondSites,stepPondVisitors,watchBank} from './pond-visitors.js';
+import {gulfSector} from './wildlife-presence.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {surfaceStride,striderPose} from './surface-stride.js';
 import {surfaceSupply,skimEmergence} from './swale-emergence.js';
 
 const {sin,cos,hypot,min,max,atan2,PI}=Math;
 const sat=x=>max(0,min(1,x));
-// One survey position per separated pool sample. Each is an open
-// succession of independent adult visits, with a staggered time origin.
-// A held or recently displaced animal cannot be replaced by a new survey.
 export function surfaceSites(swales,rng,key){
- return swales.map(({x,z},i)=>{
-  const d=.42*rng(),angle=2*PI*rng();
-  return {kind:'water-strider',commonName:'Water strider',scientific:'Gerridae',
-   site:key+'/water-strider/'+i,seed:rng()*4294967296>>>0,offset:rng(),interval:4+5*rng(),
-   homeX:x+d*cos(angle),homeZ:z+d*sin(angle),present:false};
- });
+ return pondSites(swales,rng,key,'water-strider','Water strider','Gerridae',4,5);
 }
 function arrival(site,ctx,cycle,age){
  const {land}=ctx,{homeX:x,homeZ:z,seed}=site;
@@ -60,14 +52,8 @@ function replay(a,seconds,ctx){
 }
 
 function move(a,dt,ctx,history){
- const {time,stimuli,land}=ctx;
- if(a.handMemory&&stimuli)watchHandler(a,stimuli,ctx.seaLevel);
- const player=stimuli?.player;
- if(player){
-  const p={x:player.x,y:max(player.y-1.62,min(a.y,player.y)),z:player.z};
-  const risk=1-hypot(a.x-p.x,a.y-p.y,a.z-p.z)/.52;
-  if(risk>0&&visibleTarget(land,a,p))respondToCue(a,observeDanger(a,'player','player',p,risk,time),time,.43);
- }
+ const {time,land}=ctx;
+ watchBank(a,ctx);
  a.foodSector=gulfSector(a);
  const food=surfaceSupply(ctx.ecology,a.foodSector),alarm=a.releaseAlarm;
  // Search a changing patch around the last suitable stretch of film.
@@ -110,28 +96,7 @@ function move(a,dt,ctx,history){
  }
 }
 
+const resume=(a,t,ctx)=>replay(a,min(t,6),ctx);
 export function stepStriders(sites,dt,ctx){
- for(let i=0;i<sites.length;i++){
-  let a=sites[i];
-  if(a.carried){delete a.initialY;continue;}
-  const due=visitDue(a,ctx);
-  if(due){
-   if(a.transferred)sites.splice(i--,1);
-   else sites[i]=arrival(surveySite(a),ctx,due.cycle,due.age);
-   continue;
-  }
-  if(!a.present||a.alive===false){delete a.elapsedSurface;continue;}
-  if(a.initialY!=null&&(dt>0||a.elapsedSurface>0)){
-   if(ctx.sea?.height&&a.y===a.initialY&&!a.handMemory&&!a.releaseAlarm){
-    const offset=levelAt(ctx,a.x,a.z)-tideAt(ctx,a.x,a.z);
-    if(a.surface+offset>a.bed){a.surface+=offset;a.y+=offset;}
-   }
-   delete a.initialY;
-  }
-  if(a.elapsedSurface!=null){
-   const t=a.elapsedSurface;delete a.elapsedSurface;
-   if(t>0)replay(a,min(t,6),ctx);
-  }
-  if(dt>0)move(a,dt,ctx,false);
- }
+ stepPondVisitors(sites,dt,ctx,arrival,resume,move);
 }

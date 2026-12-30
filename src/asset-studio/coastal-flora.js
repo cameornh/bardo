@@ -2212,6 +2212,33 @@ export function growMarshPlant(spec,seed){
     .036,.13,.004,.14,'reed-husk');
    s.marks.at(-1).color=i%2?'#cfa663':'#ab7845';
   }
+ }else if(id==='maidencane'){
+  // The blade leaves the culm at the top of its sheath. Alternate
+  // attachments keep the two ranks visible even on a leaning shoot.
+  for(let i=0;i<7;i++){
+   const phi=rot+i*GOLDEN,head=i<2;
+   const {section:s,length:L}=shoot(i,7,head?3.60:3.15-.19*(i-2),.246,
+    .028+.045*i,'cordgrass-blade');
+   const nodes=head?7:6;
+   for(let j=0;j<nodes;j++){
+    const az=phi+(j%2)*Math.PI+.11*j+.12*centered(rng);
+    const t=j/(nodes-1),y=L*(.205+(head?.56:.76)*t),sleeve=L*.092;
+    addRibbon(s,'sheath-'+j,mountOnCapsule(s,y-sleeve,az),outward(az,70),UP,
+     sleeve,.076,-.014,.12,'reed-husk',1,.75);
+    s.marks.at(-1).color=j?'#9eae56':'#b99959';
+    addRibbon(s,'blade-'+j,mountOnCapsule(s,y,az),outward(az,.54+1.6*t),UP,
+     (.55+.24*Math.sin(t*Math.PI)+.053*centered(rng)),.071,-.53+.28*t,.48,
+     'cordgrass-blade',1.28,.07,.33*centered(rng));
+    s.marks.at(-1).color=['#879044','#577830','#61843a','#78953a','#508234','#7a9e40','#93a948'][j];
+   }
+   if(!head)continue;
+   for(let j=0;j<14;j++){
+    const az=phi+j*GOLDEN,t=j/14;
+    addDab(s,'panicle-'+j,mountOnCapsule(s,L*(.84+.155*t),az),
+     outward(az,2.8+1.7*t),UP,.172-.109*t,.108,.09,.3,'reed-husk');
+    s.marks.at(-1).color=j%2?'#b0a864':'#b6be71';
+   }
+  }
  }else if(id==='southern-cattail'){
   // Separate flexible culms and leaf sheaths. The lower cylinder
   // matures in place. Only the narrower upper portion sheds pollen.

@@ -671,3 +671,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Flora of North America, Oenothera humifusa](https://www.efloras.org/florataxon.aspx?flora_id=1&taxon_id=250130370) · Chat · Flowering season, opening near sunset, stigma position and self-pollination.
 - [University of Florida, Andrena](https://entnemdept.ufl.edu/HallG/Melitto/floridabees/andrena.htm) · Chat · Florida mining bee diversity and identification.
 - [Florida Wildflower Foundation, Mining bees](https://www.flawildflowers.org/know-your-native-pollinators-mining-bees/) · Chat · Ground nests, spring emergence and foraging across different flowers.
+
+### Maidencane and backswimmers
+
+- [UF/IFAS, Maidencane](https://plant-directory.ifas.ufl.edu/plant-directory/panicum-hemitomon/) · Chat · Tall shoots, alternating pointed leaves, narrow flowering heads and spreading rhizomes.
+- [Florida Native Plant Society, Panicum hemitomon](https://www.fnps.org/plant/panicum-hemitomon) · Chat · Wet banks, extensive underground growth and sensitivity to saltwater flooding.
+- [Epler, Identification Manual for the Aquatic and Semi-Aquatic Heteroptera of Florida, Notonectidae](https://johnepler.com/FL%20Water%20Bugs.pdf#page=131) · Chat · Regional family and distinguishing traits.
+- [UF/IFAS, Common backswimmer](https://ask.ifas.ufl.edu/publication/in1262) · Chat · Adult Notonecta proportions, eyes, rowing legs, air stores and prey handling. The European species illustrates the anatomy. The island entry covers the family.
+- [Buoyancy Regulation in Insects](https://journals.physiology.org/doi/10.1152/physiol.00017.2024) · Chat · Paired ventral air grooves, surface renewal and the work of diving against positive buoyancy.

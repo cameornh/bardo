@@ -1,5 +1,6 @@
 import {holdFrog} from '../treefrog-body.js';
 import {dorsalRig} from '../lined-seahorse.js';
+import {holdOars} from '../backswimmer-body.js';
 import {holdStrider} from '../surface-stride.js';
 import {beatWings} from '../dune-flight.js';
 import {holdGoby} from '../reef-motion.js';
@@ -27,6 +28,7 @@ function poseHeld(actor){
  if(dorsalRig(a))return holdPipefish(a,dt,burst,actor.flow,actor.surface);
  if(a.motor)return holdSwimmer(a,dt,burst);
  if(a.frog)return holdFrog(a,dt,burst);
+ if(a.oars)return holdOars(a,dt,burst,actor.surface);
  if(a.skate)return holdStrider(a,dt,burst);
  if(a.buzz)return beatWings(a,dt,burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
@@ -90,7 +92,7 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  const h=link.kind ? .25*length : (link.height??.25*length)*(link.sizeScale??1);
  const ground=shore?.pools?.ground?.(p.x,p.z)??-Infinity;
  const surface=shore?.sea?.height?.(p.x,p.z)??-Infinity;
- if(link.walk||dorsalRig(link)||link.armPose||articulatedStride(link)){
+ if(link.oars||link.walk||dorsalRig(link)||link.armPose||articulatedStride(link)){
   actor.surface=surface;actor.land=shore?.sim?.land;
   actor.flow=shore?.sea?.flow?.(p.x,p.z);
  }

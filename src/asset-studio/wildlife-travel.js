@@ -358,7 +358,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    const resident=structuredClone(approach??slot);
    if(resident.bipedRig)resident.elapsedVisit=seconds;
    if(resident.frog&&seconds)resident.elapsedHunt=seconds;
-   if(resident.skate)resident.elapsedSurface=seconds;
+   if(resident.skate||resident.oars)resident.elapsedSurface=seconds;
    if(resident.buzz&&seconds)resident.elapsedFlight=seconds;
    if(resident.stride)resident.elapsedScrub=seconds;
    return resident;
@@ -427,7 +427,7 @@ export function checkReturnStep(a,x,y,z,land,level,time,shellField){
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   if(a.jet)carryBell(a,x,Math.max(y,bed),z);
   if(dorsalRig(a)&&back!=null){a.bearing=back;a.stateTimer=.5;}
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||dorsalRig(a)||a.buzz||a.skate||a.frog||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||dorsalRig(a)||a.buzz||a.skate||a.oars||a.frog||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

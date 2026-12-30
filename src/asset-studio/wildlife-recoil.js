@@ -24,7 +24,7 @@ export function pushAnimal(a,x,y,z){
   return;
  }
  if(a.hinge)a.alarm=1;
- if(a.shellBody||a.motor||a.mantle||a.stride?.feet||a.bipedRig?.motion)return;
+ if(a.shellBody||a.oars||a.motor||a.mantle||a.stride?.feet||a.bipedRig?.motion)return;
  if(a.walk)x=z=0;
  if(a.baseId!=null)y=0; // Freed shell has a settling solver.
  if(!x&&!y&&!z)return;

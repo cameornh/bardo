@@ -4,6 +4,7 @@ import {shellContacts} from './clam-form.js';
 import {amphipodShape} from './amphipod-form.js';
 import {isopodShape} from './wrack-isopod-form.js';
 import {darklingPose} from './beach-darkling.js';
+import {backswimmerShape} from './backswimmer-form.js';
 import {striderPose} from './surface-stride.js';
 import {pondhawkPose} from './pondhawk-body.js';
 import {wingChords} from './buckeye-wing.js';
@@ -128,6 +129,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  if(a.frog){
   const parts=[];
   frogShape(a,parts,span,ellipsoid);
+  return parts;
+ }
+ if(a.oars){
+  const parts=[];
+  backswimmerShape(a,parts,span);
   return parts;
  }
  if(a.skate){

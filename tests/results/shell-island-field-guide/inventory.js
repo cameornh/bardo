@@ -326,6 +326,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "maidencane",
+  "name": "Maidencane",
+  "latin": "Panicum hemitomon",
+  "note": "Broad, pointed blades alternate up jointed stems. Look for narrow sprays of grain above the leaves in summer. Creeping rhizomes spread through saturated sand and shallow water along the fresher edges of dune ponds.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Open beach",
   "id": "beach-bean",
   "name": "Beach bean",
@@ -1270,6 +1280,16 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Marsh & swale",
+  "id": "backswimmer",
+  "name": "Backswimmer",
+  "latin": "Notonectidae",
+  "note": "Look just below the surface of a fresh dune pond. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply. Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
   "id": "water-strider",
   "name": "Water strider",
   "latin": "Gerridae",
@@ -2019,17 +2039,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Maidencane",
-  "latin": "",
-  "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
@@ -3170,17 +3179,6 @@ const inventory=[
   "habitat": "Marsh & swale",
   "id": null,
   "name": "Rambur’s forktail",
-  "latin": "",
-  "note": "Test emergence, predation and local loss as pools dry out.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Backswimmer",
   "latin": "",
   "note": "Test emergence, predation and local loss as pools dry out.",
   "item": 19,

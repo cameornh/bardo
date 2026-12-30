@@ -16,6 +16,7 @@ const plants={
  'coastal-groundcherry':[72,217,332,'fruit'],
  'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
+ maidencane:[125,263,329,'grain'],
  'gulf-coast-spikerush':[55,257,354,'grain'],
  'duck-potato':[74,238,321,'seed',.049],
  'southern-cattail':[80,194,398,'seed'],
