@@ -316,6 +316,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "southern-cattail",
+  "name": "Southern cattail",
+  "latin": "Typha domingensis",
+  "note": "Look for narrow green blades and a tall cinnamon-brown spike in the shallows. A gap separates the dense lower flowers from the slimmer pollen-bearing tip. Underground stems send up new fans on wet banks.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Open beach",
   "id": "beach-bean",
   "name": "Beach bean",
@@ -1876,6 +1886,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "green-treefrog",
+  "name": "Green treefrog",
+  "latin": "Hyla cinerea",
+  "note": "Look for round toe pads, gold eyes and a pale stripe along the jaw. These small green frogs cling to sturdy stems above fresh ponds and hunt flying insects on warm nights. Froglets arrive after several weeks of uninterrupted fresh water. Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Dune scrub",
   "id": "green-anole",
   "name": "Green anole",
@@ -1924,17 +1944,6 @@ const inventory=[
   "habitat": "Marsh & swale",
   "id": null,
   "name": "Maidencane",
-  "latin": "",
-  "note": "Freshwater swales open and close as the water table changes.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Southern cattail",
   "latin": "",
   "note": "Freshwater swales open and close as the water table changes.",
   "item": 18,
@@ -3235,17 +3244,6 @@ const inventory=[
   "name": "Seminole bat",
   "latin": "",
   "note": "Gate infrequent visits on access to connected upland habitat and food.",
-  "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Green treefrog",
-  "latin": "",
-  "note": "Require suitable freshwater periods for breeding and recruitment.",
   "item": 19,
   "category": "Vertebrates"
  },

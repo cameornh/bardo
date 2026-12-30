@@ -2,15 +2,14 @@ import {randomSequence} from './family.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {gulfSector} from './wildlife-presence.js';
-import {localStock,reserve,changeFood,PATCH_COUNT} from './coastal-food.js';
-import {fliesPerSector,gnatsPerSector} from './coastal-fliers.js';
+import {localStock,reserve} from './coastal-food.js';
 import {ecologyHoursPerSecond} from './coastal-origins.js';
 import {levelAt} from './swale-surface.js';
 import {visibleTarget} from './animal-attention.js';
 import {drainedSand,duneFlowers,flowerPatch,canLift} from './dune-flight.js';
 import {waspVisit,nectarDose} from './coastal-dunes.js';
 import {flowerPoint} from './plant-sight.js';
-import {quarry,approach,stepHuntingVisits} from './flight-hunter.js';
+import {captureFlier,quarry,approach,stepHuntingVisits} from './flight-hunter.js';
 import {bodySize,basketContact,hawkFrame,trackQuarry} from './pondhawk-body.js';
 
 const {sin,cos,hypot,PI,min,max}=Math,tau=PI*2;
@@ -78,24 +77,8 @@ function portable(a,p,ctx){
 
 function collect(a,p,ctx,history){
  if(p.alive===false||p.carried||!portable(a,p,ctx))return false;
- const {ecology:eco}=ctx,key=p.foodSector??p.sectorKey??gulfSector(p);
- const {l,w,h}=dimensions(p),mass=animalMass(p),m=animalMass(a);
- const count=p.guild==='kelpFlies'?fliesPerSector:gnatsPerSector;
- // One representative from the local adult flight census. An open
- // visitor carries the catch out of the regional food inventory.
- const amount=food(eco,p.guild,key)/(count*PATCH_COUNT);
- if(!history){
-  if(!eco?.flierBudgets?.[p.guild]||ctx.elapsedHours===0||ctx.paused)return false;
-  const debit=-changeFood(eco,p.guild,key,-amount);
-  if(!(debit>0))return false;
-  const losses=eco.flierBudgets[p.guild].predators;
-  losses.sandWasps=(losses.sandWasps??0)+debit;
-  eco.energyFlow.stageExported+=debit;
-  eco.energyFlow.captures++;
-  p.alive=false;p.visibility=0;p.deathCause='predation';
- }
- // Perfectly inelastic capture. The wings now bear the extra mass.
- for(const k of ['vx','vy','vz'])a[k]=(m*a[k]+mass*(p[k]??0))/(m+mass);
+ const {l,w,h}=dimensions(p),mass=animalMass(p);
+ if(!captureFlier(a,p,ctx,history,'sandWasps'))return false;
  a.provision={mass,volume:PI/6*l*w*h,l,w,h,source:p.guild};
  return true;
 }

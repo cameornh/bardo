@@ -1,3 +1,4 @@
+import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
@@ -111,6 +112,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return parts;
  }
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.frog){
+  const parts=[];
+  frogShape(a,parts,span,ellipsoid);
+  return parts;
+ }
  if(a.skate){
   const parts=[],{point,head,legs}=striderPose(a);
   const link=(p,q,r)=>segment(parts,new Vector3(...p),new Vector3(...q),l*r);

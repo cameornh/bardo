@@ -631,3 +631,9 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Florida Museum, Darrow’s blueberry](https://www.floridamuseum.ufl.edu/shops/plant/mayapple/) · Chat · Low stature and preference for well-drained acidic sand.
 - [UF/IFAS Extension, Southeastern blueberry bee](https://ask.ifas.ufl.edu/publication/IN1474) · Chat · Female size and markings, solitary nesting in soil, spring activity, floral hosts and pollen release by vibration.
 - [UF/IFAS Extension, Blueberry bee](https://blogs.ifas.ufl.edu/escambiaco/2023/03/29/weekly-what-is-it-blueberry-bee/) · Chat · Florida Panhandle observations and limited wind transfer of blueberry pollen.
+
+### Cattails and green treefrogs
+
+- [Texas A&M AquaPlant, Southern cattail](https://aquaplant.tamu.edu/plant-identification/alphabetical-index/cattail/southern-cattail/) · Chat · Narrow blades, a distinct gap between the two parts of the spike, underground spread and tolerance of brackish marshes.
+- [Florida Museum, Green treefrog](https://www.floridamuseum.ufl.edu/discover-herps/florida-frog-calls/green-treefrog/) · Chat · Body length, variable green coloration, a pale stripe on many individuals, enlarged toe pads, nocturnal insect feeding and breeding habitat.
+- [University of South Florida, Frog Listening Network](https://tampabay.wateratlas.usf.edu/FLN/Frog.aspx?id=12) · Chat · Perches among cattails, spring to midsummer egg laying and metamorphosis after roughly two months.

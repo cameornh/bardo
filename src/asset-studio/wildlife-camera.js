@@ -110,9 +110,9 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
- if(key==='northern-mockingbird'||key==='green-anole'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
    if(!a.present||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
@@ -124,6 +124,10 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(key==='southeastern-blueberry-bee')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+1.24*u+2.32*v,y+1.64*size,z+1.24*v-2.32*u]};
   if(key==='american-sand-wasp')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+1.1*u+1.6*v,y+1.4*size,z+1.1*v-1.6*u]};
   if(key==='eastern-pondhawk')return {sample:true,subject,target:[x-.17*u,y,z-.17*v],position:[x+u+1.1*v,y+2.1*size,z+v-1.1*u]};
+  if(key==='green-treefrog'){
+   const k=subject.frog.perched?-1.85:1.45;
+   return {sample:true,subject,target:[x,y,z],position:[x+k*u+1.65*v,y+.8*size,z+k*v-1.65*u]};
+  }
   if(key==='green-anole')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+.46*u+1.35*v,y+.46*size,z+.46*v-1.35*u]};
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }

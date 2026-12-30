@@ -25,8 +25,25 @@ function account(eco,amount,recycled,seen){
  eco.energyFlow.stageExported+=amount-recycled;
 }
 
+// Aquatic development needs a continuous freshwater interval. Before
+// the dated weather history assume the initial boundary persisted.
+// Store only the longest development time that still affects arrivals.
+const longest=75*24;
+export function pondDuration(eco,h){
+ const c=eco.cycles;
+ const usable=c.freshwaterLens>.45&&c.swaleSalinity<.24&&c.swaleDO>.23;
+ return usable?Math.min(longest,(eco.origins?.freshHours??longest)+h):0;
+}
+
+// Each cohort samples a separate time to metamorphosis. Its source is
+// the wider pond, outside the census of free-ranging terrestrial frogs.
+export function emergingFrog(day,freshHours,duration){
+ const laid=(day-duration+365)%365;
+ return freshHours>=24*duration&&laid>=61&&laid<=208;
+}
 export function advanceSurfaceHunt(eco,h){
  if(!eco.origins||!eco.barrierWildlife||!(h>0))return;
+ eco.origins.freshHours=pondDuration(eco,h);
  advanceHabitat(eco,[source,sink],(row,key,share)=>{
   const gross=demand(eco.cycles,row[0],h);
   const eaten=Math.min(Math.max(0,row[0]-reserve(source)),gross-paidIntake(eco,source,key,h,gross,channel));

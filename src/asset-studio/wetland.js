@@ -961,17 +961,18 @@ export class Wetland {
   if(autumn!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,autumn,randomSequence(salt^0x3fe7a253),goldenrod);
   // Keep the original understory survey in place. Broad emergents
   // compete for gaps after the established vegetation has been sampled.
-  const recruitBank=understorey=>{
-   for(const s of swalePlants)if(s.rates&&!!s.understorey===understorey&&swale.has(s.id))
+  const recruitBank=layer=>{
+   for(const s of swalePlants)if(s.rates&&s.layer===layer&&swale.has(s.id))
     recruitStolons(this,tx,tz,REED_TILE,out,swale.get(s.id),randomSequence(salt^s.stream),s);
   };
-  if(swale)recruitBank(true);
+  if(swale)recruitBank('understorey');
   if(apple!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,apple,randomSequence(salt^0x254eb379),gopherApple);
   if(holly)recruitHolly(this,tx,tz,REED_TILE,out,holly);
   if(croton!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,croton,randomSequence(salt^0x318c7469),beachCroton);
-  if(swale)recruitBank(false);
+  if(swale)recruitBank('broadleaf');
   if(blanket!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,blanket,randomSequence(salt^0x1b3d657a),blanketflower);
   if(blueberry!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,blueberry,randomSequence(salt^0x721f33d7),duneBlueberry);
+  if(swale)recruitBank('tall');
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

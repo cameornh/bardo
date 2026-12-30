@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 54 | 21 |
+| Plants and algae | 65–85 | 75 | 55 | 20 |
 | Invertebrates | 130–180 | 156 | 60 | 96 |
-| Vertebrates | 50–70 | 64 | 34 | 30 |
-| Total | 245–335 | 295 | 148 | 147 |
+| Vertebrates | 50–70 | 64 | 35 | 29 |
+| Total | 245–335 | 295 | 150 | 145 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Southern cattails and green treefrogs](FOOD-WEB-CHECKS.md#cattails-and-green-treefrogs) share the banks of freshwater swales. Look for frogs gripping upright stems above the water.
 
 [Dune blueberries and southeastern blueberry bees](FOOD-WEB-CHECKS.md#spring-pollination-in-dune-scrub) share the scrub edge. Compare the nodding bells in spring with blue fruit on the same shoots in summer.
 
@@ -68,7 +70,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Marsh & swale | Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
+| 18 | Plants | Marsh & swale | Maidencane | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
@@ -92,7 +94,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
 | 19 | Invertebrates | Marsh & swale | Rambur’s forktail, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
 | 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
-| 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
+| 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Bluefish | Compare buried prey and pursuit. |

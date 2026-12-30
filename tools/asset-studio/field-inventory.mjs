@@ -215,6 +215,7 @@ for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants 
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
 add('Beach','Animals','Woodland','northern-mockingbird','Northern mockingbird','Mimus polyglottos','Look for a pale breast, white wing bars and white edges on a long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter.');
+add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla cinerea','Look for round toe pads, gold eyes and a pale stripe along the jaw. These small green frogs cling to sturdy stems above fresh ponds and hunt flying insects on warm nights. Froglets arrive after several weeks of uninterrupted fresh water.');
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
@@ -245,6 +246,7 @@ const handling=[
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
+ [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
@@ -297,7 +299,7 @@ const ecologyNotes={
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
- if(r.id==='water-strider'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
+ if(r.id==='green-treefrog'||r.id==='water-strider'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
  if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='lined-seahorse'||r.id==='naked-goby')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

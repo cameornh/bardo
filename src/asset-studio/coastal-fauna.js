@@ -133,6 +133,9 @@ import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} fro
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
 import {drawSongbirds} from './songbird-form.js';
+import {treefrogSites,stepTreefrogs} from './green-treefrog.js';
+import {holdFrog} from './treefrog-body.js';
+import {drawTreefrogs} from './treefrog-form.js';
 import {drawAnoles} from './anole-form.js';
 import {woodlandSites,stepMockingbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
@@ -1589,6 +1592,10 @@ export class CoastalFaunaSim {
     rec.sandWasps=returnSites(this,land,secKey,saved,'sandWasps',swaleWater(this));
     stepSandWasps(rec.sandWasps,0,{...edgeField(this,land),prey:this.agents});
    }
+   if(saved?.treefrogs){
+    rec.treefrogs=returnSites(this,land,secKey,saved,'treefrogs',swaleWater(this));
+    stepTreefrogs(rec.treefrogs,0,{...edgeField(this,land),prey:this.agents});
+   }
    if(saved?.pondhawks){
     rec.pondhawks=returnSites(this,land,secKey,saved,'pondhawks',swaleWater(this));
     stepPondhawks(rec.pondhawks,0,{...edgeField(this,land),prey:this.agents});
@@ -2271,6 +2278,10 @@ export class CoastalFaunaSim {
       sandWaspSites(field,worldAtShore,wrackDAt,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1277)));
      stepSandWasps(sector.sandWasps,0,field);
     }
+    if(!saved||saved.treefrogs||saved.awaySince!=null){
+     sector.treefrogs=roster('treefrogs')??treefrogSites(gnatClouds,swales,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1337)));
+     stepTreefrogs(sector.treefrogs,0,{...edgeField(this,land),prey:this.agents});
+    }
     if(!saved||saved.pondhawks||saved.awaySince!=null){
      sector.pondhawks=returnSites(this,land,secKey,saved,'pondhawks',swaleWater(this))??
       pondhawkSites(gnatClouds,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1217)),secKey);
@@ -2703,6 +2714,8 @@ export class CoastalFaunaSim {
     if(sector.blueberryBees?.length)stepBlueberryBees(sector.blueberryBees,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange});
     if(sector.sandWasps?.length)stepSandWasps(sector.sandWasps,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
+     elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
+    if(sector.treefrogs?.length)stepTreefrogs(sector.treefrogs,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.pondhawks?.length)stepPondhawks(sector.pondhawks,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
@@ -3382,6 +3395,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.blueberryBees)drawBlueberryBees(rec.blueberryBees,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
   if(rec.sandWasps)drawSandWasps(rec.sandWasps,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
+  if(rec.treefrogs)drawTreefrogs(rec.treefrogs,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels);
   if(rec.pondhawks)drawPondhawks(rec.pondhawks,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
@@ -5384,7 +5398,8 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
-   if(animal.shellBody||animal.skate){
+   if(animal.shellBody||animal.skate||animal.frog){
+    if(animal.frog)holdFrog(animal,0);
     if(animal.skate)delete animal.initialY;
     animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
    }
@@ -5440,11 +5455,11 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.treefrogs,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.bipedRig||a.skate||a.lookout||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.bipedRig||a.skate||a.frog||a.lookout||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;

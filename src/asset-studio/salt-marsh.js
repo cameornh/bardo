@@ -51,21 +51,27 @@ function bankRates(id,cover,burial,colonization,turnover){
 }
 export const spikerushRates=bankRates('gulf-coast-spikerush',.04,.17,1.25,.52);
 export const arrowheadRates=bankRates('duck-potato',.03,.13,.91,.37);
+export const cattailRates=bankRates('southern-cattail',.055,.25,1.42,.268);
 export const swalePlants=[
  {id:'pickerelweed',name:'Pickerelweed',scientificName:'Pontederia cordata',
   salt:[0,.18],depth:[-.045,.32],moisture:.83,spacing:.32,spread:1.18,shoots:7,
   note:'Blue-violet flower spikes rise above broad, heart-shaped leaves. Look along the shallow edges of fresh dune ponds. Shoots spread outward from a rooted patch, thinning where salt reaches the bank.'},
  {id:'gulf-coast-spikerush',name:'Gulf coast spikerush',scientificName:'Eleocharis cellulosa',
   salt:[0,.36],depth:[-.10,.37],moisture:.75,naturalScale:.10,
-  rates:spikerushRates,gap:.155,scale:[.072,.028],survey:'eleocharis',reach:165,stream:0x790cb335,
+  rates:spikerushRates,layer:'understorey',gap:.155,scale:[.072,.028],survey:'eleocharis',reach:165,stream:0x790cb335,
   // Slender shoots can rise between the leaves of broad emergents.
   understorey:true,buds:9,origin:'rhizome',
   note:'Look for green, round stems rising in close ranks from the wet bank. A single straw-colored spikelet caps each flowering stem. Creeping rhizomes carry the stand into shallow water and the slightly salty margins of dune ponds.'},
  {id:'duck-potato',name:'Duck potato',scientificName:'Sagittaria lancifolia',
   salt:[0,.21],depth:[-.055,.32],moisture:.81,naturalScale:.36,
-  rates:arrowheadRates,gap:.34,scale:[.235,.125],survey:'sagittaria',reach:165,stream:0x4186ae79,
+  rates:arrowheadRates,layer:'broadleaf',gap:.34,scale:[.235,.125],survey:'sagittaria',reach:165,stream:0x4186ae79,
   buds:5,origin:'corm',
-  note:'Look for fans of long, pointed leaves in the shallows of fresh dune ponds. White flowers with three rounded petals open in tiers above the leaves. New shoots can sprout from underground corms in nearby wet sand.'}
+  note:'Look for fans of long, pointed leaves in the shallows of fresh dune ponds. White flowers with three rounded petals open in tiers above the leaves. New shoots can sprout from underground corms in nearby wet sand.'},
+ {id:'southern-cattail',name:'Southern cattail',scientificName:'Typha domingensis',
+  salt:[0,.35],depth:[-.06,.56],moisture:.79,naturalScale:.42,
+  rates:cattailRates,layer:'tall',gap:.31,scale:[.30,.14],survey:'typha',reach:177,stream:0x3271248f,
+  buds:7,origin:'rhizome',
+  note:'Look for narrow green blades and a tall cinnamon-brown spike in the shallows. A gap separates the dense lower flowers from the slimmer pollen-bearing tip. Underground stems send up new fans on wet banks.'}
 ];
 export const swaleBank=swalePlants.filter(s=>!s.rates);
 export const swaleById=new Map(swalePlants.map(p=>[p.id,p]));

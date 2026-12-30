@@ -18,6 +18,7 @@ import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
+import {stepTreefrogs} from '../src/asset-studio/green-treefrog.js';
 import {stepAnoles} from '../src/asset-studio/green-anole.js';
 import {stepBlueberryBees} from '../src/asset-studio/blueberry-bee.js';
 import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
@@ -114,6 +115,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const visitor=early.sectorRecords.get('gulf:0').blueberryBees.find(a=>a.present);
  assert.ok(visitor);
  forms.set(visitor.kind,{a:visitor,group:'blueberryBees'});
+ const summer=new CoastalFaunaSim(2187);
+ summer.habitatTravel=true;
+ summer.marshAssets=early.marshAssets;
+ summer.ecology=coastal.ecology;
+ summer.spawnSector(0,land,'gulf');
+ const frog=summer.sectorRecords.get('gulf:0').treefrogs.find(a=>a.present);
+ assert.ok(frog);
+ forms.set(frog.kind,{a:frog,group:'treefrogs'});
  const strider=coastal.sectorRecords.get('gulf:0').striders.find(a=>a.present);
  assert.ok(strider);
  forms.set(strider.kind,{a:strider,group:'striders'});
@@ -222,6 +231,16 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
    for(let i=1;i<=18;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
+   continue;
+  }
+  if(group==='treefrogs'){
+   assert.ok(animated&&a.frog.feet.every(f=>!f)&&!a.frog.grip);
+   const start=a.y;
+   stepTreefrogs([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:1/60,seaLevel:-1});
+   assert.ok(a.releaseAlarm&&a.airborne&&a.y<start);
+   assert.equal(a.handMemory.until,35);
+   for(let i=2;i<=80;i++)stepTreefrogs([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,seaLevel:-1});
+   assert.ok(a.x<goal.x-.03&&a.y<.3);
    continue;
   }
   if(group==='striders'){

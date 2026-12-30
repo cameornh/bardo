@@ -45,7 +45,7 @@ export function habitatPlanting(garden){
   varyPlantTraits:!!garden.land?.varyPlantTraits,
   formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
-   screen:garden.fauna.sim.nestCare||['scrub','woodland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
+   screen:garden.fauna.sim.nestCare||['scrub','woodland','wetland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0'||p.id==='tussock-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };

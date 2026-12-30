@@ -88,7 +88,8 @@ test('spikerush needs saturated soil, tolerates a little salt and grows from old
 
 test('seed 2187 has live swale crowns with supported spikelets, ripening in place',()=>{
  const beach=exampleWorlds.find(t=>t.id==='wetland'),lib=beach.create(null,seed,{live:true});
- const assets=reedFamily(lib,true),rush=assets.find(a=>a.speciesId===plant.id);
+ // Compare the original cohort before taller cattails could use vacated gaps.
+ const assets=reedFamily(lib,true).filter(a=>a.speciesId!=='southern-cattail'),rush=assets.find(a=>a.speciesId===plant.id);
  assert.ok(instancedReed(rush));
  assert.ok(!reedFamily(beach.create(null,seed),true).some(a=>a.speciesId===plant.id));
  const palette=new Map(lib.materials.map(m=>[m.id,m]));

@@ -9,7 +9,7 @@ import {bedById} from './coastal-bed-stocks.js';
 // Long-range movement uses the same habitat and anatomy as a short burst.
 // Distinguish habitual travel from what is possible at an air/water boundary.
 const flies=new Set(['eastern-pondhawk','american-sand-wasp','southeastern-blueberry-bee','dragonlet','kelp-fly','sand-gnat','bees','sweat-bee','common-buckeye']);
-const swash=new Set(['water-strider','mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
+const swash=new Set(['water-strider','green-treefrog','mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
 const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
 const bottom=new Set(['dwarf-sea-hare','flatback-mud-crab','green-porcelain-crab','atlantic-oyster-drill','southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
 const pace={
@@ -42,7 +42,7 @@ const effectors={
  'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
  'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},
  'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
- 'diamondback-terrapin':{amphibious:true},
+ 'diamondback-terrapin':{amphibious:true},'green-treefrog':{amphibious:true,leap:true},
  'moon-jelly':{bell:true},'sea-nettle':{bell:true}
 };
 export const flightless=a=>!!(a.downy||a.dependent||a.targetAge!=null&&

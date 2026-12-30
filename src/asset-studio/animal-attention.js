@@ -30,7 +30,7 @@ register('shroud-worm black-worm coal-grub forktail cowl-slug','shore',1.7,.45,1
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling willet northern-mockingbird','air',10,2.7,2.4);
 register('raccoon','air',10,3,2);
-register('green-anole racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
+register('green-treefrog green-anole racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab eyed-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
 register('planehead-filefish pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);

@@ -1,3 +1,4 @@
+import {holdFrog} from '../treefrog-body.js';
 import {dorsalRig} from '../lined-seahorse.js';
 import {holdStrider} from '../surface-stride.js';
 import {beatWings} from '../dune-flight.js';
@@ -25,6 +26,7 @@ function poseHeld(actor){
  if(a.swim)return holdGoby(a,dt,burst,actor.flow,actor.surface);
  if(dorsalRig(a))return holdPipefish(a,dt,burst,actor.flow,actor.surface);
  if(a.motor)return holdSwimmer(a,dt,burst);
+ if(a.frog)return holdFrog(a,dt,burst);
  if(a.skate)return holdStrider(a,dt,burst);
  if(a.buzz)return beatWings(a,dt,burst);
  if(a.armPose)stepArms(a,dt,actor.flow);

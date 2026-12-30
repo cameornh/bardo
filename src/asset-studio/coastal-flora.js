@@ -2211,6 +2211,38 @@ export function growMarshPlant(spec,seed){
     .036,.13,.004,.14,'reed-husk');
    s.marks.at(-1).color=i%2?'#cfa663':'#ab7845';
   }
+ }else if(id==='southern-cattail'){
+  // Separate flexible culms and leaf sheaths. The lower cylinder
+  // matures in place. Only the narrower upper portion sheds pollen.
+  for(let i=0;i<8;i++){
+   const phi=rot+i*GOLDEN,spike=i<3;
+   const {section:s,length:L}=shoot(i,8,spike?2.17-.15*i:.75-.044*(i-3),.157,
+    spike?.023+.071*i:.06+.048*(i-2),'cordgrass-blade',.03);
+   for(let j=0;j<2;j++){
+    const az=phi+j*Math.PI;
+    addRibbon(s,'sheath-'+j,mountOnCapsule(s,.013,az),outward(az,26),UP,.235,.068,-.03,.22,'reed-husk');
+    s.marks.at(-1).color='#b8bd7a';
+   }
+   for(let j=0;j<(spike?4:5);j++){
+    const az=phi+(j%2)*Math.PI+.31*j;
+    const t=spike?.03+.061*j:.17+.19*j;
+    addRibbon(s,'blade-'+j,mountOnCapsule(s,L*t,az),outward(az,3.7+j*1.35),UP,
+     (spike?L*.59:.83)*(.69+.104*j+.095*rng()),.052,-.17-.22*rng(),.37,
+     'cordgrass-blade',1.45,.34,.29*centered(rng));
+    s.marks.at(-1).color=['#769239','#6e872e','#90a742','#51742e','#8d9d3b'][j];
+   }
+   if(!spike)continue;
+   // Rings of short overlapping fibres around the same central stem.
+   for(let j=0;j<9;j++){
+    const az=phi+TAU*j/9,low=mountOnCapsule(s,L-.51,az),high=mountOnCapsule(s,L-.19,az);
+    for(const stage of ['bloom','fruit']){
+     addDab(s,stage+'-spike-'+j,low,UP,outward(az,0),.261,.072,0,.04,'reed-husk');
+     s.marks.at(-1).color=stage==='fruit'?['#965f37','#89562d','#a77245'][j%3]:['#834420','#98562c','#7a4120'][j%3];
+    }
+    addDab(s,'bloom-pollen-'+j,high,UP,outward(az,0),.191,.043,.008,.045,'reed-husk');
+    s.marks.at(-1).color=j%2?'#dab059':'#d2a654';
+   }
+  }
  }else if(id==='duck-potato'){
   // Each petiole carries one tapered blade. The oldest leaves lean
   // outward below the two flower stalks in the middle of the rosette.

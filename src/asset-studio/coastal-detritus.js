@@ -21,7 +21,7 @@ const litter = {
 export const litterLabels = Object.fromEntries(Object.values(litter).map(spec => [spec.id, spec.label]));
 
 const sourceForms = new Map([
- ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush'].map(id=>[id,'grass']),
+ ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail'].map(id=>[id,'grass']),
  ...['sand-live-oak','myrtle-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','yaupon-holly'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);

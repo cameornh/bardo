@@ -57,8 +57,15 @@ export function stemSurface(a,b,r){
  return {height,yaw:Math.atan2(dz,dx),point:t=>({x:a.x+t*dx,z:a.z+t*dz}),radius:r};
 }
 
-export function perchSurface(ctx,p){
+// Reconstruct a rooted segment from the shared rest pose, including
+// moved or removed plantings and severed ancestors.
+export function stemAxis(ctx,p){
  if(!p)return;
+ if(p.placed&&ctx.placedPlants){
+  const current=ctx.placedPlants.find(q=>q.id===p.id);
+  if(!current||p.variant!==current.variant)return;
+  p={...p,...current};
+ }
  const asset=ctx.plantAssets?.[p.variant];
  if(!asset)return;
  const shape=plantScreen(asset);
@@ -72,10 +79,15 @@ export function perchSurface(ctx,p){
  }
  const size=p.size*(p.placed?1:crownScale(ctx.ecology?.succession,shape.guild,p.x,p.z));
  const y=p.placed?p.y:ctx.land.height(p.x,p.z);
- if(!(size>0&&y>ctx.seaLevel))return;
+ if(!(size>0))return;
  const m=crownTransform({...p,size,y});
  const world=q=>new Vector3().copy(q).applyMatrix4(m);
- return stemSurface(world(line.a),world(line.b),size*line.r);
+ return {a:world(line.a),b:world(line.b),radius:size*line.r,bed:y};
+}
+
+export function perchSurface(ctx,p){
+ const axis=stemAxis(ctx,p);
+ if(axis&&axis.bed>ctx.seaLevel)return stemSurface(axis.a,axis.b,axis.radius);
 }
 
 // A survey branch can start a visit but cannot keep an animal attached.

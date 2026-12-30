@@ -1033,3 +1033,30 @@ At a flower, planted feet and mouth contact allow collection. Vibration releases
 Fresh visits replay the elapsed fraction of a staggered trip under the current weather and flower conditions. This estimates position and load without charging the present food budget again. It cannot reconstruct a previous storm or an earlier cut to a stem. In a three-shrub trial with a fixed food supply and 40 possible visitors, the 68-second continuous run and the fresh survey both held 34 bees. Mean distance from home was 1.18 ± 0.58 m in the continuous run and 1.19 ± 0.59 m in the survey. Mean pollen load was 8.27% and 8.23% of loaded mass respectively. The [checks](../../tests/studio-scrub-pollination.test.js) compare the spread and covariance of distance and load, wing effort and the next step. They also cover wet sand, cut stems, a single donor, still flowers, changing detail, a grab by the wing, travel, release, save and worker replay.
 
 [Species references](SOURCES.md#spring-pollination-in-dune-scrub)
+
+## Cattails and green treefrogs
+
+[Species references](SOURCES.md#cattails-and-green-treefrogs) · [CPU checks](../../tests/studio-cattail-treefrog.test.js) · [Hand test](../../tests/studio-animal-grab.test.js)
+
+### Wet banks
+
+Southern cattail uses the shared gap survey. The rate of seed arrival falls as the water table recedes or rises over the shoots. Salt, burial, mobile sand and steep slopes reduce establishment. Each seedling needs an open site. A rhizome can reach a neighbouring gap only within its parent's lifetime. The daughter must survive at its own location. These are conditional ages under fixed local conditions. The survey resolves one generation of spread within a tile. The pollen tip ends above the thicker spike, which matures in place.
+
+At each salt index we compared 6,000 free gaps with independent simulations of seed arrival and loss over 80 years. The comparison excludes daughter shoots. The second age column in each pair measures standard deviation.
+
+| Salt index | Sampled occupancy | Evolved occupancy | Sampled age in years | Evolved age in years |
+| --- | ---: | ---: | ---: | ---: |
+| 0.09 | 81.65% | 81.55% | 3.45 ± 3.56 | 3.44 ± 3.37 |
+| 0.32 | 45.23% | 45.03% | 1.15 ± 1.15 | 1.16 ± 1.14 |
+
+Dry, deeply submerged, buried and saline controls produced zero establishment. Removing older crowns makes room for new plants. Adding cattails left the original seed 2187 stand intact.
+
+### Frog visits
+
+The visible census starts at metamorphosis. An open regional population supplies adult visitors and froglets. The pond must have sustained freshwater, oxygen and low salinity from a spring or summer laying date through a sampled 52–75 days of development. We track the current uninterrupted interval, capped at 75 days, in the shared ecological history. All 100 regional checkpoints across four annual trajectories had suitable conditions. We assume those conditions held before the dated local weather replay. This cannot resolve earlier short droughts between observations. A salt pulse cut the interval to zero. After 51 fresh days the survey still had no froglets. Restoring the saved interval and continuing through 75 days recovered the eligible cohort. Egg masses and tadpoles are outside the local survey.
+
+A suitable nearby basin, flying prey and a reachable stand determine admission. Each visit starts on an intact stalk and replays its own elapsed time under the current boundary. The history uses the flight census as a sample, leaving live prey and the food ledger untouched. On a warm night, tongue reach and direction decide whether a frog can take a small flying insect. A confirmed live catch removes one representative, transfers its momentum and charges the local flying stock once. Food carried away by visitors leaves the regional inventory.
+
+At the same phase of 28 staggered visits, a fresh survey and one advanced through a complete renewal both held 26 frogs, 18 swimming. Body length standard deviation was 10.7 mm. Mean height was 0.183 m with a 0.301 m standard deviation in both. The height and length product, effort reserve and next tick also agreed within the test tolerances. This is a check under fixed forcing. It does not establish invariance under every weather sequence.
+
+Feet hold the root-relative rest cylinders shared with plant sight. Grip depends on pad area, available force and limb reach. The stalk and sand are fixed supports during a step. We do not resolve wind bending under the feet or feed frog weight back into the shoot. A cut stalk, displaced planting or excessive load breaks purchase. A kick exchanges momentum with its local water cell. Tests cover both flow directions, a passive control, an unsupported leap, a carried frog crossing to the bay, a midair save, archived visitors, camera detail and agreement with the wildlife worker. The body uses CPU substeps of at most 1/120 second. Visit rates, pad strength, salinity thresholds, drag and stroke coefficients are simulation assumptions.

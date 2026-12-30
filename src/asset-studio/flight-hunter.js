@@ -1,3 +1,5 @@
+import {localStock,reserve,changeFood,PATCH_COUNT} from './coastal-food.js';
+import {fliesPerSector,gnatsPerSector} from './coastal-fliers.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {fluidImpulse,pressure} from './animal-water.js';
 import {gulfSector,surveySite,visitDue} from './wildlife-presence.js';
@@ -13,9 +15,34 @@ import {hawkFrame,bodySize,footTarget,trailAbdomen} from './pondhawk-body.js';
 const {hypot,min,max,atan2,sin,cos}=Math;
 const sat=x=>max(0,min(1,x));
 
-export function quarry(a,ctx,taken,accept){
- const [x,y,z]=hawkFrame(a).head(.04,.03),eye={x,y,z};
- let nearest=3.1,choice;
+// The caller checks physical contact. Visiting hunters take a
+// representative from the same local flight, once per capture.
+export function captureFlier(a,p,ctx,history,hunter){
+ const eco=ctx.ecology,key=p.foodSector??p.sectorKey??gulfSector(p);
+ if(!eco||p.alive===false||p.carried||!['sandGnats','kelpFlies'].includes(p.guild))return false;
+ const mass=animalMass(p),m=animalMass(a);
+ const count=p.guild==='kelpFlies'?fliesPerSector:gnatsPerSector;
+ // One representative from the local adult flight census. An open
+ // visitor carries the catch out of the regional food inventory.
+ const amount=max(0,localStock(eco,p.guild,key)-reserve(p.guild))/(count*PATCH_COUNT);
+ if(!history){
+  if(!eco?.flierBudgets?.[p.guild]||ctx.elapsedHours===0||ctx.paused)return false;
+  const debit=-changeFood(eco,p.guild,key,-amount);
+  if(!(debit>0))return false;
+  const losses=eco.flierBudgets[p.guild].predators;
+  losses[hunter]=(losses[hunter]??0)+debit;
+  eco.energyFlow.stageExported+=debit;
+  eco.energyFlow.captures++;
+  p.alive=false;p.visibility=0;p.deathCause='predation';
+ }
+ // Perfectly inelastic capture. Account for prey momentum once.
+ for(const k of ['vx','vy','vz'])a[k]=(m*a[k]+mass*(p[k]??0))/(m+mass);
+ return true;
+}
+
+export function quarry(a,ctx,taken,accept,origin,nearest=3.1){
+ const [x,y,z]=origin??hawkFrame(a).head(.04,.03),eye={x,y,z};
+ let choice;
  for(const p of ctx.prey??[]){
   if(p.guild!=='sandGnats'&&p.guild!=='kelpFlies'||p.isPlaced||p.carried||p.alive===false||
      p.emerged===false||p.airborne===false||p.visibility<=.05||taken?.has(p))continue;
@@ -99,9 +126,11 @@ export function stepHuntingVisits(sites,dt,ctx,arrival,advance,visitRate){
    continue;
   }
   if(!a.present||a.alive===false)continue;
-  if(a.elapsedFlight){
+  const elapsed=a.elapsedHunt??a.elapsedFlight;
+  if(elapsed){
    const horizon=visitRate?a.interval/visitRate:6;
-   advance(a,min(horizon,a.elapsedFlight),{...field,exchange:null},true);
+   advance(a,min(horizon,elapsed),{...field,exchange:null},true);
+   delete a.elapsedHunt;
    delete a.elapsedFlight;
   }
   if(!(dt>0))continue;

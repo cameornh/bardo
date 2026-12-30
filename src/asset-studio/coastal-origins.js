@@ -77,6 +77,7 @@ export function startOrigins(e,prior,priorMollusks){
    }
   }
  }
+ if(prior?.freshHours!=null)s.freshHours=prior.freshHours;
  openWrackBudget(s.rafts,Math.max(0,e.resources.wrack-.02));
  refreshCover(s);
  return s;
