@@ -1,5 +1,5 @@
 import {Vector3 as V} from 'three';
-import {hareParts} from './sea-hare-form.js';
+import {hareParts,drawHare} from './sea-hare-form.js';
 import {gobyPoint,mouthPoint} from './reef-motion.js';
 
 const {sin,cos,PI,abs}=Math;
@@ -138,12 +138,13 @@ export function reefParts(a,detail=false){
 }
 
 export function drawResident(a,pixels,out,oval){
+ if(a.speciesId==='dwarf-sea-hare')return drawHare(a,out,oval);
  for(const {center:p,x,z,l,h,w,color,materialId,pattern} of reefParts(a,pixels>=12)){
   const e=oval(out,p.x,p.y,p.z,x.x*l,x.y*l,x.z*l,z.x*w,z.y*w,z.z*w,h/w,...color,1,.055,a.wet,
    materialId===eye?.1:.34,0,materialId===fin?.48:0,0);
   if(e){
    e.micro=true;e.materialId=materialId;
-   if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:a.speciesId==='dwarf-sea-hare'?2:0];
+   if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:0];
   }
  }
 }

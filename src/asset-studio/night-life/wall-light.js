@@ -44,22 +44,41 @@ export const wallLightGLSL=/* glsl */`
   shift=confidence*length(size*(sampleUV-uv));
   return mix(texture2D(wallColor,uv).rgb,texture2D(wallColor,sampleUV).rgb,confidence);
  }
+ // Normalised GGX lobe for a smooth dielectric coating. Sources below
+ // supply projected irradiance. Fresnel comes from the traced interface.
+ float wetLobe(vec3 n,vec3 v,vec3 l,float rough){
+  float nl=max(.001,dot(n,l)),nv=max(.001,dot(n,v));
+  float nh=clamp(dot(n,normalize(l+v)),0.,1.);
+  float a=max(.017,rough*rough),a2=a*a;
+  float den=1.+(a2-1.)*nh*nh;
+  float mask=nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2);
+  // The direct sources are in unit diffuse response (E/pi).
+  return a2/(2.*den*den*mask);
+ }
  // Thickness and extinction enter separately so the same material works
- // on bodies of any scale. Optics = index, peak scattering albedo, g.
- vec3 wallLight(WallPath path,vec3 p,vec3 n,vec3 pigment,vec3 optics,float extinction,float rough,
+ // on bodies of any scale. Optics = index, peak scattering albedo, g, coating roughness factor.
+ vec3 wallLight(WallPath path,vec3 p,vec3 n,vec3 pigment,vec4 optics,float extinction,float rough,
                 out vec3 transmitted,out float pass,out float occupied){
   vec3 v=normalize(cameraPosition-p);
   n=faceforward(n,-v,n);
   vec3 end=p+path.offset;
+  if(optics.w>0.)rough*=optics.w;
   vec3 spec,dummy;
   vec3 front=volumeLight(p,n,v,rough,spec);
   vec3 back=volumeLight(end,path.outward,-v,rough,dummy);
   vec3 albedo=optics.y*sqrt(clamp(pigment,0.,1.));
   Transport w=transportSlab(path.travel,extinction*(1.-albedo),extinction*albedo,optics.z,vec3(path.entry),path.exitF);
   vec3 mirror=env(reflect(-v,n),rough*rough)+spec;
-  float nl=max(0.,dot(n,normalize(sunDirection)));
-  mirror+=sunColor*sampleSunShadow(p,n)*nl*
-   pow(max(0.,dot(n,normalize(v+normalize(sunDirection)))),mix(160.,3.,rough*rough));
+  vec3 sun=normalize(sunDirection);
+  vec3 daylight=sunColor*sampleSunShadow(p,n)*max(0.,dot(n,sun));
+  if(optics.w>0.){
+   vec3 lampSpec,unused;
+   vec3 lamp=cameraIrradiance(p,n,v,rough,lampSpec,0.,unused);
+   mirror+=lamp*wetLobe(n,v,normalize(studioEyeOrigin-p),rough)-lampSpec;
+   mirror+=daylight*wetLobe(n,v,sun,rough);
+  }else{
+   mirror+=daylight*pow(max(0.,dot(n,normalize(v+sun))),mix(160.,3.,rough*rough));
+  }
   float shift=0.;
   vec3 behind=vec3(0.);
   if(wallBackground)behind=wallView(p,end,path.ray,shift);

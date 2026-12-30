@@ -1,4 +1,5 @@
 import {transportGLSL} from '../volume-transport.js';
+import {hareSurfaceGLSL} from '../sea-hare-surface.js';
 import {maskGLSL} from './mask-surface.js';
 
 // Johnson & Christy (1972), Au at 659.5, 548.6 and 450.9 nm.
@@ -12,7 +13,14 @@ export const gold=goldIn(1),wetGold=goldIn(1.333);
 
 // Coordinates are forward, lateral, up. One covariance encloses each
 // surface. A cut through an opening sees the actual back of the cavity.
+export const tissueFormsGLSL=/* glsl */`
+ bool tissueForm(float kind){
+  return kind== -15. || kind== -18. || kind== -20.;
+ }
+`;
+
 export const seaSurfaceGLSL=/* glsl */`
+ ${tissueFormsGLSL}
  float seaOval(vec3 p,vec3 r){
   vec3 q=p/r;
   return length(q)*(length(q)-1.)/max(.0001,length(q/r));
@@ -86,10 +94,12 @@ export const seaSurfaceGLSL=/* glsl */`
   pattern=vec3(train,theta,p.x-hem);
   return max(max(hull,-wall-hull),hem-p.x);
  }
+ ${hareSurfaceGLSL}
  #endif
  float seaField(vec3 p,vec4 tag,vec4 frame,vec4 aux,out vec3 pattern){
   pattern=vec3(0.);
   #ifdef THIN_TISSUE
+  if(tag.w== -20.)return hareField(p,tag,frame,pattern);
   if(tag.w== -15.)return duskField(p,tag.y,pattern);
   return bellField(p,frame,tag.y,pattern);
   #else
@@ -198,13 +208,21 @@ export const seaSurfaceGLSL=/* glsl */`
   float stop=mid-reach;
   depth=mid+reach;
   float tol=clamp(pixel*.22,.00029,.002);
-  float march=(tag.w== -14.?.49:tag.w== -15.||tag.w== -18.?.55:.81)/length(dir);
+  float march=(tag.w== -14.?.49:tissueForm(tag.w)?.55:.81)/length(dir);
+  // Do not exhaust the ray budget skimming one fold before the next.
+  // Match the volumetric step and interpolate back to the entrance.
+  float stride=tag.w== -20.?.004/length(dir):0.;
+  float last=depth,previous=0.;
   vec3 p,f;
   for(int i=0;i<72;i++){
    p=(o+ray*depth)*scale;
    float d=seaField(p,tag,frame,aux,f);
-   if(d<tol)break;
-   depth-=d*march;
+   if(d<tol){
+    if(stride>0.&&d<0.&&previous>0.)depth=mix(depth,last,(.35*tol-d)/(previous-d));
+    break;
+   }
+   previous=d;last=depth;
+   depth-=max(stride,d*march);
    if(depth<stop)discard;
   }
   p=(o+ray*depth)*scale;
@@ -217,7 +235,9 @@ export const seaSurfaceGLSL=/* glsl */`
         +e.xxx*seaField(p+e.xxx,tag,frame,aux,ignore);
 
   #ifdef THIN_TISSUE
-  if(tag.w== -15.){
+  if(tag.w== -20.){
+   color=harePigment(p,f,tag,frame,pixel,color,g);
+  }else if(tag.w== -15.){
    float bloom=smoothstep(.12,1.01,f.x+.039*f.y);
    color=mix(color,vec3(.483,.164,.331),bloom);
    color=mix(color,vec3(.78,.452,.621),smoothstep(.68,.955,f.x+.035*f.y));

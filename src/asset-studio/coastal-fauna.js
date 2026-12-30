@@ -14,8 +14,9 @@ import {clamGLSL} from './clam-surface.js';
 import {drawShellBed} from './clam-form.js';
 import {drawVault} from './lantern-form.js';
 import {articulatedStride,driveWalker,initPair} from './ground-stride.js';
+import {wallShadow} from './night-life/wall-shadow.js';
 import {wallLightGLSL} from './night-life/wall-light.js';
-import {seaSurfaceGLSL} from './night-life/sea-surface.js';
+import {seaSurfaceGLSL,tissueFormsGLSL} from './night-life/sea-surface.js';
 import {cowlGLSL} from './night-life/cowl.js';
 import {porcelainGLSL} from './night-life/porcelain.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
@@ -4351,6 +4352,7 @@ export class CoastalFaunaView {
 
   const vertexShader = projectionGLSL(this.uniforms)+(view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + shellFrameGLSL + `
    attribute vec3 instCenter, instAxis, instSide;
+   ${view.islandShore?tissueFormsGLSL:''}
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat, instMate;
    uniform vec2 viewport;
@@ -4504,7 +4506,7 @@ export class CoastalFaunaView {
     }
     #ifdef ISLAND_FORMS
      #ifdef THIN_TISSUE
-     if(instCore.w == -15. || instCore.w == -18.){
+     if(tissueForm(instCore.w)){
      #else
      if(instCore.w < -4.5){
      #endif
@@ -4628,7 +4630,7 @@ export class CoastalFaunaView {
     vec3 invR=1./max(radii,vec3(.00001));
     #ifdef ISLAND_FORMS
      #ifdef THIN_TISSUE
-      bool shaped=vCore.w == -15. || vCore.w == -18.;
+      bool shaped=tissueForm(vCore.w);
      #else
       bool shaped=vCore.w< -3.5;
      #endif
@@ -4714,6 +4716,15 @@ export class CoastalFaunaView {
        float eta=(vUnderwater>.005?surroundingIndex:1.)/vMate.x;
        float limit=min(1.65*max(vCore.x,vCore.z),wallLimit(vCenter+offset,incident));
        wall=traceWall(local,transpose(basis)*incident,limit,vCore,vFrame,eta);
+       if(vMate.w>0.){
+        // Near a rounded silhouette, squared incidence falls linearly
+        // with the projected distance to the tangent. Resolve one pixel
+        // of coverage at the interface before applying bulk attenuation.
+        float incidence=max(0.,dot(formNormal,-incident));
+        float span=incidence*incidence;
+        float edge=smoothstep(0.,clamp(1.1*fwidth(span),.001,.084),span);
+        alpha*=mix(edge,1.,smoothstep(.8,3.2,wall.travel*vFrame.y));
+       }
        wall.offset=basis*wall.offset;
        wall.outward=basis*wall.outward;
        wall.ray=basis*wall.ray;
@@ -4826,19 +4837,7 @@ export class CoastalFaunaView {
       // each caudal link. Pigment alone varies here, never the lighting.
       vec3 q=(vRimWorld+vFrontW*(thick*dome))*vCore.z;
       vec2 p=vec2(vFrame.x+dot(q.xz,vCore.xy),dot(q.xz,vec2(-vCore.y,vCore.x)));
-      if(vFrame.z>1.5){
-       // Cream flecks and rust mottling belong to the surface, with
-       // the same local pigment frame at either level of detail.
-       vec2 uv=vec2(p.x,q.y+.33*abs(p.y));
-       float m=coastalMark(uv*1.3+vFrame.y);
-       pigment*=mix(vec3(.38,.32,.4),vec3(1.32,1.2,.87),smoothstep(-.54,.51,m));
-       vec2 cell=uv*19.+vFrame.y*9.;
-       vec2 hash=fract(sin(mat2(13.7,21.7,14.6,17.2)*floor(cell))*103.1);
-       float d=length(fract(cell)-.5-.53*(hash-.5));
-       float aa=clamp(fwidth(d),.027,.29);
-       float fleck=(1.-smoothstep(.125-aa,.125+aa,d))*smoothstep(.42,.66,hash.x);
-       pigment=mix(pigment,vec3(.72,.54,.33),fleck);
-      }else if(vFrame.z>.5){
+      if(vFrame.z>.5){
        float grain=coastalMark(vec2(p.x,q.y)*4.+vFrame.y);
        float bend=.17*sin(39.*q.y+vFrame.y)+.11*grain;
        float stripe=sin(77.*p.x+bend+vFrame.y);
@@ -4993,7 +4992,7 @@ export class CoastalFaunaView {
      #ifdef THIN_TISSUE
       vec3 through;
       float pass,occupied;
-      lit=wallLight(wall,pSurf,nSurf,painted,vMate.xyz,vFrame.y,vMat.x,through,pass,occupied);
+      lit=wallLight(wall,pSurf,nSurf,painted,vMate,vFrame.y,finish.x,through,pass,occupied);
       float cover=max(.000001,1.-pass);
       ${inWater?'lit=throughWater(lit/max(.000001,occupied),pSurf)*occupied;':''}
       lit=(lit+through)/cover;
@@ -5177,6 +5176,7 @@ export class CoastalFaunaView {
   this.mesh.renderOrder = 2;
   view.scene.add(this.mesh);
 
+  if(view.islandShore)this.wallCaster=wallShadow(this.softGeometry,this.uniforms,wetlandSurfaceGLSL);
   this.softMesh = new T.Mesh(this.softGeometry, this.softMaterial);
   this.softMesh.frustumCulled = false;
   this.softMesh.renderOrder = 3;
@@ -5469,7 +5469,9 @@ export class CoastalFaunaView {
  }
 
  drawShadows(renderer, shadowCamera) {
-  if (!this.mesh.visible || !this.geometry.instanceCount) return;
+  if (!this.mesh.visible) return;
+  if(this.hasWalls&&this.wallCaster&&shadowCamera.isOrthographicCamera)renderer.render(this.wallCaster,shadowCamera);
+  if(!this.geometry.instanceCount)return;
   this.mesh.material = this.shadowMaterial;
   renderer.render(this.mesh, shadowCamera);
   this.mesh.material = this.material;
@@ -5632,6 +5634,7 @@ export class CoastalFaunaView {
   this.softMesh.removeFromParent();
   this.softGeometry.dispose();
   this.softMaterial.dispose();
+  this.wallCaster?.material.dispose();
   this.waterSkin?.material.dispose();
   this.aggregateMesh?.geometry.dispose();
   this.aggregateMesh?.material.dispose();

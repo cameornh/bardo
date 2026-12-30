@@ -1639,7 +1639,7 @@ const inventory=[
   "id": "dwarf-sea-hare",
   "name": "Dwarf sea hare",
   "latin": "Aplysia parvula complex",
-  "note": "Two rolled feelers rise above a smaller pair beside the mouth. Look for cream bands below the dark tips and pale spots on the folded back. The hare slows to graze wet rock, drawing its head in when the tide drops or a hand lifts it."
+  "note": "Look for two wavy folds on a rust-colored back flecked with cream. Light passes through the thin edges and the tips of the feelers. Two rolled feelers rise above a shorter pair beside the mouth. The hare slows to graze wet rock and draws its head in when the tide drops or a hand lifts it."
  },
  {
   "status": "Beach",
