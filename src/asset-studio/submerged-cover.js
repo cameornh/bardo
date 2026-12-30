@@ -24,21 +24,44 @@ export function bedPatch(wx, wz) {
 // Colonisation spreads between patches where the bottom is continuous.
 // Use mean water depth for establishment, not the instantaneous wave.
 const ramp=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+// Partition fine-leaved runners by long-term exposure. The low creeping
+// form of Ruppia competes best in shallow, diluted water. Salt is relative
+// to the open Gulf. The response widths are habitat tuning, not lethal limits.
+export function brackishShare(salt,depth){
+ return (1-ramp(.51,.83,salt))*(1-ramp(.83,1.89,depth));
+}
+export function meadowSalt(land,x,z,h,d){
+ const along=.906308*(x+land.x)-.422618*(z+land.z);
+ return .92*Math.exp(-Math.max(0,d)/18)+baySalt(land.coastProfile,along,d,h,0,land.barrierRunup);
+}
+export function fineRunners(bed,share){
+ bed.widgeon=bed.shoal*share;
+ bed.shoal-=bed.widgeon;
+ return bed;
+}
 export function meadowSite(land,x,z,h=land.height(x,z),slope){
  const d=land.shoreDistance(x,z),wx=x+land.x,wz=z+land.z;
  if(h>=-.22||h<=-3.4)return {cover:0};
  const along=.906308*wx-.422618*wz;
- const salt=.92*Math.exp(-Math.max(0,d)/18)+baySalt(land.coastProfile,along,d,h,0,land.barrierRunup);
+ const salt=meadowSalt(land,x,z,h,d);
  const plume=inletStrength(along,d,land.coastProfile[3]);
  const seed=bedPatch(wx,wz);
  const bed=benthicHabitat(-h,d,slope??land.slope(x,z,h),seed);
- bed.cover*=ramp(.23,.55,salt)*(1-.96*plume);
+ const marine=ramp(.23,.55,salt);
+ const fine=land.barrierRunup?brackishShare(salt,-h):0;
+ const rootable=Math.max(marine,fine*ramp(.08,.32,salt));
+ bed.cover*=rootable*(1-.96*plume);
  // Adjacent rhizomes share a local mix. Fast colonisers tolerate scour,
  // with broader leaves closing the canopy in stable, well lit shallows.
  const cohort=smooth2(wx/6.5+11,wz/6.5);
  bed.shoal*=.46+2.2*ramp(.5,.86,cohort)+1.7*plume;
  bed.turtle*=.42+1.72*(1-ramp(.39,.72,cohort));
  bed.manatee*=.45+2.9*(1-ramp(.03,.28,Math.abs(cohort-.52)));
+ if(fine>0){
+  bed.turtle*=marine;bed.manatee*=marine;
+  bed.shoal*=1+2*fine;
+  return fineRunners(bed,fine);
+ }
  return bed;
 }
 
@@ -59,9 +82,10 @@ export const submergedCoverGLSL=/* glsl */`
   float seed=.65*bedValue(w/14.+vec2(2.3,-4.1))+.35*bedValue(w/5.5+vec2(-3.7,1.9));
   float salt=.92*exp(-max(0.,d)/18.)+baySalt(w-survey,d,-depth,0.);
   float plume=barrierFacies(along,d,0.).x;
+  float fine=barrierRunup>0.?(1.-smoothstep(.51,.83,salt))*(1.-smoothstep(.83,1.89,depth)):0.;
   float scour=d>222.?.12:.83*(1.-smoothstep(.45,1.8,depth));
   float light=(1.-smoothstep(1.9,3.4,depth))*smoothstep(.22,.42,depth);
   return light*smoothstep(.23,.70,seed)*(1.-scour*.63)*(1.-smoothstep(.14,.38,grade))
-   *smoothstep(.23,.55,salt)*(1.-.96*plume);
+   *max(smoothstep(.23,.55,salt),fine*smoothstep(.08,.32,salt))*(1.-.96*plume);
  }
 `;

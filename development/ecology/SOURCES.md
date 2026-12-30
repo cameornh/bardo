@@ -534,3 +534,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 
 - Three photographs supplied in chat · The lowered bill, unequal bends of the neck, loose plumes, folded wing, long toes and the transition to a tucked neck with the wings raised.
 - [Audubon, Snowy Egret](https://www.audubon.org/field-guide/bird/snowy-egret) · Adult dimensions, black bill and legs, yellow lores and feet, and active feeding in shallow water. The fold angles, digit lengths and sweep with airspeed are model estimates.
+
+### Lagoon meadows
+
+- [Chesapeake Bay Program, widgeon grass](https://www.chesapeakebay.net/discover/field-guide/entry/widgeon-grass) · Chat · Short creeping and tall branching forms of *Ruppia maritima*. The [Florida Museum profiles](https://www.floridamuseum.ufl.edu/southflorida/habitats/seagrasses/species/) listed on December 12 provide the regional comparison.
+- [Fishes of Texas, Gulf pipefish](https://fishesoftexas.org/taxa/syngnathus-scovelli/) · Chat · Gulf range, vegetated shallows, feeding in daylight and male brooding in *Syngnathus scovelli*.
+- [Tipton and Bell, foraging in a Tampa Bay seagrass bed](https://digitalcommons.usf.edu/bin_facpub/13/) · Chat · Small pipefish take many copepods. Larger fish shift toward larger prey.
+- [Mechanical properties of seahorse and pipefish dorsal fin muscle](https://pubmed.ncbi.nlm.nih.gov/12410605/) · Chat · A wave travels from the front to the back of the dorsal fin in a related pipefish. Stroke rates in the simulation are estimates.

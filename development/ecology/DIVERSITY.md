@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 44 | 31 |
+| Plants and algae | 65–85 | 75 | 45 | 30 |
 | Invertebrates | 130–180 | 156 | 51 | 105 |
-| Vertebrates | 50–70 | 64 | 27 | 37 |
-| Total | 245–335 | 295 | 122 | 173 |
+| Vertebrates | 50–70 | 64 | 28 | 36 |
+| Total | 245–335 | 295 | 124 | 171 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Widgeon grass and Gulf pipefish](FOOD-WEB-CHECKS.md#lagoon-meadows) add a fine-leaved grass of diluted shallows and a fish that hunts among the blades of several species.
 
 [Ribbed mussels and Gulf menhaden](FOOD-WEB-CHECKS.md#marsh-roots-and-surface-schools) filter local plankton at two different scales. Look for the shells around cordgrass stems and the fish near the Gulf surface.
 
@@ -48,7 +50,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
-| 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
+| 18 | Plants | Seagrass & seabed | Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Shallows | Flatback mud crab, Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
@@ -71,7 +73,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Green anole, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Bluefish | Compare buried prey and pursuit. |
-| 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
+| 20 | Vertebrates | Seagrass & seabed | Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
 | 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |

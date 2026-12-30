@@ -41,6 +41,7 @@ import {finishShields} from './shield-contact.js';
 import {recentTide,surveyFlats,tidalShore,visitTide} from './spawning-shore.js';
 import {bedById,bedPrey} from './coastal-bed-stocks.js';
 import {backshoreExtension} from './coastal-morphology.js';
+import {startPipefish,surveyPipefish} from './gulf-pipefish.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
@@ -611,7 +612,7 @@ export class CoastalFaunaSim {
    baitfish: 'fish-scale',
    redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
    surfFish: 'fish-scale',
-   pinfish: 'fish-scale', sheepsheadMinnows: 'fish-scale',
+   gulfPipefish:'fish-scale', pinfish: 'fish-scale', sheepsheadMinnows: 'fish-scale',
    rays: 'stingray-skin',
    coastalSharks: 'shark-skin',
   };
@@ -619,6 +620,10 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
+  if(sp==='gulf-pipefish'){
+   startPipefish(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0);
+   return;
+  }
   if(agent.vault){
    agent.stride=null;
    if(!agent.sessile)driveWalker(agent,0,{land});
@@ -1286,6 +1291,7 @@ export class CoastalFaunaSim {
     if(p)mountLookout(a,p,land);
    }
    this._initAgentRig(a, land, true);
+   if(a.pipe&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
    if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
@@ -5227,7 +5233,7 @@ export class CoastalFaunaView {
    }
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
    if((animal.bedAnimal||animal.vault)&&this.sim.land?.shoreDistance){
-    if(animal.bedAnimal)animal.falling=true;
+    if(animal.bedAnimal&&!animal.pipe)animal.falling=true;
     moveBedResident(animal,this.sim,Math.floor(alongFromWorld(animal.x,animal.z)/FAUNA_SECTOR_M),this.sim.land);
    }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);

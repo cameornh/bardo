@@ -144,7 +144,7 @@ export async function openField(){
  }
  coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'bay');
- for(const id of ['snowy-egret','willet']){
+ for(const id of ['snowy-egret','willet','gulf-pipefish']){
   const a=coastal.agents.find(a=>a.speciesId===id);
   if(a)animals.set(id,{a});
  }
@@ -195,9 +195,9 @@ export async function openField(){
   animals.set('hermit-crab',{a:giant});young.set('hermit-crab',small);
  }
  const sites=new Map();
- const grasses=new Map([['seagrass-bed','turtle'],['shoal-grass','shoal'],['manatee-grass','manatee']]);
+ const grasses=new Map([['seagrass-bed','turtle'],['shoal-grass','shoal'],['manatee-grass','manatee'],['widgeon-grass','widgeon']]);
  const bestBed=new Map();
- const subjects=['white-coral','crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
+ const subjects=['white-coral','crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','widgeon-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
  for(let i=0;i<90&&sites.size<subjects.length;i++)for(const d of [-44,-21,-60,6,14,245,270]){
   const [x,z]=worldAtShore(land,d,(i%2?-i:i)*REED_TILE*.5);
@@ -210,9 +210,11 @@ export async function openField(){
    // Frame a naturally occurring stand with enough water over it for a
    // submerged camera. Prefer neighbours of the same growth form.
    if(grasses.has(id)){
-    if(item.y>sea.seaLevel-.64)continue;
+    if(item.y>sea.seaLevel-(id==='widgeon-grass'?.38:.64))continue;
     const bed=meadowSite(land,item.x,item.z);
-    const score=bed.cover?bed.cover*bed[grasses.get(id)]/(bed.turtle+bed.shoal+bed.manatee):0;
+    // The narrowest blades are clearest at the edge of an open patch.
+    const density=id==='widgeon-grass'?1-bed.cover:bed.cover;
+    const score=bed.cover?density*(bed[grasses.get(id)]??0)/(bed.turtle+bed.shoal+bed.manatee+(bed.widgeon??0)):0;
     if(score>(bestBed.get(id)??-1)){
      bestBed.set(id,score);
      sites.set(id,item);
@@ -466,8 +468,8 @@ export async function openField(){
     }
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','mullet','menhaden'].includes(key);
-   const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
+   const wet=a.pipe||nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','mullet','menhaden'].includes(key);
+   const [x,z]=a.pipe||(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
    if(a.clubbed){
@@ -493,6 +495,7 @@ export async function openField(){
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
+   if(a.pipe){a.y=subject.y;allowProps=true;}
    if(key==='raccoons'){
     a.y=bed+a.perch;a.stride=null;
     notice(a,'shore','movement',x+.55,bed+.13,z+.25,.8,0,2);
@@ -718,7 +721,7 @@ export async function openField(){
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
     dir.x=Math.sin(w.yaw);dir.z=-Math.cos(w.yaw);
    }
-   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":.94,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.32,"manatee-grass":.44}[id]??1);
+   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":.94,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"widgeon-grass":.164,"shoal-grass":.32,"manatee-grass":.44}[id]??1);
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
    if(id==='white-coral'){
     const {x,y,z,h,viewAngle:a}=sites.get(id).anchor.coral.colony;
@@ -796,6 +799,7 @@ export async function openField(){
   }
   const worm=wildlife.agents[0];
   if(id==='pink-thread'&&worm?.underTimber)dir.set(Math.cos(worm.shelterYaw),.96,Math.sin(worm.shelterYaw));
+  if(id==='gulf-pipefish')dir.set(-.1,.26,1);
   if(id==='gulf-menhaden')dir.set(.23,.075,1);
   if(fishProfiles[id])dir.set(.19,id==='southern-flounder'?3.8:.128,1);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
@@ -817,14 +821,15 @@ export async function openField(){
   }
   if(grasses.has(id)){
    const a=sites.get(id).viewAngle;
-   dir.set(Math.cos(a),.8,Math.sin(a));
+   if(id==='widgeon-grass')dir.set(.25,.5,-1);
+   else dir.set(Math.cos(a),.8,Math.sin(a));
   }
   if(id==='epiphytes')center.y+=.088;
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
   const range=record?.shellBed?height*.90:id==='beach-darkling-beetle'?.048:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
-   id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
+   id==='widgeon-grass'?.223:id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
@@ -851,7 +856,8 @@ export async function openField(){
    view.applyClimate({...light,solarHour:exposure.solarHour??(nocturnal.form==='mask'?18.52:19.04),dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
   if(exposure.lamp!=null)view.headlampIntensity=exposure.lamp;
-  if(grasses.has(id))view.headlampIntensity=.42;
+  if(grasses.has(id))view.headlampIntensity=id==='widgeon-grass'?.68:.42;
+  if(id==='gulf-pipefish')view.headlampIntensity=.52;
   if(id==='benthic-algae')view.headlampIntensity=.34;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;

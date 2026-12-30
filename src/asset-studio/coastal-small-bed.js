@@ -1,4 +1,5 @@
 import {drawHorseshoe} from './horseshoe-crab.js';
+import {drawPipefish} from './pipefish-form.js';
 import {bedById} from './coastal-bed-stocks.js';
 // Lengths in fractions of each animal's span. The camera changes only
 // tessellation. A local tangent frame keeps appendages on the edited sand.
@@ -255,6 +256,14 @@ const anatomy={variegatedUrchins:urchin,seaCucumbers:cucumber,sandAmphipods:sand
  ghostShrimp,clamWorms:clamWorm,grassIsopods:grassIsopod};
 export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
  const species=bedById.get(p.speciesId);
+ if(species.swimmer){
+  // A water-column pose already has its physical height. The sand
+  // displacement in the ground shader would offset it from its hull.
+  const first=rows.length;
+  drawPipefish(p,width,rows,ellipsoid,visibility);
+  for(let i=first;i<rows.length;i++)rows[i].bedAligned=rows[i].micro=true;
+  return;
+ }
  if(species.walker)return drawHorseshoe(p,bed,width,rows,ellipsoid,visibility);
  const {x,z}=p,size=p.len*p.sizeScale,yaw=p.yaw+(species.reverse?PI:0),c=cos(yaw),s=sin(yaw);
  const grounded=bed&&!p.carried&&!p.falling&&p.refuge?.gap==null&&!p.coverGoal;

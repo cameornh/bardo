@@ -1,10 +1,10 @@
 // A flat leaf keeps one width direction from sheath to tip, so adjacent
 // ribbon sections meet along an edge even as current shears the whole shoot.
-export function flatLeaf(emit,root,angle,length,width,curl,rank,age,trait,shoal){
+export function flatLeaf(emit,root,angle,length,width,curl,rank,age,trait,shoal,thread){
  const dx=Math.cos(angle),dz=Math.sin(angle),bx=-dz*width,bz=dx*width;
- const lean=.07+.22*rank,bend=.34+curl*(shoal?.52:1.68);
- const green=shoal?[.17,.34,.092]:[.083,.27,.083];
- const sections=shoal?3:5;
+ const lean=.07+.22*rank,bend=.34+curl*(thread?1.24:shoal?.52:1.68);
+ const green=thread?thread.color:shoal?[.17,.34,.092]:[.083,.27,.083];
+ const sections=shoal||thread?3:5;
  let from=root;
  for(let j=1;j<=sections;j++){
   const t=j/sections,theta=lean+bend*t;
@@ -12,13 +12,13 @@ export function flatLeaf(emit,root,angle,length,width,curl,rank,age,trait,shoal)
   const rise=length*(Math.sin(theta)-Math.sin(lean))/bend;
   const to=[root[0]+dx*run,root[1]+rise,root[2]+dz*run];
   const ax=(to[0]-from[0])*.5,ay=(to[1]-from[1])*.5,az=(to[2]-from[2])*.5;
-  const half=Math.hypot(ax,ay,az),thickness=shoal?.00016:.00030;
+  const half=Math.hypot(ax,ay,az),thickness=thread?thread.thickness:shoal?.00016:.00030;
   const axes=[ax,ay,az,bx,0,bz,-dx*ay/half*thickness,(ax*dx+az*dz)/half*thickness,-dz*ay/half*thickness];
   const wear=age*rank*t*t*.22;
   const color=green.map((c,k)=>c*(.76+.26*t)*(1-wear)+[.35,.27,.096][k]*wear);
   // The last section alone has a rounded turtle-grass tip or the small
   // paired notches of Halodule. The rest joins edge to edge.
-  const blade=j<sections?4:shoal?6:5;
+  const blade=j<sections?4:thread?8:shoal?6:5;
   emit((from[0]+to[0])*.5,(from[1]+to[1])*.5,(from[2]+to[2])*.5,axes,color,.48,46,root,trait,blade);
   from=to;
  }
@@ -61,6 +61,7 @@ export const bladeFragmentGLSL=`
    if(dot(vec2(end,uvG.y),vec2(end,uvG.y))>1.)discard;
   }
   if(vFinish==-3. && fromTip<1. && length(vec2(1.-fromTip,uvG.y))>1.)discard;
+  if(vFinish==-6. && abs(uvG.y)>fromTip/9.)discard;
   if(vFinish==-4. && fromTip<.52*(1.-2.*abs(abs(uvG.y)-.5)))discard;
   r2=0.;
  }`;

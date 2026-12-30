@@ -20,6 +20,7 @@ export function benthicHabitat(depth, shore, slope, patch) {
 
 const grasses = {
  'seagrass-bed': {length:.40, width:.0056, thickness:.0010, color:[.074,.23,.077]},
+ 'widgeon-grass': {length:.18, internodeScale:.49, width:.00053, thickness:.00011, color:[.14,.325,.045]},
  'shoal-grass': {length:.24, internodeScale:.54, width:.0024, thickness:.0009, color:[.13,.28,.085]},
  'manatee-grass': {length:.47, width:.0025, thickness:.0025, color:[.082,.24,.12]}
 };
@@ -40,13 +41,14 @@ function strand(emit, from, to, width, thickness, color, root, trait, range, rou
 // Alternating short shoots advance along a curved rhizome. The youngest leaf
 // emerges inside older splayed leaves; a clone shares blade width and posture.
 export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=live) {
- const choice=random()*(habitat.turtle+habitat.manatee+habitat.shoal);
- const id=choice<habitat.turtle?'seagrass-bed':choice<habitat.turtle+habitat.manatee?'manatee-grass':'shoal-grass';
+ const broad=habitat.turtle+habitat.manatee;
+ const choice=random()*(broad+habitat.shoal+(habitat.widgeon??0));
+ const id=choice<habitat.turtle?'seagrass-bed':choice<broad?'manatee-grass':choice<broad+habitat.shoal?'shoal-grass':'widgeon-grass';
  const form=grasses[id],size=.65+.54*random(),breadth=.77+.46*random();
  let heading=random()*TAU,rx=x,rz=z,branch;
  const female=random()<.5,reproductive=random()<.23,bloom=random()*.999;
  const initialFan=heading+1.2;
- const finePatch=live && id==='shoal-grass';
+ const finePatch=live && !!form.internodeScale;
  // A similar length of runner carries more nodes on short-internode
  // species. Preserve the old patch survey where no length was supplied.
  const spacing=live?(form.internodeScale??1):1;
@@ -65,6 +67,10 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=
    const curl=.15+rank*.55+.23*random(),twist=(random()-.5)*1.05;
    const age=(cohort+b/leaves+.09*random())%1,trait=1+age*.999;
    if(live && id!=='manatee-grass'){
+    if(id==='widgeon-grass'){
+     flatLeaf(emit,root,angle+twist*.24,length,breadth*form.width,curl,rank,age,trait,false,form);
+     continue;
+    }
     const shoal=id==='shoal-grass';
     flatLeaf(emit,root,angle+twist*.24,length*(shoal?.62:.94),
      breadth*(shoal?.0011:.0047),curl,rank,age,trait,shoal);
@@ -90,7 +96,7 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false,round=
    }
    if(female)strand(emit,base,[rx,y+.041,rz],.010,.010,[.19,.30,.082],root,6+bloom,13);
   }
-  heading+=(random()-.5)*1.06;
+  heading+=(random()-.5)*1.06+(id==='widgeon-grass'?(s%2?.78:-.78):0);
   if(branch&&s===shoots-3){rx=branch.x;rz=branch.z;heading=branch.heading;}
   const step=(.055+random()*.095)*spacing;
   rx+=step*Math.cos(heading);rz+=step*Math.sin(heading);

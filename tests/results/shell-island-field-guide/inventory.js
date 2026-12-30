@@ -1268,10 +1268,29 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "gulf-pipefish",
+  "name": "Gulf pipefish",
+  "latin": "Syngnathus scovelli",
+  "note": "A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. A strong current can carry the fish out of cover. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Only exposed parts can be reached from above the sand.",
+  "group": "Bony fish"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "spionid",
   "name": "Spionid worm",
   "latin": "Spionidae",
   "note": "Paired palps feed at a tube opening. Shown as a sample of the local worm population."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Seagrass & seabed",
+  "id": "widgeon-grass",
+  "name": "Widgeon grass",
+  "latin": "Ruppia maritima",
+  "note": "Look for threads with pointed tips along a zigzag runner in the shallow brackish lagoon. The creeping shoots share the bed with shoal grass. Shade reduces the canopy and a torn leaf can grow back from its base."
  },
  {
   "status": "Beach",
@@ -1968,20 +1987,9 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Widgeon grass",
-  "latin": "",
-  "note": "Separate brackish rooting sites from drift and attached algae.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Star grass",
   "latin": "",
-  "note": "Separate brackish rooting sites from drift and attached algae.",
+  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
   "item": 18,
   "category": "Plants"
  },
@@ -1992,7 +2000,7 @@ const inventory=[
   "id": null,
   "name": "Sea lettuce",
   "latin": "",
-  "note": "Separate brackish rooting sites from drift and attached algae.",
+  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
   "item": 18,
   "category": "Plants"
  },
@@ -2003,7 +2011,7 @@ const inventory=[
   "id": null,
   "name": "Mermaid’s wineglass",
   "latin": "",
-  "note": "Separate brackish rooting sites from drift and attached algae.",
+  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
   "item": 18,
   "category": "Plants"
  },
@@ -2014,7 +2022,7 @@ const inventory=[
   "id": null,
   "name": "Green sea grapes",
   "latin": "",
-  "note": "Separate brackish rooting sites from drift and attached algae.",
+  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
   "item": 18,
   "category": "Plants"
  },
@@ -3357,17 +3365,6 @@ const inventory=[
   "name": "Bluefish",
   "latin": "",
   "note": "Compare buried prey and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Gulf pipefish",
-  "latin": "",
-  "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
   "category": "Vertebrates"
  },

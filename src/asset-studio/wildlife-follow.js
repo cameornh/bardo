@@ -23,7 +23,7 @@ export function poseLag(a,lag){
 // observation. The camera sees the rendered sand while the animal walks on
 // the physical bed. Never add either displacement to the simulation.
 export function subjectHeight(a,p,physical,bed){
- if(a.carried||a.falling)return p.y;
+ if(a.carried||a.falling||a.pipe)return p.y;
  if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
  const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;
  if(a.hermit?.home)return floor+.5*a.hermit.home.len;

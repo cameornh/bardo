@@ -40,9 +40,11 @@ export function recordBedAbsence(saved,land,level,now){
   if(!row[24]||!bedById.get(row[0])?.bed)continue;
   const {x,z,y}=row[24];
   const half=.5*row[10]*(row[14]??1);
-  const anchor=extendedProbe({x,z,y,len:row[8],width:row[9],height:row[10],sizeScale:row[14]},land,'bottom',
-   (a,b,d)=>bedPassable(a,b,d,level-half));
+  const swimmer=bedById.get(row[0]).swimmer;
+  const anchor=extendedProbe({x,z,y,len:row[8],width:row[9],height:row[10],sizeScale:row[14]},land,swimmer?'swim':'bottom',
+   (a,b,d)=>swimmer?b<level-2*half:bedPassable(a,b,d,level-half));
   if(anchor){row[24]={pocket:anchor};continue;}
+  if(swimmer&&!openBottom(land,x,z,level)){row[24]={pocket:[x,z,y]};continue;}
   // A walker following the flood can resume from its feeding patch even
   // on open sand. Retain the route origin only, just as for a tidal pool.
   if(saved.tidalFlat&&row[4]==='adult'&&bedById.get(row[0]).walker){
@@ -79,12 +81,12 @@ function openSite(land,plots,s,level,random){
 }
 
 export function returnBedPose(land,plots,s,pocket,level,clearance,seconds,random){
- const point=pocket?.length===3?followRoute(land,pocket,s.speed,seconds,random,'bottom',
-  (a,b,d)=>bedPassable(a,b,d,level-clearance),bodyClearance({len:s.span,width:s.span*s.width,height:2*clearance}),level):
+ const point=pocket?.length===3?followRoute(land,pocket,s.speed,seconds,random,s.swimmer?'swim':'bottom',
+  (a,b,d)=>s.swimmer?b<level-2*clearance:bedPassable(a,b,d,level-clearance),bodyClearance({len:s.span,width:s.span*s.width,height:2*clearance}),level):
   pocket?samplePocket(land,pocket,level-clearance,s.speed,seconds,random):
   openSite(land,plots,s,level,random);
  if(!point)return;
  const [x,z,y]=point,bedY=y==null?land.height(x,z):floorBelow(land,x,z,y);
- return {x,z,bedY,y:y??bedY+clearance,...(y!=null?{confined:true}:null),homeX:x,homeZ:z,homeAlong:x*ALONG_DIR_X+z*ALONG_DIR_Z,
+ return {x,z,bedY,y:y??bedY+(s.swimmer?Math.min((level-bedY)*.6,.7*s.span):clearance),...(y!=null?{confined:true}:null),homeX:x,homeZ:z,homeAlong:x*ALONG_DIR_X+z*ALONG_DIR_Z,
   gait:random()*Math.PI*2,yaw:random()*Math.PI*2,state:'foraging',stateLabel:s.form};
 }

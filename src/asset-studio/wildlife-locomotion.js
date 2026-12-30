@@ -22,7 +22,7 @@ const pace={
 export const idOf=a=>a.kind??a.speciesId;
 export function travelMode(a){
  const id=idOf(a);
- if(a.jet)return 'swim';
+ if(a.jet||bedById.get(id)?.swimmer)return 'swim';
  if(a.subtidal||a.bedAnimal||bottom.has(id))return 'bottom';
  if(flies.has(id)||shorebirdForms[id]&&!a.downy&&!a.natalSite&&!a.dependent||a.airborne)return 'air';
  if(swash.has(id)||bedById.get(id)?.intertidal)return 'shore';

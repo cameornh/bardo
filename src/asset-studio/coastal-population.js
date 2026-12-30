@@ -148,6 +148,10 @@ export function rememberSector(sim, key, away=false) {
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
    row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
+   if(!away&&a.pipe){
+    const {pipe,pitch,vx,vz,speed,attention,gazeYaw,gazePitch,gazeWeight,state,stateLabel,fear,stamina,fatigue,ashore}=a;
+    Object.assign(row[24],structuredClone({pipe,pitch,vx,vz,speed,attention,gazeYaw,gazePitch,gazeWeight,state,stateLabel,fear,stamina,fatigue,ashore}));
+   }
    if(!away&&a.walk){
     row[24].checkpointId=a.id;
     row[24].walk=structuredClone(a.walk);
@@ -170,7 +174,7 @@ export function rememberSector(sim, key, away=false) {
  const pelagic=rec.raftAnimals&&rememberSwimmers(rec,sim.land,sim.ecology,away);
  return {...pelagic,bases,encrusters,biodeposits,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
-  egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:sim.sectorRecords.get(key).sweatBees, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+  egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:sim.sectorRecords.get(key).sweatBees, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -383,7 +387,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   (!saved.egretSurvey&&a.guild==='snowyEgrets'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.tidalSurvey&&bedById.get(a.speciesId)?.intertidal)||
   (a.decomposer&&(nightCommunity.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
-  (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
+  (a.bedAnimal&&(a.pipe?!saved.pipeSurvey:(bedById.get(a.speciesId)?.cohort??1)>cohort)&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.

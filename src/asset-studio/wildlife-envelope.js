@@ -28,6 +28,7 @@ import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
 import {earlyHermit} from './crab-form.js';
 import {firstHermit} from './hermit-form.js';
+import {pipeHull} from './gulf-pipefish.js';
 import {fishPose} from './fish-form.js';
 import {jointExtent,spinePoint} from './wildlife-anatomy.js';
 
@@ -106,6 +107,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.kind==='raccoon')return raccoonParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
+ if(a.pipe){
+  const parts=[];
+  pipeHull(a,(p,q,r,h)=>segment(parts,new V(p.x,p.y,p.z),new V(q.x,q.y,q.z),r,h));
+  return parts;
+ }
  const center=new V(a.x,a.y,a.z);
  const yaw=a.bodyYaw??a.yaw??0;
  const forward=mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):

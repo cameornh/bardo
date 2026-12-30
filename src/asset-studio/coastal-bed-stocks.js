@@ -19,7 +19,17 @@ export const smallBed=[
   food:'clamWorms',yield:.44,flux:'horseshoeFeeding',cohort:3,walker:true,maxDepth:2.6,
   prey:{clamWorms:1,grassCeriths:.62,ghostShrimp:.74,grassIsopods:.43,sandAmphipods:.38}}
 ];
+// Free swimmers share the benthic census and budget, outside the microscope survey.
+export const pipefish={id:'gulf-pipefish',pool:'gulfPipefish',name:'Gulf pipefish',scientific:'Syngnathus scovelli',
+ form:'Hunting among blades',span:.102,bed:true,animal:true,swimmer:true,meadow:true,speed:.078,width:.044,height:.065,
+ food:'meiofauna',yield:.4,flux:'pipefishFeeding'};
 export const bedAnimals=smallBed.filter(s=>s.animal);
+
+// Small crustaceans among the blades are a fraction of the bed's
+// meiofauna. Encounter is limited by blade area and underwater daylight.
+export function bladePrey(leaves,light,prey){
+ return leaves>0&&light>0&&prey>0?prey*leaves/(.16+leaves)*light/(.085+light):0;
+}
 // A grazer spends active time either searching or handling food. Use the
 // same half-saturation as the actual bites. Epiphyte density is per blade
 // area, and without living blades even a thick residual film is inaccessible.
@@ -29,6 +39,8 @@ export function handlingTime(s,grass,film){
  const density=s.food==='epiphytes'?film/bladeArea(grass):grass;
  return density/(density+grazerHalf[s.pool]);
 }
+export const mealGain=.22;
+export const mealInterval=(a,phase=a.phase)=>2.3+1.1*Math.cos(phase+a.gait);
 export const aerobicScope=oxygen=>oxygen/(.16+oxygen);
 export const meadowWalkers=new Map(bedAnimals.filter(s=>s.meadow).map(s=>[
  s.pool,(stock,key)=>aerobicScope(stock('marineOxygen',key))*
@@ -61,7 +73,7 @@ export const intertidalGrazers=[
 ];
 export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific:'Crassostrea virginica',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,crownCoral,antlerCoral,easternOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,crownCoral,antlerCoral,easternOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 export function bedPlots(s,sand,level){
  if(!s.maxDepth)return sand;
@@ -80,9 +92,10 @@ const partition=[
   ['variegatedUrchins','epiphytes',.075],['seaCucumbers','sedimentFood',.034],
   ['horseshoeCrabs','bedWorms',.027],
   // Attached microscopic filter feeders were pooled with suspended prey.
-  ['raftFilm','plankton',.02]
+  ['raftFilm','plankton',.02],['gulfPipefish','meiofauna',.038]
 ];
 export const bedPools=partition.map(([pool])=>pool);
+const fishIndex=12+bedPools.indexOf(pipefish.pool);
 
 export function splitBenthos(r,previous,budget){
  for(const [to,from,share] of partition){
@@ -96,7 +109,7 @@ export function splitBenthos(r,previous,budget){
 
 // Called before the plankton step credits production. Pass only the
 // remaining uncommitted food so simultaneous demands cannot double-spend.
-export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves){
+export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves,meio){
  const d=row[12]-.02,a=row[13]-.02,c=row[14]-.02,t=row[15]-.02,w=row[16]-.02;
  const active=h*temp*air;
  const eat=(stock,food,rate,half)=>Math.min(food,active*rate*stock*food/(half+food));
@@ -106,6 +119,14 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  const maintenance=.35*temp;
  const deficit=Math.max(0,maintenance-air)/.35;
  const loss=x=>Math.min(x,h*x*(.004*temp+.091*x+.021*deficit));
+ // Smaller prey left after worm grazing. Today's brood and sediment
+ // returns enter the next interval, just as for the other residents.
+ const fish=row[fishIndex]-.02,deadFish=loss(fish);
+ const suction=eat(fish,bladePrey(leaves,light,meio),.21,.033);
+ row[9]-=suction;
+ row[fishIndex]+=pipefish.yield*suction-deadFish;
+ row[4]+=(1-pipefish.yield)*suction+deadFish;
+ b.pipefishFeeding+=share*suction;
  const fix=Math.min(n,h*temp*.64*d*light/(.18+light)*n/(.4+n)/(1+3*d));
  const scour=Math.min(d,h*(.018+.075*lift+.045*d)*d);
  const filter=eat(a,p,.143,.25);
@@ -175,6 +196,6 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  b.cerithGrazing+=share*scrape;
  b.starGathering+=share*(collect+graze);
  b.wormPredation+=share*hunt;
- return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse+cut+sift+forage),gain:.38*fix};
+ return {use:.085*(suction+filter+scrape+collect+graze+hunt+sort+probe+browse+cut+sift+forage),gain:.38*fix};
 }
-export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0,urchinGrazing:0,cucumberSifting:0,horseshoeFeeding:0};
+export const bedFluxes={pipefishFeeding:0,diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0,urchinGrazing:0,cucumberSifting:0,horseshoeFeeding:0};

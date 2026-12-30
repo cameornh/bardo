@@ -127,9 +127,11 @@ group('Beach','Animals','Seagrass & seabed',[
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on exposed reef stone or a submerged structure. A block can support a fan if it stays still long enough and has room in the current.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds. Lift one from the bed and watch the current carry it sideways as it sinks.'],
+ ['gulf-pipefish','Gulf pipefish','Syngnathus scovelli','A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. A strong current can carry the fish out of cover.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
+ ['widgeon-grass','Widgeon grass','Ruppia maritima','Look for threads with pointed tips along a zigzag runner in the shallow brackish lagoon. The creeping shoots share the bed with shoal grass. Shade reduces the canopy and a torn leaf can grow back from its base.'],
  ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy. Pull a ribbon through its neighbors and it can catch, then slip past a tip. A well-lit shoot can replace a torn ribbon.'],
  ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns. A pull can free one blade while the rest of the shoot stays rooted. The loose blade stirs the water as it rises. New growth starts at the base if the shoot stays submerged and clear of deep sand.'],
  ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water. Follow a curved leaf past the side of a stone to its base in the sand. A loose strand can snag among these leaves and drift free again.'],
@@ -275,12 +277,12 @@ for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
  if(swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
- if(fishProfiles[r.id]||r.id==='planehead-filefish')r.group='Bony fish';
+ if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
  if(r.kind==='Animals'&&r.status==='Beach'&&(note||shoreSketches.some(s=>s.id===r.id)||bedById.has(r.id))){
   const gait=locomotion({speciesId:r.id});
-  const response=gait.fixed||gait.passive?'':bedById.get(r.id)?.bed?
+  const response=gait.fixed||gait.passive?'':bedById.get(r.id)?.bed&&!bedById.get(r.id).swimmer?
    'After sinking back to the bottom, a tired animal makes a slower retreat.':
    gait.bird?'A close pursuer can turn the escape. Struggling in a grip shortens the first burst.':
    gait.dig?'Digging starts on contact with the bed and slows with fatigue.':

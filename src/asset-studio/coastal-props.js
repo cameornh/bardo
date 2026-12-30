@@ -8,7 +8,7 @@ import {sitesNear} from './island-shore/mound-survey.js';
 import {drawHuts,pickHut} from './island-shore/mound-huts.js';
 import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
 import {CarvedBoundaries} from './island-shore/carved-boundary.js';
-import {smooth2,bedPatch} from './submerged-cover.js';
+import {smooth2,bedPatch,brackishShare,meadowSalt,fineRunners} from './submerged-cover.js';
 import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
@@ -102,6 +102,7 @@ export const PROP_LABELS = Object.freeze({
  'pebble-quartz': 'Quartz pebbles',
  'pebble-dark': 'Dark mineral pebbles',
  'seagrass-bed': 'Submerged turtle grass',
+ 'widgeon-grass': 'Widgeon grass',
  'shoal-grass': 'Shoal grass (Halodule)',
  'manatee-grass': 'Manatee grass (Syringodium)',
  'limestone-ledge': 'Gulf limestone hardbottom',
@@ -896,6 +897,9 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    const depth = meanSea - h;
 
    const habitat=benthicHabitat(depth,d,slope,patch);
+   // Keep the sparse survey's original colony slots and edit IDs. The
+   // two fine runners have the same number of leaves and spans here.
+   if(liveShore&&land.barrierRunup)fineRunners(habitat,brackishShare(meadowSalt(land,px,pz,h,d),depth));
    // 1. Craggy Karstic Gulf limestone reef outcrops + attached sponges & sea-whip gorgonians
    if (d >= -66 && d <= -5.0 && depth >= 0.44 && depth <= 2.85 && smooth2((px+originX)/9,(pz+originZ)/9)>.57 && rng()<.58) {
     const boulders = 6 + Math.floor(rng() * 3);
@@ -2668,8 +2672,8 @@ export class CoastalPropsView {
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bleached=key==='sand-dollar',dollar=bleached||key==='live-sand-dollar';
-  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre';
-  const wanted=dollar||key==='live-sea-star'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
+  const shoal=key==='shoal'||key==='widgeon-grass',meadow=key==='meadow',nacre=key==='nacre';
+  const wanted=dollar||key==='live-sea-star'||key==='widgeon-grass'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
   let best,site,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
@@ -3074,6 +3078,7 @@ export class CoastalPropsView {
   const tile=this._loadTile(key,land,sand);
   if(!desc){
    desc={root:{...p},datum:land.climate?.seaLevelOffset??0,shore:land.shoreDistance(p.x,p.z),scale};
+   if(p.kind==='grass'&&land.barrierRunup)desc.salt=meadowSalt(land,p.x,p.z,p.y,desc.shore);
    if(p.owner?.startsWith?.(key+':')){
     const i=Number(p.owner.slice(key.length+1)),support=tile.groups[i];
     if(support?.hardbottom||support?.outcrop||support?.grain?.stone)desc.support=i;

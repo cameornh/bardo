@@ -189,7 +189,7 @@ function cameraBed(land,surface,x,z){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const shot=seat(sim,land,key,subject,displayBed);
  shot.subject=subject;
- shot.grounded=!!(subject.bedAnimal||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
+ shot.grounded=!!(subject.bedAnimal&&!subject.pipe||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
  return shot;
 }
 
@@ -200,6 +200,10 @@ function seat(sim,land,key,subject,displayBed){
  if(subject.vault){
   const angle=yaw+.49,d=subject.len*2.1;
   return {target:[x,y,z],position:[x+d*Math.cos(angle),y+.22*d,z+d*Math.sin(angle)]};
+ }
+ if(subject.pipe){
+  const d=subject.len*subject.sizeScale*1.28;
+  return {sample:true,target:[x,y,z],position:[x-d*Math.sin(yaw),y+.22*d,z+d*Math.cos(yaw)]};
  }
  if(subject.bedAnimal){
   const L=subject.len*subject.sizeScale;

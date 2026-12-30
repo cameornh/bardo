@@ -630,3 +630,33 @@ The 7–9 mm forager takes its form from female *Agapostemon*. The six abdominal
 The editable **Layered green shell** finish models alternating transparent layers over a dark backing. Direct lighting uses the incidence angle on each reflecting facet. The wider reflection samples the spherical harmonic environment. Small depressions change the local normal and fade below pixel resolution. The [optics checks](../rendering/BACKLOG.md#spectral-rendering-study) compare the shader with a separate matrix calculation. The [bee and material tests](../../tests/studio-layered-cuticle.test.js) also change the wing stroke, head direction, size and camera detail and reload an edited finish.
 
 The [sweat bee study](SOURCES.md#sweat-bee-form-and-colour) found reversible colour changes in preserved specimens with humidity. The fine structure responsible is still uncertain. Layer spacing here is a design estimate, fixed for each part. Air humidity does not change it.
+
+## Lagoon meadows
+
+[Widgeon grass](../../tests/results/shell-island-field-guide/widgeon-grass.webp) and [Gulf pipefish](../../tests/results/shell-island-field-guide/gulf-pipefish.webp) have separate **Transect** views. See the [habitat and feeding sources](SOURCES.md#lagoon-meadows), [lagoon checks](../../tests/studio-lagoon-meadows.test.js) and [regional history checks](../../tests/studio-ecology-history.test.js).
+
+Widgeon grass shares the existing fine-leaved runner community and canopy budget. In shallow, diluted water it takes a larger share of the available space. The same exposure affects the distant cover, individual shoots and recolonization. For seed 2187, 200 stations spaced 2 m apart along each of three transects gave the following canopy-weighted expected share of shoots.
+
+| Location | Cross-shore coordinate | Widgeon grass |
+| --- | ---: | ---: |
+| Inner lagoon | 246 m | 27.53% |
+| Outer bay | 275 m | 6.11% |
+| Gulf | −31 m | 0% |
+
+High salinity, insufficient light and steep beds reduce establishment. The response widths are habitat estimates. Only the short creeping form is represented. A picked leaf tears, leaves the other blades rooted and drifts in the current. Flowering and a separate seed bank remain open.
+
+A suitable 48 m stretch can support a visible pipefish about 10 cm long. The snout must reach small prey in submerged vegetation. Oxygen and daylight through the water limit intake. The regional budget allows for worm consumption first. Pipefish retain 40% of the nutrient intake and the rest returns to the sediment. Across 100 seasonal checkpoints from four 15-year histories, excess pipefish and prey stocks ranged from 0.01926 to 0.03953 and 0.00726 to 0.06391 respectively, in normalized nutrient units above the 0.02 floor. The checks restore all checkpoints and advance one for 15 days to compare with its successor.
+
+At first survey, each fish samples a recent day of meals and digestion with local prey, water temperature, swimming effort and cover held fixed. This conditions its reserves without debiting the recorded history again. A local control followed six fish per seed for 2187, 9031, 1 and 6 from 2 pm through one full light cycle on day 181. Fish moved and ate at 20 steps/s in still water with regional climate and stocks held at the sampled date. All 24 survived. Values below are means ± one standard deviation across individuals.
+
+| Quantity | First census | One light cycle later |
+| --- | ---: | ---: |
+| Height above bed | 9.02 ± 1.65 cm | 9.02 ± 1.64 cm |
+| Swimming speed | 2.36 ± 0.45 cm/s | 2.46 ± 0.43 cm/s |
+| Fraction of full fin excursion | 0.408 ± 0.079 | 0.420 ± 0.074 |
+| Stomach fullness | 0.29 ± 0.71% | 0.15 ± 0.46% |
+| Energy reserve | 99.36 ± 1.58% | 99.75 ± 0.16% |
+
+The opening energy distribution is wider. Its correlation with available ration at the snout fell from 0.40 to 0.03 as the fish moved and approached full reserves. The fixed-site estimate misses earlier movement among patches. Recruitment uses the regional stock. Brooding and the shift to larger prey with age remain open.
+
+The CPU simulation and its worker use the same eight dorsal fin panels, three passive tail links and steps no longer than 1/120 s for swimming. The water receives the opposite impulse. Swept points along the body test solid contact, including a tail-first collision. Contacts approximate the body contour and omit flexible fin tips. Tests cover changed current, reversed and stopped strokes, turning, restraint, escape, travel, saved poses, an empty stretch after a death and a change in visual detail.

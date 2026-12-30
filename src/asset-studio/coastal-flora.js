@@ -114,6 +114,7 @@ export function installCoastalMaterials(library,live=false) {
   ['shell-grit','Broken shell gravel','shell-calc'],
   ['panic-blade','Bitter panicgrass blade','glaucous-blade',BITTER_PANIC_COLOR],
   ...live?[
+   ['widgeon-grass','Widgeon grass','shoal-grass','#639832'],
    ['herb-stem','Green herb stem','vine-stem','#84a343'],
    ['berry-pulp','Berry pulp','cactus-fruit','#ee8722']
   ]:[]

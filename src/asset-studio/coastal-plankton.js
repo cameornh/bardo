@@ -41,7 +41,7 @@ function filterRafts(eco,gulf,row,h,share,prey,activity,waves){
  const raft=eco.origins.rafts;
  const area=(raft.approach+raft.offshore)*gulf;
  const capacity=.018*area;
- const index=liveColumns.length-1,stock=Math.max(0,row[index]-.02);
+ const index=liveColumns.indexOf('raftFilm'),stock=Math.max(0,row[index]-.02);
  const occupied=Math.min(capacity,stock);
  const free=capacity-occupied;
  const exposure=h*activity*prey/(.24+prey);
@@ -147,7 +147,7 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   const sift=Math.min(meio-meioLoss,h*.031*worms*meio/(.55+meio)*meio/(.09+meio)*aerobic);
   const bed=extended?feedBenthos(row,h,temp,bedLight,aerobic,lift,share,b,
    Math.max(0,n-growth-leaf-coat),Math.max(0,p-settling-grazing),
-   Math.max(0,s-tissue-decay-removed-browse),Math.max(0,film-slough),Math.max(0,grass-shed)):null;
+   Math.max(0,s-tissue-decay-removed-browse),Math.max(0,film-slough),Math.max(0,grass-shed),Math.max(0,meio-meioLoss-sift)):null;
   const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
   const meal=eco.sketchWildlife?filterCoral(eco,key,row,h,share,z-loss,temp*aerobic):0;
   const gulf=key?Number(key.startsWith('gulf:')):unresolvedGulf/share;

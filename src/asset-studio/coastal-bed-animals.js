@@ -1,9 +1,10 @@
+import {swimPipefish} from './gulf-pipefish.js';
 import {surveyBrood,spawningIntent} from './horseshoe-life.js';
 import {withinStrike} from './shelter-traits.js';
 import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
 import {stepAxial} from './axial-motion.js';
-import {swaleLarva,bedAnimals,bedById,bedPrey,bedPlots,aerobicScope,handlingTime} from './coastal-bed-stocks.js';
+import {swaleLarva,pipefish,bedAnimals,bedById,bedPrey,bedPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -20,7 +21,13 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  const blades=sand.filter(p=>p.patch>=.36);
  let amphipod;
- for(const s of liveSwales?[...bedAnimals,swaleLarva]:bedAnimals){
+ // Keep every former survey's random stream, including the swale.
+ const survey=liveSwales?[...bedAnimals,swaleLarva]:[...bedAnimals];
+ if(land.barrierRunup&&ecology?.origins){
+  rec.pipeSurvey=true;
+  survey.push(pipefish);
+ }
+ for(const s of survey){
   const plots=s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?blades:bedPlots(s,sand,level);
   if(!plots.length)continue;
   const site=plots[Math.floor(random()*plots.length)];
@@ -36,6 +43,10 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
    bedAnimal:true,skipNursery:true,lifeStage:s.swale?'larva':'adult',rank:0,len,width:len*s.width,height,wingSpan:0,
    x,y:bed+.5*height,z,homeX:x,homeZ:z,homeAlong:(pair||site).homeAlong??site.a,bedY:bed,
    gait:tau*random(),state:'foraging',stateLabel:s.form};
+  if(s.swimmer){
+   const blades=Math.max(0,ecology.canopyAt(key,bed,site.a)-.15);
+   spec.y=Math.min(level-.5*len,bed+len*Math.min(1.25,Math.max(.32,blades*2.1)));
+  }
   if(s.pool==='sandAmphipods')amphipod=spec;
   spec.vacant=!canSettle(s,ecology,key,site);
   if(s.walker)surveyBrood(spec,plots,land,level,random,create,fresh?ecology:null,separateAdults);
@@ -85,13 +96,13 @@ function feed(a,s,ctx,prey,ration=1){
  const bite=sifting?mealMass(a)*.12/a.sizeScale:mealMass(prey||a);
  const source=sifting?'meiofauna':prey?.guild??s.food;
  const intake=transfer(e,prey?.foodSector??key,source,s.pool,bite*ration,s.yield);
- a.feedTimer=2.3+1.1*cos(a.phase+a.gait);
+ a.feedTimer=mealInterval(a);
  if(!intake)return;
  e.marineBudget[s.flux]+=intake;
  if(prey){
   prey.alive=false;prey.visibility=0;prey.deathCause='predation';
  }
- const gain=sifting?min(.047,.009/a.sizeScale):.22;
+ const gain=sifting?min(.047,.009/a.sizeScale):mealGain;
  a.satiation=min(1,a.satiation+gain*intake/bite);
  a.state='feeding';a.stateLabel=sifting?'sifting microscopic prey':s.form;
 }
@@ -99,6 +110,11 @@ function feed(a,s,ctx,prey,ration=1){
 export function stepBedAnimal(a,dt,ctx){
  if(!(dt>0))return;
  const s=bedById.get(a.speciesId),{land,time,seaLevel,ecology}=ctx;
+ if(s.swimmer){
+  const ration=swimPipefish(a,dt,ctx);
+  if(ration>0)feed(a,s,ctx,null,ration);
+  return;
+ }
  const floor=floorBelow(land,a.x,a.z,a.y),clearance=.5*a.height*a.sizeScale;
  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  a.ashore=water<floor+clearance;
