@@ -17,6 +17,7 @@ import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
+import {stepTeal} from '../src/asset-studio/blue-winged-teal.js';
 import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
 import {stepTreefrogs} from '../src/asset-studio/green-treefrog.js';
 import {stepAnoles} from '../src/asset-studio/green-anole.js';
@@ -112,6 +113,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  early.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  early.ecology.reset(spring.seed,spring.climate);
  early.spawnSector(0,spring,'gulf');
+ const teal=early.sectorRecords.get('gulf:0').teal.find(a=>a.present);
+ assert.ok(teal);
+ forms.set(teal.kind,{a:teal,group:'teal'});
+ early.smallBedWildlife=true;
+ early.spawnSector(0,spring,'bay');
+ const fiddler=early.agents.find(a=>a.speciesId==='gulf-marsh-fiddler'&&a.alertStage!==3&&a.lifeStage==='adult');
+ assert.ok(fiddler);
+ forms.set(fiddler.speciesId,{a:fiddler});
  const visitor=early.sectorRecords.get('gulf:0').blueberryBees.find(a=>a.present);
  assert.ok(visitor);
  forms.set(visitor.kind,{a:visitor,group:'blueberryBees'});
@@ -267,10 +276,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(group==='mockingbirds'){
+  if(group==='mockingbirds'||group==='teal'){
+   const step=group==='teal'?stepTeal:stepMockingbirds;
    assert.ok(a.releaseAlarm&&a.handMemory.until===35&&a.bipedRig.motion.feet.every(f=>!f.plant),id);
    const start=a.x;
-   for(let i=1;i<=65;i++)stepMockingbirds([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,
+   for(let i=1;i<=65;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,
     seaLevel:-1,stimuli:{player:null,senseThreat:()=>null}});
    assert.ok(a.airborne&&a.bipedRig.motion.lift>0&&a.x<start-.1,id+' takes flight on release');
    continue;

@@ -132,11 +132,13 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
+import {drawTeal} from './teal-form.js';
 import {drawSongbirds} from './songbird-form.js';
 import {treefrogSites,stepTreefrogs} from './green-treefrog.js';
 import {holdFrog} from './treefrog-body.js';
 import {drawTreefrogs} from './treefrog-form.js';
 import {drawAnoles} from './anole-form.js';
+import {tealSites,stepTeal} from './blue-winged-teal.js';
 import {woodlandSites,stepMockingbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
 import {pondhawkSites,stepPondhawks} from './pondhawk.js';
@@ -173,7 +175,9 @@ import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
 import {crabMolts,setCrabStage,surveyCast,growCrab} from './crab-development.js';
 import {crabForms,cheliped,hasChelae} from './crab-form.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
-import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
+import {bankFiddler} from './marsh-fiddler.js';
+import {tideAt} from './swale-surface.js';
+import {StimulusField, surveyFiddler, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 
 export {FAUNA_SECTOR_M};
@@ -1317,6 +1321,12 @@ export class CoastalFaunaSim {
     if(p)mountLookout(a,p,land);
    }
    this._initAgentRig(a, land, true);
+   if(sp==='gulf-marsh-fiddler'){
+    // A fixed offset for the feeding circuit and cheliped display.
+    // The gait phase advances independently on each locomotion tick.
+    a.displayPhase??=a.phase;
+    if(!returning)surveyFiddler(a,land,this.ecology,this.time,swaleWater(this)*a.tideFactor);
+   }
    if(dorsalRig(a)&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
    if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
@@ -1592,6 +1602,10 @@ export class CoastalFaunaSim {
     rec.sandWasps=returnSites(this,land,secKey,saved,'sandWasps',swaleWater(this));
     stepSandWasps(rec.sandWasps,0,{...edgeField(this,land),prey:this.agents});
    }
+   if(saved?.teal){
+    rec.teal=returnSites(this,land,secKey,saved,'teal',swaleWater(this));
+    stepTeal(rec.teal,0,edgeField(this,land));
+   }
    if(saved?.treefrogs){
     rec.treefrogs=returnSites(this,land,secKey,saved,'treefrogs',swaleWater(this));
     stepTreefrogs(rec.treefrogs,0,{...edgeField(this,land),prey:this.agents});
@@ -1644,12 +1658,26 @@ export class CoastalFaunaSim {
     pushAgent({speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', rank: patrolRank(i,n,2), len: disc * 1.15, width: disc, height: disc * 0.13, color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60], x, y: sup + disc * .13*.31, z, bedY: sup, homeX: pt.x, homeZ: pt.z, shelterX: pt.x, shelterZ: pt.z, homeAlong: aMid, state: 'buried-resting', stateLabel: 'resting on bay sand pocket'});
    });
    if (hamBasins.length) {
+    const previous=saved??this.fiddlerColonies.get(secKey);
+    const marsh=this.habitatTravel&&this.smallBedWildlife&&this.ecology?.origins&&this.ecology.barrierWildlife;
+    const bankRoll=makeRng(sectorHash(this.seed,land.seed,sectorIdx,1487));
+    if(marsh)rec.marshSlots=[];
     addSub(Math.round(rateFor('fiddler-crab') * 0.6), (i, n) => {
      const hb = hamBasins[i % hamBasins.length];
      const bx = hb.x + lerp(-1.2, 1.2, rng()), bz = hb.z + lerp(-1.2, 1.2, rng());
      const cw = lerp(0.017, 0.025, rng());
      const sup = groundSupportHeight(land, bx, bz, cw * 1.25);
-     pushAgent({speciesId: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', rank: (i + 0.3) / n, sex: rng() < 0.55 ? 'M' : 'F', clawRight: rng() < 0.5, len: cw * 0.80, width: cw, height: cw * 0.52, color: [0.14, 0.11, 0.09], accent: [0.58, 0.35, 0.18], x: bx, y: sup + cw * 0.48, z: bz, bedY: sup, burrowX: bx, burrowZ: bz, burrowY: land.height(bx, bz), burrowRadius: cw * 0.85, state: 'feeding', stateLabel: 'deposit-feeding marsh edge'});
+     const sex=rng()<.55?'M':'F';
+     const traits=marsh&&bankFiddler(land,bx,bz,sex,(cw-.017)/.008,bankRoll(),
+      previous?previous.marshSlots?.[i]??false:undefined);
+     if(marsh)rec.marshSlots.push(!!traits);
+     const span=traits?.width??cw;
+     const tideFactor=marsh?tideAt({land,seaLevel:1},bx,bz):undefined;
+     const bed=traits?groundSupportHeight(land,bx,bz,span*1.25,0):sup;
+     pushAgent({speciesId:'fiddler-crab',guild:'fiddlerCrabs',commonName:'Sand Fiddler Crab',scientific:'Leptuca pugilator',
+      rank:(i+.3)/n,tideFactor,sex,clawRight:rng()<.5,len:cw*.80,width:cw,height:cw*.52,color:[.14,.11,.09],accent:[.58,.35,.18],
+      x:bx,y:bed+span*.48,z:bz,bedY:bed,burrowX:bx,burrowZ:bz,burrowY:land.height(bx,bz),burrowRadius:cw*.85,
+      state:'feeding',stateLabel:'deposit-feeding marsh edge',...traits});
     });
     addSub(Math.round(rateFor('hermit-crab') * 0.6), (i, n) => {
      const hb = hamBasins[i % hamBasins.length];
@@ -2278,6 +2306,10 @@ export class CoastalFaunaSim {
       sandWaspSites(field,worldAtShore,wrackDAt,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1277)));
      stepSandWasps(sector.sandWasps,0,field);
     }
+    if(!saved||saved.teal||saved.awaySince!=null){
+     sector.teal=roster('teal')??tealSites(swales,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1489)));
+     stepTeal(sector.teal,0,edgeField(this,land));
+    }
     if(!saved||saved.treefrogs||saved.awaySince!=null){
      sector.treefrogs=roster('treefrogs')??treefrogSites(gnatClouds,swales,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1337)));
      stepTreefrogs(sector.treefrogs,0,{...edgeField(this,land),prey:this.agents});
@@ -2650,7 +2682,7 @@ export class CoastalFaunaSim {
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
     else if (sp === 'ghost-crab') pushBucket('ghostCrabs', sk, a);
-    else if (sp === 'fiddler-crab') pushBucket('fiddlers', sk, a);
+    else if (a.guild === 'fiddlerCrabs') pushBucket('fiddlers', sk, a);
     else if (sp === 'blue-crab' || sp === 'speckled-crab') { pushBucket('swimmingCrabs', sk, a); pushBucket('predatorsSea', sk, a); }
     else if (sp === 'bay-scallop') pushBucket('scallops', sk, a);
     else if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') pushBucket('birds', sk, a);
@@ -2715,6 +2747,7 @@ export class CoastalFaunaSim {
      elapsedHours,exchange:water.exchange});
     if(sector.sandWasps?.length)stepSandWasps(sector.sandWasps,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
+    if(sector.teal?.length)stepTeal(sector.teal,dt,{...insectCtx,sea,seaLevel:swaleWater(this),exchange:water.exchange});
     if(sector.treefrogs?.length)stepTreefrogs(sector.treefrogs,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.pondhawks?.length)stepPondhawks(sector.pondhawks,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
@@ -3110,7 +3143,7 @@ export class CoastalFaunaSim {
      const a = this.agents[i];
      if(this.habitatTravel?!occupied(a,ecology)||a.carried:!a.emerged||a.alive===false||(a.visibility??0)<=.15)continue;
      const sp = a.speciesId;
-     if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || a.guild === 'hermitCrabs') bioCount++;
+     if (sp === 'beach-hopper' || sp === 'ghost-crab' || a.guild === 'fiddlerCrabs' || sp === 'kelp-fly' || a.guild === 'hermitCrabs') bioCount++;
     }
     const sectors = Math.max(1, this.loadedSectors.size || 5);
     ecology.setFaunaFeedback({
@@ -3391,6 +3424,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
+  if(rec.teal)drawTeal(rec.teal,cameraPos,maxDist,out,birdPrimitives,record,outside,focalPixels,sim.poseLag,joinBodySkin);
   if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land,joinBodySkin);
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.blueberryBees)drawBlueberryBees(rec.blueberryBees,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
@@ -3473,7 +3507,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const fade = clamp((reach-dist)/(reach*.28),0,1);
 
   // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs (slope-aligned, flush, non-shadow-casting)
-  if ((rawA.speciesId === 'ghost-crab' || rawA.speciesId === 'fiddler-crab') && rawA.burrowX !== undefined) {
+  if ((rawA.speciesId === 'ghost-crab' || crabForms[rawA.speciesId]?.largeClaw) && rawA.burrowX !== undefined) {
    const bdx = cameraPos ? rawA.burrowX - cameraPos.x : 0;
    const bdz = cameraPos ? rawA.burrowZ - cameraPos.z : 0;
    if (!cameraPos || (bdx * bdx + bdz * bdz) < (maxDist * 0.85) ** 2) {
@@ -3630,8 +3664,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    return;
   }
 
-  if (a.speciesId === 'ghost-crab' || a.speciesId === 'fiddler-crab') {
-   const isFiddler = a.speciesId === 'fiddler-crab';
+  if (a.speciesId === 'ghost-crab' || crabForms[a.speciesId]?.largeClaw) {
+   const isFiddler = !!crabForms[a.speciesId]?.largeClaw;
    const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
    const shellTrans = isFiddler ? 0.06 : 0.14;
@@ -3644,7 +3678,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
    if (detailFull && a.crabRig) {
     const legs = a.crabRig.legs;
-    const legR = Math.max(0.0018, hw * 0.14);
+    const toe=crabForms[a.speciesId].toeScale;
+    const legR=toe?hw*toe/.80:Math.max(.0018,hw*.14);
     for (let i = 0; i < legs.length; i++) {
      const leg = legs[i];
      pushSegment(out, leg.hipX, leg.hipY, leg.hipZ, leg.kneeX, leg.kneeY, leg.kneeZ, legR * 1.18, a.color[0] * 0.90, a.color[1] * 0.86, a.color[2] * 0.80, 0.96 * dens, 0.08, 0, 0.88, 0.32, 0.0, shellTrans, 0.04);
@@ -3659,7 +3694,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
      pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, hw * shape.arm, col[0], col[1], col[2], 0.97 * dens, 0.08, 0, 0.85, 0.28, 0.0, 0.04, 0.04);
      const dx = cl.tipX - cl.elX, dy = cl.tipY - cl.elY, dz = cl.tipZ - cl.elZ;
      const openLift = (cl.open || 0.14) * cr * 2.1;
-     pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.25, cl.tipZ, hw * shape.palm, a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.07, 0, 0.68, 0.24, 0.0, 0.02, 0.05);
+     const base=1-(shape.distal??0),lower=dy-openLift*.25;
+     pushSegment(out,cl.elX,cl.elY,cl.elZ,cl.elX+dx*base,cl.elY+lower*base,cl.elZ+dz*base,
+      hw*shape.palm,...a.accent,.98*dens,.07,0,.68,.24,0,.02,.05);
+     if(shape.distal){
+      // The fixed digit tapers out of the palm, below the hinged finger.
+      pushSegment(out,cl.elX+dx*shape.hinge,cl.elY+lower*shape.hinge-.10*cr,cl.elZ+dz*shape.hinge,
+       cl.tipX,cl.elY+lower,cl.tipZ,hw*shape.finger,.92,.81,.57,.98*dens,.07,0,.83,.24,0,.02,.05);
+     }
      pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + cr * 0.32, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, 0.94, 0.91, 0.84, 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
     }
     const eyeRaise = a.alertStage === 1 ? 1.55 : 1.22+.24*(a.gazeWeight||0);
@@ -4156,7 +4198,13 @@ function uploadEllipsoidInstance(buffers, idx, e) {
    buffers.mate[i4+3]=e.grainScale??0;
   }
  }
- if (trunk) {
+ if(e.featherMark){
+  // Pigment in the lobe's forward and vertical coordinates. A head
+  // carries the mark through gaze shifts with no extra raised geometry.
+  const scale=1/(e.ax*e.ax+e.az*e.az);
+  core.set([...e.featherMark.tint,-.875],i4);
+  axis.set([e.ax*scale,1/(Math.hypot(e.sx,e.sz)*e.thirdRatio),e.az*scale,e.featherMark.kind],i4);
+ }else if (trunk) {
   core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
   axis[i4]=trunk.forwardX;axis[i4+1]=trunk.forwardZ;
   axis[i4+2]=trunk.length;axis[i4+3]=trunk.height;
@@ -4705,6 +4753,29 @@ export class CoastalFaunaView {
     #endif
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
     #ifdef ISLAND_FORMS
+     if(vCore.w == -.875){
+      vec3 q=(vRimWorld+vFrontW*(thick*dome))*vFrame.xyz;
+      vec2 p=vec2(q.x+q.z,q.y);
+      float edge;
+      if(vFrame.w<1.5){
+       // Narrow the white crescent above and below the line of sight.
+       float y=(p.y-.13)/.69;
+       edge=abs(p.x-.64+.23*y*y)-.156*(1.-y*y);
+      }else if(vFrame.w<2.5){
+       float y=p.y-.105-.062*p.x;
+       edge=max(abs(y)-.099,abs(p.x+.13)-.64);
+       pigment=mix(pigment,vec3(.78,.627,.415),.74*(1.-smoothstep(.045,.125,abs(y-.195))));
+      }else{
+       // Broken rows on the flanks are markings within the feathers.
+       vec2 uv=p*vec2(6.2,3.5);
+       uv.x+=.49*mod(floor(uv.y),2.);
+       float jitter=sin(dot(floor(uv),vec2(4.7,2.1)));
+       vec2 d=fract(uv)-.5+vec2(.04,.115)*jitter;
+       edge=max(length(d*vec2(.79,1.))-.185-.063*jitter,abs(p.y)-.83);
+      }
+      float aa=clamp(fwidth(edge),.016,.48);
+      pigment=mix(pigment,vCore.xyz,1.-smoothstep(-aa,aa,edge));
+     }
      if(vCore.w == -.625){
       // Five pairs of interrupted bands. Pigment stays on the shell
       // through body turns and flexion, without raised spots.
@@ -5398,7 +5469,7 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
-   if(animal.shellBody||animal.skate||animal.frog){
+   if(animal.shellBody||animal.skate||animal.frog||animal.kind==='blue-winged-teal'){
     if(animal.frog)holdFrog(animal,0);
     if(animal.skate)delete animal.initialY;
     animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
@@ -5455,7 +5526,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.treefrogs,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

@@ -13,6 +13,7 @@ const bound=(x,r)=>min(r,max(-r,x));
 // Reference length (m), mass (kg), fraction of length squared swept
 // by one extended foot. A growing animal has the same bulk density.
 const build={
+ 'blue-winged-teal':[.39,.365,.016],
  'northern-mockingbird':[.242,.048,.0008],
  'american-oystercatcher':[.43,.55,.002],
  'snowy-plover':[.158,.041,.00145],

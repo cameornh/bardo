@@ -69,8 +69,9 @@ const colonies={
 // The generated sites describe habitat area, not a minimum resident count.
 // Species sharing a nursery draw from one inventory. Settlement, pairing
 // and migration use species-local slots even when two species share a guild.
+const sharedColony=guild=>guild==='hermitCrabs'||guild==='fiddlerCrabs';
 function colonySites(habitat,id,guild){
- if(guild!=='hermitCrabs')return habitat?.get(id);
+ if(!sharedColony(guild))return habitat?.get(id);
  const sites=[];
  for(const rows of habitat?.values()??[])if(rows[0]?.guild===guild)sites.push(...rows);
  return sites.length?sites:null;
@@ -176,6 +177,7 @@ export function rememberSector(sim, key, away=false) {
  return {...pelagic,bases,encrusters,biodeposits,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
   snowyPloverSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyPlovers||undefined,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
+  marshSlots:rec.marshSlots,teal:rec.teal,
   egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
@@ -194,8 +196,8 @@ export function archiveSector(sim,key) {
   const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false)
    .map(a=>compactAway(sim,a,saved));
   records.set(key,{hour:sim.bioHours,...(sim.habitatTravel?{awaySince:saved.awaySince,awayHour:saved.hour}:null),band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})=>
-    ({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})),residents});
+   marshSlots:guild==='fiddlerCrabs'?rec.marshSlots:undefined,sites:sites.map(({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,tideFactor,stem,bedY,basinX,basinZ,refuge})=>
+    ({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,tideFactor,stem,bedY,basinX,basinZ,refuge})),residents});
   const field=colonies[guild].patrol??colonies[guild].emergence;
   if(field){
    records.get(key)[field]=saved[field];
@@ -216,7 +218,7 @@ export function archiveSector(sim,key) {
    records.get(key).vacantShells=saved.vacantShells;
    delete saved.vacantShells;
   }
-  saved.rows=saved.rows.filter(row=>row[0]!==id&&!(guild==='hermitCrabs'&&rec.habitat.get(row[0])?.[0]?.guild===guild));
+  saved.rows=saved.rows.filter(row=>row[0]!==id&&!(sharedColony(guild)&&rec.habitat.get(row[0])?.[0]?.guild===guild));
   if(records.size>PATCH_COUNT){
    const fields=sim.ecology?.foodPatches;
    const keys=[...records.keys()].filter(k=>k!==key && !sim.archive.has(k) && !records.get(k).residents.some(a=>a.pocket));
@@ -447,7 +449,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    :id==='tiger-beetle'||id==='racerunner'?{floodHours:row[17]??0,shortageHours:row[18]??0}
    :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :spec.guild==='hermitCrabs'?{shellFit:row[17]??len*sizeScale*1.06,hermit:row[19]&&structuredClone(row[19]),softHours:row[20]??0}
-   :id==='fiddler-crab'
+   :spec.guild==='fiddlerCrabs'
    ?{floodHours:floodHours??0,clawRight:clawRight??spec.clawRight,color:color??spec.color,accent:accent??spec.accent,burrowRadius:width*.85,y:spec.bedY+height*.92}
    :swimmingSpecies(id)
    ?{color:color??spec.color,accent:accent??spec.accent,clawTip:clawTip??spec.clawTip}
@@ -475,7 +477,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(a.guild==='hermitCrabs' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
   if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
-  if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
+  if(a.guild==='fiddlerCrabs' && sheltered)restoreBurrow(a);
   if(a.crabStage==null&&!a.hermit)Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*a.energy+.35*a.satiation);
   if(sim.habitatTravel){
@@ -516,8 +518,8 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }
 
-// Both hermit species draw from the same soft tissue stock. Track the
-// share leaving with a migrant by approximate body volume, excluding its house.
+// A shared guild has one stock per bank. A migrant carries its fraction
+// of that stock by body volume, excluding any borrowed shell.
 const tissueVolume=a=>a.len*a.width*a.height*(a.sizeScale??1)**3;
 
 // Pick the closest available immigrant on the more populated side.
@@ -658,7 +660,7 @@ function compact(a){
  if(a.brood?.care)pouch.care={...a.brood.care};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
  const raid=a.raidFood?{raidFood:{...a.raidFood},digestUntil:a.digestUntil}:null;
- return {...bird,...raid,...(a.crabStage!=null?{crabStage:a.crabStage,softHours:a.softHours??0}:null),...(a.stamina!=null?{stamina:a.stamina}:null),...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0,...(a.hermit?{hermit:structuredClone(a.hermit),softHours:a.softHours??0}:null)}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...raid,...(a.displayPhase!=null?{displayPhase:a.displayPhase}:null),...(a.crabStage!=null?{crabStage:a.crabStage,softHours:a.softHours??0}:null),...(a.stamina!=null?{stamina:a.stamina}:null),...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0,...(a.hermit?{hermit:structuredClone(a.hermit),softHours:a.softHours??0}:null)}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -797,17 +799,20 @@ function updateFlats(sim,coast,hours){
  const eco=sim.ecology,tide=eco?.tide;
  const water=tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
  for(const [key,c] of coast){
-  c.exposed=c.sites.filter(site=>site.burrowY>water+.005);
+  const banks=bySpecies(c.sites);
+  const depth=site=>water*(site.tideFactor??1)-site.burrowY;
+  c.exposed=c.sites.filter(site=>depth(site)<-.005);
   const count=c.residents.length;
   if(!count)continue;
   const stock=eco?.foodAt?.('fiddlerCrabs',key)??1;
   c.residents=c.residents.filter(a=>{
    if(a.carried)return true;
-   const lip=c.sites[a.slot%c.sites.length].burrowY;
-   a.flooded=lip<=water+.005;
+   const sites=banks.get(a.speciesId)??c.sites;
+   const head=depth(sites[a.slot%sites.length]);
+   a.flooded=head>=-.005;
    if(!c.rec)a.sheltered=a.flooded;
    if(stock<=.02)return false;
-   const severe=water-lip>.4 && tide?.stormSurgeM>.2;
+   const severe=head>.4 && tide?.stormSurgeM>.2;
    a.floodHours=Math.max(0,(a.floodHours??0)+(severe?hours:-2*hours));
    return a.floodHours<12+12*a.rank;
   });
@@ -991,7 +996,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   const {band,sectorIdx,sites}=c,random=randomFor(sectorIdx);
   const adjacent=[coast.get(band+':'+(sectorIdx-1)),coast.get(band+':'+(sectorIdx+1))].filter(Boolean);
   const local={smallBedWildlife:sim.smallBedWildlife,day:sim.land?.climate?.dayOfYear??155,bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
-  const habitat=guild==='hermitCrabs'?bySpecies(sites):new Map([[id,c.exposed??sites]]);
+  const habitat=sharedColony(guild)?bySpecies(c.exposed??sites):new Map([[id,c.exposed??sites]]);
   exchange(local,key,{band,sectorIdx,random,vacantShells:c.vacantShells,habitat},hours);
   c.residents=local.agents.filter(a=>a.sectorKey===key);
   for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
@@ -1048,7 +1053,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  for(const a of sim.agents) {
   if(a.alive===false || a.natalSite || a.dependent || (skipColonies && finiteColony(a.guild)))continue;
   if(a.sectorKey!==key){
-   const species=a.guild==='hermitCrabs'?a.speciesId:colonyKey(a);
+   const species=sharedColony(a.guild)?a.speciesId:colonyKey(a);
    if(finiteColony(a.guild) && !colonies[species]?.attachedDays && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
     if(!sources.has(species))sources.set(species,new Map());
     const donors=sources.get(species);
@@ -1057,10 +1062,11 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      group={index:a.sectorIdx,count:0,available:[],stock:sim.ecology.foodAt(colonyKey(a),a.sectorKey)};
      donors.set(a.sectorKey,group);
     }
-    if(a.hermit){
+    if(sharedColony(a.guild)){
+     const bank=a.guild+'/'+a.sectorKey;
      tissue??=new Map();
-     if(!tissue.has(a.sectorKey))tissue.set(a.sectorKey,{volume:0});
-     group.tissue=tissue.get(a.sectorKey);
+     if(!tissue.has(bank))tissue.set(bank,{volume:0});
+     group.tissue=tissue.get(bank);
      group.tissue.volume+=tissueVolume(a);
     }
     group.count++;
@@ -1099,7 +1105,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   // Standalone single-sector experiments can sample an intact local school.
   // The streamed world skips this path and moves whole groups in exchangeSchools.
   const sampleSchool=guild==='baitfish' && rec.create && localStock>.02;
-  const finite=finiteColony(guild) && !sampleSchool,donors=sources.get(hermit?id:species);
+  const finite=finiteColony(guild) && !sampleSchool,donors=sources.get(sharedColony(guild)?id:species);
   let stock=localStock;
   if(finite){
    for(const group of donors?.values()??[]){

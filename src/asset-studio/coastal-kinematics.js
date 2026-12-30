@@ -212,21 +212,21 @@ export function createCrabRig(agent, land = null) {
    const isPaddle = isSwimming && index === 3;
    const spanScale = index === 1 || index === 2 ? 1.08 : 0.94;
    const early=form?.early,half=early?hl*form.span:hl,w=early?half*form.width:hw;
-   const reach = early?w*(.92+.10*index):(isPaddle ? width * 0.46 : (isGhost ? width * 0.68 : width * 0.58)) * spanScale;
+   const reach = early?w*(.92+.10*index):(isPaddle ? width * 0.46 : width*(form?.reach??(isGhost?.68:.58))) * spanScale;
    const L1 = reach * 0.48;
    const L2 = reach * 0.66;
    const hipSide = side * w * (early?.26:isPaddle?.78:.88);
    const hipFwd = half * (early?.42-.18*index:.56-index*(pairs===2?.69:.42));
    const hipUp = early?-.10*half*form.height:-ht*.14;
    const restSide = side * (early?w*(.95+index*.12):hw*.88+reach*(isPaddle?.70:.74));
-   const restFwd = early?hipFwd-.12*half:hl*(.80-index*(pairs===2?1.18:.54));
+   const restFwd = early?hipFwd-.12*half:hl*(form?.fan?(1.5-index)*form.fan:.80-index*(pairs===2?1.18:.54));
 
    const yaw = agent.yaw || 0;
    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
    const fX = cosY, fZ = sinY, lX = -sinY, lZ = cosY;
    const footX = agent.x + lX * restSide + fX * restFwd;
    const footZ = agent.z + lZ * restSide + fZ * restFwd;
-   const footY = (land ? land.height(footX, footZ) : (agent.bedY ?? agent.y - ht)) + (early?toeRadius(w):0);
+   const footY = (land ? land.height(footX, footZ) : (agent.bedY ?? agent.y - ht)) + (early?toeRadius(w):hw*(form?.toeScale??0));
 
    const leg = {
     side,
@@ -338,7 +338,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const legs = rig.legs;
  const form=crabAnatomy(agent);
  const earlyWidth=form?.early?hl*form.span*form.width:0;
- const footClear = earlyWidth ? toeRadius(earlyWidth) : agent.hermit ? hw*.112 : Math.max(0.002, hw * 0.16);
+ const footClear = earlyWidth ? toeRadius(earlyWidth) : form?.toeScale ? hw*form.toeScale : agent.hermit ? hw*.112 : Math.max(0.002, hw * 0.16);
 
  const runBlend = clamp((speed - 0.12) / Math.max(0.18, width * 8.5), 0, 1);
  const dutyFactor = lerp(0.72, 0.45, runBlend); // Blickhan & Full (1987)
@@ -388,7 +388,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    let sweepFwd = 0;
    let clawOpen = 0.14;
    if (isMajorFiddler) {
-    const wArg = time * 4.8 + agent.id;
+    const wArg = time * 4.8 + (agent.displayPhase??agent.id);
     const wavePhase = 0.5 + 0.5 * Math.sin(wArg);
     lift = state === 'waving' ? 0.45 + 0.88 * wavePhase : 0.18;
     spread = state === 'waving' ? 1.24 + 0.18 * Math.cos(wArg) : 1.05;
@@ -478,6 +478,10 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    if (leg.swingT >= 1) {
     leg.inSwing = false;
     leg.swingT = 0;
+    // A foot landing exactly on the requested support has zero drift.
+    // Reusing a previous body's scratch value here can immediately lift
+    // the foot again, leaving a load-driven gait without a stance.
+    if(form?.loadedStance)drifts[i]=0;
     if (swimBlend <= 0.25) leg.touchdownTime = time;
     leg.footX = ax;
     leg.footY = ay;
@@ -594,7 +598,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   if (!leg.inSwing) supportCount++;
   if (groundedClamp) {
    const sole=cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) + footClear;
-   leg.footY = agent.hermit&&!leg.inSwing ? sole : Math.max(leg.footY,sole);
+   leg.footY = (agent.hermit||form?.loadedStance)&&!leg.inSwing ? sole : Math.max(leg.footY,sole);
   }
   const poleX = b.ux * 1.45 + b.lx * (leg.side * 0.45);
   const poleY = b.uy * 1.45 + b.ly * (leg.side * 0.45);
@@ -657,7 +661,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   let sweepFwd = 0;
   let clawOpen = 0.14;
   if (isMajorFiddler) {
-   const wArg = time * 4.8 + agent.id;
+   const wArg = time * 4.8 + (agent.displayPhase??agent.id);
    const wavePhase = 0.5 + 0.5 * Math.sin(wArg);
    lift = state === 'waving' ? 0.45 + 0.88 * wavePhase : 0.18;
    spread = state === 'waving' ? 1.24 + 0.18 * Math.cos(wArg) : 1.05;
@@ -708,7 +712,7 @@ export function createBipedRig(agent, land = null) {
  const width = agent.width || 0.045;
  const height = agent.height || 0.055;
  const wader=wadingBirds[agent.speciesId],tall=wader===egret;
- const legH = wader ? wader.legs*agent.len : agent.speciesId==='northern-mockingbird' ? .19*agent.len : agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover'||agent.speciesId==='snowy-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
+ const legH = wader ? wader.legs*agent.len : agent.speciesId==='blue-winged-teal' ? .146*agent.len : agent.speciesId==='northern-mockingbird' ? .19*agent.len : agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover'||agent.speciesId==='snowy-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
  // A tall wader stands closer to full extension. Retain enough slack
  // for a planted stride, using the same limb lengths during flight.
  const L1 = legH * (tall ? .51 : .68);

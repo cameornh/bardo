@@ -637,3 +637,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Texas A&M AquaPlant, Southern cattail](https://aquaplant.tamu.edu/plant-identification/alphabetical-index/cattail/southern-cattail/) · Chat · Narrow blades, a distinct gap between the two parts of the spike, underground spread and tolerance of brackish marshes.
 - [Florida Museum, Green treefrog](https://www.floridamuseum.ufl.edu/discover-herps/florida-frog-calls/green-treefrog/) · Chat · Body length, variable green coloration, a pale stripe on many individuals, enlarged toe pads, nocturnal insect feeding and breeding habitat.
 - [University of South Florida, Frog Listening Network](https://tampabay.wateratlas.usf.edu/FLN/Frog.aspx?id=12) · Chat · Perches among cattails, spring to midsummer egg laying and metamorphosis after roughly two months.
+
+### Marsh burrows and pond margins
+
+- [Animal Diversity Web, Gulf marsh fiddler](https://www.animaldiversity.org/accounts/Uca_longisignalis/) · Chat · Brackish mud, shell widths, the enlarged male claw, burrows and deposit feeding.
+- [Fiddler crabs of the northern Gulf of Mexico](https://campus.fiddlercrab.info/field_guides/field_guide_n_gulf_of_mexico.html) · Chat · Regional distribution and identification of Minuca longisignalis alongside sand fiddlers.
+- [U.S. Fish and Wildlife Service, Blue-winged teal](https://www.fws.gov/species/blue-winged-teal-anas-discors) · Chat · Fall and spring migrations, winter range and shallow wetlands.
+- [Cornell Lab, Blue-winged teal identification](https://www.allaboutbirds.org/guide/Blue-winged_Teal/id) · Chat · Size, bill, spring male crescent, female eye stripe and the open wing’s blue coverts.
+- [Cornell Lab, Blue-winged teal life history](https://www.allaboutbirds.org/guide/Blue-winged_Teal/lifehistory) · Chat · Groups on shallow water and dabbling for aquatic invertebrates including midges.

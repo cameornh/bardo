@@ -215,6 +215,8 @@ for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants 
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
 add('Beach','Animals','Woodland','northern-mockingbird','Northern mockingbird','Mimus polyglottos','Look for a pale breast, white wing bars and white edges on a long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter.');
+add('Beach','Animals','Marsh & swale','gulf-marsh-fiddler','Gulf marsh fiddler crab','Minuca longisignalis','Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches.');
+add('Beach','Animals','Marsh & swale','blue-winged-teal','Blue-winged teal','Spatula discors','Check shallow ponds from autumn through spring. A spring drake has a white crescent ahead of each eye. Look for a dark eye stripe on the mottled brown birds. Both show powder-blue patches when they spread their wings. Watch them dip their flat bills to sift larvae from the bottom.');
 add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla cinerea','Look for round toe pads, gold eyes and a pale stripe along the jaw. These small green frogs cling to sturdy stems above fresh ponds and hunt flying insects on warm nights. Froglets arrive after several weeks of uninterrupted fresh water.');
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
@@ -242,10 +244,11 @@ const handling=[
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','snowy-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
- [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
+ [['blue-crab','speckled-crab','ghost-crab','fiddler-crab','gulf-marsh-fiddler'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
+ [['blue-winged-teal'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
@@ -299,7 +302,7 @@ const ecologyNotes={
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
- if(r.id==='green-treefrog'||r.id==='water-strider'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
+ if(r.id==='blue-winged-teal'||r.id==='green-treefrog'||r.id==='water-strider'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
  if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='lined-seahorse'||r.id==='naked-goby')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

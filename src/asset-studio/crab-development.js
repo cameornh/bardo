@@ -14,7 +14,7 @@ export const development={
 };
 // Club-bearing arms grow with the shell throughout life. Only the five
 // delayed-chela species above acquire pincers at the terminal molt.
-export const crabMolts={...development,'eyed-crab':{steps:5,ratio:1.21,days:5,clubbed:true}};
+export const crabMolts={...development,'gulf-marsh-fiddler':development['fiddler-crab'],'eyed-crab':{steps:5,ratio:1.21,days:5,clubbed:true}};
 const {max,min,floor,cos,sin}=Math;
 const unit=x=>max(0,min(1,x));
 // In species without a terminal molt, maturity and final size are

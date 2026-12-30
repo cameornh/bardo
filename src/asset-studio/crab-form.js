@@ -9,6 +9,8 @@ export const crabForms={
  'ghost-crab':walking,'hermit-crab':{...walking,housed:true},
  'bead-hermit':{...walking,housed:true,stalk:.105,compact:true,elbow:.84,tip:.92},
  'fiddler-crab':{...walking,largeClaw:major},
+ 'gulf-marsh-fiddler':{...walking,loadedStance:true,toeScale:.095,reach:.68,fan:.76,
+  largeClaw:{...major,arm:.232,palm:.358,hinge:.35,overhang:.07,finger:.108,elbow:1.42,tip:.45,distal:.42}},
  'blue-crab':paddle,'speckled-crab':paddle
 };
 // In the original model the length included the shell and outstretched
@@ -50,8 +52,9 @@ export function clawPose(out,hw,hl,ht,s,isMajor,spread,sweep,lift,strike,form){
   return out;
  }
  out.shS=s*hw*.72;out.shF=hl*.82;out.shU=-ht*.05;
- out.elS=s*hw*(form?.elbow??1.18)*spread;out.elF=hl*(1.12+sweep);out.elU=ht*(.1+lift*.65);
- out.tpS=s*hw*(isMajor?.68*(.9+spread*.12):(form?.tip??.72)*spread);
+ const claw=isMajor&&form?.largeClaw?form.largeClaw:form;
+ out.elS=s*hw*(claw?.elbow??1.18)*spread;out.elF=hl*(1.12+sweep);out.elU=ht*(.1+lift*.65);
+ out.tpS=s*hw*(isMajor?(claw?.tip??.68)*(.9+spread*.12):(claw?.tip??.72)*spread);
  out.tpF=hl*(isMajor?1.48+sweep:1.38+strike*.38);
  out.tpU=ht*(.05+lift*1.15);
  return out;

@@ -1887,6 +1887,25 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Marsh & swale",
+  "id": "gulf-marsh-fiddler",
+  "name": "Gulf marsh fiddler crab",
+  "latin": "Minuca longisignalis",
+  "note": "Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "blue-winged-teal",
+  "name": "Blue-winged teal",
+  "latin": "Spatula discors",
+  "note": "Check shallow ponds from autumn through spring. A spring drake has a white crescent ahead of each eye. Look for a dark eye stripe on the mottled brown birds. Both show powder-blue patches when they spread their wings. Watch them dip their flat bills to sift larvae from the bottom. Watch the wings open on release and the feet start paddling on landing. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
   "id": "green-treefrog",
   "name": "Green treefrog",
   "latin": "Hyla cinerea",
@@ -2551,17 +2570,6 @@ const inventory=[
   "name": "Florida stone crab",
   "latin": "",
   "note": "Test nursery cover, molting, migration and prey size.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Gulf marsh fiddler crab",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3431,17 +3439,6 @@ const inventory=[
   "name": "Lesser scaup",
   "latin": "",
   "note": "Winter diving flocks feed on shallow benthic invertebrates in sheltered bays.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Blue-winged teal",
-  "latin": "",
-  "note": "Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges.",
   "item": 21,
   "category": "Vertebrates"
  },

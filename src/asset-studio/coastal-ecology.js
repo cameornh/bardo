@@ -818,7 +818,7 @@ export class CoastalEcologySim {
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide,f2.litterActivity);
    advanceInsects(this,h,f2.season.day,f2);
-   advanceSurfaceHunt(this,h);
+   advanceSurfaceHunt(this,h,f2.season.day);
    // Live cycles supply the end of the elapsed interval. Manual playback
    // holds the chosen hour. Legacy callers supply midpoint weather.
    const end=duneClock.endHour??(f2.solarHour+duration/2);

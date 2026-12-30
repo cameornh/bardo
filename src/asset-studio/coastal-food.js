@@ -661,7 +661,7 @@ function habitatKeys(eco,sources,drivers){
  for(const source of sources){
   const f=fields[source];
   if(f&&source==='swaleLarvae')for(const k of f.keys){
-   if(f.cells[k].surfaceHunt?.paid&&keys.size<PATCH_COUNT/2)keys.add(k);
+   if((f.cells[k].surfaceHunt?.paid||f.cells[k].dabbling?.paid)&&keys.size<PATCH_COUNT/2)keys.add(k);
   }
   if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].ghostMeal?.paid||f.cells[k].gullMeal?.paid||f.cells[k].eggLoss?.paid||f.cells[k].chickLoss?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].anoleHunts?.paid||f.cells[k].songbirdHunts?.paid||f.cells[k].mouseHunts?.paid||f.cells[k].buckeyeVisits?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
@@ -781,7 +781,7 @@ const channels={raccoons:'raccoonMeal',racerunners:'racerunnerMeal',tigerBeetles
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal',
  'gulf-menhaden':'menhadenMeal','striped-mullet':'mulletMeal',spot:'spotMeal','atlantic-croaker':'croakerMeal'};
 const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
-const localChannels=[...Object.values(channels),...lossChannels,'squidCatch','surfaceHunt'];
+const localChannels=[...Object.values(channels),...lossChannels,'squidCatch','surfaceHunt','dabbling'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};

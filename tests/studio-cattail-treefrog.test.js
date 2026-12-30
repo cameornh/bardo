@@ -127,13 +127,27 @@ function survey(ctx,n=12,atStart=true){
  return sites;
 }
 
-test('all four regional trajectories support the initial persistent freshwater assumption',()=>{
- // One calendar checkpoint every 15 days. Interruptions within the
- // subsequent dated local history are applied by the normal dynamics.
- for(const regionSeed of [7,22,28,2187])for(let day=1;day<=365;day+=15){
-  const {state}=regionalSample(regionSeed,day);
-  assert.equal(pondDuration(state,0),75*24);
+test('a fresh pond at a checkpoint retains interruptions between surveys',()=>{
+ const histories=new Set();
+ let interrupted=0,mature=0;
+ for(const regionSeed of [7,22,28,2187]){
+  let prior;
+  for(let day=1;day<=365;day+=15){
+   const {state}=regionalSample(regionSeed,day);
+   histories.add(state.seed);
+   const hours=state.origins.freshHours;
+   assert.ok(Number.isFinite(hours)&&hours>=0&&hours<=75*24);
+   assert.equal(pondDuration(state,0),hours);
+   // Older intervals must carry through. If conditions failed during
+   // these fifteen days the new interval must be younger than that.
+   if(prior!=null&&hours>=15*24)assert.equal(hours,Math.min(75*24,prior+15*24));
+   if(hours===75*24)mature++;
+   else if(hours>0&&hours<15*24)interrupted++;
+   prior=hours;
+  }
  }
+ assert.equal(histories.size,4);
+ assert.ok(interrupted&&mature);
 });
 
 test('metamorphosis requires uninterrupted freshwater before a froglet can arrive',()=>{

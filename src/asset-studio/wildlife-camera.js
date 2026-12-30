@@ -110,15 +110,27 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
- if(key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='gulf-marsh-fiddler'){
+  let subject,best=Infinity;
+  for(const a of sim.agents){
+   if(a.speciesId!==key||a.alive===false||a.carried||!a.emerged||a.alertStage===3||a.burrowDepth>0)continue;
+   const d=Math.hypot(a.x-origin.x,a.z-origin.z);
+   if(d<best){best=d;subject=a;}
+  }
+  if(!subject)return null;
+  const {x,y,z,yaw,width}=subject,d=Math.max(.066,3.3*width*(subject.sizeScale??1));
+  return {sample:true,subject,target:[x,y,z],position:[x+d*Math.cos(yaw),y+.74*d,z+d*Math.sin(yaw)]};
+ }
+ if(key==='blue-winged-teal'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='water-strider'||key==='eastern-pondhawk'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='blue-winged-teal'?rec.teal:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
    if(!a.present||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
   }
   if(!subject)return null;
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
+  if(key==='blue-winged-teal')return {sample:true,subject,target:[x,y+.052*size,z],position:[x+.65*u+1.72*v,y+.51*size,z+.65*v-1.72*u]};
   if(key==='northern-mockingbird')return {sample:true,subject,target:[x-.14*u,y+.04*size,z-.14*v],position:[x+.5*u+1.7*v,y+.48*size,z+.5*v-1.7*u]};
   // Leave the nearest wing and antennae beyond the 30 mm near plane.
   if(key==='southeastern-blueberry-bee')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+1.24*u+2.32*v,y+1.64*size,z+1.24*v-2.32*u]};

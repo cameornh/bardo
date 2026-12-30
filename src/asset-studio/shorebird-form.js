@@ -12,6 +12,8 @@ export const shorebirdForms = {
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 export const liveBirdForms={...shorebirdForms,
+ 'blue-winged-teal':{width:.156,keel:.139,head:.096,neck:.246,crown:.189,bill:.135,
+  tail:.43,chord:.165,wrist:.49,sweep:.198,toe:.087,freeTail:.23},
  'northern-mockingbird':{slenderBill:true,width:.108,keel:.108,head:.079,neck:.184,crown:.155,bill:.085,
   tail:.65,chord:.126,wrist:.49,sweep:.205,toe:.065,freeTail:.45},
  willet:{slenderBill:true,width:.149,keel:.154,head:.097,neck:.246,crown:.210,bill:.188,tail:.45,chord:.146,wrist:.54,sweep:.195},
