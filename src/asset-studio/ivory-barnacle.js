@@ -4,14 +4,13 @@ import {stemIntact} from './coastal-periwinkles.js';
 import {randomSequence} from './family.js';
 import {changeFood,localStock} from './coastal-food.js';
 import {gulfSector} from './wildlife-presence.js';
-import {floorBelow} from './wildlife-routes.js';
-import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
+import {settlementSites,sinkOnShelf,undercut} from './intertidal-settlement.js';
 import {seaHare,algalStock,hareArrival,browse,assimilateHare} from './sea-hare.js';
 import {drillId,recruitDrill,forageDrill} from './oyster-drill.js';
 import {carryStride} from './ground-stride.js';
 import {porcelainId} from './porcelain-form.js';
 import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain} from './porcelain-crab.js';
-import {waterFood,larvalContact,settleBivalve,spatMass,clearance,assimilate,seedOysters,immersion} from './eastern-oyster.js';
+import {waterFood,larvalContact,settleBivalve,spatMass,clearance,assimilate,seedOysters,immersion,shellSite,seatOnValve} from './eastern-oyster.js';
 
 const {min,max,abs,hypot,exp,sin,cos}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -115,17 +114,9 @@ export function feedStroke(a,dt,wet,food,flow=0,disturbance=0){
 }
 
 function sink(a,dt,land,wet,cuts){
- if(a.carried)return;
- const base=floorBelow(land,a.x,a.z,a.y),h=.5*a.height;
- if(!a.falling&&base===a.lastBed&&!cuts)return;
  // A crawling sole needs the landing face, which may be on a different reef.
  const contact=a.speciesId===drillId||a.speciesId===seaHare?{nx:0,ny:1,nz:0,tile:null}:null;
- const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts,contact);
- a.vy=max(wet?-.18:-7,(a.vy??0)-dt*(wet?3.8:9.81));
- a.y=max(floor+h,a.y+dt*a.vy);
- a.falling=a.y>floor+h;
- if(!a.falling){a.vy=0;a.lastBed=base;if(contact)Object.assign(a,contact);}
- a.bedY=floor;
+ sinkOnShelf(a,dt,land,wet,cuts,contact);
 }
 
 function grow(a){
@@ -208,10 +199,30 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   b.cohort++;b.arrivals=0;b.empty=false;
   rec.encrusters.push(recruit(b,input,rec.bases));
  }
- for(const b of sites.values())b.empty=true;
+ // The upper surface moves with the parent. Collect the whole set of
+ // usable supports before visiting occupants, independent of array order.
+ const lids=new Map();
+ for(const a of rec.encrusters){
+  if(!a.cement)continue;
+  if(a.hostShell){lids.set(a.hostShell,a);continue;}
+  const b=sites.get(a.baseId);
+  if(!b?.openReef)continue;
+  const site=shellSite(a,b);
+  if(site)sites.set(site.id,site);
+ }
+ for(const site of sites.values()){
+  site.empty=true;
+  if(!site.host||lids.has(site.host)||!food||site.y>=surface(site)||land.height(site.x,site.z)>=site.y)continue;
+  if(!larvalContact(site,h,water??=waterFood(e,key)))continue;
+  const amount=filter(e,key,spatMass);
+  if(amount<spatMass){waste+=amount;continue;}
+  const m=settleBivalve(site);
+  lids.set(site.host,m);rec.encrusters.push(m);
+ }
  let keep=0;
  for(const a of rec.encrusters){
   const base=a.cement&&sites.get(a.baseId);
+  if(a.hostShell)seatOnValve(a,base);
   if(base?.broken){a.cement=false;a.falling=true;}
   const level=surface(a);
   if(a.reefMobile){
@@ -287,6 +298,11 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   prey??=valves.map(v=>v.a);
   waste+=forageDrill(a,prey,h,dt,surface(a),land,cuts);
   if(!a.alive)deaths++;
+ }
+ // Growth, valve motion or predation may have changed the support.
+ if(lids.size)for(const {a,base} of valves){
+  const m=lids.get(a.id);
+  if(m?.alive)seatOnValve(m,shellSite(a,base));
  }
  // The same valve can supply shelter for multiple cohorts. Pay for
  // incoming tissue once. Returning a saved reef never settles it again.

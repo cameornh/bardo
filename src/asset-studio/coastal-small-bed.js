@@ -1,4 +1,5 @@
 import {drawHorseshoe} from './horseshoe-crab.js';
+import {drawSeahorse} from './seahorse-form.js';
 import {drawPipefish} from './pipefish-form.js';
 import {bedById} from './coastal-bed-stocks.js';
 // Lengths in fractions of each animal's span. The camera changes only
@@ -260,7 +261,8 @@ export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
   // A water-column pose already has its physical height. The sand
   // displacement in the ground shader would offset it from its hull.
   const first=rows.length;
-  drawPipefish(p,width,rows,ellipsoid,visibility);
+  const draw=species.upright?drawSeahorse:drawPipefish;
+  draw(p,width,rows,ellipsoid,visibility);
   for(let i=first;i<rows.length;i++)rows[i].bedAligned=rows[i].micro=true;
   return;
  }

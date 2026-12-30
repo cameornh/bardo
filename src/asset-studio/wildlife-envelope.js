@@ -1,3 +1,4 @@
+import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
 import {striderPose} from './surface-stride.js';
@@ -122,7 +123,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.reefMobile||a.speciesId==='dwarf-sea-hare')return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
- if(a.pipe){
+ if(dorsalRig(a)){
   const parts=[];
   pipeHull(a,(p,q,r,h)=>segment(parts,new V(p.x,p.y,p.z),new V(q.x,q.y,q.z),r,h));
   return parts;

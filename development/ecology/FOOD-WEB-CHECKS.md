@@ -910,3 +910,36 @@ Removing flying prey, dry ground or open water prevented visits. Skipping 48 hou
 Adults watch the water, turn towards airborne insects and return to the bank after a catch. Flight uses the shared insect wing model, prescribed air and six ground contacts. The abdomen is a damped joint with a tip contact. The three pairs of feet span a catching basket. A live strike must reach a fly and draw from the same local food balance as seaside dragonlets. With the ecological clock stopped a strike cannot spend that balance. Under water, displacement and the immersed share of weight act together before drag. Opposite currents and two body scales check the resulting water impulse.
 
 The checks also cover wing pickup, release on the opposite shore, visitor turnover, camera detail, travel, restore and agreement between the wildlife worker and the main simulation. The [autumn survey](../../tests/studio-dune-passage.test.js) found a separate foraging problem in the shared flying insect work. The six visiting buckeyes on seed 2187 had only finished flowers in their old search patches. Checking stems within a short 6 m flight let one reach an open flower and make a paid visit in six seconds. Contact still requires a living, attached flower.
+
+## Living shells and lagoon hunters
+
+[Hooked mussels](../../tests/results/shell-island-field-guide/hooked-mussel.webp) use a moving surface on a living oyster. [Lined seahorses](../../tests/results/shell-island-field-guide/lined-seahorse.webp) forage upright in dense seagrass on either side of the island. See the [field references](SOURCES.md#living-shells-and-lagoon-hunters) and [numerical checks](../../tests/studio-living-shells.test.js). The values below are simulation measurements on seed 2187. The existing CPU wildlife simulation handles both animals. The guide portraits use the live Gaussian renderer.
+
+### An oyster as a settlement surface
+
+An attached oyster at least 12 mm wide offers one exposed patch on the upper valve. Both shell dimensions limit the area available to larvae. Its height, orientation and usable area change as the oyster opens and grows. Each patch integrates contact with suspended larvae while flooded. A successful settlement costs the local plankton pool the tissue of a 4 mm recruit. Filter feeders divide the phytoplankton actually removed from the water. Uneaten material and maintenance losses enter the bed budget. Mineral shell lies outside this balance.
+
+The opening survey runs the reef together in four-hour intervals with prescribed external food and oxygen. A mussel can outlive its host and continue filtering on the bottom if still submerged and unburied. The table compares identical tidal phases at 24 trial sites 15 cm below datum. The full sites span 62–90 mm. Length and age describe attached mussels. Spread is one standard deviation.
+
+| Reef history | Attached | Loose and living | Length in mm | Mean age in years | Length–age covariance in m·h |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Five years | 18 | 7 | 40.44 ± 11.07 | 0.56 | 28.41 |
+| Twelve years | 18 | 4 | 40.33 ± 14.63 | 0.65 | 32.25 |
+| Five years at 56% site diameter | 11 | 3 | 26.21 ± 4.75 | 0.45 | 7.82 |
+
+Raising all sites above the tide or removing the larval supply prevented settlement. In a live test an oyster could be lost to a drill before a new mussel arrived. Lowering the salinity index to 0.38 kept drills from arriving and let the test isolate the cost of larval settlement. The checks cover closure, feeding, breakage under tension, loss of the supporting valve, independent pickup, release, travel and save recovery. A tuft of threads uses an effective contact area of 12% of the footprint. Individual threads, reattachment and settlement on dead shells remain unresolved. Saved reefs retain their residents and get new arrivals through live settlement.
+
+### Watching and feeding between blades
+
+The seahorse survey samples dense stands with cover of at least 0.5 in water shallower than 2.6 m. It shares the regional pipefish stock, microscopic prey and oxygen limits. A bite draws on prey within the lit blade layer at the moving snout. The eyes turn independently. Fourteen damped links form the curled tail. Its shape changes under drag and its tip can hit a solid. There is no active grip on individual leaves. Eight panels on the dorsal fin transmit a travelling wave to the water. Both fish resolve strokes at 120 Hz or faster, shortening the step under high relative flow. The water column receives the opposite impulse. Cross-current checks cover both fish at two sizes in flows of −1, 0.32 and 1 m/s. In a Gulf meadow the two fish can share a food supply while the loss of either one persists separately across a save.
+
+At first survey the model reconstructs a few seconds of swimming and up to a solar day of feeding at local conditions. Sixteen lined seahorses in adjacent lagoon sectors on day 181 then went through 6,000 live 50 ms intervals, one ecological day. The control varies light, holds the regional background fixed, charges individual bites and uses still water. Values are means ± one standard deviation.
+
+| Measure | First survey | One day later |
+| --- | ---: | ---: |
+| Height above bed in cm | 7.44 ± 0.67 | 7.44 ± 0.67 |
+| Speed in mm/s | 1.46 ± 0.68 | 1.79 ± 0.87 |
+| Fin amplitude | 0.288 ± 0.048 | 0.300 ± 0.051 |
+| Energy reserve | 0.936 ± 0.027 | 0.900 ± 0.030 |
+
+Speed and fin amplitude covaried positively at both observations (0.017 and 0.033 mm/s). The drop in reserves and change in speed show the limits of the local history. This short comparison cannot establish long-term equilibrium. Recruitment uses the shared stock without separate broods. Unloaded travel samples the available habitat. Active saves preserve the individual pose. The tests also compare the main simulation and worker, change visual detail and attention, remove the canopy and light, obstruct the tail and follow a handled fish through release.

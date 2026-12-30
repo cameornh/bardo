@@ -1353,10 +1353,20 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "lined-seahorse",
+  "name": "Lined seahorse",
+  "latin": "Hippocampus erectus",
+  "note": "Look between the blades of dense seagrass on either side of the island for a curled tail below a tall, ringed body. A rippling dorsal fin moves the fish slowly among the blades. Its eyes can turn separately as it searches for tiny prey within reach of its tubular snout. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Watch the tail flex as the fish turns or drifts in a current.",
+  "group": "Bony fish"
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "gulf-pipefish",
   "name": "Gulf pipefish",
   "latin": "Syngnathus scovelli",
-  "note": "A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. A strong current can carry the fish out of cover. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Only exposed parts can be reached from above the sand.",
+  "note": "A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. When a current catches it broadside, the tail bends and the whole fish can drift out of cover. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Only exposed parts can be reached from above the sand.",
   "group": "Bony fish"
  },
  {
@@ -1571,10 +1581,19 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "hooked-mussel",
+  "name": "Hooked mussel",
+  "latin": "Ischadium recurvum",
+  "note": "Look for the dark wedge riding on the upper shell of a living oyster. Coarse ribs fan out from its curved hinge. A tuft of threads holds it in place as the oyster opens. It closes when disturbed and filters phytoplankton when flooded."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "eastern-oyster",
   "name": "Eastern oyster",
   "latin": "Crassostrea virginica",
-  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes on the upper valve."
+  "note": "Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes or a dark hooked mussel riding on the upper valve."
  },
  {
   "status": "Beach",
@@ -2159,17 +2178,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Crested oyster",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Hooked mussel",
   "latin": "",
   "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,
@@ -3360,17 +3368,6 @@ const inventory=[
   "name": "Bluefish",
   "latin": "",
   "note": "Compare buried prey and pursuit.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Lined seahorse",
-  "latin": "",
-  "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
   "category": "Vertebrates"
  },

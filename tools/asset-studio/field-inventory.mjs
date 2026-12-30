@@ -133,7 +133,8 @@ group('Beach','Animals','Seagrass & seabed',[
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on exposed reef stone or a submerged structure. A block can support a fan if it stays still long enough and has room in the current.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds. Lift one from the bed and watch the current carry it sideways as it sinks.'],
- ['gulf-pipefish','Gulf pipefish','Syngnathus scovelli','A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. A strong current can carry the fish out of cover.'],
+ ['lined-seahorse','Lined seahorse','Hippocampus erectus','Look between the blades of dense seagrass on either side of the island for a curled tail below a tall, ringed body. A rippling dorsal fin moves the fish slowly among the blades. Its eyes can turn separately as it searches for tiny prey within reach of its tubular snout.'],
+ ['gulf-pipefish','Gulf pipefish','Syngnathus scovelli','A wave runs down the short dorsal fin of this narrow, ringed fish. Watch the head tip toward the blades. By day the tubular snout takes tiny prey among the leaves. When a current catches it broadside, the tail bends and the whole fish can drift out of cover.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
@@ -175,7 +176,8 @@ group('Beach','Animals','Seagrass & seabed',[
  ['green-porcelain-crab','Green porcelain crab','Petrolisthes armatus','Look under the free edges of oyster shells for a flattened olive crab about a centimetre across. Watch the small fans between its broad claws comb food from the water. The crab folds them away when disturbed and backs into gaps it can fit through. Drop one onto the upper valve and watch its feet catch on the curved shell.'],
  ['dwarf-sea-hare','Dwarf sea hare','Aplysia parvula complex','Two rolled feelers rise above a smaller pair beside the mouth. Look for cream bands below the dark tips and pale spots on the folded back. The hare slows to graze wet rock, drawing its head in when the tide drops or a hand lifts it.'],
  ['atlantic-oyster-drill','Atlantic oyster drill','Urosalpinx cinerea','Follow the ridges of a small pointed shell above a creeping foot. On a flooded reef, watch the snail reach onto the upper valve of a living oyster. A single meal can take several tides. Its feelers withdraw when disturbed. A released drill sinks until its foot has support.'],
- ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes on the upper valve.'],
+ ['hooked-mussel','Hooked mussel','Ischadium recurvum','Look for the dark wedge riding on the upper shell of a living oyster. Coarse ribs fan out from its curved hinge. A tuft of threads holds it in place as the oyster opens. It closes when disturbed and filters phytoplankton when flooded.'],
+ ['eastern-oyster','Eastern oyster','Crassostrea virginica','Look on broad, tide-washed rock for clusters of fluted shells. The lower valve stays cemented while the upper valve lifts to let water through. Submerged oysters filter phytoplankton. A touch shuts the shell and a hard pull can break the bond. A loose oyster sinks and can feed again underwater. Small animals can shelter beneath projecting lips. Look for unfinished drill holes or a dark hooked mussel riding on the upper valve.'],
  ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on wetted limestone, intertidal coquina, exposed forks of grounded driftwood and submerged structures that stay still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Part of each meal becomes tissue and the rest settles into the sediment. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
@@ -292,7 +294,7 @@ for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
  if(r.id==='water-strider'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
- if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='naked-goby')r.group='Bony fish';
+ if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='lined-seahorse'||r.id==='naked-goby')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
  if(r.kind==='Animals'&&r.status==='Beach'&&(note||shoreSketches.some(s=>s.id===r.id)||bedById.has(r.id))){
@@ -314,6 +316,7 @@ for(const r of records){
    r.id==='eastern-pondhawk'?'The legs fold forward into a basket in flight. A fly has to pass between them to be caught.':
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
+   r.id==='lined-seahorse'?'Watch the tail flex as the fish turns or drifts in a current.':
    r.id==='gulf-menhaden'?'Look just below the Gulf surface in the warmer months.':
    r.id==='striped-mullet'?'Look just above the bottom when the water is warm.':
    r.id==='bees'?'Look for the small body just above the flower head.':

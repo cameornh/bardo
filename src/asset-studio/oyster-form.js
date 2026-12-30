@@ -35,13 +35,13 @@ export function drawOyster(a,width,out,oval){
   return e;
  }
  for(const s of pair){
-  const e=lobe(s,a.byssus?[.22,.15,.077]:[.54,.46,.37],a.byssus?.39:.63);
+  const e=lobe(s,a.hostShell?[.059,.063,.077]:a.byssus?[.22,.15,.077]:[.54,.46,.37],a.byssus?.39:.63);
   if(e&&a.byssus)e.materialId='shell-calc';
   if(e&&width>5){
    // The integer encodes direction, the fractional part half the
    // penetration fraction. Unworked valves retain their original sign.
    const pit=s.side>0&&a.bore;
-   const tag=a.byssus?1.5*s.side:pit?2+Math.round(512*(1+pit.angle/Math.PI))+.5*Math.min(1,pit.depth/pit.thickness):s.side;
+   const tag=a.hostShell?1.75*s.side:a.byssus?1.5*s.side:pit?2+Math.round(512*(1+pit.angle/Math.PI))+.5*Math.min(1,pit.depth/pit.thickness):s.side;
    e.valve=[a.rank,a.phase,tag,-11.5];
   }
  }
@@ -59,13 +59,15 @@ export const oysterGLSL=/* glsl */`
  vec4 oysterField(vec3 p,vec3 tag,float fine){
   float a=tag.y;
   vec2 q=p.xy;
-  if(abs(tag.z)==1.5){
+  if(abs(tag.z)==1.5||abs(tag.z)==1.75){
    // A narrow umbo, rounded growing edge, radial cords and much finer
    // transverse growth lines. Fade closely spaced ribs at the hinge.
-   q.y/=max(.43,.88+.35*q.x);
+   bool hooked=abs(tag.z)==1.75;
+   if(hooked)q.y-=.23*q.x*q.x-.105;
+   q.y/=hooked?max(.31,.84+.48*q.x):max(.43,.88+.35*q.x);
    vec2 fan=vec2(1.08+q.x,q.y);
    float ring=length(fan);
-   float cord=cos((64.+14.*tag.x)*atan(fan.y,fan.x)+a+.31*q.y);
+   float cord=cos(((hooked?39.:64.)+14.*tag.x)*atan(fan.y,fan.x)+a+.31*q.y);
    float winter=ring*42.+a+.64*sin(q.y*5.);
    float rib=fine*smoothstep(.22,1.1,ring)*cord;
    float z=sign(tag.z)*p.z;
@@ -124,13 +126,18 @@ export const oysterGLSL=/* glsl */`
   vec3 grain=texture2D(grainMap,uv*.54).rgb*2.-1.;
   float mark=coastalMark(uv*.17)+.21*grain.x;
   float band=sin(sampleAt.z+.64*mark)+.36*sin(sampleAt.z*2.31);
-  if(abs(tag.z)==1.5){
+  if(abs(tag.z)==1.5||abs(tag.z)==1.75){
    float lip=smoothstep(.76,.95,length(vec2(p.x,p.y/max(.43,.88+.35*p.x))));
    float tint=.42+.17*band+.22*mark+.17*tag.x+.07*sampleAt.w;
    vec3 coat=mix(vec3(.083,.054,.072),vec3(.352,.256,.103),clamp(tint,0.,1.));
    coat=mix(coat,vec3(.44,.288,.116),.71*lip);
    if(sign(tag.z)*p.z<-.89)coat=vec3(.477,.344,.251);
-   color*=coat*(1.+.12*grain.x*fine)/vec3(.22,.15,.077);
+   if(abs(tag.z)==1.75){
+    coat=mix(vec3(.021,.023,.031),vec3(.107,.091,.094),clamp(tint,0.,1.));
+    coat=mix(coat,vec3(.18,.123,.074),.35*lip);
+    if(sign(tag.z)*p.z<-.89)coat=vec3(.33,.201,.257);
+    color*=coat*(1.+.12*grain.x*fine)/vec3(.059,.063,.077);
+   }else color*=coat*(1.+.12*grain.x*fine)/vec3(.22,.15,.077);
    normal=normalize(axes*((n+fine*grain*.047)/size));
    return;
   }

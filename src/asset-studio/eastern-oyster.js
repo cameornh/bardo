@@ -4,11 +4,12 @@ import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
 import {browseInterval,shelfTides,surveyDay} from './shelf-tides.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
-import {easternOyster} from './coastal-bed-stocks.js';
+import {valves} from './oyster-form.js';
+import {easternOyster,hookedMussel} from './coastal-bed-stocks.js';
 import {localStock} from './coastal-food.js';
 import {recruitDrill,forageDrill} from './oyster-drill.js';
 import {porcelainArrival,walkPorcelain,fanClearance,nourishPorcelain,residenceHours} from './porcelain-crab.js';
-import {settlementSites} from './intertidal-settlement.js';
+import {settlementSites,sinkOnShelf} from './intertidal-settlement.js';
 
 const {min,max,exp}=Math;
 const clamp=x=>min(1,max(0,x));
@@ -39,8 +40,8 @@ export function settleBivalve(b){
  b.cohort++;
  b.arrivals=0;b.threshold=null;b.empty=false;
  const rng=randomSequence(b.seed^Math.imul(b.cohort,37157)),len=.004;
- const rank=rng(),width=len*(b.stem ? .37+.09*rng() : .52+.22*rng()),height=(.29+.09*rank)*len;
- const species=b.stem?ribbedMussel:easternOyster;
+ const rank=rng(),width=len*(b.host ? .46+.09*rng() : b.stem ? .37+.09*rng() : .52+.22*rng()),height=(.29+.09*rank)*len;
+ const species=b.host?hookedMussel:b.stem?ribbedMussel:easternOyster;
  const a={speciesId:species.id,commonName:species.name,scientific:species.scientific,
   id:b.id+':'+b.cohort,baseId:b.id,cement:true,alive:true,carried:false,emerged:true,visibility:1,
   x:b.x+.5*height*b.nx,y:b.y+.5*height*b.ny,z:b.z+.5*height*b.nz,
@@ -48,7 +49,11 @@ export function settleBivalve(b){
   massStock:spatMass,densityKgM3:1570,capacity:b.diameter,len,width,height,
   wet:0,openness:0,alarm:0,age:0,life:-Math.log(1-rng())*12500,
   state:'closed',stateLabel:'closed valves'};
- if(b.stem){
+ if(b.host){
+  a.byssus=.12;
+  a.hostShell=b.host;
+  a.yaw=b.yaw;
+ }else if(b.stem){
   // A tuft of threads loads only a fraction of the footprint. Its
   // anterior end stays by the culm while the shell grows outwards.
   a.byssus=.12;
@@ -88,10 +93,37 @@ export function assimilate(a,h,meal,buried){
  if(a.cement&&size>a.len){
   const scale=size/a.len,rise=.5*a.height*(scale-1);
   a.x+=a.nx*rise;a.y+=a.ny*rise;a.z+=a.nz*rise;
-  if(a.byssus)growFromHinge(a,size-a.len);
+  if(a.byssus&&!a.hostShell)growFromHinge(a,size-a.len);
   a.len=size;a.height*=scale;a.width*=scale;
  }
  return old+meal-a.massStock;
+}
+
+// One exposed patch on the convex upper valve. Limit the footprint by
+// both dimensions and keep the encounter integral with this shell, so a
+// replacement oyster never inherits the previous occupant or its clock.
+export function shellSite(a,base){
+ if(!a.alive||!a.cement||base?.broken||!base?.oyster||a.width<.012)return;
+ const site=a.lidBed??={id:a.id+'/lid',host:a.id,cohort:0,empty:true,
+  seed:base.seed^Math.imul(base.cohort,73819),yaw:a.yaw};
+ if(site.length!==a.len||site.open!==a.openness){
+  const {center,y:n,h}=valves(a)[1];
+  site.length=a.len;site.open=a.openness;
+  site.diameter=min(.057,.67*a.len,1.02*a.width);
+  site.x=center.x+h*n.x;site.y=center.y+h*n.y;site.z=center.z+h*n.z;
+  site.nx=n.x;site.ny=n.y;site.nz=n.z;
+ }
+ return site;
+}
+
+// A broken thread bed cannot be restored by touching the host again.
+// Use the same valve frame for growth, feeding, contact and drawing.
+export function seatOnValve(a,b){
+ if(!a.cement)return;
+ if(!b||b.host!==a.hostShell){a.cement=false;a.falling=true;return;}
+ const h=.5*a.height;
+ a.x=b.x+h*b.nx;a.y=b.y+h*b.ny;a.z=b.z+h*b.nz;
+ a.nx=b.nx;a.ny=b.ny;a.nz=b.nz;a.bedY=b.y;a.capacity=b.diameter;
 }
 
 export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false){
@@ -105,7 +137,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
  const heights=shelfTides(land,years*365*24,4);
  const shallows=mobile?shelfTides(land,reefResidence):null;
  const now=coastalDatum(gulfTideState(land.climate));
- const living=[],visitors=[],crabs=[],residents=[];
+ const living=[],visitors=[],crabs=[],residents=[],loose=[];
  for(const b of sites)b.cohort=0;
  const hour=land.climate.solarHour??12;
  // Process each tide across the entire patch so a mobile predator can
@@ -133,6 +165,23 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    const intake=clearance(a,50,4,water,immersion(a,level));
    assimilate(a,4,intake,false);
    if(a.alive)living[n++]=a;
+   if(mobile){
+    const crown=shellSite(a,b);
+    if(!crown)continue;
+    if(!b.lodger?.alive&&crown.y<level&&larvalContact(crown,4,water))b.lodger=settleBivalve(crown);
+    const m=b.lodger;
+    if(!m?.alive)continue;
+    seatOnValve(m,crown);
+    assimilate(m,4,clearance(m,50,4,water,immersion(m,level)),false);
+    if(m.alive)living[n++]=m;
+   }
+  }
+  for(const m of loose){
+   if(!m.alive)continue;
+   const buried=land.height(m.x,m.z)>m.y+.5*m.height*m.ny;
+   const intake=clearance(m,50,4,water,buried?0:immersion(m,level));
+   assimilate(m,4,intake,buried);
+   if(m.alive)living[n++]=m;
   }
   living.length=n;n=0;
   for(const a of visitors){
@@ -140,6 +189,21 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    if(a.alive)visitors[n++]=a;
   }
   visitors.length=n;
+  // A fall from the host takes seconds within a four-hour interval.
+  // Keep the live animal and its remaining tissue after the valve is lost.
+  n=0;
+  for(const m of loose)if(m.alive)loose[n++]=m;
+  loose.length=n;
+  if(mobile)for(const b of sites)if(b.lodger&&(!b.resident?.alive||!b.lodger.alive)){
+   const m=b.lodger;
+   if(m.alive){
+    seatOnValve(m,null);
+    sinkOnShelf(m,50,land,m.y<level);
+    loose.push(m);
+   }
+   if(b.resident?.lidBed)b.resident.lidBed.empty=true;
+   delete b.lodger;
+  }
   n=0;
   for(const a of crabs){
    nourishPorcelain(a,4,fanClearance(a,50,4,level,water));
@@ -166,6 +230,8 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
  }
  for(const b of sites){
   const a=b.resident?.alive?b.resident:null;
+  const m=b.lodger;
+  delete b.lodger;
   delete b.resident;
   if(mobile){b.openReef=true;b.drillIn=0;}
   b.empty=!a;
@@ -175,7 +241,16 @@ export function seedValves(rec,land,sites,water,years,mobile=false){
    // fast valve response to the opening tide without a second meal.
    clearance(a,25,0,water,immersion(a,now));
    rec.encrusters.push(a);
+   if(m?.alive){
+    seatOnValve(m,shellSite(a,b));
+    clearance(m,25,0,water,immersion(m,now));
+    rec.encrusters.push(m);
+   }
   }
+ }
+ for(const m of loose){
+  clearance(m,25,0,water,immersion(m,now));
+  rec.encrusters.push(m);
  }
  // Resolve foot contacts and reachable cover over the last seconds of
  // the tide. Extinct cohorts never need an articulated body.

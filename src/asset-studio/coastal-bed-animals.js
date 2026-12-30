@@ -4,7 +4,7 @@ import {withinStrike} from './shelter-traits.js';
 import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
 import {stepAxial} from './axial-motion.js';
-import {swaleLarva,pipefish,bedAnimals,bedById,bedPrey,bedPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
+import {swaleLarva,pipefish,seahorse,bedAnimals,bedById,bedPrey,bedPlots,meadowPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -19,16 +19,19 @@ const tau=2*Math.PI,stillWater={x:0,z:0};
 export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false){
  const level=land.climate?.seaLevelOffset??0;
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
- const blades=sand.filter(p=>p.patch>=.36);
  let amphipod;
  // Keep every former survey's random stream, including the swale.
  const survey=liveSwales?[...bedAnimals,swaleLarva]:[...bedAnimals];
  if(land.barrierRunup&&ecology?.origins){
   rec.pipeSurvey=true;
   survey.push(pipefish);
+  if(ecology.barrierWildlife){
+   rec.horseSurvey=true;
+   survey.push(seahorse);
+  }
  }
  for(const s of survey){
-  const plots=s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?blades:bedPlots(s,sand,level);
+  const plots=s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?meadowPlots(s,sand,level):bedPlots(s,sand,level);
   if(!plots.length)continue;
   const site=plots[Math.floor(random()*plots.length)];
   // Some patches have a hunter near an amphipod. Keep separate refuges
@@ -37,7 +40,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
   const angle=tau*random(),offset=pair?.085:.09+.34*random();
   const x=(pair||site).x+offset*cos(angle),z=(pair||site).z+offset*sin(angle);
   const bed=land.height(x,z);
-  if(bed>level-(s.swale?.055:.09))continue;
+  if(bed>level-(s.upright?1.12*s.span:s.swale?.055:.09))continue;
   const len=s.span*(.86+.26*random()),height=len*s.height;
   const spec={speciesId:s.id,commonName:s.name,scientific:s.scientific,guild:s.pool,
    bedAnimal:true,skipNursery:true,lifeStage:s.swale?'larva':'adult',rank:0,len,width:len*s.width,height,wingSpan:0,

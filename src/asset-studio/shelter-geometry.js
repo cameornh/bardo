@@ -171,7 +171,7 @@ export class ShelterGeometry{
   this.changed=changes;this.loose=[];this.shells=[];this.ledges=[];
   for(const rec of sectors?.values()??[]){
    for(const b of rec.bases??[])if(b.oyster&&!b.broken)this.ledges.push(b);
-   for(const a of rec.encrusters??[])if(a.speciesId==='eastern-oyster')this.shells.push(a);
+   for(const a of rec.encrusters??[])if(a.speciesId==='eastern-oyster'||a.hostShell)this.shells.push(a);
   }
   for(const [key,parts] of changes??[])for(const e of parts){
    const p=surface(e,key);

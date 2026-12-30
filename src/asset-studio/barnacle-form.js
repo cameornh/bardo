@@ -105,7 +105,7 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
    // On soft sediment the displayed triangle can be several centimetres
    // away from the physical footing. Keep both valves together at the
    // plant base, preserving any actual burial and release height.
-   if(a.byssus&&!a.carried&&physical&&bed&&physical!==bed){
+   if(a.byssus&&!a.hostShell&&!a.carried&&physical&&bed&&physical!==bed){
     const y=physical.height(a.x,a.z);
     const dy=displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);
     for(let i=first;i<out.length;i++)out[i].cy+=dy;

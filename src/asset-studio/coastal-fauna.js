@@ -1,3 +1,4 @@
+import {dorsalRig} from './lined-seahorse.js';
 import {cuticleReliefGLSL} from './layered-cuticle.js';
 import {birdMaterials,greenShell,OrganismSurfaces} from './organism-materials.js';
 import {projectionGLSL} from './vertex-wobble.js';
@@ -636,7 +637,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
-  if(sp==='gulf-pipefish'){
+  if(bedById.get(sp)?.swimmer){
    startPipefish(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0);
    return;
   }
@@ -1307,7 +1308,7 @@ export class CoastalFaunaSim {
     if(p)mountLookout(a,p,land);
    }
    this._initAgentRig(a, land, true);
-   if(a.pipe&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
+   if(dorsalRig(a)&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
    if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
@@ -5360,7 +5361,7 @@ export class CoastalFaunaView {
    }
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
    if((animal.bedAnimal||animal.vault)&&this.sim.land?.shoreDistance){
-    if(animal.bedAnimal&&!animal.pipe)animal.falling=true;
+    if(animal.bedAnimal&&!dorsalRig(animal))animal.falling=true;
     moveBedResident(animal,this.sim,Math.floor(alongFromWorld(animal.x,animal.z)/FAUNA_SECTOR_M),this.sim.land);
    }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);

@@ -23,6 +23,9 @@ export const smallBed=[
 export const pipefish={id:'gulf-pipefish',pool:'gulfPipefish',name:'Gulf pipefish',scientific:'Syngnathus scovelli',
  form:'Hunting among blades',span:.102,bed:true,animal:true,swimmer:true,meadow:true,speed:.078,width:.044,height:.065,
  food:'meiofauna',yield:.4,flux:'pipefishFeeding'};
+// Both tube-snouted hunters draw from the regional seagrass fish guild.
+export const seahorse={...pipefish,id:'lined-seahorse',name:'Lined seahorse',scientific:'Hippocampus erectus',
+ form:'Taking prey from blades',span:.118,speed:.041,width:.115,height:.24,upright:true,minCover:.5,meadowDepth:2.6};
 export const bedAnimals=smallBed.filter(s=>s.animal);
 
 // Small crustaceans among the blades are a fraction of the bed's
@@ -73,8 +76,15 @@ export const intertidalGrazers=[
 ];
 export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific:'Crassostrea virginica',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,crownCoral,antlerCoral,easternOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
+ zone:'Shallows',animal:true,sessile:true};
+export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,hookedMussel,crownCoral,antlerCoral,easternOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
+// A preferred stand for new arrivals and returning residents. A displaced
+// animal can still swim outside it when no suitable plot remains.
+export function meadowPlots(s,sand,level){
+ return sand.filter(p=>p.patch>=(s.minCover??.36)&&level-p.bed<(s.meadowDepth??Infinity));
+}
 export function bedPlots(s,sand,level){
  if(!s.maxDepth)return sand;
  const shallow=sand.filter(p=>level-p.bed<s.maxDepth);

@@ -688,6 +688,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
     ['yaupon-holly','Yaupon holly'],['northern-mockingbird','Northern mockingbird'],['myrtle-oak','Myrtle oak'],['gopher-apple','Gopher apple'],['beach-bean','Beach bean'],['beach-croton','Beach croton'],['coastal-groundcherry','Coastal groundcherry'],['seaside-goldenrod','Seaside goldenrod'],['common-buckeye','Common buckeye'],['beach-darkling-beetle','Beach darkling beetle'],['sweat-bee','Sweat bee'],['pickerelweed','Pickerelweed'],['gulf-coast-spikerush','Gulf coast spikerush'],['duck-potato','Duck potato'],['water-strider','Water strider'],['eastern-pondhawk','Eastern pondhawk'],['green-anole','Green anole'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['raccoon','Raccoon'],['ivory-barnacle','Ivory barnacle'],['eastern-oyster','Eastern oyster'],
+    ['hooked-mussel','Hooked mussel'],['lined-seahorse','Lined seahorse'],
     ['widgeon-grass','Widgeon grass'],['gulf-pipefish','Gulf pipefish'],
     ['ribbed-mussel','Ribbed mussel'],['gulf-menhaden','Gulf menhaden'],
     ['flatback-mud-crab','Flatback mud crab'],['naked-goby','Naked goby'],
@@ -716,7 +717,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['northern-mockingbird','green-anole','water-strider','eastern-pondhawk','common-buckeye','spionid','ivory-barnacle','eastern-oyster','ribbed-mussel','gulf-pipefish','gulf-menhaden','flatback-mud-crab','naked-goby','green-porcelain-crab','atlantic-oyster-drill','dwarf-sea-hare','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=swimmerViews.has(select.value)||['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['northern-mockingbird','green-anole','water-strider','eastern-pondhawk','common-buckeye','spionid','ivory-barnacle','eastern-oyster','ribbed-mussel','hooked-mussel','lined-seahorse','gulf-pipefish','gulf-menhaden','flatback-mud-crab','naked-goby','green-porcelain-crab','atlantic-oyster-drill','dwarf-sea-hare','snowy-egret','willet','snakes','raccoon','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','snowy-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -751,12 +752,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    if(sketch&&nightCommunity.has(key)&&!darkness(land.climate))return notice('Night decomposers are dormant. Try setting the solar hour to 22.');
    const micro=live&&microLife.find(s=>s.id===key);
-   if(views&&liveBeach&&(key==='northern-mockingbird'||key==='green-anole'||key==='water-strider'||key==='eastern-pondhawk'||key==='common-buckeye'||key==='sweat-bee'||key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='flatback-mud-crab'||key==='naked-goby'||key==='green-porcelain-crab'||key==='dwarf-sea-hare'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
+   if(views&&liveBeach&&(key==='northern-mockingbird'||key==='green-anole'||key==='water-strider'||key==='eastern-pondhawk'||key==='common-buckeye'||key==='sweat-bee'||key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='hooked-mussel'||key==='lined-seahorse'||key==='gulf-pipefish'||key==='gulf-menhaden'||key==='flatback-mud-crab'||key==='naked-goby'||key==='green-porcelain-crab'||key==='dwarf-sea-hare'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
     const {sim}=view.garden.fauna;
     const find=()=>smallWildlifeView(sim,land,key,view.camera.position);
     vp=find();
     if(!vp){
-     const [x,,z]=(key==='ribbed-mussel'?land.regionalView('lagoon'):key==='water-strider'||key==='eastern-pondhawk'?views.swale:key==='green-anole'||key==='northern-mockingbird'?views.scrub:views.beach).target;
+     const [x,,z]=(key==='ribbed-mussel'||key==='lined-seahorse'?land.regionalView('lagoon'):key==='water-strider'||key==='eastern-pondhawk'?views.swale:key==='green-anole'||key==='northern-mockingbird'?views.scrub:views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,sim.land??land);
      vp=find();
@@ -771,6 +772,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!vp&&key==='ribbed-mussel')return notice('No attached mussels visible in this stretch of marsh.');
     if(!vp&&key==='naked-goby')return notice('No naked gobies on the nearby reefs.');
     if(!vp&&key==='flatback-mud-crab')return notice('No flatback mud crabs on the nearby reefs.');
+    if(!vp&&key==='hooked-mussel')return notice('No hooked mussels on nearby oyster shells.');
+    if(!vp&&key==='lined-seahorse')return notice('No lined seahorses in the nearby lagoon meadows.');
     if(!vp&&key==='gulf-pipefish')return notice('No Gulf pipefish in the nearby meadows.');
     if(!vp&&key==='gulf-menhaden')return notice('No menhaden schools nearby. Look during the warmer months.');
     if(!vp)return notice(key==='green-porcelain-crab'?'No green porcelain crabs on this stretch.':key==='dwarf-sea-hare'?'No dwarf sea hares visible nearby.':key==='atlantic-oyster-drill'?'No oyster drills visible nearby.':key==='raccoon'?'No raccoons nearby.':key==='snakes'?'No coachwhips active nearby.':key==='eastern-oyster'?'No exposed oysters on this stretch.':'No exposed barnacles on this stretch.');

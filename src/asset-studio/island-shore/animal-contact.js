@@ -1,3 +1,4 @@
+import {dorsalRig} from '../lined-seahorse.js';
 import {Vector3} from 'three';
 import {holdSwimmer,wavePose} from '../raft-motion.js';
 import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
@@ -61,7 +62,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea){
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
   // locomotor span. Skip tile generation on empty reaches near that span.
-  if(!a.kind&&!a.vault&&!a.shellBody&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.spine&&!a.stride&&!a.bell&&!a.mantle&&!a.motor&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+  if(!a.kind&&!a.vault&&!a.shellBody&&!a.wingSpan&&a.baseId==null&&!a.walk&&!dorsalRig(a)&&!a.spine&&!a.stride&&!a.bell&&!a.mantle&&!a.motor&&!a.crabRig&&!a.bipedRig&&a!==sample&&
      dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
   geo??=space(sim,physics,land,p,ray?limit:radius);
   // Sweep the entire approach, including intervening supports in a

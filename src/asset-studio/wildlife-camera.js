@@ -1,3 +1,4 @@
+import {dorsalRig} from './lined-seahorse.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
 import {nightCommunity} from './night-life/residents.js';
@@ -123,13 +124,14 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(key==='green-anole')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+.46*u+1.35*v,y+.46*size,z+.46*v-1.35*u]};
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }
+ const mussel=key==='ribbed-mussel'||key==='hooked-mussel';
  const mobile=key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
- if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='snakes'||key==='raccoon'){
+ if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||mussel||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:key==='raccoon'?rec.raccoons:rec.duneSites)??[]){
    if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
-   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||key==='ribbed-mussel'?.096:.024)):0);
+   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||mussel?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }
   if(!subject)return null;
@@ -143,7 +145,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    return {sample:true,subject,target:[x+.22*u,y,z+.22*v],
     position:[x+3*u+1.3*v,y+4*len,z+3*v-1.3*u]};
   }
-  if(key==='ribbed-mussel'){
+  if(mussel){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x,y,z],position:[x+1.3*u-1.6*v,y+2.45*len,z+1.3*v+1.6*u]};
   }
@@ -196,7 +198,7 @@ function cameraBed(land,surface,x,z){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const shot=seat(sim,land,key,subject,displayBed);
  shot.subject=subject;
- shot.grounded=!!(subject.bedAnimal&&!subject.pipe||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
+ shot.grounded=!!(subject.bedAnimal&&!dorsalRig(subject)||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
  return shot;
 }
 
@@ -208,8 +210,8 @@ function seat(sim,land,key,subject,displayBed){
   const angle=yaw+.49,d=subject.len*2.1;
   return {target:[x,y,z],position:[x+d*Math.cos(angle),y+.22*d,z+d*Math.sin(angle)]};
  }
- if(subject.pipe){
-  const d=subject.len*subject.sizeScale*1.28;
+ if(dorsalRig(subject)){
+  const d=subject.len*subject.sizeScale*(subject.seahorse?1.55:1.28);
   return {sample:true,target:[x,y,z],position:[x-d*Math.sin(yaw),y+.22*d,z+d*Math.cos(yaw)]};
  }
  if(subject.bedAnimal){

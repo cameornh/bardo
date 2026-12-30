@@ -1,3 +1,4 @@
+import {dorsalRig} from './lined-seahorse.js';
 import {menhadenLane,menhadenPace} from './gulf-menhaden.js';
 import {mulletLane,mulletPace} from './striped-mullet.js';
 import {croakerLane,croakerPace} from './atlantic-croaker.js';
@@ -419,8 +420,8 @@ export function checkReturnStep(a,x,y,z,land,level,time,shellField){
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   if(a.jet)carryBell(a,x,Math.max(y,bed),z);
-  if(a.pipe&&back!=null){a.bearing=back;a.stateTimer=.5;}
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.pipe||a.buzz||a.skate||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  if(dorsalRig(a)&&back!=null){a.bearing=back;a.stateTimer=.5;}
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||dorsalRig(a)||a.buzz||a.skate||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

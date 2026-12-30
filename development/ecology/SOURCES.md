@@ -602,3 +602,11 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [National Park Service, Eastern pondhawk](https://www.nps.gov/miss/learn/nature/pondhawk.htm) · Chat · Low perches, hunting flights and the basket formed by spiny legs.
 - [Nebraska State Museum, Eastern pondhawk](https://www.unsm-ento.unl.edu/Odonata/ersi.html) · Chat · Body length, habitat and colours of mature adults.
 - [University of Wisconsin–Milwaukee Field Station, Eastern pondhawk](https://uwm.edu/field-station/bug-of-the-week/eastern-pondhawk/) · Chat · Green face and compound eyes, pale terminal appendages and abdominal markings.
+
+### Living shells and lagoon hunters
+
+- [Chesapeake Bay Program, Hooked mussel](https://www.chesapeakebay.net/discover/field-guide/entry/hooked-mussel) · Chat · Dark radial ribs, curved hinge, thread attachment and filtration.
+- [Smithsonian Environmental Research Center, Ischadium recurvum](https://invasions.si.edu/nemesis/calnemo/species_summary/79561) · Chat · Gulf range, estuarine habitat and attachment to oysters and other hard surfaces.
+- [Florida Museum, Lined seahorse](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/) · Chat · Head shape, separate eye movements and feeding through the snout.
+- [UF/IFAS Extension Escambia County, Seahorses of the Florida Panhandle](https://blogs.ifas.ufl.edu/escambiaco/2022/02/03/seahorses-of-the-florida-panhandle/) · Chat · Regional occurrence, seagrass, locomotion and prey.
+- [Texas A&M Galveston, Hippocampus erectus](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Hippocampus+erectus) · Chat · Lined head and neck, curved tail and Gulf habitat.

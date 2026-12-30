@@ -1,3 +1,4 @@
+import {floorBelow} from './wildlife-routes.js';
 import {REED_TILE as tileSize} from './wetland.js';
 import {naturalShelf} from './coastal-props.js';
 import {facePlanes,rockTop} from './island-shore/rock-shape.js';
@@ -135,6 +136,18 @@ export function solidBelow(land,x,z,y,h,cuts,contact){
   if(contact)Object.assign(contact,{nx:p.nx,ny:p.ny,nz:p.nz,tile:u+','+v});
  }
  return h;
+}
+
+export function sinkOnShelf(a,dt,land,wet,cuts,contact){
+ if(a.carried)return;
+ const base=floorBelow(land,a.x,a.z,a.y),h=.5*a.height;
+ if(!a.falling&&base===a.lastBed&&!cuts)return;
+ const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts,contact);
+ a.vy=Math.max(wet?-.18:-7,(a.vy??0)-dt*(wet?3.8:9.81));
+ a.y=Math.max(floor+h,a.y+dt*a.vy);
+ a.falling=a.y>floor+h;
+ if(!a.falling){a.vy=0;a.lastBed=base;if(contact)Object.assign(a,contact);}
+ a.bedY=floor;
 }
 
 // Mobile grazers can walk off a surveyed face. Probe that tile first,
