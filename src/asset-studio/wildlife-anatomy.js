@@ -7,7 +7,7 @@ export function jointExtent(halfLength, radius) {
 // Length, width and height in metres for animals anchored to a site.
 // For a long flexible body the last entry is the span of a folded torso.
 const sites={
- mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'sweat-bee':[.008,.0027,.0028],'common-buckeye':[.021,.0038,.0044],
+ mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'sweat-bee':[.008,.0027,.0028],'water-strider':[.011,.00165,.00143],'common-buckeye':[.021,.0038,.0044],
  'beach-darkling-beetle':[.0064,.00342,.0024],'seaside-grasshopper':[.035,.008,.010],'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]
 };
 
@@ -24,7 +24,7 @@ export const bodyLength=a=>a.len??(a.size==null?sites[a.kind]?.[0]??.023:a.kind?
 
 // A conservative search radius only. Actual contact still uses posed parts.
 export function contactReach(a){
- return Math.max(a.stride?.extent??0,a.bell?.extent??0,1.5*(a.hermit?.home?.len??0),
+ return Math.max(a.skate?1.54*bodyLength(a)*(a.sizeScale??1):0,a.stride?.extent??0,a.bell?.extent??0,1.5*(a.hermit?.home?.len??0),
   Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
 }
 

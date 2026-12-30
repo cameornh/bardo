@@ -2160,9 +2160,9 @@ export function phenotypicPlasticity(spec, env, rng) {
 // Low salt-marsh stands use the same rooted flexures as the dune flora.
 // Heights and root spacing describe one shoot cluster, not the whole clone.
 export function growMarshPlant(spec,seed){
- const {id,name,scientificName}=spec,rng=randomSequence(seed);
+ const {id,name,scientificName,naturalScale:scale=marshScale}=spec,rng=randomSequence(seed);
  const asset={id:'example-'+id,speciesId:id,name,spacing:.05,duration:3,parts:[],
-  ecology:{guild:'wetland',scientificName,maxRenderDist:110,conform:.75,naturalScale:marshScale}};
+  ecology:{guild:'wetland',scientificName,maxRenderDist:110,conform:.75,naturalScale:scale}};
  const rot=TAU*rng();
  const shoot=(i,n,rise,radius,tilt,material)=>{
   const phi=rot+i*GOLDEN,rad=radius*Math.sqrt(i/n);
@@ -2190,6 +2190,24 @@ export function growMarshPlant(spec,seed){
     addRibbon(s,'ray-'+j,tip,outward(phi,.48+.3*rng()),UP,
      .056+.009*rng(),.24,-.19,.4,'dune-bloom-gold',1.42,.02);
    }
+  }
+ }else if(id==='gulf-coast-spikerush'){
+  // Unbranched, round culms. A young outer shoot has not yet borne a
+  // terminal spike. The reddish basal sheaths stay as the seed ripens.
+  for(let i=0;i<13;i++){
+   const phi=rot+i*GOLDEN;
+   const {section:s,length:L}=shoot(i,13,.65-.019*i,.074,.023+.014*i+.08*rng(),
+    i%3?'cordgrass-blade':'herb-stem');
+   for(let j=0;j<2;j++){
+    const az=phi+j*Math.PI;
+    addRibbon(s,'sheath-'+j,mountOnCapsule(s,.014*j,az),outward(az,18),UP,
+     .092-.027*j,.073,-.04,.12,'reed-husk',.85,.62);
+    s.marks.at(-1).color=j?'#946246':'#744043';
+   }
+   if(L<.457)continue;
+   addDab(s,'spikelet-tip',mountOnCapsule(s,L,phi,.012),outward(phi,25),UP,
+    .036,.13,.004,.14,'reed-husk');
+   s.marks.at(-1).color=i%2?'#cfa663':'#ab7845';
   }
  }else if(id==='pickerelweed'){
   // Petioles fan from a short crown. A broad lamina and the two basal
@@ -2289,19 +2307,19 @@ export function growMarshPlant(spec,seed){
   }
  }else throw Error('Unknown marsh plant '+id);
  // Author in larger local units so the studio's 25 mm minimum stamp
- // radius can represent an 8 mm culm. Keep each mount on the cylinder
+ // radius can represent slender culms. Keep each mount on the cylinder
  // or endcap. Planting applies the inverse scale to collision and drawing.
  for(const p of asset.parts){
   const stem=p.stamps[0],length=stem.size[1]*2;
-  p.transform.position=p.transform.position.map(v=>v/marshScale);
+  p.transform.position=p.transform.position.map(v=>v/scale);
   p.joint.anchor=p.transform.position.slice();
-  stem.size[1]/=marshScale;
+  stem.size[1]/=scale;
   stem.position[1]=stem.size[1];
   for(const m of p.marks){
    // Petals and paired shoots may share a mount in the source form.
    const [x,y,z]=m.root;
-   m.root=[x,y+Math.min(length,y)*(1/marshScale-1),z];
-   m.length/=marshScale;
+   m.root=[x,y+Math.min(length,y)*(1/scale-1),z];
+   m.length/=scale;
   }
  }
  return asset;

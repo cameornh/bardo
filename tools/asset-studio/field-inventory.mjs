@@ -107,6 +107,7 @@ group('Beach','Animals','Foredune',[
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[
+ ['water-strider','Water strider','Gerridae','A slender dark insect with pale stripes along its sides. Look across quiet dune ponds for the long middle legs sweeping back in pairs. The short front legs catch emerging insects at the surface.'],
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
 for(const s of raftSpecies)add('Beach','Animals',s.paddles?'Gulf surface':'Gulf surface & seabed',s.id,s.name,s.scientific,s.paddles?
@@ -230,6 +231,7 @@ const handling=[
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
+ [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
@@ -281,7 +283,7 @@ const ecologyNotes={
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
- if(swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
+ if(r.id==='water-strider'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
  if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='naked-goby')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

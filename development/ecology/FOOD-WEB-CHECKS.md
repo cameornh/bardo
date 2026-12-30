@@ -718,3 +718,38 @@ After two more seconds in still water the opening counts under cover were unchan
 In a separate turnover check, Gulf stretch 3 in seed 2187 started with 24 crabs and seven gobies. Holding the water level at 0.4 m and the daylight phase fixed for 1,500 ecological hours (one hour per 0.125 seconds of motion) admitted 48 crabs and 26 gobies. All opening residents had turned over. The final 33 crabs and 22 gobies reflect the sustained feeding and settlement opportunity. The largest discrepancy across the food, tissue and sediment accounts after removing external drill imports was 2.6 × 10⁻¹⁴ regional stock units.
 
 The same suite changes salinity, food supply, current, daylight, clearance and support. It also moves one animal of each kind to another sector, restores a save during descent and revisits the coast after travel. The [shared hand checks](../../tests/studio-animal-grab.test.js) cover restraint and release alongside the other mobile forms. See the [field references](SOURCES.md#oyster-reef-residents) for the observations behind the models.
+
+## Freshwater swales
+
+Look for [Gulf coast spikerush](../../tests/results/shell-island-field-guide/gulf-coast-spikerush.webp) on wet banks and [water striders](../../tests/results/shell-island-field-guide/water-strider.webp) on the open film. Both are available in the live beach viewpoints. [Field references](SOURCES.md#freshwater-swales) inform the forms and behavior. The rates below are simulation assumptions.
+
+### Wet banks
+
+The [swale checks](../../tests/studio-swale-surface.test.js) compare 6,000 independent gaps per condition with 50 years of alternating arrival and loss at the same fixed bank. Ages describe living founders. The rightmost column counts younger shoots in the opening survey.
+
+| Pore salt index | Occupied at opening | Occupied after 50 years | Opening age in years | After 50 years | Daughter shoots |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.09 | 4,183 | 4,128 | 1.85 ± 1.85 | 1.84 ± 1.80 | 14,334 |
+| 0.33 | 2,089 | 2,164 | 0.93 ± 0.98 | 0.86 ± 0.84 | 2,887 |
+
+The survey draws an equilibrium gap occupancy and a conditional age from the same rates. A rhizome must have had time to reach each daughter. Moisture, depth above the roots, salinity, burial, slope and moving sand limit establishment. The survey resolves one generation of spread under stationary local conditions. It does not advance a rhizome front through later changes in the bank. Flowering and ripening share a stem tip. The [wind test](../../tests/studio-marsh-and-woodland.test.js) checks all 284 moving reference parts, including the 13 new stems.
+
+### Surface hunters
+
+At 96 independent sites in a 29 cm deep pond, 72 adults were present initially and 69 after 72 ecological hours. All the visit identities turned over. Generating directly at the later phase with the same food and water reproduced the residents and their poses. A separate comparison held the ecological clock fixed for 12 seconds of movement.
+
+| Motion across occupied sites | Opening mean ± SD | After 12 seconds |
+| --- | ---: | ---: |
+| Speed (cm/s) | 3.19 ± 2.92 | 2.91 ± 2.41 |
+| Distance from survey center (cm) | 8.80 ± 4.72 | 8.44 ± 4.61 |
+| Height above water (body lengths) | 0.181 ± 0.013 | 0.181 ± 0.013 |
+
+Adults visit from outside the patch. Each site samples a staggered 4–9 ecological hour interval, with arrival limited by local water, salinity and prey. The survey replays a 6–22 second window of recent motion, capped by visit age. On return to an occupied site it replays up to six seconds. These are finite estimates of recent motion. Eggs and juvenile growth are unresolved.
+
+The CPU contact solve runs at steps of at most 1/240 s. It treats the film as a local plane across six feet and estimates support from wetted length, surface tension and depression over a capillary length. The midlegs sweep against water and the hindlegs resist slip. The [tests](../../tests/studio-swale-surface.test.js) balance body and water impulses after gravity, reverse a turn, change the current, remove surface tension and increase body size. A 66 mm body loses support. Both 9 and 14 mm adults recover from an 8 cm drop. The water column receives the reaction where a live water solver is present. The model omits individual vortices and capillary waves.
+
+A foreleg can take a share of emerging insects only in contact with the film. Resolved food use offsets background demand in the same patch, with up to 28% going back to swale nutrients and the rest leaving with the open population. The checks include a saline release, stopped ecological time, exhausted food, low oxygen and loss of the freshwater lens. [Grabs](../../tests/studio-animal-grab.test.js), [travel](../../tests/studio-wildlife-travel.test.js) and the swale tests cover restraint, escape, cross-shore transfer, save and return, changing detail, and agreement between the worker and local simulation.
+
+### Regional history
+
+All four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) include the background hunt throughout the 15 years leading into the survey year. Against the same 100 seed and date pairs before the change (commit `d140c21`), mean larval stock fell from 2.01657 ± 0.08446 to 2.01196 ± 0.08462 in regional stock units. Every pair showed a decrease. Mean swale nutrients rose from 2.48154 ± 0.57274 to 2.48535 ± 0.57110. The correlation between larvae and nutrients changed from −0.6745 to −0.6738. The salinity series was unchanged. The values describe the model under matched weather. The [history checks](../../tests/studio-ecology-history.test.js) restored all 100 checkpoints and reproduced the next checkpoint from a 15-day replay within 1e−9.

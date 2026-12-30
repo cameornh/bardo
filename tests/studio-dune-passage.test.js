@@ -239,7 +239,8 @@ test('live autumn dunes supply real flowers and independent travelling adults wi
   if(tiles.has(u+','+v))continue;
   tiles.add(u+','+v);
   const sites=land.crowns(u,v,assets);
-  assert.deepEqual(sites.filter(p=>p.speciesId!==id),land.crowns(u,v,assets.slice(0,i)));
+  // Keep later plants and their variant indices when removing only goldenrod.
+  assert.deepEqual(sites.filter(p=>p.speciesId!==id),land.crowns(u,v,assets.map(a=>a===asset?null:a)));
   for(const p of sites.filter(p=>p.speciesId===id)){
    if(p.parent)buds++;
    const q=flowerPoint(ctx,p,day);

@@ -556,3 +556,12 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Texas A&M, naked goby](https://txmarspecies.tamug.edu/fishdetails.cfm?scinameID=Gobiosoma+bosc) · Chat · Broad bars, high eyes, smooth sides, joined pelvic fins and preference for marshes and oyster reefs.
 - [Chesapeake Bay Program, gobies](https://www.chesapeakebay.net/discover/field-guide/entry/gobies) · Chat · Small bottom prey and use of crevices in shell beds.
 - [Naked goby diet across four estuaries](https://onlinelibrary.wiley.com/doi/10.1111/jfb.12425) · Chat · Daytime visual feeding informs the daily cycle. The simulation pools small prey and leaves the exact mix unresolved.
+
+### Freshwater swales
+
+- [Florida plant identification guide](https://www.swfrpc.org/wp-content/uploads/Projects/FMFAM/Final-FMFAM-Plant-Identification-Guide-20150930.pdf#page=56) · Chat · Gulf coast spikerush occupies fresh and mildly brackish wetlands. The bank salinity, inundation and burial responses are model estimates.
+- [Kew, Eleocharis cellulosa](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A306744-1/general-information) · Chat · Creeping rhizomes, upright green stems and a solitary straw-colored spikelet inform the clonal habit and flowering form.
+- [NEON Biorepository, Eleocharis cellulosa](https://biorepo.neonscience.org/portal/taxa/index.php?clid=8658&taxauthid=1&tid=30567) · Chat · Stem dimensions help set the slender round cross section.
+- [Hu, Chan and Bush, The hydrodynamics of water strider locomotion](https://www.nature.com/articles/nature01793) · Chat · Surface tension supports resting weight. The rowing stroke transfers momentum into water. The contact solver approximates that transfer without resolving vortices.
+- [University of Maine, water striders](https://extension.umaine.edu/home-and-garden-ipm/fact-sheets/common-name-listing/water-striders/) · Chat · Quiet water, propulsion by the long middle pair and steering by the trailing legs.
+- [Colorado State University, water striders](https://webdoc.agsci.colostate.edu/bspm/Hexapoda%20%28Insects%29/Water%20Striders.pdf#page=1) · Chat · The short forelegs catch prey in the surface film. Emerging insects supply one part of that diet in the swales.

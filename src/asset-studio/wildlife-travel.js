@@ -302,6 +302,10 @@ export function checkpointPose(a){
 }
 
 function compactSite(a,land,level){
+ // A film contact spans millimetres. Keep its stroke and velocity
+ // together rather than reconstructing a swimmer from the bed depth.
+ if(a.kind==='water-strider')return {kind:a.kind,id:a.id,approach:a,
+  pocket:a.confined?[a.x,a.z,a.y]:undefined};
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,recoil,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
@@ -345,6 +349,11 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const old=sites[i];
   const stay=old?.pocket&&idOf(old)===idOf(slot);
   const {pocket,approach,...a}=stay?old:slot;
+  if(group==='striders'){
+   const resident=structuredClone(approach??slot);
+   if(resident.skate)resident.elapsedSurface=seconds;
+   return resident;
+  }
   if(approach){
    // Advance an independent copy. A saved approach can be read again.
    Object.assign(a,structuredClone(approach),{elapsedFlight:seconds});
@@ -409,7 +418,7 @@ export function checkReturnStep(a,x,y,z,land,level,time,shellField){
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   if(a.jet)carryBell(a,x,Math.max(y,bed),z);
   if(a.pipe&&back!=null){a.bearing=back;a.stateTimer=.5;}
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.pipe||a.buzz||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.pipe||a.buzz||a.skate||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

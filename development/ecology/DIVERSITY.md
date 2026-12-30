@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 46 | 29 |
-| Invertebrates | 130–180 | 156 | 53 | 103 |
+| Plants and algae | 65–85 | 75 | 47 | 28 |
+| Invertebrates | 130–180 | 156 | 54 | 102 |
 | Vertebrates | 50–70 | 64 | 29 | 35 |
-| Total | 245–335 | 295 | 128 | 167 |
+| Total | 245–335 | 295 | 130 | 165 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Gulf coast spikerush and water striders](FOOD-WEB-CHECKS.md#freshwater-swales) share interdunal ponds. Look along wet banks for clonal stands and across the open water for surface hunters.
 
 [Flatback mud crabs and naked gobies](FOOD-WEB-CHECKS.md#oyster-reef-residents) seek shelter beneath tilted valves and feed along the shelf.
 
@@ -48,7 +50,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Marsh & swale | Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
+| 18 | Plants | Marsh & swale | Duck potato, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
@@ -71,7 +73,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Invertebrates | Foredune | American bird grasshopper, Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
 | 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
-| 19 | Invertebrates | Marsh & swale | Eastern pondhawk, Rambur’s forktail, Water strider, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
+| 19 | Invertebrates | Marsh & swale | Eastern pondhawk, Rambur’s forktail, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
 | 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
 | 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Green anole, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |

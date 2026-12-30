@@ -1,3 +1,4 @@
+import {holdStrider} from '../surface-stride.js';
 import {beatWings} from '../dune-flight.js';
 import {holdGoby} from '../reef-motion.js';
 import {holdPipefish} from '../gulf-pipefish.js';
@@ -23,6 +24,7 @@ function poseHeld(actor){
  if(a.swim)return holdGoby(a,dt,burst,actor.flow,actor.surface);
  if(a.pipe)return holdPipefish(a,dt,burst,actor.flow,actor.surface);
  if(a.motor)return holdSwimmer(a,dt,burst);
+ if(a.skate)return holdStrider(a,dt,burst);
  if(a.buzz)return beatWings(a,dt,burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
  if(articulatedStride(a)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});

@@ -1,5 +1,6 @@
 import {shellContacts} from './clam-form.js';
 import {darklingPose} from './beach-darkling.js';
+import {striderPose} from './surface-stride.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
 import {reefParts} from './reef-form.js';
@@ -108,6 +109,16 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return parts;
  }
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.skate){
+  const parts=[],{point,head,legs}=striderPose(a);
+  const link=(p,q,r)=>segment(parts,new Vector3(...p),new Vector3(...q),l*r);
+  link(point(-.54),point(.34),.079);
+  link(head(0),head(.14),.077);
+  for(const {root,knee,foot,tip} of legs){
+   link(root,knee,.015);link(knee,foot,.011);link(foot,tip,.008);
+  }
+  return parts;
+ }
  if(a.reefMobile)return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
  if(a.pipe){

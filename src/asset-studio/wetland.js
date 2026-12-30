@@ -2,7 +2,7 @@ import {fillSurface,moundGLSL,surveyHash as hash} from './island-shore/mound-sur
 import {leafHabitat} from './coastal-leaf-life.js';
 import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
-import {inundation,marshById,swaleById,swalePlants,recruitMarsh} from './salt-marsh.js';
+import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {beachBean,groundcherry,goldenrod,recruitDrift,recruitStolons} from './drift-seed.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
@@ -947,8 +947,12 @@ export class Wetland {
   if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
   if(drift!==undefined)recruitDrift(this,tx,tz,REED_TILE,out,drift,randomSequence(salt^0x612582d3));
   if(perennial!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,perennial,randomSequence(salt^0x799f45b));
-  if(swale)recruitMarsh(this,tx,tz,REED_TILE,out,swale,randomSequence(salt^0x48ff1901),swalePlants);
+  if(swale)recruitMarsh(this,tx,tz,REED_TILE,out,swale,randomSequence(salt^0x48ff1901),swaleBank);
   if(autumn!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,autumn,randomSequence(salt^0x3fe7a253),goldenrod);
+  // Separate the clonal understory from the seed bank so new shoots
+  // leave the older survey and its random stream intact.
+  if(swale)for(const s of swalePlants)if(s.rates&&swale.has(s.id))
+   recruitStolons(this,tx,tz,REED_TILE,out,swale.get(s.id),randomSequence(salt^0x790cb335),s);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

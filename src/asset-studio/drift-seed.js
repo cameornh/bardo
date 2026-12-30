@@ -73,18 +73,19 @@ export function recruitDrift(land,tx,tz,tile,out,variant,rand){
 
 // Sample one generation of underground lateral growth in the same survey.
 // A bud has to reach the new site before it can lose its own shoot. Draw
-// the four potential buds in a fixed order even when a neighbour blocks one.
+// the potential buds in a fixed order even when a neighbour blocks one.
 export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherry){
  const {rates=perennialRates,gap:radius=.32,scale=[.25,.12],survey='perennial'}=spec;
  const mid=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
- if(mid<0||mid>105)return;
+ if(mid<0||mid>(spec.reach??105))return;
  const datum=land.climate.seaLevelOffset??0;
- const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<radius**2);
+ const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<radius**2&&
+  (!spec.understorey||p.speciesId===spec.id));
  function shoot(id,x,z,e,years,fit,yaw,parent){
   const size=(scale[0]+scale[1]*fit)*(.23-.77*Math.expm1(-3*years));
   out.push({id,speciesId:spec.id,variant,x,z,y:e.elevation,terrainY:e.elevation,
    slopeX:e.slopeX,slopeZ:e.slopeZ,years,yaw,size,vitality:fit,leanX:0,leanZ:0,
-   origin:parent?'stolon':'seed rain',parent,subVariant:0,hueShift:(fit-.5)*.12});
+   origin:parent?(spec.origin??'stolon'):'seed rain',parent,subVariant:0,hueShift:(fit-.5)*.12});
  }
  for(let i=0;i<20;i++){
   const x=(tx+rand())*tile,z=(tz+rand())*tile,u=rand(),life=rand(),yaw=rand()*6.283185;
@@ -94,7 +95,7 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
   if(u>=arrival/(arrival+loss))continue;
   const years=ageAtSurvey(life,loss),id='stand/'+tx+'/'+tz+'/'+survey+'-'+i;
   shoot(id,x,z,e,years,fit,yaw);
-  for(let j=0;j<4;j++){
+  for(let j=0;j<(spec.buds??4);j++){
    const a=yaw+j*2.4+.34*rand(),d=.35+.48*rand(),survival=rand();
    const age=years-d/(.42+.86*fit);
    const px=x+d*Math.cos(a),pz=z+d*Math.sin(a);

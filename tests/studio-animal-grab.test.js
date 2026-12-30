@@ -17,6 +17,7 @@ import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
+import {stepStriders} from '../src/asset-studio/water-strider.js';
 import {vaultRows} from '../src/asset-studio/sketch-fauna/vault.js';
 import {findVault,REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
@@ -83,6 +84,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
+ const strider=coastal.sectorRecords.get('gulf:0').striders.find(a=>a.present);
+ assert.ok(strider);
+ forms.set(strider.kind,{a:strider,group:'striders'});
  coastal.articulatedBirds=true;
  coastal.spawnSector(0,land,'bay');
  const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
@@ -176,6 +180,16 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   if(passive){
    assert.ok(!a.releaseAlarm&&!a.handMemory,id);
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
+   continue;
+  }
+  if(group==='striders'){
+   assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
+   const {vx,vz,y}=a;
+   stepStriders([a],1/60,{land:world.land,ecology:coastal.ecology,time:1/60,seaLevel:.1});
+   assert.equal(a.skate.contacts,0);
+   assert.equal(a.vx,vx);
+   assert.equal(a.vz,vz);
+   assert.ok(a.y<y);
    continue;
   }
   if(a.vault){

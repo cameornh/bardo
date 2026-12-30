@@ -15,7 +15,7 @@ test('the published guide covers the live rosters and keeps future forms separat
  for(const {id} of [...COASTAL_SPECIES,...marshPlants,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
  assert.deepEqual(inventory.filter(r=>r.group==='Salt marsh').map(r=>r.id).sort(),marshPlants.map(s=>s.id).sort());
  assert.ok(current.has('spionid')&&current.has('epiphytes'));
- for(const id of ['needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
+ for(const id of ['water-strider','gulf-coast-spikerush','needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
  assert.ok(!current.has('sea-star')&&!current.has('sargassum-wrack'));
  for(const row of inventory){
   if(row.status==='Shore finds'){
@@ -58,9 +58,9 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   names.add(name);
  }
  assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
- assert.deepEqual(living,{Plants:46,Invertebrates:53,Vertebrates:29});
- assert.deepEqual(planned,{Plants:29,Invertebrates:103,Vertebrates:35});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,169);
+ assert.deepEqual(living,{Plants:47,Invertebrates:54,Vertebrates:29});
+ assert.deepEqual(planned,{Plants:28,Invertebrates:102,Vertebrates:35});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,167);
  for(const name of ['Redhead duck','Lesser scaup','Blue-winged teal']){
   assert.ok(inventory.some(r=>r.name===name&&r.kind==='Animals'&&r.status==='Planned'));
  }

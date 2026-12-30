@@ -129,6 +129,8 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
+import {surfaceSites,stepStriders,transferStriders} from './water-strider.js';
+import {drawStriders} from './strider-form.js';
 import {seedBuckeyes,stepBuckeyes} from './buckeye.js';
 import {drawBuckeyes} from './buckeye-form.js';
 import {seedSweatBees,stepSweatBees,drawSweatBees} from './sweat-bee.js';
@@ -1189,7 +1191,7 @@ export class CoastalFaunaSim {
   if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal||a.vault)
    moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
-  if(this.ecology?.origins)rehomeSwimmers(this);
+  if(this.ecology?.origins){rehomeSwimmers(this);transferStriders(this);}
   if(this.sketchWildlife&&this.habitatTravel)rehomeShellBeds(this);
   // Evict distant sectors cleanly while preserving all user-placed assets
   const keepEvictRad = ACTIVE_SECTOR_RADIUS + 1;
@@ -1543,6 +1545,12 @@ export class CoastalFaunaSim {
    }
    if(this.speciesCare)rec.speciesCare=true;
    this.sectorRecords.set(secKey, rec);
+   const saved=this.archive.get(secKey);
+   if(saved?.striders){
+    // A visitor displaced into the bay keeps its own departure clock.
+    rec.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this));
+    stepStriders(rec.striders,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
+   }
    this._rebuildGlobalAux();
 
    const addSub = (n, fn) => { for (let i = 0; i < n; i++) fn(i, n); };
@@ -1620,7 +1628,10 @@ export class CoastalFaunaSim {
   }
 
   // ---------------- GULF SHORELINE & NEARSHORE SECTOR ----------------
-  const swales = findSectorSwaleBasins(land, aStart, aEnd, this.articulatedWorms&&land.coastProfile);
+  // Follow the backshore extension in live swale surveys even when
+  // the caller is surveying only terrestrial and surface animals.
+  const stretch=this.articulatedWorms||this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife;
+  const swales = findSectorSwaleBasins(land, aStart, aEnd, stretch&&land.coastProfile);
   const seagrass = findSectorSeagrass(land, aStart, aEnd, -22, -7, seaLevel);
   const bermRoost = findSectorBermRoost(land, aMid, 4.5, 10.5, seaLevel);
   const nestRoost = findSectorBermRoost(land, aMid + lerp(-6, 6, rng()), 11.5, 19.5, seaLevel);
@@ -2199,6 +2210,13 @@ export class CoastalFaunaSim {
    const sector=this.sectorRecords.get(secKey);
    const roster=(group,seed)=>returnSites(this,land,secKey,saved,group,swaleWater(this),seed);
    if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife){
+    // An active save from before this survey keeps its original roster.
+    // Survey the water on the first return, as for an unseen stretch.
+    if(!saved||saved.striders||saved.awaySince!=null){
+     sector.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this))??
+      surfaceSites(swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1193)),secKey);
+     stepStriders(sector.striders,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
+    }
     sector.raccoons=saved?.raccoons?returnSites(this,land,secKey,saved,'raccoons',swaleWater(this),null,rangeHistory):
      seedRaccoons(land,worldAtShore,aMid,secKey,this.ecology.seed);
     for(const a of sector.raccoons)if(!a.stride)driveWalker(a,0,{land});
@@ -2584,6 +2602,7 @@ export class CoastalFaunaSim {
       }else pushBucket('drifters',sk,v);
      }
     }
+    if(sector.striders)stepStriders(sector.striders,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
     insectCtx.runners=ecology?.origins?this._buckets.dunePredators.get(key):null;
@@ -3002,7 +3021,7 @@ export class CoastalFaunaSim {
    });
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(settleHunts(ctx))this.hasRecoil=true;
-   if(dt>0&&ecology?.origins)rehomeSwimmers(this);
+   if(dt>0&&ecology?.origins){rehomeSwimmers(this);transferStriders(this);}
    ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
@@ -3254,6 +3273,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
+  if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
@@ -5224,7 +5244,8 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
-   if(animal.shellBody){
+   if(animal.shellBody||animal.skate){
+    if(animal.skate)delete animal.initialY;
     animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
    }
    if(animal.jet)carryBell(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
@@ -5272,18 +5293,18 @@ export class CoastalFaunaView {
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }
   if(this.hand?.some(item=>item.animal.shellBody))rehomeShellBeds(this.sim);
-  if(this.sim.handSectors&&this.sim.ecology?.origins)rehomeSwimmers(this.sim);
+  if(this.sim.handSectors&&this.sim.ecology?.origins){rehomeSwimmers(this.sim);transferStriders(this.sim);}
   if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}
   this.hand=null;
  }
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.skate?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;

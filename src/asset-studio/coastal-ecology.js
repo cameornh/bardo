@@ -34,6 +34,7 @@ import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
 import {startInsectAudit} from './coastal-insect-audit.js';
+import {advanceSurfaceHunt} from './swale-emergence.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside,darkling} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -817,6 +818,7 @@ export class CoastalEcologySim {
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide,f2.litterActivity);
    advanceInsects(this,h,f2.season.day,f2);
+   advanceSurfaceHunt(this,h);
    // Live cycles supply the end of the elapsed interval. Manual playback
    // holds the chosen hour. Legacy callers supply midpoint weather.
    const end=duneClock.endHour??(f2.solarHour+duration/2);
