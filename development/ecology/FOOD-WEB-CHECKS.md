@@ -598,3 +598,17 @@ The regional model tracks eggs, a combined immature stage through pupation and a
 Only adults have independent visible bodies. Up to 12 potential encounters per 48 m of shore sample the same stranding events as the visible blades. Age and moisture favour damp cover. The six feet drive motion, the head tracks nearby food and feeding requires the mouth to reach the grounded end of the strand. The regional stock pays once per stretch. A beetle samples that ration at its current location, without eating it twice. Individual fragments do not have separate grazing histories. The [handling checks](../../tests/studio-animal-grab.test.js) include restraint, free feet during carrying and escape after release.
 
 The four CPU histories include 15 preceding years and a further year of observation. Adult abundance sampled every four days during that final year ranged from 0.011 to 0.353 across all four coasts. Annual means were 0.130, 0.131, 0.137 and 0.146 for weather seeds 733, 3191, 842 and 4253. Maximum sampled insect and wrack budget error was below 2.2 × 10⁻⁹. All 96 seasonal checkpoint transitions replayed with a maximum absolute difference below 3.4 × 10⁻¹⁰ in the compared variables. These are finite seasonal histories and normalized food stocks. Field densities and local development times remain uncalibrated.
+
+## Sweat bee shell and flight
+
+These are three direct renders of the same forager. The pose, camera and shell are fixed. Moving the sun changes the light reflected toward the observer. Switching the finish to **Uncoated** in a separate late-morning exposure left dark brown plates and removed the green, while keeping the eyes and wings.
+
+| Morning | Late morning | Afternoon |
+| --- | --- | --- |
+| ![Blue-green reflected light](sweat-bee-morning.webp) | ![Green reflected light](../../tests/results/shell-island-field-guide/sweat-bee.webp) | ![Yellow-green reflected light](sweat-bee-afternoon.webp) |
+
+The 7–9 mm forager takes its form from female *Agapostemon*. The six abdominal plates overlap darker flexible joins. The compound eyes and three smaller eyes have their own glossy material. The wing membranes and veins turn together about the wing span. The same foot endpoints constrain the knees, ankles and the hind legs’ pollen brushes. The contact model follows those links and retains a coarse body envelope. Hairs, veins and individual plates are visual detail. The flower probe, flight effort, nest and nectar stores still follow the [foraging survey](#foredune-pollination-and-shallow-grazing).
+
+The editable **Layered green shell** finish models alternating transparent layers over a dark backing. Direct lighting uses the incidence angle on each reflecting facet. The wider reflection samples the spherical harmonic environment. Small depressions change the local normal and fade below pixel resolution. The [optics checks](../rendering/BACKLOG.md#spectral-rendering-study) compare the shader with a separate matrix calculation. The [bee and material tests](../../tests/studio-layered-cuticle.test.js) also change the wing stroke, head direction, size and camera detail and reload an edited finish.
+
+The [sweat bee study](SOURCES.md#sweat-bee-form-and-colour) found reversible colour changes in preserved specimens with humidity. The fine structure responsible is still uncertain. Layer spacing here is a design estimate, fixed for each part. Air humidity does not change it.

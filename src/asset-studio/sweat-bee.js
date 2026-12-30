@@ -1,3 +1,6 @@
+import {Color} from 'three';
+import {birdMaterials,greenShell,greenShellBase,greenShellFinish} from './organism-materials.js';
+import {finishIndex} from './spectral-optics.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {backshoreExtension} from './coastal-morphology.js';
 import {nectarGuilds} from './coastal-phenology.js';
@@ -12,6 +15,8 @@ import {advanceGaze,notice} from './animal-attention.js';
 const {sin,cos,atan2,hypot,PI,min,max}=Math;
 const tau=2*PI;
 const length=a=>a.size*(a.sizeScale??1);
+const mix=(u,v,t)=>u.map((x,i)=>x+(v[i]-x)*t);
+const unit=v=>{const r=hypot(...v);return v.map(x=>x/r);};
 
 // A forager has a ground entrance and a short flight range. Sample
 // potential plants once. Flowering, cuts and water are live queries.
@@ -57,13 +62,17 @@ export function beatWings(a,dt,drive){
  return 21*b.amplitude**2*power(a);
 }
 
-export function beePose(a){
+function beeFrame(a){
  const L=length(a),b=a.buzz,c=cos(a.yaw),s=sin(a.yaw);
  const point=(f,y,r=0)=>[a.x+L*(f*c-r*s),a.y+L*(y+f*b.tilt),a.z+L*(f*s+r*c)];
  const turn=(a.gazeYaw??0)*(a.gazeWeight??0)*.54;
  const head=(f,y,r=0)=>point(.19+f*cos(turn)-r*sin(turn),y+f*(a.gazePitch??0)*.28,f*sin(turn)+r*cos(turn));
- const tip=head(.3,-.265);
- const legs=[];
+ return {point,head,tip:head(.3,-.265)};
+}
+
+export function beePose(a){
+ const L=length(a),b=a.buzz,c=cos(a.yaw),s=sin(a.yaw);
+ const {point,head,tip}=beeFrame(a),legs=[];
  const fold=min(1,b.amplitude*1.35);
  for(const sign of [-1,1])for(let i=0;i<3;i++){
   const x=.15-.105*i,root=point(x,-.072,.086*sign);
@@ -75,7 +84,17 @@ export function beePose(a){
   const d=hypot(dx,dy,dz),r=hypot(dx,dz)||.0001;
   const k=Math.sqrt(max(0,((.238+.027*i)*L)**2-.25*d*d))/(d||1);
   const knee=[root[0]+dx*(.5-k*dy/r),root[1]+dy*.5+k*r,root[2]+dz*(.5-k*dy/r)];
-  legs.push({root,knee,foot,hind:i===2});
+  // Hinge the tibia and foot on the same endpoint constraint. The ankle
+  // folds back in the plane of travel, even as the body yaws or pitches.
+  const delta=foot.map((x,j)=>x-knee[j]);
+  const reach=hypot(...delta),axis=delta.map(x=>x/reach);
+  const along=axis[0]*c+axis[2]*s;
+  const aft=unit([axis[0]*along-c,axis[1]*along,axis[2]*along-s]);
+  const tibia=(.238+.027*i)*L*.76,tarsus=tibia*.428;
+  const u=min(tibia,.5*(reach+(tibia*tibia-tarsus*tarsus)/reach));
+  const bend=Math.sqrt(max(0,tibia*tibia-u*u));
+  const ankle=knee.map((x,j)=>x+axis[j]*u+aft[j]*bend);
+  legs.push({root,knee,ankle,foot,hind:i===2});
  }
  return {point,head,tip,legs};
 }
@@ -131,7 +150,7 @@ function forage(a,dt,ctx,t,alarm){
  steer(a,dt,ctx,goal,alarm);
  a.state=alarm?'evading':headingHome?a.buzz.amplitude<.08?'resting':'returning':'foraging';
  if(headingHome||alarm||hypot(goal.x-a.x,goal.y-a.y,goal.z-a.z)>L)return false;
- const [x,y,z]=beePose(a).tip;
+ const [x,y,z]=beeFrame(a).tip;
  return hypot(x-p.x,y-p.y,z-p.z)<min(p.r,.19*L);
 }
 
@@ -182,52 +201,174 @@ export function stepSweatBees(sites,dt,ctx,firstSurvey=false){
  }
 }
 
-export function drawSweatBees(sites,camera,limit,out,span,record,outside){
+// All dimensions below are proportions of the same body length used by
+// the feet, flower contact and flight model. The abdomen narrows at both
+// the petiole and the tip. Each tergite overlaps the following one.
+const tergites=[
+ // centre x, height, fore-aft radius, breadth, vertical radius
+ [-.189,.006,.088,.107,.087],
+ [-.26,.013,.094,.137,.114],
+ [-.34,.019,.095,.141,.12],
+ [-.415,.021,.088,.128,.11],
+ [-.48,.015,.075,.102,.09],
+ [-.532,.005,.063,.065,.061]
+];
+const pigment=new Color(greenShellBase).toArray();
+const coating=finishIndex(greenShellFinish.structuralFinish);
+const dark=[.044,.025,.014],umber=[.115,.063,.025],eye=[.037,.033,.026];
+const setae=[.54,.395,.181],silk=[.62,.526,.36];
+
+// Stable, decorrelated offsets along each patch of hair.
+const scatter=i=>{const v=sin(132.54*i+32.6)*7321.99;return v-Math.floor(v);};
+
+export function drawSweatBees(sites,camera,limit,out,span,record,outside,focalPixels=0){
  for(const a of sites){
   if(!a.present||!a.buzz||outside?.(a))continue;
   const d=camera?hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
   if(d>min(limit,8))continue;
   const first=out.length,L=length(a),{point:p,head:h,legs,tip}=beePose(a);
-  const line=(u,v,r,c,flat=1,metal=0,trans=0)=>span(out,...u,...v,r*L,...c,1,.02,0,flat,.33,metal,trans);
-  const green=[.028,.142+.068*a.rank,.063],jade=[.046,.207,.103],ink=[.009,.009,.008];
-  const bronze=[.15,.078,.023],brown=[.062,.042,.026];
-  line(p(-.54,.005),p(-.038,-.028),.149,green,.89,.46);
-  line(p(-.098,0),p(.234,.013),.162,jade,1,.49);
-  line(h(-.015,0),h(.215,-.029),.138,green,1.03,.47);
+  const pixels=(focalPixels||700)*L/max(d,.00001);
+  const detailed=pixels>9,close=pixels>32;
+  const hairFraction=min(1,max(0,(pixels-32)/255));
+  function line(u,v,r,c,rough=.42,flat=1,soft=.02,density=1,trans=0){
+   const e=span(out,...u,...v,r*L,...c,density,soft,0,flat,rough,0,trans);
+   if(e)e.micro=true;
+   return e;
+  }
+  function plate(frame,x,y,z,rx,rz,ry,spacing=1,pitch=.016){
+   const end=frame(x+rx,y,z);
+   const e=line(frame(x-rx,y,z),end,rz,pigment,greenShellFinish.roughness,ry/rz);
+   if(!e)return;
+   // Restore the prescribed semi-axis. The default joint overlap is for limbs.
+   e.ax=end[0]-e.cx;e.ay=end[1]-e.cy;e.az=end[2]-e.cz;
+   e.materialId=greenShell;
+   e.coating=coating;
+   e.spacing=spacing;
+   e.poreSpacing=L*pitch;
+  }
+  function lens(u,v,r,flat){
+   const e=line(u,v,r,eye,.1,flat);
+   if(e)e.materialId=birdMaterials.eye;
+  }
+  function hair(u,v,r,c){
+   line(u,v,r,c,.72,1,.49,.34,.35);
+  }
+  // Intersegmental membrane is visible only between the plates.
+  line(p(-.19,.003),p(-.074,-.018),.063,dark);
+  if(detailed){
+   for(let j=1;j<tergites.length;j++){
+    const [x,y,,rz,ry]=tergites[j],prev=tergites[j-1];
+    const r=.466*(rz+prev[3]),u=.5*(x+prev[0])+.19*(rz-prev[3]);
+    line(p(u-.014,y),p(u+.014,y),r,dark,.46,ry/rz);
+   }
+   for(const [x,y,rx,rz,ry] of tergites)plate(p,x,y,0,rx,rz,ry,.993,.012);
+   plate(p,-.091,.064,0,.071,.106,.060,1.018);
+   plate(p,.144,.058,0,.053,.123,.087,.996);
+  }else plate(p,-.345,.016,0,.237,.139,.117,.993);
+  plate(p,.04,.005,0,.171,.155,.146,1,.014);
+  plate(h,.122,.008,0,.099,.149,.129,1.008,.011);
+  if(detailed)plate(h,.171,-.063,0,.055,.084,.075,1.017,.011);
   for(const sign of [-1,1]){
-   line(h(.088,.082,sign*.137),h(.163,-.093,sign*.127),.065,ink);
-   const b=a.buzz,fold=min(1,1.42*b.amplitude);
-   const stroke=fold*(.56+.44*sin(b.phase));
-   const root=p(.078,.113,sign*.086),end=p(-.56+.43*stroke,.15+.31*fold*cos(b.phase),sign*(.08+.61*stroke));
-   line(root,end,.102,[.29,.231,.137],.076,.04,.78);
-   if(d>1.7)continue;
-   const vein=(t,x,y)=>root.map((v,i)=>v+(end[i]-v)*t+L*[x*cos(a.yaw)-sign*y*sin(a.yaw),x*.07,x*sin(a.yaw)+sign*y*cos(a.yaw)][i]);
-   const joint=vein(.63,.062,.055);
-   line(root,joint,.0075,bronze);
-   line(joint,end,.0075,bronze);
-   line(vein(.3,0,0),vein(.88,-.042,-.039),.006,brown);
-   line(root,p(-.41+.29*stroke,.1+.29*fold*cos(b.phase),sign*(.16+.43*stroke)),.064,[.49,.43,.31],.1,0,.73);
-   const elbow=h(.31,.14,sign*.094);
-   line(h(.201,.025,sign*.046),elbow,.013,brown);
-   line(elbow,h(.433,.07,sign*.207),.013,ink);
-   // Follow the taper of the abdomen with narrow dark segment margins.
-   for(const x of [-.198,-.29,-.38,-.462]){
-    const r=.164*Math.sqrt(1-((x+.289)/.31)**2);
-    let prev;
-    for(let j=0;j<=8;j++){
-     const q=p(x+.009*cos(j*PI/8),-.01+r*.91*cos(j*PI/8),sign*r*sin(j*PI/8));
-     if(prev)line(prev,q,.011,[.022,.046,.019]);
-     prev=q;
+   const z=sign*.128;
+   lens(h(.146,.082,z),h(.177,-.069,z*.89),.062,.86);
+   // The two wing pairs share the stroke. The smaller hindwing fans
+   // behind the leading membrane. Keep span constant as elevation changes.
+   const fold=min(1,1.42*a.buzz.amplitude);
+   const sweep=.16+fold*(.74+.57*sin(a.buzz.phase));
+   const rise=.129+.52*fold*cos(a.buzz.phase);
+   function wing(x,angle,len,width,hind){
+    const root=p(x,.112,.105*sign);
+    const heading=angle-sign*a.yaw;
+    const along=[-cos(heading)*cos(rise),sin(rise),sign*sin(heading)*cos(rise)];
+    // Pitch the leading edge about the span as the stroke reverses.
+    const pitch=.17-.59*fold*cos(a.buzz.phase);
+    const across=[sin(heading)*cos(pitch)+cos(heading)*sin(rise)*sin(pitch),
+     cos(rise)*sin(pitch),sign*(cos(heading)*cos(pitch)-sin(heading)*sin(rise)*sin(pitch))];
+    const at=(t,v=0)=>root.map((x,i)=>x+L*(len*t*along[i]+width*v*across[i]));
+    const e=line(root,at(1),width,[.116,.091,.068],.2,.05,.46,.62,.21);
+    if(e){
+     e.materialId='insect-wing';
+     e.sx=across[0]*L*width;e.sy=across[1]*L*width;e.sz=across[2]*L*width;
+    }
+    if(!detailed)return;
+    // Connected marginal, radial and cross veins, all in the wing plane.
+    function vein(radius,...nodes){
+     let u=at(...nodes[0]);
+     for(let i=1;i<nodes.length;i++){
+      const v=at(...nodes[i]);
+      line(u,v,radius,umber,.37,1,.44,.70,.16);
+      u=v;
+     }
+    }
+    vein(hind?.004:.005,[0,0],[.31,.68],[.69,.72],[.90,.48],[.98,.22]);
+    vein(.0029,[.98,.22],[1,0],[.973,-.25],[.87,-.42],[.64,-.84],[.36,-.76],[.14,-.41],[0,0]);
+    vein(.0035,[0,0],[.34,.03],[.66,-.18],[.87,-.42]);
+    if(hind||!close)return;
+    vein(.003,[.31,.68],[.34,.03],[.26,-.34],[.065,-.24]);
+    vein(.003,[.34,.03],[.52,.41],[.69,.72]);
+    vein(.003,[.52,.41],[.62,.19],[.81,.18],[.90,.39]);
+    vein(.003,[.62,.19],[.66,-.18],[.79,-.14],[.81,.18]);
+    vein(.003,[.26,-.34],[.48,-.63],[.66,-.18]);
+    vein(.0026,[.48,-.63],[.64,-.84]);
+   }
+   wing(.098,sweep,.674,.103,false);
+   if(pixels<3.5)continue;
+   wing(.027,sweep-.27*fold,.46,.063,true);
+   plate(p,.092,.103,sign*.11,.043,.028,.025,1.02);
+   const elbow=h(.306,.118,sign*.073);
+   line(h(.193,.023,sign*.042),elbow,.0115,dark);
+   const bend=h(.382,.103,sign*.151),joint=h(.442,.058,sign*.198);
+   line(elbow,bend,.011,umber);
+   line(bend,joint,.011,dark);
+   line(joint,h(.462,.007,sign*.218),.008,dark);
+   if(!detailed)continue;
+   line(h(.164,-.094,sign*.062),h(.216,-.153,sign*.017),.023,umber);
+   lens(h(.086,.135,sign*.047),h(.107,.143,sign*.047),.015,1);
+   if(!close)continue;
+   // Standing hairs around the collar and on the cheeks. Keep their
+   // roots in the plate, with a light scattering of longer guard hairs.
+   for(let j=0;j<151*hairFraction;j++){
+    const u=scatter(2*j),v=scatter(2*j+1);
+    const f=.17*cos(2*PI*u),t=sin(2*PI*u);
+    const phi=.23+1.28*v;
+    const y=.146*t*cos(phi),z=.155*sin(phi)*Math.abs(t)*sign;
+    const r=1.21+.22*scatter(j+400);
+    hair(p(.04+f,y,z),p(.013+f*r,y*r+.016*(u-.5),z*r),.00135,silk);
+   }
+   for(let j=0;j<37*hairFraction;j++){
+    const x=.215-.027*scatter(j+55),z=sign*.075*scatter(j+66);
+    const y=-.08+.107*scatter(j);
+    hair(h(x-.021,y,z),h(x+.025,y-.041*scatter(j+34),z*1.19),.0011,silk);
+   }
+   for(const [x,y,,rz,ry] of tergites.slice(1)){
+    for(let i=0;i<18*hairFraction;i++){
+     const t=PI*scatter(i+x),dy=ry*cos(t),z=sign*rz*sin(t);
+     const r=1.08+.13*scatter(i-x);
+     hair(p(x-.018,y+dy,z),p(x-.053,y+dy*r,z*r),.00125,setae);
     }
    }
   }
-  if(d<=1.7){
-   line(h(.189,-.08),tip,.015,brown);
-   for(const {root,knee,foot,hind} of legs){
-    line(root,knee,.024,brown);
-    const ankle=knee.map((v,i)=>v+.76*(foot[i]-v));
-    line(knee,ankle,hind?.034:.021,hind?bronze:brown);
-    line(ankle,foot,.013,brown);
+  if(pixels>=3.5){
+   if(detailed)lens(h(.145,.13),h(.164,.137),.015,1);
+   line(h(.189,-.08),tip,.011,dark);
+   for(const {root,knee,ankle,foot,hind} of legs){
+    const heel=mix(ankle,foot,.62);
+    line(root,knee,hind?.027:.021,dark,.4,.76);
+    line(knee,ankle,hind?.029:.017,umber,.38,hind?.74:.92);
+    line(ankle,heel,hind?.015:.010,dark);
+    line(heel,foot,.0085,umber);
+    if(!close||!hind)continue;
+    // Pollen brushes grow radially around the hind tibia. Transport
+    // their directions with the leg when the bee tucks up in flight.
+    const axis=unit(ankle.map((x,i)=>x-knee[i]));
+    const side=hypot(axis[0],axis[2])>1e-8?unit([-axis[2],0,axis[0]]):[1,0,0];
+    const normal=[axis[1]*side[2],axis[2]*side[0]-axis[0]*side[2],-axis[1]*side[0]];
+    for(let i=0;i<124*hairFraction;i++){
+     const t=.08+.84*scatter(i),theta=i*2.39996;
+     const len=.034+.031*sin(PI*t)*(.4+.73*scatter(i+140));
+     const v=mix(knee,ankle,t+.13).map((x,k)=>x+L*len*(side[k]*cos(theta)+normal[k]*sin(theta)));
+     hair(mix(knee,ankle,t),v,.00255,setae);
+    }
    }
   }
   record?.(a,first,out.length);

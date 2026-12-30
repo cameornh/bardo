@@ -497,7 +497,7 @@ export async function openField(){
    }
    if(key==='sweatBees'){
     a.y=bed+.204;
-    a.buzz={amplitude:Math.sqrt(9.81/21),phase:1.09,tilt:.02};
+    a.buzz={amplitude:Math.sqrt(9.81/21),phase:.82,tilt:.02};
    }
    if(key==='grasshoppers'||key==='darklings'){
     const frame=key==='darklings'?beetleFrame(a):hopperFrame(a);
@@ -741,7 +741,7 @@ export async function openField(){
   if(id==='snowy-egret')dir.set(-1,.105,.57);
   if(id==='willet')dir.set(-.91,.37,.64);
   if(id==='pickerelweed')dir.set(.48,.39,1);
-  if(id==='sweat-bee')dir.set(.42,.55,-1);
+  if(id==='sweat-bee')dir.set(.62,.71,-1);
   if(id==='beach-darkling-beetle')dir.set(.96,3.75,-1);
   if(id==='seaside-grasshopper')dir.set(.46,.40,-1);
   if(id==='atlantic-croaker')dir.set(.29,.12,1);
@@ -833,10 +833,10 @@ export async function openField(){
   const shellCase=id==='eyed-crab'||id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   // A species can lack leaf ageing traits and still need a daylight exposure.
   const foliage=plants.has(id);
-  const daylight=id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
+  const daylight=id==='sweat-bee'||id==='beach-darkling-beetle'||bask||wader||shellCase||foliage||ray||id==='green-porcelain-crab'||id==='ribbed-mussel'||id==='eastern-oyster'||id==='atlantic-oyster-drill'||id==='sargassum-wrack'||id==='floating-sargassum';
   if(daylight){
    view.headlamp=false;
-   view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
+   view.applyClimate({...land.climate,solarHour:exposure.solarHour??(wader?10.9:id==='sweat-bee'?11.6:10.6),cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;

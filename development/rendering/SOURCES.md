@@ -143,3 +143,8 @@ The December 12 live studio and beach pass added these material references.
 - [Applied Optics, Why some things are darker when wet](https://opg.optica.org/ao/abstract.cfm?uri=ao-27-7-1278) · Chat · Repeated absorption beneath a film on a rough surface.
 - [Wood and Fiber Science, moisture and wood colour](https://wfs.swst.org/index.php/wfs/article/download/2721/2526/7428#page=1) · Chat · How capillary moisture and species affect the optical response of wood.
 - [USDA Forest Products Laboratory, Finishing of Wood](https://www.fpl.fs.usda.gov/documnts/fplgtr/fplgtr113/ch15.pdf#page=8) · Chat · Distinguish weathering and staining from reversible wetting in the supplied driftwood photograph.
+
+## 2026-12-29
+
+- [Epicuticular reflection in chrysidid wasps](https://pubmed.ncbi.nlm.nih.gov/19513595/) · Chat · Cross sections and measured angular peak shift in *Hedychrum rutilans* motivated a finite layered reflector. The bee uses an estimated green optical spacing.
+- [Polarized iridescence of the Japanese jewel beetle](https://pmc.ncbi.nlm.nih.gov/articles/PMC3049007/) · Chat · Angle and polarization dependence of interference in a layered insect shell. See [sweat bee evidence](../ecology/SOURCES.md#sweat-bee-form-and-colour) for the distinction between the insect groups.

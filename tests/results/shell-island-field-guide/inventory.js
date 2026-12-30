@@ -1053,7 +1053,7 @@ const inventory=[
   "id": "sweat-bee",
   "name": "Sweat bee",
   "latin": "Agapostemon sp.",
-  "note": "Look for a flash of metallic green over an open dune flower. These small bees share nectar with leafcutters but raise their young in sandy ground. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
+  "note": "Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and nest in sand. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
  },
  {
   "status": "Beach",

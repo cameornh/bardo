@@ -7,8 +7,8 @@ Each list runs from the earliest recorded use to the latest. Dates follow the pr
 | Track | Sources | Work |
 | --- | --- | --- |
 | Simulation generality | [Audit evidence](generality/SOURCES.md) | [Backlog](generality/BACKLOG.md) |
-| Ecology | [318 entries](ecology/SOURCES.md) | [Backlog](ecology/BACKLOG.md) |
-| Rendering and optics | [90 entries](rendering/SOURCES.md) | [Backlog](rendering/BACKLOG.md) |
+| Ecology | [320 entries](ecology/SOURCES.md) | [Backlog](ecology/BACKLOG.md) |
+| Rendering and optics | [92 entries](rendering/SOURCES.md) | [Backlog](rendering/BACKLOG.md) |
 | Physics and materials | [158 entries](physics/SOURCES.md) | [Backlog](physics/BACKLOG.md) |
 | Environment, ocean and sky | [124 entries](environment/SOURCES.md) | [Backlog](environment/BACKLOG.md) |
 | Audio | [25 entries](audio/SOURCES.md) | [Backlog](audio/BACKLOG.md) |

@@ -287,7 +287,9 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   link(point(-.49,0),point(.2,0),.15);
   link(head(.04,0),head(.184,0),.135);
   link(head(.189,-.08),tip,.015);
-  for(const {root,knee,foot} of legs){link(root,knee,.023);link(knee,foot,.018);}
+  for(const {root,knee,ankle,foot,hind} of legs){
+   link(root,knee,hind?.027:.021);link(knee,ankle,hind?.029:.017);link(ankle,foot,hind?.015:.010);
+  }
   return out;
  }
  if(a.stride?.hopper||a.stride?.walker==='beetle'){

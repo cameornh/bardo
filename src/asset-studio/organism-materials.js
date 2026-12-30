@@ -1,4 +1,6 @@
 import {Color,Vector2} from 'three';
+import {cuticleStack} from './layered-cuticle.js';
+import {finishIndex} from './spectral-optics.js';
 import {LIMITS,material} from './model.js';
 import {frondDensity,frondMaterial} from './pelagic-drift.js';
 
@@ -17,7 +19,12 @@ const wet={heatCapacity:3500,thermalConductivity:.5,porosity:.04,waterContent:.7
 export const pearlProperties={density:2720,porosity:.003,roughness:.16,youngModulus:6e10,
  tensileStrength:4e6,yieldStress:2.5e7,heatCapacity:820,thermalConductivity:2.2};
 export const mantleProperties={...wet,density:1050,roughness:.31,youngModulus:1.4e5,tensileStrength:8e4,yieldStress:4e4};
+export const greenShell='spectral-'+cuticleStack.id;
+export const greenShellFinish={structuralFinish:cuticleStack.id,opticalScale:1,
+ roughness:.26,porosity:.08,density:1180,youngModulus:3.5e9,tensileStrength:1.2e7,grainDepth:0,fleckAmount:0};
+export const greenShellBase='#2a2616';
 const definitions=[
+ [greenShell,cuticleStack.name,greenShellBase,greenShellFinish],
  ['clam-mantle','Clam mantle','#317f9d',mantleProperties],
  ['porcelain-pearl','Porcelain pearl','#fff4df',pearlProperties],
  ['bird-plumage','Feather','#ece8df',{...featherProperties,waterContent:.35}],
@@ -84,6 +91,10 @@ export class SurfaceSample {
    tint.setRGB(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b);
   }
   finish.set(m.roughness,m.metallic??0);
+  if(preset.structuralFinish){
+   this.coating=finishIndex(m.structuralFinish);
+   this.scale=m.opticalScale??1;
+  }
   return this;
  }
 }
@@ -110,6 +121,10 @@ export class OrganismSurfaces {
     e.r*=tint.r;
     e.g*=tint.g;
     e.b*=tint.b;
+   }
+   if(e.poreSpacing){
+    e.coating=sample.coating;
+    e.opticalScale=sample.scale;
    }
    e.rough=finish.x;
    e.metal=finish.y;

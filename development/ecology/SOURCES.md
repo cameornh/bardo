@@ -524,3 +524,8 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [BugGuide, Phaleria testacea](https://www.bugguide.net/node/view/46851) · Adult size and coastal range.
 - [BugGuide, beach wrack darkling beetles](https://www.bugguide.net/node/view/444879) · A Florida and Georgia collector describes *P. testacea* sharing stranded seaweed with another species. The photographed animal is *P. picipes*.
 - [Short-term wrack removal study](https://pubmed.ncbi.nlm.nih.gov/27344395/) · *P. testacea* declined on Brazilian beaches after removal. This motivates the direction of the response. Local rates on Shell Island remain estimates.
+
+### Sweat bee form and colour
+
+- [Wild Florida Photo, brown-winged striped sweat bee](https://www.wildflphoto.com/species.php?id=295&k=a) · Chat · Female *Agapostemon splendens* as a reference for the dark abdominal margins, blue-green plates and two wing pairs.
+- [Humidity and structural colour in sweat bees](https://pubmed.ncbi.nlm.nih.gov/42017220/) · Chat · Reversible colour shifts in *A. subtilior* specimens and the limits of an inference about the cuticle. The [optical analogues](../rendering/SOURCES.md#2026-12-29) inform the rendering model.

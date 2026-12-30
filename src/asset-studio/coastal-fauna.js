@@ -1,4 +1,5 @@
-import {birdMaterials,OrganismSurfaces} from './organism-materials.js';
+import {cuticleReliefGLSL} from './layered-cuticle.js';
+import {birdMaterials,greenShell,OrganismSurfaces} from './organism-materials.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {FeatherCoat,downLimit} from './feather-coat.js';
 import {sampleSpine} from './serpentine.js';
@@ -3237,7 +3238,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
-  if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside);
+  if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.grasshoppers)drawGrasshoppers(rec.grasshoppers,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
@@ -3998,7 +3999,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
  if(e.squidIridophore)buffers.mate[i4]=e.coverage??.76;
- dstMat[i4 + 2] = e.squidIridophore ? -2-(e.spacing??1) : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
+ // Structural plates use the spare pose attribute for the finish and
+ // physical pore pitch. Their local frame comes from the Gaussian axes.
+ if(e.poreSpacing)buffers.mate.set([e.coating,(e.opticalScale??1)*e.spacing,e.poreSpacing,0],i4);
+ dstMat[i4 + 2] = e.poreSpacing ? -4 : e.squidIridophore ? -2-(e.spacing??1) : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
 function updateFaunaInstances(mesh, count) {
@@ -4210,6 +4214,10 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
+    if(instMat.z == -4.){
+     vCore=vec4(instAxis/lA,0.);
+     vFrame=vec4(instSide/lB,0.);
+    }
     // Decode before interpolation. Even a one-unit rounding error in
     // packed RGB can turn a saturated red channel into zero.
     if(instCore.w>0.&&instFrame.w<0.)vJoinTint=mod(floor(instMate.w/vec3(1.,256.,65536.)),256.)/255.;
@@ -4257,7 +4265,7 @@ export class CoastalFaunaView {
   `;
 
   const softDefines=view.islandShore?{ISLAND_FORMS:1,THIN_TISSUE:1}:{};
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+clamGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL+cuticleReliefGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (view.islandShore?seaSurfaceGLSL+(isOpaque?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+oysterGLSL+clamGLSL+reliefGLSL+cowlGLSL+porcelainGLSL+beachBirdGLSL+beachMouseGLSL:''):'') + `
    vec2 skinFields(float radial,float t,vec3 q,vec2 scale,bool connected,vec3 grad,vec3 invR){
     vec2 r=vec2(sqrt(radial+t*t),length(q));
     if(connected){
@@ -4507,6 +4515,14 @@ export class CoastalFaunaView {
     }
     if(vCore.w == -3.125)pigment=aperturePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment);
     if(vCore.w == -3.25)pigment=mantlePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment,pSurf,nSurf);
+    ${view.spectralOptics?`vec3 plate=vec3(0.);
+    float spacing=vMate.y;
+    if(vMat.z == -4.){
+     mat3 basis=mat3(vCore.xyz,vFrame.xyz,cross(vCore.xyz,vFrame.xyz));
+     plate=((vRimWorld+vFrontW*(thick*dome))*basis)/vMate.z;
+     nSurf=basis*cuticleNormal(plate,nSurf*basis);
+     spacing*=1.+.03*(nacreNoise(plate*.14)-.5);
+    }`:''}
     float sunVis = sampleSunShadow(pSurf, nSurf);
     float fleck=0.;
     if(vBrush.w<-.0015){
@@ -4560,7 +4576,10 @@ export class CoastalFaunaView {
      vec3 normal=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      lit=coatSurface(lit,vec2(3.,.984),pSurf-vCenter,pSurf,normal,vRimNormal,sunVis);
     }
-    if(vMat.z < -1.5){
+    if(vMat.z == -4.){
+     vec3 normal=faceforward(nSurf,pSurf-cameraPosition,nSurf);
+     lit=coatSurface(lit,vec2(vMate.x,spacing),plate,pSurf,normal,vCore.xyz,sunVis,finish.x);
+    }else if(vMat.z < -1.5){
      vec2 coat=vMat.z < -2.5?vec2(7.,-vMat.z-2.):vec2(5.,.98);
      vec3 outward=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 iridescent=coatSurface(lit,coat,pSurf,pSurf,outward,vec3(1.,0.,0.),sunVis);
@@ -4613,7 +4632,7 @@ export class CoastalFaunaView {
      #endif
     }else
     #endif
-    lit = lit * ao + vTint * vec3(0.86, 0.80, 0.68) * max(0.0, -nSurf.y) * 0.14 * ao;
+    lit = lit * ao + vTint * vec3(0.86, 0.80, 0.68) * max(0.0, -nSurf.y) * (vMat.z == -4.?0.:0.14) * ao;
 
     #ifdef THIN_TISSUE
     if(!shaped){
@@ -5179,7 +5198,7 @@ export class CoastalFaunaView {
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;

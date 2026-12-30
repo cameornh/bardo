@@ -56,6 +56,14 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   // Hold pose and camera fixed to compare the structural colour as the
+   // sun moves. The daylight triptych lives with the ecology checks.
+   if(id==='sweat-bee'){
+    for(const [name,solarHour] of [['morning',9.15],['afternoon',14.45]]){
+     const shot=await evaluate('field.take("sweat-bee",null,'+JSON.stringify({solarHour})+')');
+     await writeFile(new URL('../../../development/ecology/sweat-bee-'+name+'.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+    }
+   }
    if(id==='planehead-filefish'||id==='sargassum-crab'){
     // Look up between the fronds from behind the swimming paddles.
     const exposure=id==='sargassum-crab'?{adult:true,direction:[.309,-1,.951]}:{adult:true};

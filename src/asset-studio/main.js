@@ -17,7 +17,7 @@ import {grabBulkMaterials} from './bulk-grip.js';
 import {stormRecord} from './barrier-geology.js';
 import {installIslandFinishes,installSpectralPresets} from './spectral-presets.js';
 import {upgradeOrganismLabels} from './organism-materials.js';
-import {finishes} from './spectral-optics.js';
+import {studioFinishes as finishes} from './spectral-optics.js';
 import {bindPainterly,painterlyControls,livePainterlyDefaults} from './painterly-finish.js';
 import {bindThermalRadius} from './thermal-patch-radius.js';
 import {bindPatchUnion,patchUnionControls} from './patch-union.js';
@@ -687,7 +687,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const group=document.createElement('optgroup');
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
-    ['myrtle-oak','Myrtle oak'],['beach-bean','Beach bean'],['coastal-groundcherry','Coastal groundcherry'],['beach-darkling-beetle','Beach darkling beetle'],['pickerelweed','Pickerelweed'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['raccoon','Raccoon'],['ivory-barnacle','Ivory barnacle'],['eastern-oyster','Eastern oyster'],
+    ['myrtle-oak','Myrtle oak'],['beach-bean','Beach bean'],['coastal-groundcherry','Coastal groundcherry'],['beach-darkling-beetle','Beach darkling beetle'],['sweat-bee','Sweat bee'],['pickerelweed','Pickerelweed'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['raccoon','Raccoon'],['ivory-barnacle','Ivory barnacle'],['eastern-oyster','Eastern oyster'],
     ['ribbed-mussel','Ribbed mussel'],['gulf-menhaden','Gulf menhaden'],
     ['green-porcelain-crab','Green porcelain crab'],['atlantic-oyster-drill','Atlantic oyster drill'],['snowy-egret','Snowy egret'],['willet','Willet'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
@@ -749,7 +749,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    if(sketch&&nightCommunity.has(key)&&!darkness(land.climate))return notice('Night decomposers are dormant. Try setting the solar hour to 22.');
    const micro=live&&microLife.find(s=>s.id===key);
-   if(views&&liveBeach&&(key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='gulf-menhaden'||key==='green-porcelain-crab'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
+   if(views&&liveBeach&&(key==='sweat-bee'||key==='beach-darkling-beetle'||key==='ivory-barnacle'||key==='eastern-oyster'||key==='ribbed-mussel'||key==='gulf-menhaden'||key==='green-porcelain-crab'||key==='atlantic-oyster-drill'||key==='snakes'||key==='raccoon')){
     const {sim}=view.garden.fauna;
     const find=()=>smallWildlifeView(sim,land,key,view.camera.position);
     vp=find();
@@ -759,6 +759,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      sim.ensureSectorsAround(x,z,sim.land??land);
      vp=find();
     }
+    if(!vp&&key==='sweat-bee')return notice('No sweat bees near these dunes.');
     if(!vp&&key==='beach-darkling-beetle')return notice('No beach darkling beetles near this wrack line.');
     if(!vp&&key==='ribbed-mussel')return notice('No attached mussels visible in this stretch of marsh.');
     if(!vp&&key==='gulf-menhaden')return notice('No menhaden schools nearby. Look during the warmer months.');

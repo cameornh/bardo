@@ -1,3 +1,5 @@
+import {cuticleStack,layerReflectance,stackGLSL} from './layered-cuticle.js';
+
 // Wavelengths and optical spacings in nanometres. The analytic CIE 1931 fit
 // is integrated in linear light. Normalize an equal-energy white illuminant
 // per channel before display, retaining the signed color-matching weights.
@@ -40,13 +42,16 @@ export const finishes=[
  {id:'opal',name:'Precious opal domains',n:1.42,peak:610,width:24},
  {id:'grating',name:'Oriented diffraction grooves',n:1,peak:1200,width:22}
 ];
-export const finishIndex=id=>Math.max(0,finishes.findIndex(f=>f.id===id));
+// Preserve the original optical bench palette and all its numeric IDs.
+export const studioFinishes=[...finishes,cuticleStack];
+export const finishIndex=id=>Math.max(0,studioFinishes.findIndex(f=>f.id===id));
 function airy(a,b,phase){
  const ab2=2*a*b*Math.cos(phase);
  return (a*a+b*b+ab2)/(1+(a*b)**2+ab2);
 }
 export function finishResponse(id,cosine,scale,nm){
- const f=finishes[id],c=Math.max(.005,Math.min(1,Math.abs(cosine)));
+ const f=studioFinishes[id],c=Math.max(.005,Math.min(1,Math.abs(cosine)));
+ if(f.pairs)return layerReflectance(f,c,scale,nm);
  const t=Math.sqrt(1-(1-c*c)/f.n**2);
  if(f.substrate){
   const s=Math.sqrt(1-(1-c*c)/f.substrate**2);
@@ -76,8 +81,9 @@ const float=x=>Number(x).toFixed(8);
 const glArray=(type,name,values)=>'const '+type+' '+name+'['+values.length+']='+type+'['+values.length+']('+values.join(',')+');';
 export const spectralGLSL=[
  glArray('vec3','spectralCMF',materialBands.map(b=>'vec3('+b.rgb.map(float).join(',')+')')),
- glArray('vec4','spectralFinish',finishes.map(f=>'vec4('+[f.n,f.peak,f.width,f.substrate??0].map(float).join(',')+')'))
+ glArray('vec4','spectralFinish',studioFinishes.map(f=>'vec4('+[f.n,f.peak,f.width,f.substrate??0].map(float).join(',')+')'))
 ].join('\n')+`
+${stackGLSL}
 float spectralAiry(float a,float b,float cosPhase){
  float ab=a*b,term=2.*ab*cosPhase;
  return (a*a+b*b+term)/(1.+ab*ab+term);
@@ -85,6 +91,7 @@ float spectralAiry(float a,float b,float cosPhase){
 vec3 finishSpectrum(int id,float cosine,float scale){
  if(id==9)return vec3(0.);
  vec4 f=spectralFinish[id];float c=clamp(abs(cosine),.005,1.);
+ if(id==${finishIndex(cuticleStack.id)})return layerSpectrum(c,scale);
  float t=sqrt(1.-(1.-c*c)/(f.x*f.x));
  float peak=f.y*scale*t, phase=12.5663706*f.x*peak;
  vec4 interfaceR=vec4(0.);
@@ -145,9 +152,20 @@ float localSpacing(int id,vec3 p){
  }
  return 1.;
 }
-vec3 structuralLight(vec3 lit,vec2 coat,vec3 p,vec3 n,vec3 eye,vec3 light,vec3 beam,vec3 axis){
+vec3 structuralLight(vec3 lit,vec2 coat,vec3 p,vec3 n,vec3 eye,vec3 light,vec3 beam,vec3 axis,float rough){
  int id=int(coat.x+.5);if(id==0)return lit;
  vec3 h=normalize(light+eye+vec3(.000001));float nl=max(0.,dot(n,light)),nh=max(0.,dot(n,h));
+ if(id==${finishIndex(cuticleStack.id)}){
+  // An illuminated microfacet faces the half vector. Use its incidence
+  // for interference and the macroscopic normal for projected area.
+  if(nl<=0.)return lit;
+  float nv=max(.0001,dot(n,eye)),a2=max(.0025,rough*rough);
+  float b=1.+(a2-1.)*nh*nh;
+  float mask=nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2);
+  vec3 R=finishSpectrum(id,dot(eye,h),coat.y);
+  // GGX with correlated masking. Scene beams use Lambertian-white units.
+  return lit+beam*R*(a2*nl/(2.*b*b*mask));
+ }
  float lobe=pow(nh,id==3?3.:id==4?9.:6.);
  if(id==4)lobe*=exp(-7.*pow(dot(h,axis)-dot(n,axis),2.));
  vec3 spectral=finishSpectrum(id,dot(eye,h),coat.y*localSpacing(id,p));
@@ -174,4 +192,7 @@ vec3 structuralLight(vec3 lit,vec2 coat,vec3 p,vec3 n,vec3 eye,vec3 light,vec3 b
  }
  float body=id==3?.84:.38;
  return body*lit+spectral*(.24*lit+beam*(nl*lobe*(id<=2?3.2:.83)));
+}
+vec3 structuralLight(vec3 lit,vec2 coat,vec3 p,vec3 n,vec3 eye,vec3 light,vec3 beam,vec3 axis){
+ return structuralLight(lit,coat,p,n,eye,light,beam,axis,.26);
 }`;

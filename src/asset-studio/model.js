@@ -1,6 +1,6 @@
 import {validateStrokes} from './sculpt-strokes.js';
 import {emitters} from './fire-spectrum.js';
-import {finishes} from './spectral-optics.js';
+import {studioFinishes} from './spectral-optics.js';
 import {validateVariation} from './family.js';
 import {materialPresets} from './material-presets.js';
 import {validateMarks} from './gaussian-marks.js';
@@ -101,7 +101,7 @@ export function validateLibrary(value){
   if(m.fractureDelay===undefined)m.fractureDelay=.24;
   if(m.flameEmitter!==undefined&&(typeof m.flameEmitter!=='string'||!Object.hasOwn(emitters,m.flameEmitter)))fail('invalid flame emitter');
   if(m.flameStrength!==undefined&&!finite(m.flameStrength,0,1))fail('flame strength must be between 0 and 1');
-  if(m.structuralFinish!==undefined&&!finishes.some(f=>f.id===m.structuralFinish))fail('invalid structural finish');
+  if(m.structuralFinish!==undefined&&!studioFinishes.some(f=>f.id===m.structuralFinish))fail('invalid structural finish');
   if(m.opticalScale!==undefined&&!finite(m.opticalScale,.65,1.4))fail('invalid optical spacing');
   if(m.abbeNumber!==undefined&&m.abbeNumber!==0&&!finite(m.abbeNumber,5,120))fail('dispersion requires an Abbe number of 5–120 or zero');
   m.retroreflection??=0;m.fleckAmount??=defaultFlecks(m);m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
