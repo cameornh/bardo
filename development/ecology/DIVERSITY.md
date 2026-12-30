@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 48 | 27 |
+| Plants and algae | 65–85 | 75 | 49 | 26 |
 | Invertebrates | 130–180 | 156 | 54 | 102 |
-| Vertebrates | 50–70 | 64 | 30 | 34 |
-| Total | 245–335 | 295 | 132 | 163 |
+| Vertebrates | 50–70 | 64 | 31 | 33 |
+| Total | 245–335 | 295 | 134 | 161 |
 
 Count a shared model once, even when it represents a guild. Exclude the 26 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Yaupon holly and northern mockingbirds](FOOD-WEB-CHECKS.md#woodland-edge) share sheltered dune margins. Check for winter fruit below mature females and watch for short runs after insects on open ground.
 
 [Gopher apple and green anoles](FOOD-WEB-CHECKS.md#dune-scrub) occupy dry dune scrub. Look for small patches of evergreen shoots and for lizards hunting at the edges of cover.
 
@@ -57,7 +59,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Foredune | Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
-| 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
+| 18 | Plants | Woodland | Southern live oak, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Shallows | Crested oyster, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
@@ -79,7 +81,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
 | 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
-| 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
+| 19 | Vertebrates | Woodland | Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Shallows | Gulf flounder, Bluefish | Compare buried prey and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Lined seahorse, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
 | 21 | Vertebrates | Shallows | Great blue heron, Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |

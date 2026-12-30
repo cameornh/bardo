@@ -1,5 +1,6 @@
 import {marshPlants,swalePlants} from './salt-marsh.js';
 import {beachBean,groundcherry,goldenrod,gopherApple} from './drift-seed.js';
+import {yaupon} from './woodland-edge.js';
 import {myrtleOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
@@ -10,7 +11,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growGopherApple, growBeachBean, growGroundcherry, growGoldenrod,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growYaupon, growGopherApple, growBeachBean, growGroundcherry, growGoldenrod,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -94,6 +95,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   const shrub=growMyrtleOak(myrtleOak,seed^0x253ba42);
   const bean=growBeachBean(beachBean,seed^0x54ba9cd);
   const apple=growGopherApple(gopherApple,seed^0x1977c43);
+  const hollies=[0,1,2].map(stage=>growYaupon(yaupon,seed^0x5c2b17d,stage));
   library.assets.push(shrub,bean,apple);
   const swale=swalePlants.map((spec,i)=>{
    const a=growMarshPlant(spec,seed^Math.imul(0x2454aab,i+1));
@@ -102,7 +104,8 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   });
   const herb=growGroundcherry(groundcherry,seed^0x421a507);
   const herbs=[herb,growGoldenrod(goldenrod,seed^0x1ac4b6f)];
-  library.assets.push(...herbs);
+  library.assets.push(...herbs,...hollies);
+  library.families.push({id:'example-woodland',name:'Woodland edge',members:hollies.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-dune-herbs',name:'Dune herbs',members:herbs.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-swale',name:'Freshwater swale',members:swale});
   library.families.push({id:'example-strand',name:'Open strand',members:[{assetId:bean.id,weight:1}]});

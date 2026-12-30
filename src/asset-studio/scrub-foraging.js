@@ -2,6 +2,8 @@ import {dimensions} from './wildlife-anatomy.js';
 import {insectMass} from './coastal-insect-audit.js';
 import {remainingLoss,takeStage,PATCH_COUNT} from './coastal-food.js';
 
+import {berrySeason} from './woodland-edge.js';
+
 const sat=x=>Math.max(0,Math.min(1,x));
 
 // Approximate the temperature of a small basking animal. Sun warms the
@@ -18,12 +20,14 @@ export function scrubAccess(eco,key){
 
 // A visitor takes its meal out of the island inventory. Keep the endpoint
 // separate from death and recycling of insect remains on the beach.
-function carryOut(eco,kind,stage,amount,path){
+function carryOut(eco,kind,stage,amount,path,hunter){
  if(!(amount>0))return;
  const b=eco.insectBudgets[kind];
- const loss=b.audit.departures??={observed:{nymphs:0,adults:0},background:{nymphs:0,adults:0}};
+ const book=hunter==='anole'?'departures':'songbirdDepartures';
+ const loss=b.audit[book]??={observed:{nymphs:0,adults:0},background:{nymphs:0,adults:0}};
  loss[path][stage]+=amount;
- b[path].anoles=(b[path].anoles??0)+amount;
+ const name=hunter==='anole'?'anoles':'songbirds';
+ b[path][name]=(b[path][name]??0)+amount;
  eco.energyFlow.insectPredation+=amount;
  eco.energyFlow.stageExported+=amount;
 }
@@ -35,28 +39,38 @@ export function smallPrey(prey,length=.166){
 }
 
 export function searchScrub(eco,kind,key,hours,share,f,exposure,young,adults){
- if(!eco.origins||!eco.barrierWildlife||!smallPrey({kind,adult:false,voice:1}))return;
+ if(!eco.origins||!eco.barrierWildlife)return;
  const light=f.daylight??0,body=baskingTemperature(f.airTemperature,light,f.windSpeed??0);
- const effort=huntingWindow(body,light)*exposure*scrubAccess(eco,key);
+ const accessible=exposure*scrubAccess(eco,key);
+ const effort=huntingWindow(body,light)*accessible;
+ // Small birds can handle larger prey and forage on cooler days.
+ // Their insect encounters fall as alternative fruit ripens.
+ const birds=sat((light-.09)/.24)*accessible*(1-.69*berrySeason(f.season?.day??155));
  // Exposure to a passing hunter is shared by successive cohorts at
  // this edge. Observed strikes replace the hazard for this stage only.
- const fraction=-Math.expm1(-.009*effort*hours/24);
- function take(stage,stock){
+ const lizard=-Math.expm1(-.009*effort*hours/24);
+ const bird=-Math.expm1(-.004*birds*hours/24);
+ function take(stage,stock,canSwallow){
   const units=insectMass[stage];
-  const lost=remainingLoss(eco,kind+'.'+stage,key,hours,stock*fraction,units,'anole');
-  carryOut(eco,kind,stage,lost*units*share,'background');
-  return lost;
+  const loss=(hunter,demand)=>{
+   const lost=remainingLoss(eco,kind+'.'+stage,key,hours,demand,units,hunter);
+   carryOut(eco,kind,stage,lost*units*share,'background',hunter);
+   return lost;
+  };
+  const first=canSwallow?loss('anole',stock*lizard):0;
+  const size={kind,adult:stage==='adults',voice:1};
+  return first+(smallPrey(size,.242)?loss('songbird',(stock-first)*bird):0);
  }
- return {young:take('nymphs',young),adults:smallPrey({kind,adult:true,voice:1})?take('adults',adults):0};
+ return {young:take('nymphs',young,smallPrey({kind,adult:false,voice:1})),adults:take('adults',adults,smallPrey({kind,adult:true,voice:1}))};
 }
 
-export function catchInsect(eco,a,prey,key,hour){
+export function catchInsect(eco,a,prey,key,hour,hunter='anole'){
  if(!eco?.origins||!key||!prey.present||prey.alive===false||prey.carried||prey.sheltered||
     !smallPrey(prey,a.len*(a.sizeScale??1))||!eco.insects[prey.kind])return 0;
  const stage=prey.adult?'adults':'nymphs',units=insectMass[stage];
- const amount=takeStage(eco,prey.kind+'.'+stage,key,.012*units/PATCH_COUNT,units,'anole');
+ const amount=takeStage(eco,prey.kind+'.'+stage,key,.012*units/PATCH_COUNT,units,hunter);
  if(amount>0){
-  carryOut(eco,prey.kind,stage,amount,'observed');
+  carryOut(eco,prey.kind,stage,amount,'observed',hunter);
   prey.present=false;prey.vacantUntil=hour+6;
   a.intake=(a.intake??0)+amount;
  }

@@ -5,7 +5,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','croakers','raccoons','mullet','menhaden','sweatBees','buckeyes','striders','anoles'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','croakers','raccoons','mullet','menhaden','sweatBees','buckeyes','striders','anoles','mockingbirds'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function passageSupply(eco,v,key){
@@ -68,7 +68,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
 // step. Move the individual once, leaving the original visit vacant.
 // The destination gains no extra source of future arrivals.
 export function transferVisitors(sim){
- for(const [key,source] of sim.sectorRecords)for(const group of ['striders','anoles']){
+ for(const [key,source] of sim.sectorRecords)for(const group of ['striders','anoles','mockingbirds']){
   const sites=source[group];
   if(!sites)continue;
   for(let i=sites.length-1;i>=0;i--){

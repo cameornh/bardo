@@ -784,3 +784,44 @@ Sun and wind set an estimate of basking temperature. The lizard can turn its hea
 The regional hunt integrates exposed dry dune habitat, available cover, daylight and warmth. The handling limit is approximately two jaw widths. Crickets and grasshopper nymphs fit a typical visitor. A visible catch requires contact with the solved snout and debits the matching local stage. Its credit offsets that visitor guild’s background loss in the same patch and stage for up to a quarter ecological hour. Insect tissue leaves with the visitor. The motion replay holds current conditions fixed and leaves past catches to the regional population model.
 
 All four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) include the hunt through 15 prior years. Across 100 matched seed and date pairs, normalized cricket nymph stock changed from 0.3958 ± 0.1085 at `db603cd` to 0.3898 ± 0.1064. Grasshopper nymph stock changed from 0.1212 ± 0.1111 to 0.1166 ± 0.1074. Their correlation changed from 0.818 to 0.812. The [history tests](../../tests/studio-ecology-history.test.js) check balance, replay and handoff. These finite comparisons cover the sampled conditions.
+
+## Woodland edge
+
+Look for [yaupon holly](../../tests/results/shell-island-field-guide/yaupon-holly.webp) on firm, sheltered ground behind the dunes. [Northern mockingbirds](../../tests/results/shell-island-field-guide/northern-mockingbird.webp) hunt in openings near the shrubs. Both guide portraits are staged views of the live models. The [field observations](SOURCES.md#woodland-edge) guide the form, diet and season. The distances, rates and timing below are simulation assumptions.
+
+### Holly stands
+
+The [root survey](../../src/asset-studio/woodland-edge.js) uses a jittered 5.4 m lattice. A cross-shore seed supply tapers over the edges of the 42–172 m habitat band. Drainage, soil organic matter, salinity, spray, mobility of the sand, slope, burial and rosemary inhibition affect establishment. At fixed conditions a gap alternates between empty and occupied. Annual arrival and loss hazards give occupancy equal to arrival divided by the sum of both hazards. Surviving ages follow an exponential distribution at the loss rate.
+
+The [woodland checks](../../tests/studio-woodland-edge.test.js) compare the first survey with 10,000 independent gaps run for 200 years under each treatment. Ages are the mean and standard deviation in years among survivors.
+
+| Salt spray | Initial roots | Long run | Initial age | Long run age |
+| --- | ---: | ---: | ---: | ---: |
+| 0.16 | 3,943 | 3,906 | 11.48 ± 11.32 | 11.86 ± 11.67 |
+| 0.49 | 1,405 | 1,404 | 5.82 ± 5.68 | 5.53 ± 5.77 |
+
+Both sexes mature at three years. Pollen from mature males falls off with distance over 15 m. The same neighbors supply a female across tile seams. White spring bloom gives way to green and then red clusters on pollinated plants. The three plant variants retain the same woody structure. Leaves can enter the existing litter system.
+
+At the sampled crowns, pollen and crown area govern the interval between individual drops. Ripe berries from intact stems are available on exposed ground for 0.58–1.10 ecological hours. The canopy and burial or export to surrounding litter are open boundaries. The model samples encounters and tracks eaten fruit by mass. It does not track every berry in the canopy or establish a new root from a particular transported seed. The stand is a survey under fixed hazards, without live woody turnover or a canopy light budget.
+
+### Mockingbird visits
+
+Up to three independently phased plots per 48 m Gulf sector sample cover near the woodland margin and open insect habitat. [Visitors](../../src/asset-studio/mockingbird.js) can begin on a load-bearing branch or the ground. Occupation depends on local cover and flooding. The survey reconstructs the current 0.8–1.72 ecological hour visit and earlier opportunities to eat still-exposed fruit in time order. It holds local light, wind and support fixed during this short history. Past insect meals belong to the regional population model.
+
+The CPU replay advances in steps of at most 1/24 s with the bird contact and wing solver running at 120 Hz or faster. A four-link trailing fan carries 2.4% of body mass. Its contact and acceleration feed back on the bird. The tests cover directed turns, bill contact, a cut branch, wing-driven return and landing, restraint and flight after release, travel, restore, camera changes and agreement with the wildlife worker.
+
+At matched daylight on 48 flat plots, 28 had a visitor both on first survey and after 26 seconds of continuous stepping. Both paths yielded 8.33 ± 13.96 cm/s in speed and 33.79 ± 21.18 cm in distance from the plot center. In 30 winter trials both paths found the same 25 windfalls already eaten, 12 by a previous visitor. New visits ceased when both scrub and foredune cover vanished. Darkness, concealment and restraint prevented insect strikes.
+
+A visible catch removes one share of the correct local insect stage and offsets only the corresponding background hunt. Tissue leaves with the visitor. A mature winter crop reduces regional insect demand by up to 69% under equal light and exposure. This is an open population of visiting adults. Breeding, song, direct canopy feeding and changes in the regional number of visiting birds are outside this model.
+
+### Regional insect response
+
+Four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) used the new hunt throughout 15 prior years and the survey year. The same 100 seed and date pairs at `30e6c70` provide the control. The entries are normalized stock, reported as mean ± standard deviation.
+
+| Insect stage | Prior food web | With mockingbird foraging |
+| --- | ---: | ---: |
+| Sand field cricket nymphs | 0.3898 ± 0.1064 | 0.3867 ± 0.1053 |
+| Sand field cricket adults | 0.1802 ± 0.0968 | 0.1778 ± 0.0952 |
+| Seaside grasshopper nymphs | 0.1166 ± 0.1074 | 0.1143 ± 0.1055 |
+
+The correlation between the two nymph stocks moved from 0.812 to 0.810. The common seasonal signal remains much larger than the change in either mean. This comparison checks model sensitivity under the same forcing. It does not establish a field predation rate.

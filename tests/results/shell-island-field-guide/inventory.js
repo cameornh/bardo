@@ -333,6 +333,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Woodland",
+  "id": "yaupon-holly",
+  "name": "Yaupon holly",
+  "latin": "Ilex vomitoria",
+  "note": "Look along the sheltered edge of the dunes for a low evergreen with small oval leaves. Both sexes flower white in spring. A mature female within pollen range can carry red fruit into winter. Watch the ground beneath it for feeding mockingbirds."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
@@ -1738,6 +1747,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Woodland",
+  "id": "northern-mockingbird",
+  "name": "Northern mockingbird",
+  "latin": "Mimus polyglottos",
+  "note": "Look for a pale breast, white wing bars and white edges on a long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Dune scrub",
   "id": "green-anole",
   "name": "Green anole",
@@ -1975,17 +1993,6 @@ const inventory=[
   "habitat": "Woodland",
   "id": null,
   "name": "Southern live oak",
-  "latin": "",
-  "note": "Canopy gaps alter understory light, berries and litter.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Yaupon holly",
   "latin": "",
   "note": "Canopy gaps alter understory light, berries and litter.",
   "item": 18,
@@ -3297,17 +3304,6 @@ const inventory=[
   "name": "Gopher tortoise",
   "latin": "",
   "note": "Test basking, plant cover, prey encounters and dry refuges.",
-  "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Northern mockingbird",
-  "latin": "",
-  "note": "Couple cover, seasonal prey and fruit to foraging visits.",
   "item": 19,
   "category": "Vertebrates"
  },

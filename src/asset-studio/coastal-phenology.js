@@ -22,6 +22,7 @@ const plants={
  'sea-rocket':[48,156,260,'pod'], 'sea-purslane':[116,218,307,'capsule'],
  'prickly-pear':[97,163,270,'fruit'], 'saw-palmetto':[95,199,296,'berry'],
  rosemary:[38,101,211,'berry'], 'sand-live-oak':[60,241,336,'acorn'],
+ 'yaupon-holly':[72,128,428,'fruit'],
  'gopher-apple':[85,210,300,'fruit'],
  'myrtle-oak':[76,264,350,'acorn'],
  'wax-myrtle':[44,242,410,'berry'], 'cabbage-palm':[139,220,375,'berry'],
@@ -32,7 +33,7 @@ const plants={
  'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
 };
 // The first drupes are green. Ripe pigment crosses in as these same clusters mature.
-const palmRipening={'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
+const ripening={'yaupon-holly':282,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
 function organFor(id){
@@ -44,7 +45,7 @@ export function plantWindow(species,id){
  const p=plants[species],organ=organFor(id);
  if(!p||!organ)return 0;
  const [start,end,finish]=p;
- const ripe=palmRipening[species];
+ const ripe=ripening[species];
  if(ripe&&id.startsWith('fruit-green-'))return end*512+ripe+10-end;
  if(ripe&&id.startsWith('fruit-ripe-'))return ripe*512+finish-ripe;
  return organ==='flower'?start*512+end-start:end*512+finish-end;
@@ -65,8 +66,8 @@ export const seasonVertex= `
 export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
- // Palm reproduction is authored at the spadix, including sex and maturity.
- if(['saw-palmetto','cabbage-palm','dwarf-palmetto','needle-palm'].includes(species))return marks;
+ // These species carry authored flowers and drupes by sex and maturity.
+ if(ripening[species])return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');

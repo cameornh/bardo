@@ -2536,3 +2536,53 @@ export function growGopherApple(spec,seed){
  }
  return asset;
 }
+
+// A short, multi-stemmed evergreen at the exposed edge of the hammock.
+// Each spray represents leafy twigs. The small dabs at its leaf axils
+// stand for clusters. All three stages grow from the same node.
+export function growYaupon(spec,seed,stage){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const suffix=['','-flowering','-young'][stage];
+ const asset={id:'example-'+spec.id+suffix,speciesId:spec.id,name:spec.name+['',' · flowers only',' · young'][stage],
+  spacing:.05,duration:3,parts:[],ecology:{guild:'woodland',scientificName:spec.scientificName,
+   maxRenderDist:265,conform:.045,canopyTint:[.076,.158,.058]}};
+ function spray(s,lo,n){
+  for(let i=0;i<n;i++){
+   const phi=GOLDEN*i+turn+.27*centered(rng),t=lo+(1-lo)*(i+.85)/n;
+   const root=mountOnCapsule(s.section,t*s.length,phi),len=(.31+.14*rng())*(1-.44*t*t);
+   const at=(angle,y)=>new Vector3(Math.cos(angle),y,Math.sin(angle));
+   const axis=at(phi,.27+.64*t);
+   addRibbon(s.section,'wood-'+i,root,axis,UP,.83*len,.05,.08,.19,'scrub-bark',.81,.71);
+   for(let j=0;j<5;j++){
+    const a=phi+.38*(j-2),leaf=at(a,.24+.49*t+.62*centered(rng));
+    addRibbon(s.section,'leaf-'+i+'-'+j,root,leaf,UP,len*(.74+.39*rng()),.25+.11*rng(),
+     -.14+.28*centered(rng),.31,'myrtle-leaf',1.33,.31,1.36*centered(rng));
+    s.section.marks.at(-1).color=t+.62*rng()>1.29?'#738838':rng()>.54?'#44642e':'#31502b';
+   }
+   const flower=rng()<.69;
+   if(stage===2||!flower)continue;
+   const hang=at(phi,-.51);
+   addDab(s.section,'bloom-'+i,root,axis,UP,.061,.43,0,.18,'herb-stem');
+   s.section.marks.at(-1).color='#f3efd7';
+   if(stage===0)for(const [phase,color] of [['green','#809140'],['ripe','#bc271a']]){
+    addDab(s.section,'fruit-'+phase+'-'+i,root,hang,UP,.083,.49,0,.12,'berry-pulp');
+    s.section.marks.at(-1).color=color;
+   }
+  }
+ }
+ for(let i=0;i<3;i++){
+  const yaw=turn+TAU*i/3;
+  const start=new Vector3(.066*Math.cos(yaw),0,.066*Math.sin(yaw));
+  const stem=makeSegment('stem-'+i,'Yaupon trunk',start,axisVec(yaw,.19+.18*rng()),1.92+.63*rng(),.048,'ground','scrub-bark',3600,340,9400);
+  asset.parts.push(stem.section);
+  spray(stem,.34,13);
+  for(let j=0;j<2;j++){
+   const root=start.clone().addScaledVector(stem.dir,stem.length*(.27+.27*j+.07*rng()));
+   const b=makeSegment('arm-'+i+'-'+j,'Spreading branch',root,axisVec(yaw+(j?1:-1)*.99,1.8-.53*j),.75+.45*rng(),.028,
+    stem.section.id,'scrub-bark',450,41,1380);
+   asset.parts.push(b.section);
+   spray(b,.09,13);
+  }
+ }
+ return asset;
+}

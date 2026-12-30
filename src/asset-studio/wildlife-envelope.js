@@ -393,7 +393,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   const torso=point(0,foot?.5*h:0,0);
   if(fold)torso.lerp(fold.target,1-fold.t);
   const radius=.5*(fold?.spread??1);
-  out.push(oval(torso,forward,vertical,side,radius*l,radius*h,radius*w));
+  out.push(oval(torso,forward,vertical,side,(a.bipedRig?.motion?.tail ? .235 : radius)*l,radius*h,radius*w));
  }
  if(mouth)return out;
  if(a.armPose){
@@ -431,6 +431,14 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    segment(out,last,head,.041*l);
   }else segment(out,center,head,.08*l);
   segment(out,head,new V(tip.x,tip.y,tip.z),radius);
+ }
+ if(a.bipedRig?.motion?.tail){
+  let prev=point(-.20*l,.045*l,0);
+  for(const q of a.bipedRig.motion.tail.nodes){
+   const next=new V(q.x,q.y,q.z);
+   segment(out,prev,next,.013*l,.057*l,side);
+   prev=next;
+  }
  }
  if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);
  joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w,fold);

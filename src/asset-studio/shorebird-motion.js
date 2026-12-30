@@ -1,3 +1,4 @@
+import {trailingChain,resizeChain,advanceChain} from './passive-chain.js';
 import {contactForces,solveLimb} from './ground-stride.js';
 import {contactSpace,footing,reaction,resolveTrunk} from './animal-support.js';
 import {localWater} from './limb-water.js';
@@ -12,6 +13,7 @@ const bound=(x,r)=>min(r,max(-r,x));
 // Reference length (m), mass (kg), fraction of length squared swept
 // by one extended foot. A growing animal has the same bulk density.
 const build={
+ 'northern-mockingbird':[.242,.048,.0008],
  'american-oystercatcher':[.43,.55,.002],
  'wilsons-plover':[.18,.063,.0015],
  'snowy-egret':[.61,.37,.002],
@@ -41,7 +43,7 @@ function frameOf(a){
  const matureSpan=a.plumageAge==null?adultSpan:2.32*adult;
  const loading=9.81*kg/(1.55*adult*p.chord*matureSpan);
  const hz=1.45*sqrt(2*loading)/(Math.PI*.64*.84*matureSpan);
- return {length:L,leg:R,kg:kg*(L/adult)**3,span,area,feather:p.wing,hz,base,
+ return {length:L,tail:(p.freeTail??0)*L,leg:R,kg:kg*(L/adult)**3,span,area,feather:p.wing,hz,base,
   feet:rig.legs.map(b=>({pair:b.side,side:b.side,f:0,z:b.hipSide*scale,hip:b.hipFwd*scale,
    up:-.35*H,hipZ:b.hipSide*scale,l1:b.L1*scale,l2:b.L2*scale,pole:-1})),
   reach:R*.91,stride:stanceTravel?.89*travel:.79*R,stanceTravel,legExposed:R>H,
@@ -64,6 +66,22 @@ function joints(a,s,frame){
  }
 }
 
+// Long rectrices are a light flexible fan. Its centre line carries
+// the feather mass. The root moves with the rump, leaving the tip free.
+export function tailSocket(a,L){
+ const x=-cos(a.yaw),z=-sin(a.yaw),slope=.43-.33*a.bipedRig.spread;
+ const root={x:a.x+.20*L*x,y:a.y+.045*L,z:a.z+.20*L*z};
+ return {root,dir:{x:x*cos(slope),y:sin(slope),z:z*cos(slope)}};
+}
+const fan={bend:.082,stiffness:128,drag:4,friction:14};
+const fanMass=.024;
+function trail(a,s,frame,space,h){
+ const {root,dir}=tailSocket(a,frame.length);
+ const impulse=advanceChain(s.tail,space,root,dir,h,s,fan,space.water);
+ a.x+=impulse.bx;a.y+=impulse.by;a.z+=impulse.bz;
+ a.vx+=impulse.x/s.mass;a.vy+=impulse.y/s.mass;a.vz+=impulse.z/s.mass;
+ s.rate+=((root.x-a.x)*impulse.z-(root.z-a.z)*impulse.x+impulse.moment)/(s.mass*frame.inertia);
+}
 export function initBird(a,frame=frameOf(a)){
  const rig=a.bipedRig;
  a.vx??=0;a.vy??=0;a.vz??=0;a.yaw??=0;
@@ -76,6 +94,11 @@ export function initBird(a,frame=frameOf(a)){
   plant:!a.airborne,swing:0,load:0,slip:0,yaw
  }));
  const s=rig.motion={x,y,z,feet,tuck:a.tucked?1:0,pair:1,mass:animalMass(a),rate:0,contacts:0,beat:a.phase??0,stroke:0,effort:0};
+ if(frame.tail){
+  const {root,dir}=tailSocket(a,frame.length);
+  s.tail=trailingChain(root,dir,frame.tail,.023*frame.length,s.mass*fanMass,4);
+  s.mass*=1-fanMass;
+ }
  joints(a,s,frame);
  return s;
 }
@@ -92,6 +115,7 @@ function copy(out,a,keys){for(const k of keys)out[k]=a[k];return out;}
 export function beginBird(a){
  const rig=a.bipedRig,s=rig.motion??initBird(a);
  const p=s.previous??={legs:[{},{}]};
+ if(s.tail)p.tail=s.tail.nodes.map(({x,y,z})=>({x,y,z}));
  copy(p,a,poseKeys);copy(p,rig,rigKeys);
  for(let i=0;i<2;i++)copy(p.legs[i],rig.legs[i],limbKeys);
  rig.intent=copy({},a,bodyKeys);
@@ -131,6 +155,7 @@ export function sampleBird(a,lag){
  }
  const v=mix(a,p,poseKeys);
  v.bipedRig=mix(rig,p,rigKeys);
+ if(p.tail)v.bipedRig.motion={...rig.motion,tail:{nodes:rig.motion.tail.nodes.map((q,i)=>mix(q,p.tail[i],['x','y','z']))}};
  v.bipedRig.legs=rig.legs.map((b,i)=>mix(b,p.legs[i],limbKeys));
  return v;
 }
@@ -219,6 +244,7 @@ function foldLegs(a,frame,h,tuck,air){
 export function holdBird(a,dt){
  const frame=frameOf(a),s=a.bipedRig.motion;
  for(const f of s.feet){f.x+=a.x-s.x;f.y+=a.y-s.y;f.z+=a.z-s.z;}
+ if(s.tail)for(const q of s.tail.nodes){q.x+=a.x-s.x;q.y+=a.y-s.y;q.z+=a.z-s.z;}
  s.previous=null;s.x=a.x;s.y=a.y;s.z=a.z;s.rate=0;
  a.bed=a.y-frame.length;
  foldLegs(a,frame,dt,0);
@@ -231,14 +257,22 @@ export function stepBird(a,dt,ctx,order){
  if(!(dt>0))return;
  if(a.carried)return holdBird(a,dt);
  s.mass=animalMass(a);
+ if(s.tail){
+  resizeChain(s.tail,frame.tail,.023*frame.length,s.mass*fanMass);
+  s.mass*=1-fanMass;
+ }
  s.tuck+=((a.tucked?1:0)-s.tuck)*(1-exp(-dt*9));
  frame.base-=.71*frame.leg*s.tuck;
  const space=contactSpace(ctx,a,.55*frame.span+dt*hypot(a.vx,a.vz));
- const perch=a.perch?.read?.();
+ const perch=ctx.footingSurface??a.perch?.read?.();
  if(typeof perch?.height==='function')space.perch=perch;
  a.bed=footing(space,a.x,a.z,a.y+frame.leg*.2).y;
  space.water=localWater(ctx,a,frame);
- const steps=max(1,Math.ceil(dt*72)),h=dt/steps;
+ if(s.tail)for(const q of s.tail.nodes){
+  const floor=footing(space,q.x,q.z,q.y+.25*q.r);
+  q.ground=floor.y;q.support=floor.part?.handle??null;
+ }
+ const steps=max(1,Math.ceil(dt*(s.tail?120:72))),h=dt/steps;
  const ik={};
  for(let j=1;j<=steps;j++){
   const high=a.y-a.bed-frame.base>frame.reach;
@@ -252,6 +286,7 @@ export function stepBird(a,dt,ctx,order){
   s.rate*=exp(-h*(s.contacts?3.2:.55));
   a.yaw=turn(a.yaw+s.rate*h);
   a.x+=a.vx*h;a.y+=a.vy*h;a.z+=a.vz*h;
+  if(s.tail)trail(a,s,frame,space,h);
   const r=.44*frame.depth;
   resolveTrunk(space,a,r,s.mass);
   const ground=footing(space,a.x,a.z,a.y+r);
@@ -281,6 +316,7 @@ export function stepBird(a,dt,ctx,order){
 // their contacts. Re-solve both knees from the corrected hip positions.
 export function rebaseBird(a){
  const s=a.bipedRig.motion;
+ if(s.tail)for(const q of s.tail.nodes){q.x+=a.x-s.x;q.y+=a.y-s.y;q.z+=a.z-s.z;}
  for(const f of s.feet)if(!f.plant){
   f.x+=a.x-s.x;f.y+=a.y-s.y;f.z+=a.z-s.z;f.swing=0;
  }

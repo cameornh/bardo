@@ -574,3 +574,10 @@ Chat, Shell Island ecology backlog. See the [inlet and replacement checks](TRANS
 - [Florida Wildflower Foundation, Geobalanus oblongifolius](https://www.flawildflowers.org/flower-friday-geobalanus-oblongifolius/) · Chat · Low woody shoots, underground spread, alternate evergreen leaves and clusters of flowers at the ends of stems.
 - [University of Georgia Savannah River Ecology Laboratory, Green anole](https://srelherp.uga.edu/lizards/green-anole/) · Chat · Body length, basking on warm days, use of vegetation and short runs after insects.
 - [University of Florida IFAS Extension, Green anole](https://blogs.ifas.ufl.edu/escambiaco/2025/06/26/weekly-what-is-it-green-anole/) · Chat · Green and brown coloration, blue around the eyes and habitat in coastal Florida.
+
+### Woodland edge
+
+- [NC State Extension, Ilex vomitoria](https://plants.ces.ncsu.edu/plants/ilex-vomitoria/) · Chat · Salt spray tolerance and overlapping bloom of separate male and female plants inform site selection and pollen supply.
+- [University of Florida IFAS, Yaupon holly](https://gardeningsolutions.ifas.ufl.edu/plants/trees-and-shrubs/shrubs/yaupon-holly/) · Chat · Small evergreen leaves, white spring flowers and red fruit persisting into winter.
+- [Audubon, Northern Mockingbird](https://www.audubon.org/field-guide/bird/northern-mockingbird) · Chat · Short ground searches and seasonal shifts between insects and fruit.
+- [National Wildlife Federation, Northern Mockingbird](https://www.nwf.org/Educational-Resources/Wildlife-Guide/Birds/Northern-Mockingbird) · Chat · Pale underparts, contrasting wing patches, elevated perches and feeding on open ground.

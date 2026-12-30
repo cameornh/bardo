@@ -63,7 +63,7 @@ test('gopher apple shares the dry ridge survey and seasons with the visible and 
  const [tx,,tz]=shot.target.map(v=>Math.floor(v/REED_TILE));
  const sites=crowns(tx,tz),plant=sites.find(p=>p.speciesId===id);
  assert.ok(plant);
- assert.deepEqual(sites.filter(p=>p.speciesId!==id),plantedCrowns(land,tx,tz,assets.slice(0,-1),[]));
+ assert.deepEqual(sites.filter(p=>p.speciesId!==id),plantedCrowns(land,tx,tz,assets.map(a=>a===asset?null:a),[]));
  const worker={...ctx,plantAssets:assets.map(a=>a===asset?{screen:structuredClone(plantScreen(asset))}:null)};
  const point=flowerPoint(ctx,plant,155);
  assert.ok(point&&point.y>plant.y);

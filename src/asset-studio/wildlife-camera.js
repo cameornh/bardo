@@ -109,15 +109,16 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
- if(key==='green-anole'||key==='water-strider'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='northern-mockingbird'||key==='green-anole'||key==='water-strider'||key==='beach-darkling-beetle'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='green-anole'?rec.anoles:key==='water-strider'?rec.striders:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='water-strider'?rec.striders:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:rec.darklings)??[]){
    if(!a.present||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
    if(d<distance){subject=a;distance=d;}
   }
   if(!subject)return null;
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
+  if(key==='northern-mockingbird')return {sample:true,subject,target:[x-.14*u,y+.04*size,z-.14*v],position:[x+.5*u+1.7*v,y+.48*size,z+.5*v-1.7*u]};
   if(key==='green-anole')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+.46*u+1.35*v,y+.46*size,z+.46*v-1.35*u]};
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }

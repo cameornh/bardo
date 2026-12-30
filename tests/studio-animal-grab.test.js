@@ -17,6 +17,7 @@ import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
+import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
 import {stepAnoles} from '../src/asset-studio/green-anole.js';
 import {stepStriders} from '../src/asset-studio/water-strider.js';
 import {vaultRows} from '../src/asset-studio/sketch-fauna/vault.js';
@@ -85,6 +86,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   const a=coastal.sectorRecords.get('gulf:0')[group][0];
   forms.set(a.kind??a.speciesId,{a,group});
  }
+ const mockingbird=coastal.sectorRecords.get('gulf:0').mockingbirds.find(a=>a.present);
+ assert.ok(mockingbird);
+ forms.set(mockingbird.kind,{a:mockingbird,group:'mockingbirds'});
  const anole=coastal.sectorRecords.get('gulf:0').anoles.find(a=>a.present);
  assert.ok(anole);
  forms.set(anole.kind,{a:anole,group:'anoles'});
@@ -208,6 +212,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    // This sole cannot push away until it reaches the bed. The cross-
    // sector drop and return to feeding are covered in reef-and-flats.
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
+   continue;
+  }
+  if(group==='mockingbirds'){
+   assert.ok(a.releaseAlarm&&a.handMemory.until===35&&a.bipedRig.motion.feet.every(f=>!f.plant),id);
+   const start=a.x;
+   for(let i=1;i<=65;i++)stepMockingbirds([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,
+    seaLevel:-1,stimuli:{player:null,senseThreat:()=>null}});
+   assert.ok(a.airborne&&a.bipedRig.motion.lift>0&&a.x<start-.1,id+' takes flight on release');
    continue;
   }
   if(['anoles','darklings','grasshoppers','croakers','raccoons','sweatBees','buckeyes','mullet','menhaden'].includes(group)){

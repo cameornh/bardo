@@ -129,7 +129,9 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {seedGrasshoppers,stepGrasshoppers,drawGrasshoppers} from './seaside-grasshopper.js';
+import {drawSongbirds} from './songbird-form.js';
 import {drawAnoles} from './anole-form.js';
+import {woodlandSites,stepMockingbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
 import {surfaceSites,stepStriders} from './water-strider.js';
 import {drawStriders} from './strider-form.js';
@@ -278,7 +280,7 @@ function rotate2(vx, vz, cosA, sinA) {
  return [vx * cosA - vz * sinA, vx * sinA + vz * cosA];
 }
 
-function anoleField(sim,land){
+function edgeField(sim,land){
  return {land,ecology:sim.ecology,time:sim.time,bioHours:sim.bioHours,seaLevel:swaleWater(sim),
   plantSites:sim.marshCrowns,plantAssets:sim.marshAssets,placedPlants:sim.marshPlaced,marshStand:sim.marshStand};
 }
@@ -1553,9 +1555,13 @@ export class CoastalFaunaSim {
    if(this.speciesCare)rec.speciesCare=true;
    this.sectorRecords.set(secKey, rec);
    const saved=this.archive.get(secKey);
+   if(saved?.mockingbirds){
+    rec.mockingbirds=returnSites(this,land,secKey,saved,'mockingbirds',swaleWater(this));
+    stepMockingbirds(rec.mockingbirds,0,{...edgeField(this,land),sector:rec});
+   }
    if(saved?.anoles){
     rec.anoles=returnSites(this,land,secKey,saved,'anoles',swaleWater(this));
-    stepAnoles(rec.anoles,0,anoleField(this,land));
+    stepAnoles(rec.anoles,0,edgeField(this,land));
    }
    if(saved?.striders){
     // A visitor displaced into the bay keeps its own departure clock.
@@ -2292,11 +2298,22 @@ export class CoastalFaunaSim {
     }
    }
    sector.callSites=roster('callSites',()=>seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822))));
-   if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife&&(!saved||saved.anoles||saved.awaySince!=null)){
-    const field={...anoleField(this,land),sector};
-    sector.anoles=returnSites(this,land,secKey,saved,'anoles',field.seaLevel)??
-     anoleSites(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1201)));
-    stepAnoles(sector.anoles,0,field);
+   if(this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife){
+    const field={...edgeField(this,land),sector};
+    // An active save describes the exact roster in view. New surveys
+    // may enter an older world once the sector has been away.
+    const survey=!saved||saved.awaySince!=null;
+    if(survey||saved.anoles){
+     sector.anoles=returnSites(this,land,secKey,saved,'anoles',field.seaLevel)??
+      anoleSites(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1201)));
+     stepAnoles(sector.anoles,0,field);
+    }
+    if(survey||saved.mockingbirds){
+     sector.windfalls=structuredClone(saved?.windfalls??[]);
+     sector.mockingbirds=returnSites(this,land,secKey,saved,'mockingbirds',field.seaLevel)??
+      woodlandSites(field,worldAtShore,aMid,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1213)));
+     stepMockingbirds(sector.mockingbirds,0,field);
+    }
    }
    // A freshly streamed survey can precede the first decision tick.
    // Evaluate daylight and population eligibility without advancing time.
@@ -2619,6 +2636,7 @@ export class CoastalFaunaSim {
       }else pushBucket('drifters',sk,v);
      }
     }
+    if(sector.mockingbirds?.length||sector.windfalls?.length)stepMockingbirds(sector.mockingbirds??[],dt,{...insectCtx,weather,sector,sea,exchange:water.exchange});
     if(sector.anoles?.length)stepAnoles(sector.anoles,dt,{...insectCtx,weather,sector});
     if(sector.striders)stepStriders(sector.striders,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
     if(!sector.callSites)continue;
@@ -3291,6 +3309,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
+  if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land,joinBodySkin);
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
@@ -5319,11 +5338,11 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.anoles,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.sweatBees,sector.buckeyes,sector.striders,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.skate||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.bipedRig||a.skate||a.stride?.reptile?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;
@@ -5331,7 +5350,7 @@ export class CoastalFaunaView {
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.bipedRig?'bird-plumage':a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;

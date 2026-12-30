@@ -303,7 +303,7 @@ export function checkpointPose(a){
 
 function compactSite(a,land,level){
  // Retain surface contacts and perched feet across a sector boundary.
- if(a.kind==='water-strider'||a.kind==='green-anole')return {kind:a.kind,id:a.id,approach:a,
+ if(a.kind==='water-strider'||a.kind==='green-anole'||a.kind==='northern-mockingbird')return {kind:a.kind,id:a.id,approach:a,
   pocket:a.confined?[a.x,a.z,a.y]:undefined};
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
@@ -348,8 +348,9 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const old=sites[i];
   const stay=old?.pocket&&idOf(old)===idOf(slot);
   const {pocket,approach,...a}=stay?old:slot;
-  if(group==='striders'||group==='anoles'){
+  if(group==='striders'||group==='anoles'||group==='mockingbirds'){
    const resident=structuredClone(approach??slot);
+   if(resident.bipedRig)resident.elapsedVisit=seconds;
    if(resident.skate)resident.elapsedSurface=seconds;
    if(resident.stride)resident.elapsedScrub=seconds;
    return resident;
