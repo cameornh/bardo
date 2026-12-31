@@ -17,7 +17,7 @@ function basalPart(p,sim){
 // Sample intact lower stems in six quadrats along the marsh margin.
 // Each stem offers a few radial spaces, not a guaranteed clutch. Vacant
 // spaces accumulate independent larval encounters in the shared tide.
-export function seedMarshBed(rec,shelf,index,atShore,sim,rng,years=5){
+export function seedMarshBed(rec,shelf,index,atShore,sim,rng,years=5,mobile=false){
  const land=shelf._baseLandForSand??shelf;
  if(!land.crowns)return;
  const datum=land.climate.seaLevelOffset??0;
@@ -49,5 +49,5 @@ export function seedMarshBed(rec,shelf,index,atShore,sim,rng,years=5){
   }
  }
  rec.bases??=[];rec.encrusters??=[];
- if(sites.length)seedValves(rec,land,sites,waterFood(sim.ecology,'bay:'+index),years);
+ if(sites.length)seedValves(rec,land,sites,waterFood(sim.ecology,'bay:'+index),years,mobile);
 }

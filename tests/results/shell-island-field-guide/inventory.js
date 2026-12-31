@@ -336,6 +336,16 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "sand-cordgrass",
+  "name": "Sand cordgrass",
+  "latin": "Spartina bakeri",
+  "note": "Look along damp sand behind the dunes for a fountain of fine, arching leaves. Small brown flower spikes rise through the middle in spring. The grass thins where salt builds up or deep water covers the bank.",
+  "group": "Freshwater swale"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Open beach",
   "id": "beach-bean",
   "name": "Beach bean",
@@ -735,6 +745,15 @@ const inventory=[
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
   "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats. The paddling feet leave small currents beneath the shell that can run against the surface drift. Scrambles for cover on land or strokes away in water. A recent scare increases the distance at which it retreats. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang at the water’s edge."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "marsh-mud-crab",
+  "name": "Marsh mud crab",
+  "latin": "Panopeus obesus",
+  "note": "A broad plum or brown shell covers four pairs of walking legs. Look for pale stripes along the claws and white fingertips. When water covers the mud, the smaller claw picks up tiny prey around clusters of ribbed mussels. It can push harder with a foothold. Struggling tires it and slows its retreat. A small crab can sidestep under a shell lip if there is room for its back."
  },
  {
   "status": "Beach",
@@ -2115,17 +2134,6 @@ const inventory=[
  {
   "status": "Planned",
   "kind": "Plants & algae",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Beach cordgrass",
-  "latin": "",
-  "note": "Flowering time and seed set change insect and mouse food.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": null,
   "name": "Sand heath",
@@ -2626,17 +2634,6 @@ const inventory=[
   "name": "Florida stone crab",
   "latin": "",
   "note": "Test nursery cover, molting, migration and prey size.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Marsh mud crab",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
   "item": 16,
   "category": "Invertebrates"
  },

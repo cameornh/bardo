@@ -2213,6 +2213,36 @@ export function growMarshPlant(spec,seed){
     .036,.13,.004,.14,'reed-husk');
    s.marks.at(-1).color=i%2?'#cfa663':'#ab7845';
   }
+ }else if(id==='sand-cordgrass'){
+  // Short outer tillers bend away from the tuft. The youngest blades
+  // leave the sheath nearly upright, above a skirt of spent leaves.
+  for(let i=0;i<10;i++){
+   const az=rot+i*GOLDEN,head=i<2;
+   const {section:s,length:L}=shoot(i,10,head?1.55:.67-.044*(i-2),.21,
+    .035+.039*i,'cordgrass-blade');
+   for(let j=0;j<16;j++){
+    const t=j/15,phi=az+1.57*centered(rng)+(j%2?1:-1)*.54;
+    const spent=j<3;
+    const y=(head?.41:1)*L*(.07+.89*t);
+    const length=(.54+.51*t+.45*Math.sin(Math.PI*t))*(.82+.21*rng());
+    addRibbon(s,'blade-'+j,mountOnCapsule(s,y,phi),
+     outward(phi,.24+2.05*t*t+.34*rng()),UP,length,.042,-.97+.26*t,.61,
+     spent?'reed-husk':'cordgrass-blade',.87,.76,.18*centered(rng));
+    s.marks.at(-1).color=spent?(i%2?'#b69a58':'#aa904c'):
+     ['#6a8336','#768c39','#83933c','#8c9f48','#91a447'][(i+j)%5];
+   }
+   if(!head)continue;
+   // Spikelets form two close ranks and ripen at the same attachment.
+   for(let j=0;j<17;j++){
+    const t=j/17,phi=az+Math.PI*j+.18*j;
+    const base=mountOnCapsule(s,L*(.84+.155*t),phi);
+    for(const seed of [false,true]){
+     addDab(s,(seed?'fruit-':'spikelet-')+j,base,outward(phi,3+2*t),UP,
+      (.078-.028*t)*(seed?.86:1),seed?.123:.086,.06,.26,'reed-husk');
+     s.marks.at(-1).color=seed?'#ac8a4e':(j%3?'#896037':'#ad8055');
+    }
+   }
+  }
  }else if(id==='maidencane'){
   // The blade leaves the culm at the top of its sheath. Alternate
   // attachments keep the two ranks visible even on a leaning shoot.

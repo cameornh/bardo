@@ -15,7 +15,7 @@ import {nearestRoot} from './plant-sight.js';
 
 const {sin,cos,atan2,hypot,PI}=Math;
 const grasses=new Set(['sea-oats','bitter-panic','gulf-bluestem']);
-const grazed=new Set([...grasses,'dune-sandspur']);
+const grazed=new Set([...grasses,'dune-sandspur','sand-cordgrass']);
 const mixed=new Set([...grazed,'blanketflower','dune-sunflower','beach-bean','beach-evening-primrose','seaside-spurge','seabeach-amaranth']);
 
 // Search the rooted stand, including when the visual meadow is culled.

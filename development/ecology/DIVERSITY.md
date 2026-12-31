@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 61 | 14 |
-| Invertebrates | 130–180 | 156 | 69 | 87 |
+| Plants and algae | 65–85 | 75 | 62 | 13 |
+| Invertebrates | 130–180 | 156 | 70 | 86 |
 | Vertebrates | 50–70 | 64 | 38 | 26 |
-| Total | 245–335 | 295 | 168 | 127 |
+| Total | 245–335 | 295 | 170 | 125 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Sand cordgrass and marsh mud crabs](FOOD-WEB-CHECKS.md#pond-banks-and-tidal-mud) bring spring grain to dune pond margins and a small predator to tidal mussel beds.
 
 [Great blue herons and Gulf flounder](FOOD-WEB-CHECKS.md#two-hunters-in-the-shallows) hunt baitfish from opposite sides of the water surface.
 
@@ -88,7 +90,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Foredune | Beach cordgrass | Flowering time and seed set change insect and mouse food. |
 | 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
@@ -99,7 +100,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
-| 16 | Invertebrates | Marsh & swale | Marsh mud crab, Purple marsh crab, Marsh tree crab, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
+| 16 | Invertebrates | Marsh & swale | Purple marsh crab, Marsh tree crab, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |

@@ -1280,3 +1280,36 @@ The four regional histories each ran for 15 years before the observation year. I
 Local and away heron stocks correlated at 0.906 in both ordinary runs and 0.883 in the colder run. Four regional paths test continuity only. A separate 9 °C water test ended the visit, and warm water outside the season could not restart it. Older saves draw just the missing populations from their nearest regional observation. Historic catches are included in the opening balance. Active rosters from before habitat travel retain their existing individuals.
 
 Only adult encounters and regional exchange are represented. The regional history supplies stocks. The local survey approximates the common waiting pose for a flounder over quiet sand. It does not reconstruct an ongoing chase, deform sediment for burial, simulate flounder larvae or place heron nests. Both diets currently cover baitfish only.
+
+## Pond banks and tidal mud
+
+[Bank tests](../../tests/studio-dune-and-marsh-banks.test.js) · [Field references](SOURCES.md#pond-banks-and-tidal-mud) · [Field guide](../../tests/results/shell-island-field-guide/index.html)
+
+The working list called for “beach cordgrass”. Smooth and saltmeadow cordgrass already grow in the tidal marsh. Sand cordgrass (*Spartina bakeri*) fills damp, sandy ground behind the dunes. In the seed 2187 transect, 50 tufts appeared 70–110 m inland. About a quarter came from nearby rhizomes. The root zone dries out on the crest and stays too deeply flooded in open water.
+
+For each salt exposure, compare 6,000 sparse sites drawn from the balance of establishment and loss with 80 years of independent alternating vacant and occupied periods. Ages are in years, with one standard deviation. The counts cover parent tufts.
+
+| Relative salinity | Generated | After 80 years | Generated ages | Older run ages |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.080 | 4,110 | 4,049 | 2.91 ± 2.91 | 2.95 ± 2.94 |
+| 0.362 | 1,606 | 1,559 | 1.07 ± 1.08 | 1.09 ± 1.09 |
+
+Larger tufts tend to be older. A daughter shoot is younger by the time its rhizome took to reach the site. Local generation resolves one generation of spread under the sampled conditions. It does not track successive generations of individual propagules. Drying, deep burial, salt or mobile sand can prevent establishment.
+
+Fine leaves and brown spikes share the shoot’s bending frame. The spring crop starts before sea oats, then enters the same grain, seed and mouse cache budgets. Grazing and litter use the existing grass pathways. In the regional calculation, damp margins take up to a tenth of perennial grass area, weighted by moisture, salt and burial. This is an area estimate. Individual crowns do not add another crop. The spring test produced grain and cached seed under recharge. With dry sand or outside the season, the early crop vanished. Fruit, seed and cache balances closed.
+
+After rebuilding the four 15-year histories, [checkpoint replay](../../tools/asset-studio/dune-years.mjs) reproduced all 96 successive 15-day intervals. The maximum absolute difference in archived values was 4.55 × 10⁻¹⁰ or less.
+
+On the bay side, a flooded ribbed mussel offers a settlement margin. Shell length, oxygen, salinity, tide, available larvae, slope and space between residents constrain arrivals. A marsh mud crab (*Panopeus obesus*) can walk away. Cover requires actual room under a valve. Removing the shelter invalidates that refuge. The smaller claw needs submerged contact with the bed to take prey. Incoming tissue draws from local plankton, meals draw from small bottom animals and waste returns to sediment. Tests balance the live exchange through death.
+
+| Same tide across 15 stretches | Five years of history | Twelve years of history |
+| --- | ---: | ---: |
+| Crabs | 77 | 77 |
+| Age in hours | 584 ± 360 | 574 ± 345 |
+| Standard deviation of count per stretch | 2.06 | 1.93 |
+| Correlation of count with attached shell length per stretch | 0.46 | 0.29 |
+| Sheltered | 23% | 27% |
+
+The survey uses four-hour shell growth intervals and half-hour arrivals over the last 60 days. The 60-day limit describes a visit to the survey area. The model leaves total lifespan open. Historical feeding assumes quiet contact and ambient food. Only survivors solve individual steps during the last eight seconds. The largest horizontal shift on the first live frame was below 0.000008 body lengths. These comparisons check the model’s continuity. They do not estimate field densities or reconstruct foraging paths, burrow excavation, attacks on bivalves or a full reproductive cycle.
+
+The live tests check attention, planted steps, retreat, loss of support, a carry to another sector, release, restore during descent and travel back to the same animal. Moving the displayed sediment by ±4 cm shifts the entire visible crab, the view target and the pointer hit together. Its physical pose and rock contacts stay fixed.

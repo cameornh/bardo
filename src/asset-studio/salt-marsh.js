@@ -44,15 +44,24 @@ export const marshPlants=[
 // Yearly recruitment and loss use the same wet bank as the visible
 // shoots. A deep deposit can bury the growing tip even in suitable mud.
 function bankRates(id,cover,burial,colonization,turnover){
- return e=>{
-  const fit=marshSuitability(swaleById.get(id),e)*ramp((burial-(e.burial??0))/(burial-cover));
+ const emerges=depth=>ramp((burial-depth)/(burial-cover));
+ const rates=e=>{
+  const fit=marshSuitability(swaleById.get(id),e)*emerges(e.burial??0);
   return {arrival:colonization*fit,loss:turnover+1.17*(1-fit),fit};
  };
+ return Object.assign(rates,{emerges});
 }
 export const spikerushRates=bankRates('gulf-coast-spikerush',.04,.17,1.25,.52);
 export const arrowheadRates=bankRates('duck-potato',.03,.13,.91,.37);
 export const cattailRates=bankRates('southern-cattail',.055,.25,1.42,.268);
 export const maidencaneRates=bankRates('maidencane',.042,.18,1.42,.33);
+// Sandy pond margins with a moist root zone but little standing water.
+// The short rhizomes form dense tussocks instead of long rows of culms.
+export const sandCordgrass={id:'sand-cordgrass',name:'Sand cordgrass',scientificName:'Spartina bakeri',
+ salt:[0,.39],depth:[-.39,.12],moisture:.54,naturalScale:.41,
+ rates:bankRates('sand-cordgrass',.045,.19,.76,.25),layer:'tall',gap:.56,scale:[.30,.13],
+ survey:'bakeri',reach:154,stream:0x214a7639,buds:2,origin:'rhizome',
+ note:'Look along damp sand behind the dunes for a fountain of fine, arching leaves. Small brown flower spikes rise through the middle in spring. The grass thins where salt builds up or deep water covers the bank.'};
 export const swalePlants=[
  {id:'pickerelweed',name:'Pickerelweed',scientificName:'Pontederia cordata',
   salt:[0,.18],depth:[-.045,.32],moisture:.83,spacing:.32,spread:1.18,shoots:7,
@@ -79,19 +88,23 @@ export const swalePlants=[
   // Narrow stems can emerge through mixed vegetation. Only other
   // shoots of the same grass fill a gap in its rhizome network.
   understorey:true,buds:8,origin:'rhizome',
-  note:'Broad, pointed blades alternate up jointed stems. Look for narrow sprays of grain above the leaves in summer. Creeping rhizomes spread through saturated sand and shallow water along the fresher edges of dune ponds.'}
+  note:'Broad, pointed blades alternate up jointed stems. Look for narrow sprays of grain above the leaves in summer. Creeping rhizomes spread through saturated sand and shallow water along the fresher edges of dune ponds.'},
+ sandCordgrass
 ];
 export const swaleBank=swalePlants.filter(s=>!s.rates);
 export const swaleById=new Map(swalePlants.map(p=>[p.id,p]));
 export const marshById=new Map(marshPlants.map(p=>[p.id,p]));
 const ramp=x=>Math.max(0,Math.min(1,x));
+export function bankSoil(spec,moisture,salinity){
+ return ramp((spec.salt[1]-salinity)/.06)*ramp((moisture-spec.moisture)/.11);
+}
 export function marshSuitability(spec,e,datum){
  if(spec.depth){
   // Emergent leaves must clear the water while the root stays saturated.
   // A salt-sensitive plant has no minimum salinity requirement.
   const depth=e.waterTable-e.elevation,[low,high]=spec.depth;
-  return ramp((depth-low)/.085)*ramp((high-depth)/.10)*ramp((spec.salt[1]-e.salinity)/.06)*
-   ramp((e.moisture-spec.moisture)/.11)*ramp((.43-e.slope)/.26)*(1-e.sandMobility)*(e.duneCover??1);
+  return ramp((depth-low)/.085)*ramp((high-depth)/.10)*bankSoil(spec,e.moisture,e.salinity)*
+   ramp((.43-e.slope)/.26)*(1-e.sandMobility)*(e.duneCover??1);
  }
  const dz=e.elevation-datum;
  if(dz<-.08||dz>.84||e.moisture<spec.moisture||e.salinity<spec.salt[0])return 0;

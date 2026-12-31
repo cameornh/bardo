@@ -87,26 +87,21 @@ export function drawEncrusters(list,camera,limit,out,oval,span,record,pixels,out
   if(distance>limit||distance>14||outside?.(a))continue;
   const width=pixels&&distance?pixels*a.len/distance:100;
   if(width<.48)continue;
-  if(a.reefMobile||a.speciesId==='dwarf-sea-hare'||a.speciesId===porcelainId){
-   const first=out.length;
-   if(a.speciesId!==porcelainId)drawResident(a,width,out,oval);
-   else drawPorcelain(a,width,out,oval);
-   record?.(a,first,out.length);
-   continue;
-  }
   if(a.speciesId==='atlantic-oyster-drill'){
    const first=out.length;
    drawDrill(a,width,out,oval,span);
    record?.(a,first,out.length);
    continue;
   }
-  if(a.sandShell||a.speciesId==='eastern-oyster'||a.crested||a.byssus){
+  const mobile=a.reefMobile||a.speciesId==='dwarf-sea-hare'||a.speciesId===porcelainId;
+  if(mobile||a.sandShell||a.speciesId==='eastern-oyster'||a.crested||a.byssus){
    const first=out.length;
-   if(a.sandShell)drawSandShell(a,width,out,oval);
+   if(a.speciesId===porcelainId)drawPorcelain(a,width,out,oval);
+   else if(mobile)drawResident(a,width,out,oval);
+   else if(a.sandShell)drawSandShell(a,width,out,oval);
    else drawOyster(a,width,out,oval);
    // On soft sediment the displayed triangle can be several centimetres
-   // away from the physical footing. Keep both valves together at the
-   // plant base, preserving any actual burial and release height.
+   // away from the physical footing. Preserve burial and all joint poses.
    const dy=shellBedOffset(a,physical,bed);
    if(dy)for(let i=first;i<out.length;i++)out[i].cy+=dy;
    record?.(a,first,out.length);

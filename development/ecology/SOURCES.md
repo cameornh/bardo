@@ -710,3 +710,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Cornell Lab of Ornithology, Great blue heron identification](https://www.allaboutbirds.org/guide/Great_Blue_Heron/id) · Chat · Long legs, contrasting wing feathers, eye stripe and folded neck in flight.
 - [Cornell Lab of Ornithology, Great blue heron life history](https://www.allaboutbirds.org/guide/Great_Blue_Heron/lifehistory) · Chat · Coastal feeding habitat and the range of prey beyond fish.
 - [Audubon, Great blue heron](https://www.audubon.org/field-guide/bird/great-blue-heron) · Chat · An active strike can follow either a slow approach or a long wait.
+
+### Pond banks and tidal mud
+
+- [Healthy Shorelines, Native wetland plant identification, p. 74](https://lake.wateratlas.usf.edu/upload/documents/Healthy-Shorelines-Native-Aquatic-Plants-ID-Deck.pdf#page=74) · Chat · Sand cordgrass grows along fresh and brackish shores. Damp sand near dune ponds provides a distinct niche from the existing marsh cordgrasses.
+- [UF/IFAS, Native grasses](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/native-grasses/) · Chat · Fine, arching leaves and spring flower spikes inform the tussock and its seasonal display.
+- [Texas A&M, Salt marsh mud crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Panopeus+obesus) · Chat · Tidal mud habitat, broad shell, plum and brown colors, striped palms and white claw tips.
+- [Georgia Coastal Ecosystems LTER, Panopeus obesus](https://gce-lter.marsci.uga.edu/public/app/species_details.asp?id=Panopeus+obesus) · Chat · Predatory feeding guild in salt marshes.
+- [Toscano et al., Polymorphism promotes edge utilization by marsh crabs](https://rcosta-pereira.weebly.com/uploads/1/1/9/9/119972734/toscano_et_al_2022_oecologia.pdf#page=9) · Chat · Marsh and edge animals differ in resource use. Small crustaceans, plant material and bivalves all occur in the diets. The simulation currently covers only small bottom prey.

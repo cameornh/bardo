@@ -1,6 +1,6 @@
 import {Vector3 as V} from 'three';
 import {hareParts,drawHare} from './sea-hare-form.js';
-import {reefTraits,scoopSide} from './reef-traits.js';
+import {reefTraits,scoopSide,marshMudCrab} from './reef-traits.js';
 import {gobyPoint,mouthPoint} from './reef-motion.js';
 
 const {sin,cos,PI,abs}=Math;
@@ -89,26 +89,32 @@ export function reefParts(a,detail=false){
   return parts;
  }
 
- const green=[.105+.058*a.rank,.096+.045*a.rank,.047+.036*a.rank];
- const moss=[.20,.173,.086],brown=[.118,.056,.025],stone=[.344,.306,.19];
- const {shields}=reefTraits(a);
+ const form=reefTraits(a),{shields}=form,bank=form===marshMudCrab;
+ // Plum to earthen brown shields. The cream underside continues
+ // along the joints. The major claw has a deeper, heavier palm.
+ const shellColor=bank?[.112+.09*a.rank,.047+.033*a.rank,.098-.058*a.rank]:
+  [.105+.058*a.rank,.096+.045*a.rank,.047+.036*a.rank];
+ const joint=bank?[.237,.116,.083]:[.20,.173,.086];
+ const brown=bank?[.104,.044,.018]:[.118,.056,.025],stone=bank?[.475,.366,.246]:[.344,.306,.19];
  for(const offset of shields){
   const tip=new V().copy(mouthPoint(a,offset));
   const at=(f,y,z=0)=>p(f,y,z+offset);
-  oval(at(-.022,0),.476,.175,.66,green);
+  oval(at(-.022,0),.476,bank?.197:.175,.66,shellColor);
   parts.at(-1).pattern=-.022;
-  oval(at(.19,-.039),.299,.135,.56,moss);
-  oval(at(-.152,-.093),.306,.107,.49,stone);
+  oval(at(.19,-.039),.299,.135,.56,joint);
+  oval(at(-.152,-.093),.306,.107,.49,bank?cream:stone);
   const small=scoopSide(a,offset);
   for(const k of [-1,1]){
-   const scoop=k===small,girth=scoop?.72:1;
+   const scoop=k===small,girth=scoop?.72:bank?1.16:1;
    const elbow=at(.262,-.035,k*.91),wrist=at(.53,-.056,k*.779);
    const jaw=scoop?tip:at(1.025-.19*a.alarm,.016,k*.246);
    const palm=between(wrist,jaw,.429);
-   stroke(at(.17,-.035,k*.394),elbow,.091,.103,green);
-   stroke(elbow,wrist,.104,.138,moss);
-   stroke(wrist,palm,.148*girth,.176*girth,green);
-   stroke(between(wrist,palm,.58),between(palm,jaw,.38),.154*girth,.184*girth,moss);
+   stroke(at(.17,-.035,k*.394),elbow,.091,.103,shellColor);
+   stroke(elbow,wrist,.104,.138,joint);
+   stroke(wrist,palm,.148*girth,.176*girth,shellColor);
+   if(bank)parts.at(-1).palm=girth;
+   stroke(between(wrist,palm,.58),between(palm,jaw,.38),.154*girth,.184*girth,joint);
+   if(bank)parts.at(-1).palm=girth;
    for(const edge of [-1,1]){
     const gap=(scoop?.036+.062*(1-a.probe):.072)*girth;
     const base=palm.clone().addScaledVector(normal,L*edge*.074*girth);
@@ -120,11 +126,12 @@ export function reefParts(a,detail=false){
    }
    for(let i=0;i<5;i++){
     const f=.36-i*.112,z=.579-.167*(f/.4)**2;
-    stroke(at(f-.131,.018,k*z),at(f-.033,.026,k*(z+.091)),.054,.058,green);
+    const tooth=bank&&i===4?.65:1;
+    stroke(at(f-.131,.018,k*z),at(f-.033,.026,k*(z+.091*tooth)),.054*tooth,.058*tooth,shellColor);
    }
    const base=at(.327,.051,k*.316),globe=at(.396,.097,k*.314);
    globe.addScaledVector(look(base,k),L*.043);
-   stroke(base,globe,.051,.054,moss);
+   stroke(base,globe,.051,.054,bank?[.15,.157,.092]:joint);
    oval(globe,.053,.056,.052,ink,forward,side,eye);
    if(detail){
     const hub=at(.438,-.116,k*.089);
@@ -137,8 +144,8 @@ export function reefParts(a,detail=false){
  const girth=1/Math.sqrt(shields.length);
  for(const f of a.stride?.feet??[]){
   const hip=new V(f.hx,f.hy,f.hz),knee=new V(f.kx,f.ky,f.kz),end=new V(f.x,f.y,f.z);
-  stroke(hip,knee,.057*girth,.066*girth,moss);
-  stroke(knee,between(knee,end,.77),.042*girth,.046*girth,green);
+  stroke(hip,knee,.057*girth,.066*girth,joint);
+  stroke(knee,between(knee,end,.77),.042*girth,.046*girth,shellColor);
   stroke(between(knee,end,.67),end,.027*girth,.025*girth,brown);
   if(detail)for(const t of [.24,.58])stroke(between(knee,end,t),between(knee,end,t+.091),.042*girth,.048*girth,stone);
  }
@@ -147,12 +154,13 @@ export function reefParts(a,detail=false){
 
 export function drawResident(a,pixels,out,oval){
  if(a.speciesId==='dwarf-sea-hare')return drawHare(a,out,oval);
- for(const {center:p,x,z,l,h,w,color,materialId,pattern} of reefParts(a,pixels>=12)){
+ for(const {center:p,x,z,l,h,w,color,materialId,pattern,palm} of reefParts(a,pixels>=12)){
   const e=oval(out,p.x,p.y,p.z,x.x*l,x.y*l,x.z*l,z.x*w,z.y*w,z.z*w,h/w,...color,1,.055,a.wet,
    materialId===eye?.1:.34,0,materialId===fin?.48:0,0);
   if(e){
    e.micro=true;e.materialId=materialId;
-   if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:0];
+   if(palm)e.reefPigment=[x.x,x.z,1/(a.len*palm),0,a.rank,-1];
+   else if(pattern!=null)e.reefPigment=[x.x,x.z,1/a.len,pattern,a.rank,a.swim?1:0];
   }
  }
 }

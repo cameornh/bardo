@@ -1,4 +1,4 @@
-import {doubleCrab} from './reef-traits.js';
+import {doubleCrab,marshMudCrab} from './reef-traits.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
@@ -153,7 +153,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  }
  const mussel=key==='ribbed-mussel'||key==='hooked-mussel';
  const sand=key==='southern-quahog'||key==='lightning-whelk';
- const mobile=sand||key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key===doubleCrab.id||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
+ const mobile=sand||key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key===marshMudCrab.id||key===doubleCrab.id||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||mussel||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
@@ -176,10 +176,13 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
    return {sample:true,subject,target:[x,y,z],position:[x+.64*u-1.78*v,y+.97*len,z+.64*v+1.78*u]};
   }
-  if(key==='green-porcelain-crab'||key==='flatback-mud-crab'||key===doubleCrab.id){
+  if(key==='green-porcelain-crab'||key==='flatback-mud-crab'||key===marshMudCrab.id||key===doubleCrab.id){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
-   return {sample:true,subject,target:[x+.22*u,y,z+.22*v],
-    position:[x+3*u+1.3*v,y+4*len,z+3*v-1.3*u]};
+   const ex=x+3*u+1.3*v,ez=z+3*v-1.3*u;
+   const bed=cameraBed(land,displayBed,ex,ez);
+   const cy=subjectHeight(subject,subject,land,bed);
+   return {sample:true,subject,grounded:true,target:[x,cy,z],
+    position:[ex,Math.max(cy+4*len,bed.height(ex,ez)+.034),ez]};
   }
   if(mussel){
    const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;

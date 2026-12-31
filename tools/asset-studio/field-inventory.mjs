@@ -17,7 +17,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
-import {doubleCrab} from '../../src/asset-studio/reef-traits.js';
+import {doubleCrab,marshMudCrab} from '../../src/asset-studio/reef-traits.js';
 import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
 import {lantern,vacant} from '../../src/asset-studio/lantern-hermit.js';
 import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
@@ -76,6 +76,8 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Hatchlings pick at tiny plankton and shift to larger prey around 7 mm. They share this food with drifting pompano and flounder larvae. Low oxygen and scarce food slow growth. Where schools pass through drifting spawn, larger fish can also swallow their own eggs and the smallest fry.':fieldNotes[s.id]??s.group);
 }
+add('Beach','Animals','Marsh & swale',marshMudCrab.id,marshMudCrab.name,marshMudCrab.scientific,
+ 'A broad plum or brown shell covers four pairs of walking legs. Look for pale stripes along the claws and white fingertips. When water covers the mud, the smaller claw picks up tiny prey around clusters of ribbed mussels.');
 add('Beach','Animals','Marsh & swale','ribbed-mussel','Ribbed mussel','Geukensia granosissima',
  'Look for clusters of brown shells at the base of cordgrass and black needlerush. Fine ridges fan out from each narrow hinge. The valves part on the flood tide to filter phytoplankton. A tug closes the shell and a stronger pull can break its anchoring threads.');
 add('Beach','Animals','Shallows','southern-quahog','Southern quahog','Mercenaria campechiensis',
@@ -339,6 +341,7 @@ for(const r of records){
    'It can push harder with a foothold. Struggling tires it and slows its retreat.';
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
+   r.id===marshMudCrab.id?'A small crab can sidestep under a shell lip if there is room for its back.':
    r.id===doubleCrab.id?'Lift either side and the whole animal comes with it.':
    r.id==='sargassum-crab'?'You can catch a paddle or claw beyond the edge of its shell.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':

@@ -321,9 +321,9 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
  }
  // The same valve can supply shelter for multiple cohorts. Pay for
  // incoming tissue once. Returning a saved reef never settles it again.
- if(food&&h)for(const {a,base} of valves)if(base?.openReef){
-  for(const traits of reefColonists(e.sketchWildlife)){
-   const newcomer=recruitRim(base,a,traits,h,surface(base),land,cuts,water);
+ if(food&&h)for(const {a,base} of valves)if(base?.openReef||(base?.stem&&ctx.habitatTravel)){
+  for(const traits of reefColonists(e.sketchWildlife,base)){
+   const newcomer=recruitRim(base,a,traits,h,surface(base),land,cuts,water,undefined,residents);
    if(!newcomer)continue;
    const stock=filter(e,key,newcomer.massStock);
    if(stock<newcomer.massStock)waste+=stock;

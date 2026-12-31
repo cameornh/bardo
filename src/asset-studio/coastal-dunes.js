@@ -1,3 +1,4 @@
+import {bankSoil,sandCordgrass} from './salt-marsh.js';
 import {duneFamilies,openNestAudit,recordBrood,nestDisposal} from './coastal-nest-audit.js';
 import {insectMass,insectCatch} from './coastal-insects.js';
 import {initialCover,prepareSuccession,seedDrift,growPatch,recordSuccession,canopyLight,rootUptake} from './coastal-succession.js';
@@ -13,11 +14,18 @@ export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster
 export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const sandspur=plantWindow('dune-sandspur','spikelet-');
+const bankSpike=plantWindow(sandCordgrass.id,'spikelet-');
 const oats=plantWindow('sea-oats','spikelet-');
 // Short annual grasses occupy gaps in the taller foredune stand.
 // Partition that stand's grain production before charging the canopy.
 export function annualGrassShare(p){
  return .24*sat(1-p.pioneer-p.foredune-p.scrub);
+}
+// The regional canopy does not resolve individual hollows. Approximate
+// the moist fringe as at most a tenth of the perennial grass area. The
+// remaining area flowers later. Both draw on the same stock of leaves.
+export function bankGrassShare(p){
+ return .10*bankSoil(sandCordgrass,p.seedMoisture??0,p.seedSalt??0)*sandCordgrass.rates.emerges(p.burial??0);
 }
 const blueberry=plantWindow('dune-blueberry','bloom-');
 const primrose=plantWindow('beach-evening-primrose','bloom-');
@@ -714,7 +722,9 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets,dry=dryGround(f.tide);
  const island=!!eco.origins;
- const burs=island&&eco.barrierWildlife?growthOnDay(sandspur,day):0;
+ const grassMix=island&&eco.barrierWildlife;
+ const burs=grassMix?growthOnDay(sandspur,day):0;
+ const spikes=grassMix?growthOnDay(bankSpike,day):0;
  // The isolated food web is closed to mineral transfers. The regional
  // soil and weather step supplies the capacity for primary production.
  const uptake=island&&flux?.rootCapacity!=null?{pioneer:0,foredune:0,scrub:0}:null;
@@ -827,8 +837,9 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // fills over days from the same grass layer that supports runners.
   const lit=light?open.pioneer*pioneer*light.pioneer+open.foredune*foredune*light.foredune+scrub*light.scrub:blossoms;
   allocate(nectar,dt*.0028*green*sun*lit/flowers.length*sat(1-r[nectar]));
-  const annual=island&&eco.barrierWildlife?annualGrassShare(p):0;
-  const grainFill=grain*(1-annual)+burs*annual;
+  const annual=grassMix?annualGrassShare(p):0;
+  const fringe=grassMix?(1-annual)*bankGrassShare(p):0;
+  const grainFill=grain*(1-annual-fringe)+spikes*fringe+burs*annual;
   allocate(fruit,dt*.0011*green*grainFill*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
    island?lots.fruit[1]:fruit);
   // Self-compatible flowers have pollen against the stigma at opening.

@@ -158,7 +158,6 @@ export function seedOysters(rec,land,index,worldAtShore,eco,years=5,mobile=false
 }
 
 export function seedValves(rec,land,sites,water,years,mobile=false,sketches=false){
- const colonists=reefColonists(sketches);
  if(!sites.length)return;
  const heights=shelfTides(land,years*365*24,4);
  const shallows=mobile?shelfTides(land,reefResidence):null;
@@ -175,7 +174,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false,sketches=fals
   const recent=mobile&&ago<=residenceHours;
   let n=0;
   for(const b of sites){
-   if(mobile){
+   if(mobile&&!b.stem){
     const incoming=recruitDrill(b,4,level,land);
     if(incoming)visitors.push(incoming);
     if(recent){
@@ -191,7 +190,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false,sketches=fals
    const intake=clearance(a,50,4,water,immersion(a,level));
    assimilate(a,4,intake,false);
    if(a.alive)living[n++]=a;
-   if(mobile){
+   if(mobile&&!b.stem){
     const crown=shellSite(a,b);
     if(!crown)continue;
     if(!b.lodger?.alive&&crown.y<level&&larvalContact(crown,4,water))b.lodger=settleBivalve(crown);
@@ -241,8 +240,8 @@ export function seedValves(rec,land,sites,water,years,mobile=false,sketches=fals
   if(mobile&&ago<=reefResidence)for(let t=ago;t>ago-4;t-=browseInterval){
    const day=surveyDay(land,t-browseInterval*.5);
    const waterline=shallows[shallows.length-t/browseInterval];
-   for(const b of sites)if(b.resident?.alive)for(const traits of colonists){
-    const incoming=recruitRim(b,b.resident,traits,browseInterval,waterline,land,null,water,day);
+   for(const b of sites)if(b.resident?.alive)for(const traits of reefColonists(sketches,b)){
+    const incoming=recruitRim(b,b.resident,traits,browseInterval,waterline,land,null,water,day,residents);
     if(incoming)residents.push(incoming);
    }
    n=0;
@@ -259,7 +258,7 @@ export function seedValves(rec,land,sites,water,years,mobile=false,sketches=fals
   const m=b.lodger;
   delete b.lodger;
   delete b.resident;
-  if(mobile){b.openReef=true;b.drillIn=0;}
+  if(mobile&&!b.stem){b.openReef=true;b.drillIn=0;}
   b.empty=!a;
   rec.bases.push(b);
   if(a){

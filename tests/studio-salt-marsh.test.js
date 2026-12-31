@@ -20,7 +20,7 @@ test('marsh flexures and seasonal organs survive a library round trip, with all 
  const palette=new Map(restored.materials.map(m=>[m.id,m]));
  const old=reedFamily(beach.create(null,2187),true);
  assert.deepEqual(assets.slice(0,old.length).map(a=>a.id),old.map(a=>a.id));
- assert.deepEqual(assets.slice(old.length).map(a=>a.speciesId),[...marshPlants.map(s=>s.id),'myrtle-oak','beach-bean','pickerelweed','coastal-groundcherry','seaside-goldenrod','gulf-coast-spikerush','gopher-apple','yaupon-holly','yaupon-holly','yaupon-holly','beach-croton','duck-potato','blanketflower','dune-blueberry','southern-cattail','seaside-spurge','beach-evening-primrose','maidencane','seabeach-amaranth','dune-sandspur']);
+ assert.deepEqual(assets.slice(old.length).map(a=>a.speciesId),[...marshPlants.map(s=>s.id),'myrtle-oak','beach-bean','pickerelweed','coastal-groundcherry','seaside-goldenrod','gulf-coast-spikerush','gopher-apple','yaupon-holly','yaupon-holly','yaupon-holly','beach-croton','duck-potato','blanketflower','dune-blueberry','southern-cattail','seaside-spurge','beach-evening-primrose','maidencane','seabeach-amaranth','dune-sandspur','sand-cordgrass']);
  for(const {id} of marshPlants){
   const asset=reedFamily(restored,true).find(a=>a.speciesId===id);
   assert.ok(instancedReed(asset),id);

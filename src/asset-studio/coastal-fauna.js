@@ -1469,7 +1469,7 @@ export class CoastalFaunaSim {
     if(band==='bay'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
      bed.marshBed=true;
      if(!old?.marshBed)seedMarshBed(bed,shelf,sectorIdx,worldAtShore,this,
-      makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1429)));
+      makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1429)),5,this.habitatTravel);
     }
    }
    const fresh=!this.archive.has(secKey);
@@ -4896,7 +4896,14 @@ export class CoastalFaunaView {
       // each caudal link. Pigment alone varies here, never the lighting.
       vec3 q=(vRimWorld+vFrontW*(thick*dome))*vCore.z;
       vec2 p=vec2(vFrame.x+dot(q.xz,vCore.xy),dot(q.xz,vec2(-vCore.y,vCore.x)));
-      if(vFrame.z>.5){
+      if(vFrame.z<-.5){
+       // Fine veins and a pale longitudinal band on each claw.
+       float vein=coastalMark(3.6*vec2(p.x,q.y)+vFrame.y);
+       float aa=clamp(fwidth(q.y),.002,.09);
+       float band=1.-smoothstep(.009-aa,.019+aa,abs(q.y+.014*vein));
+       pigment=mix(pigment,vec3(.57,.395,.232),
+        .57*band+.21*(1.-smoothstep(.0,.16,abs(vein))));
+      }else if(vFrame.z>.5){
        float grain=coastalMark(vec2(p.x,q.y)*4.+vFrame.y);
        float bend=.17*sin(39.*q.y+vFrame.y)+.11*grain;
        float stripe=sin(77.*p.x+bend+vFrame.y);

@@ -17,6 +17,7 @@ const plants={
  'coastal-groundcherry':[72,217,332,'fruit'],
  'beach-bean':[119,284,354,'pod',.11],
  'saltmarsh-bulrush':[105,228,325,'grain'],
+ 'sand-cordgrass':[66,132,201,'grain'],
  maidencane:[125,263,329,'grain'],
  'gulf-coast-spikerush':[55,257,354,'grain'],
  'duck-potato':[74,238,321,'seed',.049],
@@ -119,7 +120,7 @@ export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
  // Explicit fruit geometry can share the terminal flower attachment.
- if(ripening[species]||species==='dune-sandspur'||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
+ if(ripening[species]||species==='sand-cordgrass'||species==='dune-sandspur'||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');
