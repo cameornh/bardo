@@ -757,3 +757,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Florida Wildflower Foundation, Frostweed](https://www.flawildflowers.org/flower-friday-verbesina-virginica/) · Chat · Hammock edges, winged stems, alternate leaves, dark anthers and white flower clusters in late summer and fall.
 - [Cornell Lab, Ruddy Turnstone identification](https://www.allaboutbirds.org/guide/Ruddy_Turnstone/id/) · Chat · Compact build, short bill, orange legs, chest markings and seasonal changes in the head and back.
 - [Cornell Lab, Ruddy Turnstone life history](https://www.allaboutbirds.org/guide/Ruddy_Turnstone/lifehistory) · Chat · Coastal foraging among seaweed and beach debris, small crustaceans and distant breeding grounds. The simulated visitor can take exposed prey. Moving heavy cover with the bill remains outside this model.
+
+### Marsh tree crabs and red bay
+
+- [UF/IFAS, Persea borbonia](https://ask.ifas.ufl.edu/publication/st436) · Chat · Evergreen, branching form, leaves, flowers and wildlife use of the fruit.
+- [US Forest Service, Persea](https://www.fs.usda.gov/nsl/Wpsm/Persea.pdf#page=1) · Chat · Blue to purple fruit and September to October ripening of red bay.
+- [PLOS ONE, Aratus pisonii in salt marsh](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0211638) · Chat · Use of cordgrass as the tide rises in salt marsh. This is a habitat analogue for the simulated bay, with no local abundance estimate.
+- [Tampa Bay Watch Discovery Center, Aratus pisonii](https://www.tbwdiscoverycenter.org/the-bay-blog/aratus-pisonii-mangrove-manager) · Chat · Small square carapace, mottled colouring and feeding on plant material.

@@ -173,7 +173,8 @@ export function drawSongbirds(rec,camera,limit,out,segment,oval,record,outside,f
   const q=p.fruit;
   if(!q?.exposed||q.eaten||distance(q)>min(limit,7))continue;
   const r=q.radius;
-  const row=oval(out,q.x,q.y,q.z,r,0,0,0,0,r,.97,.54,.022,.009,1,.04,0,.39,0,0,0);
+  const skin=p.speciesId==='red-bay'?[.019,.031,.077]:[.54,.022,.009];
+  const row=oval(out,q.x,q.y,q.z,r,0,0,0,0,r,.97,...skin,1,.04,0,.39,0,0,0);
   if(row)row.materialId='berry-pulp';
  }
  for(const raw of rec.mockingbirds){

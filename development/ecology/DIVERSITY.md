@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 74 | 66 | 8 |
-| Invertebrates | 130–180 | 156 | 74 | 82 |
+| Plants and algae | 65–85 | 74 | 67 | 7 |
+| Invertebrates | 130–180 | 156 | 75 | 81 |
 | Vertebrates | 50–70 | 64 | 40 | 24 |
-| Total | 245–335 | 294 | 180 | 114 |
+| Total | 245–335 | 294 | 182 | 112 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Marsh tree crabs and red bay](FOOD-WEB-CHECKS.md#marsh-tree-crabs-and-red-bay) add a climbing grazer to the bay banks and an autumn fruit crop to the woodland.
 
 [Frostweed and ruddy turnstones](FOOD-WEB-CHECKS.md#frostweed-and-ruddy-turnstones) supply late summer nectar in moist clearings and share the Gulf wrack prey supply with plovers, respectively.
 
@@ -101,7 +103,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
 | 18 | Plants | Dune scrub | Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
-| 18 | Plants | Woodland | Southern live oak, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
+| 18 | Plants | Woodland | Southern live oak, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
@@ -109,7 +111,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
-| 16 | Invertebrates | Marsh & swale | Marsh tree crab, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
+| 16 | Invertebrates | Marsh & swale | Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |

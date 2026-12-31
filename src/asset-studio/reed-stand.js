@@ -9,7 +9,7 @@ import {REED_TILE} from './wetland.js';
 
 const rad=Math.PI/180;
 export const MAX_ACTIVE_CROWNS=12;
-// One full exposure for every live plant currently takes 519 parts.
+// One full exposure for every live plant currently takes 543 parts.
 // Physics and the wind worker use this same bound, separate from previews.
 export const MAX_WIND_REFERENCE_PARTS=544;
 export function reedFamily(library,regional=false){

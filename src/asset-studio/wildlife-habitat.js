@@ -48,7 +48,7 @@ export function habitatPlanting(garden){
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
    // Pollinators need flower positions even when bird nesting is disabled.
    screen:nestCare||(habitatTravel&&nectarGuilds[a.speciesId])||['scrub','woodland','wetland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
-   parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0'||p.id==='tussock-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
+   parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0'||p.id==='tussock-0').map(p=>({id:p.id,radius:p.stamps?.[0]?.size?.[0],transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };
 }

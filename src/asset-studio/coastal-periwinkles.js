@@ -58,7 +58,7 @@ export function stemIntact(stem,stand){
  const part=stem.partId??'base-0';
  const base=stand.active?.get(stem.id)?.records.find(r=>r.part.id===part)
   ??stand.parked?.get(stem.id)?.saved.get(part);
- return !base?.jointBroken;
+ return !base?.jointBroken&&!base?.sawn;
 }
 
 export function climbStem(a,water,bed,cover,dt,threat){

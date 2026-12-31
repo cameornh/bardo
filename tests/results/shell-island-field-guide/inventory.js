@@ -436,6 +436,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Woodland",
+  "id": "red-bay",
+  "name": "Red bay",
+  "latin": "Persea borbonia",
+  "note": "Look for a broad evergreen crown on sheltered, well-drained ground behind the dunes. Reddish trunks fork low beneath pointed leaves. Pale spring flowers give way to dark blue fruit in early fall. Watch the litter beneath a fruiting tree for mockingbirds."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "sand-holly",
   "name": "Sand holly",
@@ -2162,6 +2171,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Marsh & swale",
+  "id": "marsh-tree-crab",
+  "name": "Marsh tree crab",
+  "latin": "Aratus pisonii",
+  "note": "Look for a small olive-brown crab with long legs and orange pincers on the bay side. At low water it grazes at the foot of smooth cordgrass. As the water rises, watch alternate feet take hold higher up the stem. Lifting it breaks its foothold. After release, watch the legs reach for support again. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
   "id": "purple-marsh-crab",
   "name": "Purple marsh crab",
   "latin": "Sesarma reticulatum",
@@ -2249,17 +2267,6 @@ const inventory=[
   "habitat": "Woodland",
   "id": null,
   "name": "Southern live oak",
-  "latin": "",
-  "note": "Canopy gaps alter understory light, berries and litter.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Red bay",
   "latin": "",
   "note": "Canopy gaps alter understory light, berries and litter.",
   "item": 18,
@@ -2647,17 +2654,6 @@ const inventory=[
   "name": "Florida stone crab",
   "latin": "",
   "note": "Test nursery cover, molting, migration and prey size.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Marsh tree crab",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
   "item": 16,
   "category": "Invertebrates"
  },

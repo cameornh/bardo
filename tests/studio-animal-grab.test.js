@@ -160,6 +160,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const cutter=early.agents.find(a=>a.speciesId==='purple-marsh-crab'&&a.alertStage!==3&&a.lifeStage==='adult');
  assert.ok(cutter);
  forms.set(cutter.speciesId,{a:cutter});
+ const climber=early.agents.find(a=>a.speciesId==='marsh-tree-crab'&&a.lifeStage==='adult');
+ assert.ok(climber);
+ forms.set(climber.speciesId,{a:climber});
  const visitor=early.sectorRecords.get('gulf:0').blueberryBees.find(a=>a.present);
  assert.ok(visitor);
  forms.set(visitor.kind,{a:visitor,group:'blueberryBees'});

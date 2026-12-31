@@ -45,6 +45,7 @@ function poseHeld(actor){
   const cycle=t%.62;
   solveFishSpine(a,dt,speed,3*Math.sin(beat),Math.max(0,.24-cycle),Math.sin(.5*beat)>0?1:-1,t);
  }else if(a.crabRig){
+  if(a.climbAngle)a.climbAngle=Math.max(0,a.climbAngle-dt*8);
   a.pelagicSwim=1;
   stepCrabIK(a,dt,null,0,0,speed,true,2,t);
  }else if(a.bipedRig){

@@ -117,6 +117,10 @@ export function buildBodyBasis(agent, out) {
  const yaw = agent.yaw || 0;
  const cosY = Math.cos(yaw);
  const sinY = Math.sin(yaw);
+ if(agent.climbAngle){
+  const u=Math.cos(agent.climbAngle),v=Math.sin(agent.climbAngle);
+  return Object.assign(out,{fx:u*cosY,fy:v,fz:u*sinY,lx:-sinY,ly:0,lz:cosY,ux:-v*cosY,uy:u,uz:-v*sinY});
+ }
  const fx0 = cosY;
  const fz0 = sinY;
  const lx0 = -sinY;
@@ -325,7 +329,7 @@ export const feetExposed=a=>!a.hermit||(a.hermit.extension??1)>=.74;
  * Barnes (1975) alternating tetrapod phase grouping, Cruse (1990) PEP/AEP rules,
  * and analytical 2-link IK + terrain pitch/roll alignment.
  */
-export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, alertStage = 0, time = 0) {
+export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, alertStage = 0, time = 0, support = null) {
  if(agent.hermit)stepAperture(agent,dt);
  const rig = agent.crabRig || createCrabRig(agent, land);
  const scale = agent.crabStage==null&&!agent.hermit?1:agent.sizeScale;
@@ -463,12 +467,23 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   leg.hipY = bodyY + b.ly * leg.hipSide + b.fy * leg.hipFwd + b.uy * leg.hipUp;
   leg.hipZ = bodyZ + b.lz * leg.hipSide + b.fz * leg.hipFwd + b.uz * leg.hipUp;
 
-  const ax = bodyX + b.lx * leg.restSide + b.fx * leg.restFwd + vx * velLead;
-  const az = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd + vz * velLead;
-  const ay = swimBlend > 0.25
+  let ax = bodyX + b.lx * leg.restSide + b.fx * leg.restFwd + vx * velLead;
+  let az = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd + vz * velLead;
+  let ay = swimBlend > 0.25
    ? bodyY - ht * 0.35
    : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az) + footClear : (agent.bedY ?? bodyY - ht));
 
+  // On a stem the two banks of feet plant on opposite arcs.
+  // The gait still chooses which feet can lift, and the same link
+  // lengths constrain both the reach and the load-bearing stroke.
+  if(support){
+   const {stem,bed}=support;
+   ay=clamp(bodyY+leg.restFwd+agent.vy*velLead,bed+footClear,bed+stem.height);
+   const f=(ay-bed)/stem.height,r=stem.radius+footClear;
+   const side=leg.side*Math.min(r*.8,hw*(1.14+.08*leg.index)),front=Math.sqrt(r*r-side*side);
+   ax=stem.x+f*stem.dx+b.lx*side-b.lz*front;
+   az=stem.z+f*stem.dz+b.lz*side+b.lx*front;
+  }
   targetsX[i] = ax;
   targetsY[i] = ay;
   targetsZ[i] = az;
@@ -493,7 +508,12 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
     const u = smoothstep(leg.swingT);
     leg.footX = lerp(leg.startX, ax, u);
     leg.footZ = lerp(leg.startZ, az, u);
-    leg.footY = lerp(leg.startY, ay, u) + Math.sin(Math.PI * leg.swingT) * leg.swingLift;
+    const clearance=Math.sin(Math.PI*leg.swingT)*leg.swingLift;
+    leg.footY=lerp(leg.startY,ay,u)+(support?b.uy*clearance:clearance);
+    if(support){
+     leg.footX+=b.ux*clearance;
+     leg.footZ+=b.uz*clearance;
+    }
    }
   } else if (swimBlend > 0.25 && leg.isPaddle) {
    // Pelagic swimming crab rear paddle sculling (figure-8 thrust stroke)
@@ -508,7 +528,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    leg.footZ = az - b.fz * hl * 0.25;
    leg.footY = bodyY + Math.sin(tuck) * ht * 0.28;
   } else {
-   drifts[i] = Math.hypot(leg.footX - ax, leg.footZ - az);
+   drifts[i] = support?Math.hypot(leg.footX-ax,leg.footZ-az,leg.footY-ay):Math.hypot(leg.footX - ax, leg.footZ - az);
   }
  }
 
@@ -516,7 +536,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  // & Blickhan-Full duty factor ceiling
  if (swimBlend <= 0.25 && alertStage !== 3) {
   let maxAirborne = Math.max(1, Math.min(4, Math.round(legs.length * (1 - dutyFactor))));
-  if (speed < 0.04) maxAirborne = 1;
+  if(support)maxAirborne=legs.length/2;
+  else if (speed < 0.04) maxAirborne = 1;
   let swingingCount = 0;
   for (let i = 0; i < legs.length; i++) if (legs[i].inSwing) swingingCount++;
 
@@ -541,7 +562,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
      leg.targetY = targetsY[i];
      leg.targetZ = targetsZ[i];
      swingingCount++;
-    } else {
+    } else if(!support){
      leg.footX = lerp(leg.footX, targetsX[i], 0.45);
      leg.footZ = lerp(leg.footZ, targetsZ[i], 0.45);
      leg.footY = land ? cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) : targetsY[i];
@@ -556,7 +577,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    for (let i = 0; i < legs.length; i++) {
     const leg = legs[i];
     if (leg.inSwing) continue;
-    const pepDist = leg.reach * pepScale;
+    const pepDist = leg.reach * (support ? .22 : pepScale);
     const excess = drifts[i] - pepDist;
     if (excess <= 0) continue;
     // Cruse Rule 1: prevent adjacent ipsilateral legs from swinging simultaneously;
@@ -603,9 +624,9 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    const sole=cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) + footClear;
    leg.footY = (agent.hermit||form?.loadedStance)&&!leg.inSwing ? sole : Math.max(leg.footY,sole);
   }
-  const poleX = b.ux * 1.45 + b.lx * (leg.side * 0.45);
+  const poleX = b.ux * 1.45 + b.lx * (leg.side * (support?1.7:.45));
   const poleY = b.uy * 1.45 + b.ly * (leg.side * 0.45);
-  const poleZ = b.uz * 1.45 + b.lz * (leg.side * 0.45);
+  const poleZ = b.uz * 1.45 + b.lz * (leg.side * (support?1.7:.45));
   solveTwoLinkIK(leg.hipX, leg.hipY, leg.hipZ, leg.footX, leg.footY, leg.footZ, leg.L1, leg.L2, poleX, poleY, poleZ, _ik);
   // Reach limiting can move the foot uphill. Shorten the stride and solve
   // both links together so a corrected contact never stretches a limb.

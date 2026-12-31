@@ -41,6 +41,7 @@ import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
 import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
+import {buildBodyBasis} from './coastal-kinematics.js';
 import {earlyHermit} from './crab-form.js';
 import {firstHermit} from './hermit-form.js';
 import {pipeHull} from './gulf-pipefish.js';
@@ -172,11 +173,12 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  const center=new V(a.x,a.y,a.z);
  const yaw=a.bodyYaw??a.yaw??0;
- const forward=mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):
+ const basis=a.climbAngle?buildBodyBasis(a,{}):null;
+ const forward=basis?new V(basis.fx,basis.fy,basis.fz):mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):
   new V(Math.cos(yaw),-(a.pitch||0),Math.sin(yaw)).normalize();
  const side=forward.clone().cross(up);
  if(side.lengthSq()<1e-9)side.set(-Math.sin(yaw),0,Math.cos(yaw));
- side.normalize().applyAxisAngle(forward,a.roll||0);
+ side.normalize().applyAxisAngle(forward,basis?0:a.roll||0);
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];

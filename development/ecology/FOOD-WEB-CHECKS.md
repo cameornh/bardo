@@ -1425,3 +1425,24 @@ In the same [checks](../../tests/studio-frostweed-and-turnstones.test.js), the b
 The four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) sample the whole food web after 15 simulated years. Across the 24 samples from days 1–89 the local turnstone index averaged 0.0479 ± 0.0025 SD. Across 12 samples from days 146–187 it averaged 0.0318 ± 0.0008, with 0.0830 ± 0.0062 away. These indices include a local reserve of 0.02. The corresponding correlations between the local bird and hopper indices were 0.37 and −0.06. These are descriptive samples from four trajectories, with seasonal forcing shared across populations.
 
 All 96 intervals [replayed](../../tools/asset-studio/dune-years.mjs) from their preceding checkpoints on the CPU with a maximum absolute difference of 5.35 × 10⁻¹⁰. This checks continuity across the sampled dates. Equilibrium on every coast remains unproven. Older islands take the missing visitor from the nearest seasonal sample and retain their saved prey stock.
+
+## Marsh tree crabs and red bay
+
+[Field observations](SOURCES.md#marsh-tree-crabs-and-red-bay) informed the habitat and seasonal choices. The [numerical checks](../../tests/studio-tree-crabs-and-red-bay.test.js) exercise both residents in the live Shell Island coast. The densities, strength and foraging rates are model assumptions.
+
+[Marsh tree crabs](../../tests/results/shell-island-field-guide/marsh-tree-crab.webp) use the existing survey of bay bank crabs. At a site without a mud burrow, an intact smooth cordgrass stem within 44 cm provides a climbing refuge. Stem grazers share the existing 8.5% grass allowance. A bite needs claw contact. A resting crab still occupies its site when daily activity falls, so a lost foothold matters even at rest.
+
+Opposing planted feet carry the load. At 18 mm carapace width a pair provides up to 6.9 m/s² of acceleration, reduced by fatigue. Feet can brake a descent at their walking pace of four carapace widths per second. Uphill travel is limited to 55% of that pace. A shorter stem can leave the crab within reach of a blue crab. Removing the base or moving the crab out of reach interrupts the climb. The rooted stem and water take the reaction. The model resolves the inclined lower stem as rigid and omits bending under the crab's weight.
+
+A new survey advances the gait and grip at 24 Hz for up to one minute at the local water level. Return visits resume the saved pose with at most the elapsed time. The regional history already accounts for earlier meals. At water depths of 6, 18 and 31 cm the adult in seed 2187 settled 3.66 cm above water. Continued stepping at 60 Hz matched all three elevations within 1 mm. This approximates a slowly changing tide. It cannot reconstruct an intervening surge. The CPU worker and local simulation also agreed through a stem break. In the [willet check](../../tests/studio-swale-flats.test.js), a returning hunter could take an exposed grazer on the ebb and moved to dry ground on the flood.
+
+[Red bay](../../tests/results/shell-island-field-guide/red-bay.webp) roots occupy sheltered soil on an 8 m grid with jitter. Arrival and loss at fixed site conditions give occupancy λ/(λ+μ) and an exponential age distribution with rate μ. Independent 400-year alternating vacancy and growth histories on 10,000 sites gave the following comparison.
+
+| Salt spray index | Generated occupancy | Control occupancy | Generated age, mean ± SD in years | Control age in years |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.07 | 72.75% | 72.92% | 38.45 ± 38.36 | 38.88 ± 39.03 |
+| 0.31 | 17.16% | 18.00% | 6.28 ± 6.17 | 6.19 ± 6.23 |
+
+Taller crowns reduce fruit production on nearby red bay and holly, including across tile edges. The model uses stand shade and flowering crown area as estimates of light and pollen. It omits individual pollen flights and decades of canopy change. At the regional scale red bay occupies 15% of the existing fruiting area. Locally a surviving branch can drop ripe fruit into the autumn litter. Two mockingbirds competing for one fruit consumed its mass once. Seeds enter from the surrounding woodland and uneaten drops leave the foraging surface with litter.
+
+After the fruit season changed, all four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) were regenerated after 15 years of food web turnover. [Replaying](../../tools/asset-studio/dune-years.mjs) the 96 intervals on the CPU gave a maximum absolute difference of 4.73 × 10⁻¹⁰. Both field guide portraits were captured and inspected in the local preview.

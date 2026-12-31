@@ -112,7 +112,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(key==='gulf-flounder')return {subject,target:[x,y,z],position:[x+.83*u-1.19*v,y+3.14*size,z+.83*v+1.19*u]};
   return {subject,target:[x,y,z],position:[x+2*u-5*v,y+.6*size,z+2*v+5*u]};
  }
- if(key==='purple-marsh-crab'||key==='gulf-marsh-fiddler'){
+ if(key==='marsh-tree-crab'||key==='purple-marsh-crab'||key==='gulf-marsh-fiddler'){
   let subject,best=Infinity;
   for(const a of sim.agents){
    if(a.speciesId!==key||a.alive===false||a.carried||!a.emerged||a.alertStage===3||a.burrowDepth>0)continue;
@@ -121,7 +121,8 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   }
   if(!subject)return null;
   const {x,y,z,yaw,width}=subject,d=Math.max(.066,3.3*width*(subject.sizeScale??1));
-  return {sample:true,subject,target:[x,y,z],position:[x+d*Math.cos(yaw),y+.74*d,z+d*Math.sin(yaw)]};
+  const side=subject.climbAngle>1?-1:1;
+  return {sample:true,subject,target:[x,y,z],position:[x+side*d*Math.cos(yaw),y+.74*d,z+side*d*Math.sin(yaw)]};
  }
  if(key==='blue-winged-teal'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='mining-bee'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='rove-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;

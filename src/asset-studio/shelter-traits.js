@@ -12,6 +12,7 @@ register('mudbean',.39,1.8,.06,false,.24);
 register('petal-mite',.19,1.1,.003,true,.65);
 register('pink-thread',.087,.68,.003,true,.54);
 register('beach-hopper',.18,.61,.004,true);
+register('marsh-tree-crab',.23,.74,.022,true);
 register('purple-marsh-crab',.23,.74,.026,true);
 register('gulf-marsh-fiddler',.21,.72,.023,true);
 register('fiddler-crab',.21,.72,.023,true);

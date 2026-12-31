@@ -270,6 +270,7 @@ export function checkpointPose(a){
    const {attention,gazeYaw,gazePitch,gazeWeight,yawVel,yawRate,smoothYawRate,retracted,fear,state,stateLabel}=a;
    Object.assign(pose,structuredClone({attention,gazeYaw,gazePitch,gazeWeight,yawVel,yawRate,smoothYawRate,retracted,fear,state,stateLabel}));
   }
+  if(a.forageStem)Object.assign(pose,{climbAngle:a.climbAngle,gazePitch:a.gazePitch});
   if(a.guild==='fiddlerCrabs'){
    const {displayPhase,waveTimer,alertStage,alertTimer,fear,state,stateLabel,burrowDepth,attention,gazeYaw,gazeWeight}=a;
    Object.assign(pose,{displayPhase,waveTimer,alertStage,alertTimer,fear,state,stateLabel,burrowDepth,attention,gazeYaw,gazeWeight});

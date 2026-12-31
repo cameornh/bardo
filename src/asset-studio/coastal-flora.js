@@ -1204,6 +1204,7 @@ function growSeaPurslane(id, name, seed) {
 // ---------------------------------------------------------------------------
 // 18. Smooth Cordgrass (Spartina alterniflora — tall intertidal lagoon/swale marsh grass)
 // ---------------------------------------------------------------------------
+export const cordgrassRadius=.028;
 function growSmoothCordgrass(id, name, seed) {
  const rng = randomSequence(seed);
  const asset = {id, name, spacing: 0.055, duration: 3, parts: []};
@@ -1214,7 +1215,7 @@ function growSmoothCordgrass(id, name, seed) {
   const reach = (t === 0 ? 0.04 : 0.12) + 0.05 * rng();
   const basePos = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
   const height = (0.88 + 0.52 * (0.65 + 0.35 * rng()));
-  const radius = 0.028;
+  const radius = cordgrassRadius;
   const basal = makeSegment('base-' + t, 'Cordgrass culm ' + (t + 1), basePos, axisVec(heading, 0.08 + 0.12 * rng()),
    height * 0.58, radius, 'ground', 'cordgrass-blade', 180, 3.1, 1100);
   const upper = makeSegment('tip-' + t, 'Cordgrass spike ' + (t + 1), basal.tip, axisVec(heading + 0.3 * centered(rng), 0.18 + 0.12 * rng()),
@@ -3220,6 +3221,54 @@ export function growHolly(spec,seed,stage){
     stem.section.id,'scrub-bark',450,41,1380);
    asset.parts.push(b.section);
    spray(b,.09,13);
+  }
+ }
+ return asset;
+}
+
+// Low forks, an evergreen crown of spreading laterals and axillary
+// clusters. A spray samples several twigs sharing a cord of wood.
+export function growRedBay(spec,seed,young){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id+(young?'-young':''),speciesId:spec.id,name:spec.name+(young?' · young':''),
+  spacing:.06,duration:3,parts:[],ecology:{guild:'woodland',scientificName:spec.scientificName,
+   maxRenderDist:340,conform:.03,canopyTint:[.052,.127,.062]}};
+ function spray(s,lo){
+  for(let i=0;i<13;i++){
+   const phi=GOLDEN*i+turn+.34*centered(rng),t=lo+(1-lo)*(i+.7)/13;
+   const root=mountOnCapsule(s.section,t*s.length,phi);
+   const at=(angle,y)=>new Vector3(Math.cos(angle),y,Math.sin(angle));
+   const twig=at(phi,.23+.52*t),len=(.68+.29*rng())*(1-.31*t*t);
+   addRibbon(s.section,'wood-'+i,root,twig,UP,.8*len,.048,.06,.14,'scrub-bark',.82,.7);
+   s.section.marks.at(-1).color='#774f40';
+   for(let j=0;j<6;j++){
+    const a=phi+(j%2?1:-1)*(.14+.17*j),leaf=at(a,.09+.5*t+.58*centered(rng));
+    const base=mountOnCapsule(s.section,t*s.length+.022*(j-2),a);
+    addRibbon(s.section,'leaf-'+i+'-'+j,base,leaf,UP,len*(.78+.35*rng()),.19+.09*rng(),
+     -.32+.18*centered(rng),.31,'myrtle-leaf',1.15,.34,.88*centered(rng));
+    s.section.marks.at(-1).color=t+.42*rng()>1.17?'#769347':rng()>.5?'#3a693c':'#2a5235';
+   }
+   if(young||i<2||t<.38||rng()>.66)continue;
+   addDab(s.section,'bloom-'+i,root,twig,UP,.083,.52,0,.18,'herb-stem');
+   s.section.marks.at(-1).color='#dcdc94';
+   for(const [phase,color] of [['green','#81a347'],['ripe','#283452']]){
+    addDab(s.section,'fruit-'+phase+'-'+i,root,at(phi,-.7),UP,.098,.54,0,.12,'berry-pulp');
+    s.section.marks.at(-1).color=color;
+   }
+  }
+ }
+ for(let i=0;i<3;i++){
+  const yaw=turn+TAU*i/3,start=new Vector3(.065*Math.cos(yaw),0,.065*Math.sin(yaw));
+  const trunk=makeSegment('stem-'+i,'Red bay trunk',start,axisVec(yaw,.14+.19*rng()),4.35+1.19*rng(),.128,
+   'ground','scrub-bark',6800,620,18900);
+  asset.parts.push(trunk.section);
+  spray(trunk,.42);
+  for(let j=0;j<3;j++){
+   const root=start.clone().addScaledVector(trunk.dir,trunk.length*(.28+.184*j+.05*rng()));
+   const branch=makeSegment('arm-'+i+'-'+j,'Spreading branch',root,axisVec(yaw+(j-1)*1.12,1.49-.36*j),2.36+.57*rng()-.16*j,.068,
+    trunk.section.id,'scrub-bark',1080,98,3600);
+   asset.parts.push(branch.section);
+   spray(branch,.16);
   }
  }
  return asset;

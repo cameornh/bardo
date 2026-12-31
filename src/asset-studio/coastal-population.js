@@ -1,3 +1,5 @@
+import {surveyFiddler} from './coastal-ai.js';
+import {climber} from './bank-grazing.js';
 import {arrowShrimp,arrowQuality,newArrow,broodDays as arrowBroodDays} from './arrow-shrimp.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {rememberSwimmers} from './raft-fauna.js';
@@ -620,8 +622,12 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   bedCanopy:undefined,tailFlipTimer:0,flipCooldown:0,fear:0,state:site.state,stateLabel:site.stateLabel});
  if(a.guild==='coquinaClams' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-emerging',stateLabel:'tumbling in swash'});
  if(a.guild==='moleCrabs' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-riding',stateLabel:'surfing swash wave'});
+ if(a.speciesId===climber){
+  delete a.stemPose;
+  a.climbAngle=0;
+ }
  if(a.guild==='fiddlerCrabs' && site.x!=null)Object.assign(a,{
-  burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.width*.85,forageStem:site.forageStem,
+  burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.speciesId===climber?0:a.width*.85,forageStem:site.forageStem,
   burrowDepth:0,alertStage:0,fear:0,state:'feeding',stateLabel:'settling on exposed flat',y:site.bedY+a.height*.92});
  if(a.guild==='ghostCrabs' && site.x!=null)Object.assign(a,{
   burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.width*.92,
@@ -708,6 +714,7 @@ function compactAway(sim,a,saved){
  if(sim.habitatTravel){
   delete record.flight;delete record.landing;
   if(a.arrow)record.bladePose=checkpointPose(a);
+  if(a.speciesId===climber)record.stemPose=checkpointPose(a);
   const pocket=travelPocket(a,sim.land,swaleWater(sim));
   if(pocket){
    record.pocket=pocket;
@@ -724,7 +731,10 @@ function restoreColony(rec,colony,sim,key){
    const seconds=travelClock(sim,colony);
    // A stationary animal stays on the same plant. Free swimmers
    // disperse when time actually elapses outside the active patch.
-   if(a.bladePose&&(!seconds||a.bladePose.arrow.grip)){
+   if(a.stemPose){
+    restoreCheckpointPose(sim,live,a.stemPose);
+    if(seconds)surveyFiddler(live,sim.land,sim.ecology,sim.time,swaleWater(sim)*live.tideFactor,sim.marshStand,seconds);
+   }else if(a.bladePose&&(!seconds||a.bladePose.arrow.grip)){
     restoreCheckpointPose(sim,live,a.bladePose);
     if(seconds)live.bedCanopy=undefined;
    }else placeReturn(sim,key,live,a.slot,seconds,a.pocket,swaleWater(sim));
@@ -777,7 +787,7 @@ function materialize(rec,a){
   placeOnStem(live);
  }
  if(a.guild==='fiddlerCrabs'){
-  Object.assign(live,{burrowRadius:a.width*.85,y:site.bedY+a.height*.92});
+  Object.assign(live,{burrowRadius:a.speciesId===climber?0:a.width*.85,y:site.bedY+a.height*.92});
   if(a.sheltered)restoreBurrow(live);
  }
  if(a.guild==='beachHoppers' && a.coverTime>0)shelterHopper(live,a.burrowDepth,a.coverTime);
@@ -842,11 +852,15 @@ function updateFlats(sim,coast,hours){
   c.residents=c.residents.filter(a=>{
    if(a.carried)return true;
    const sites=banks.get(a.speciesId)??c.sites;
-   const head=depth(sites[a.slot%sites.length]);
+   const site=sites[a.slot%sites.length],head=depth(site);
    a.flooded=head>=-.005;
-   if(!c.rec)a.sheltered=a.flooded;
+   if(!c.rec)a.sheltered=a.flooded&&a.speciesId!==climber;
    if(stock<=.02)return false;
-   const severe=head>.4 && tide?.stormSurgeM>.2;
+   // A submerged bank blocks settlement even while an individual
+   // above it remains dry. Use the last observed stance while away.
+   const body=a.stemPose??a;
+   const rise=body.climbAngle&&stemIntact(site.forageStem,sim.marshStand)?Math.max(0,body.y-site.burrowY):0;
+   const severe=head-rise>.4 && tide?.stormSurgeM>.2;
    a.floodHours=Math.max(0,(a.floodHours??0)+(severe?hours:-2*hours));
    return a.floodHours<12+12*a.rank;
   });

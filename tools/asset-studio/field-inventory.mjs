@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {yaupon,sandHolly} from '../../src/asset-studio/woodland-edge.js';
+import {yaupon,sandHolly,redBay} from '../../src/asset-studio/woodland-edge.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod,frostweed} from '../../src/asset-studio/drift-seed.js';
 import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
 import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
@@ -43,6 +43,7 @@ for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Mar
 for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmaranth])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
+add('Beach','Plants & algae','Woodland',redBay.id,redBay.name,redBay.scientificName,redBay.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
 for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod,frostweed])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -242,6 +243,7 @@ add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla ci
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea herodias','Follow the black stripe above the eye to the fine plumes behind the head. A hint of cinnamon shows at the shoulder. Watch the long neck unfold for a strike, then tuck back in flight as dark flight feathers fan out under the blue-grey wing.');
+add('Beach','Animals','Marsh & swale','marsh-tree-crab','Marsh tree crab','Aratus pisonii','Look for a small olive-brown crab with long legs and orange pincers on the bay side. At low water it grazes at the foot of smooth cordgrass. As the water rises, watch alternate feet take hold higher up the stem.');
 add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
 add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
@@ -273,6 +275,7 @@ const handling=[
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','snowy-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
+ [['marsh-tree-crab'],'Lifting it breaks its foothold. After release, watch the legs reach for support again.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab','gulf-marsh-fiddler','purple-marsh-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','bay-hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
@@ -362,6 +365,7 @@ for(const r of records){
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
    r.id==='lined-seahorse'?'Watch the tail flex as the fish turns or drifts in a current.':
+   r.id==='marsh-tree-crab'?'Check the cordgrass just above the waterline on a rising tide.':
    r.id==='purple-marsh-crab'?'Check exposed burrow mouths beside cordgrass on the bay.':
    r.id==='bluefish'?'Look above the Gulf sandbars when baitfish are schooling in warm water.':
    r.id==='gulf-flounder'?'Look down on shallow Gulf sand during a warm feeding visit.':

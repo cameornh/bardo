@@ -5,7 +5,7 @@ import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tid
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,woodyGoldenrod,frostweed,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
-import {yaupon,sandHolly,recruitHolly} from './woodland-edge.js';
+import {yaupon,sandHolly,redBay,recruitWoodland} from './woodland-edge.js';
 import {myrtleOak,recruitScrub,chapmanOak,recruitChapman} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -679,13 +679,17 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,chapman,chrysoma,verbesina,drift,perennial,autumn,apple,holly,dryHolly,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
+  let marsh,swale,scrub,chapman,chrysoma,verbesina,drift,perennial,autumn,apple,holly,dryHolly,bays,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
     if(!a)continue;
     if(a.speciesId===chapmanOak.id){
      (chapman??=[])[a.id.endsWith('-young')?1:0]=variant;
+     continue;
+    }
+    if(a.speciesId===redBay.id){
+     (bays??=[])[a.id.endsWith('-young')?2:0]=variant;
      continue;
     }
     if(a.speciesId===yaupon.id||a.speciesId===sandHolly.id){
@@ -729,7 +733,7 @@ export class Wetland {
    if (count === 1) speciesPool.push({variant: 0, spec: COASTAL_SPECIES[0]});
    else for (let v = 0; v < Math.min(count, COASTAL_SPECIES.length); v++) speciesPool.push({variant: v, spec: COASTAL_SPECIES[v]});
   }
-  if(!speciesPool.length&&!marsh&&!swale&&autumn===undefined&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
+  if(!speciesPool.length&&!marsh&&!swale&&!bays&&autumn===undefined&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
 
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
@@ -978,7 +982,7 @@ export class Wetland {
   };
   if(swale)recruitBank('understorey');
   if(apple!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,apple,randomSequence(salt^0x254eb379),gopherApple);
-  if(holly)recruitHolly(this,tx,tz,REED_TILE,out,holly);
+  if(holly)recruitWoodland(this,tx,tz,REED_TILE,out,holly);
   if(croton!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,croton,randomSequence(salt^0x318c7469),beachCroton);
   if(swale)recruitBank('broadleaf');
   if(blanket!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,blanket,randomSequence(salt^0x1b3d657a),blanketflower);
@@ -988,9 +992,10 @@ export class Wetland {
   if(primrose!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,primrose,randomSequence(salt^0x344c0335),beachPrimrose);
   if(amaranth!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,amaranth,randomSequence(salt^0x74c173f9),seabeachAmaranth);
   if(sandspur!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,sandspur,randomSequence(salt^0x1a731f83),duneSandspur);
-  if(dryHolly)recruitHolly(this,tx,tz,REED_TILE,out,dryHolly,sandHolly);
+  if(dryHolly)recruitWoodland(this,tx,tz,REED_TILE,out,dryHolly,sandHolly);
   if(chapman)recruitChapman(this,tx,tz,REED_TILE,out,chapman);
   if(chrysoma!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,chrysoma,randomSequence(salt^0x57c1b9a3),woodyGoldenrod);
+  if(bays)recruitWoodland(this,tx,tz,REED_TILE,out,bays,redBay);
   if(verbesina!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,verbesina,randomSequence(salt^0x62dc853b),frostweed);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
