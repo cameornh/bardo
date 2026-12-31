@@ -1369,3 +1369,22 @@ This balance assumes one settlement opportunity per site every 12 days, limited 
 Both meadow surveys draw occupied sites from local resources once. In a live bay on seed 2187 all five arrow shrimp and five small hermits stayed active after the first decision. Depleting just the shrimp pool retired all five shrimp at the next exchange while the hermits remained.
 
 The [regional CPU history](../../tools/asset-studio/dune-years.mjs) was regenerated for four coasts over 15 years each. Replay of all 96 intervals between 100 checkpoints agreed within 3.59 × 10⁻¹⁰. This checks the regional handoff. The controls above measure local distributions under fixed conditions.
+
+## Woody goldenrod and rove beetles
+
+The live beach has **Woody goldenrod** and **Rove beetle** views. Look for yellow clusters in an opening behind the dunes in autumn. Check damp seagrass on the beach after dark in summer. The rove beetle has short chestnut wing cases and a pointed, flexible abdomen. The larger earwig has forceps at the tip.
+
+[Woody goldenrod](../../tests/results/shell-island-field-guide/woody-goldenrod.webp) shares the dry, stable seedbed of gopher apple. Its establishment falls with salt spray, high water, burial, organic cover and inhibition by rosemary. Occupation and age come from alternating seed arrival and loss at fixed site conditions. Across 10,000 well-separated sites per treatment the [numerical checks](../../tests/studio-woody-goldenrod-and-rove-beetles.test.js) compare the initial survey with 100 years of turnover from bare sand.
+
+| Relative spray | Occupied at generation | After 100 years | Initial age, mean ± SD | Control age, mean ± SD |
+| --- | ---: | ---: | ---: | ---: |
+| 0.13 | 53.92% | 54.05% | 4.69 ± 4.65 years | 4.82 ± 4.85 years |
+| 0.51 | 23.02% | 21.71% | 2.40 ± 2.42 years | 2.45 ± 2.57 years |
+
+The plant retains leaves through winter. Its flower heads open around days 250–339 with a small spatial offset and ripen into winter seed. At the food-patch scale the autumn contribution needs both scrub cover and open ground. It draws on the patch's existing plant production and nectar balance. Local visitors need a living, attached flowering shoot. The bee survey keeps separate lists for exposed and pore-bearing anthers so dormant stems cannot displace the only available kind of pollen. Individual roots sample established conditions. Seed dispersal between individual shrubs and year-by-year replacement of each stem remain unresolved.
+
+[Rove beetles](../../tests/results/shell-island-field-guide/rove-beetle.webp) and beach earwigs use the same exposed ends of stranded weed. In a summer midnight survey on seed 2187, Gulf sector 4 had a feeding beetle. Dry sand, immersion, noon, removal of the wrack or an empty local fly nursery each eliminated arrivals. A bite by the beetle advanced the shared nursery loss by about 4.80 × 10⁻⁷ regional biomass units. An earwig in the same six-minute interval could not debit it again, even across a save. Both share the background hunting budget. Adults visit from outside the survey and carry their intake away. The model groups fly eggs and larvae and does not track beetle reproduction. The activity curve, moisture response and visit durations are simulation assumptions. See the [field references](SOURCES.md#woody-goldenrod-and-rove-beetles).
+
+The six feet use alternating support. Seven abdominal links follow the thorax and react to the ground. Under steady night conditions, 23 of 144 sampled visits were active, including 20 feeding. A continuous run and a fresh survey agreed on identities, feeding, foot contact, distance distribution and its covariance with visit phase through the first step. The hand check holds a beetle by the abdomen, carries it to another sector and follows release, landing, a saved pose and a repeat visit. Worker and local CPU stepping agree on prey, attention, feet and abdominal motion.
+
+Four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) start 15 years before the sampled year. Replaying the 96 intervals between their 100 checkpoints gave a maximum absolute difference of 3.45 × 10⁻¹⁰ or less. This checks seasonal continuity within the finite histories. It does not establish that slow succession has reached equilibrium.

@@ -70,9 +70,14 @@ function sitesFor(profile,ctx,atShore,mid,key,rng){
   }
   const range=p=>hypot(p.x-homeX,p.z-homeZ);
   patch.sort((a,b)=>range(a)-range(b));
+  // Bound each pollen source independently. Dormant stems with
+  // exposed anthers must not crowd out all the pore-bearing shrubs
+  // before the live survey can check season, damage and water level.
+  let pores=0,loose=0;
+  const nearby=patch.filter(p=>poreFlowers.has(p.speciesId)?++pores<=18:++loose<=18);
   sites.push({kind,commonName,scientific,
    site:key+'/'+kind+'/'+i,seed:rng()*4294967296>>>0,interval:1.72+.83*rng(),offset:rng(),
-   homeX,homeZ,forage:{flowers:flowerPatch(patch,homeX,homeZ,radius,18)},present:false});
+   homeX,homeZ,forage:{flowers:flowerPatch(nearby,homeX,homeZ,radius,nearby.length)},present:false});
  }
  return sites;
 }

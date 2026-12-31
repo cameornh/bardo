@@ -34,11 +34,12 @@ export function annualGrassShare(p){
 export function bankGrassShare(p){
  return .10*bankSoil(sandCordgrass,p.seedMoisture??0,p.seedSalt??0)*sandCordgrass.rates.emerges(p.burial??0);
 }
+const chrysoma=plantWindow('woody-goldenrod','bloom-');
 const blueberry=plantWindow('dune-blueberry','bloom-');
 const primrose=plantWindow('beach-evening-primrose','bloom-');
 const blanket=plantWindow('blanketflower','bloom-');
 const autumn=plantWindow('seaside-goldenrod','bloom-');
-function flowering(day,barrier=false,hour){
+export function flowering(day,barrier=false,hour){
  let pioneer=0,foredune=0,lowPioneer=0,lowForedune=0,vine=0,selfing=0;
  for(const f of flowers){
   // Share both composite stands between their species. Equal
@@ -64,10 +65,11 @@ function flowering(day,barrier=false,hour){
    if(f.height<=huntingHeight)lowForedune+=open;
   }
  }
- // The scrub canopy is a separate source, shaded and lost with that
- // layer. Its short spring crop draws from the same vegetation reserves.
+ // In spring the blueberry flowers under cover. Late in the year
+ // evergreen composites flower along the sunny margin of the same scrub.
  const scrub=barrier?.32*growthOnDay(blueberry,day):0;
- return {pioneer,foredune,scrub,lowPioneer,lowForedune,vine,selfing,bloom:sat((pioneer+foredune+scrub)/flowers.length)};
+ const margin=barrier?.18*growthOnDay(chrysoma,day):0;
+ return {pioneer,foredune,scrub,margin,lowPioneer,lowForedune,vine,selfing,bloom:sat((pioneer+foredune+scrub+margin)/flowers.length)};
 }
 export const bloomAt=(day,barrier=false,hour)=>flowering(day,barrier,hour).bloom;
 export function initialDunes(day){
@@ -438,10 +440,18 @@ function mouseDemand(food,effort,grain,hunt){
 export function mouseCricketReady(eco,key){
  return !(eco.foodPatches?.[cricket]?.cells[key]?.mouseHunts?.paid>0);
 }
+// At patch scale the flowering edge needs both shrubs and adjacent
+// gaps. Normalize to the bare fraction of the reference stand.
+const openSand=1-initialCover.pioneer-initialCover.foredune-initialCover.scrub;
+export function scrubFlowering(open,p){
+ const shrub=p.scrub??0;
+ const gaps=sat((1-p.pioneer-p.foredune-shrub)/openSand);
+ return (open.scrub+open.margin*gaps)*Math.min(1.6,shrub/initialCover.scrub);
+}
 function localFlowers(open,p){
  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);
  const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
- const scrub=open.scrub*Math.min(1.6,(p.scrub??0)/initialCover.scrub);
+ const scrub=scrubFlowering(open,p);
  const blossoms=open.pioneer*pioneer+open.foredune*foredune+scrub;
  const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
  return {pioneer,foredune,scrub,blossoms,exposure:blossoms?low/blossoms:0,

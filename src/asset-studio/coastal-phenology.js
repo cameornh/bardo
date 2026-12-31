@@ -1,7 +1,7 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub'
+ 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub'
 };
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
@@ -11,6 +11,7 @@ const plants={
  'beach-evening-primrose':[91,305,352,'capsule'],
  blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
+ 'woody-goldenrod':[250,339,387,'seed',.013],
  'dune-sandspur':[169,259,331,'grain'], 'seabeach-amaranth':[164,247,320,'seed'],
  'seaside-spurge':[60,248,351,'capsule'],
  'beach-croton':[94,242,336,'capsule',.038],

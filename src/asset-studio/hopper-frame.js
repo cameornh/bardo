@@ -54,6 +54,23 @@ export function earwigFrame(a){
   contactTolerance:.127*L,turnResponse:23,variableCadence:true};
 }
 
+// The wing cases end just behind the hind coxae. Seven exposed
+// abdominal segments bend behind them, narrowing towards the tip.
+export function roveFrame(a){
+ const L=a.size*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(let i=-1;i<=1;i++){
+  feet.push({hip:(.141+.107*i)*L,up:-.044*L,hipZ:.067*L*side,
+   f:(.084+.252*i)*L,z:(.302-.045*i*i)*side*L,
+   l1:.17*L,l2:.195*L,pole:.72*i-.18,outward:side*.37,pair:i?side:-side,side});
+ }
+ return {walker:'rove',feet,length:L,span:.32*L,root:-.045*L,lift:-.01*L,tailSpan:.456*L,
+  links:7,massFraction:.35,tailRadius:.065*L,tailProfile:t=>L*(.064+.013*Math.sin(Math.PI*t)-.032*t**3),
+  bend:.48,stiffness:65,drag:17,friction:10,
+  base:.123*L,reach:.181*L,bodyRadius:.103*L,inertia:.093*L*L,
+  stride:.184*L,clearance:.067*L,stepTime:.031,solverHz:240,maxTurn:12,sole:.01*L,
+  contactTolerance:.133*L,turnResponse:26,variableCadence:true};
+}
+
 // Seven pairs under the thoracic plates. Opposite feet in each row
 // alternate loads, with the next row already bracing as a foot lifts.
 export function isopodFrame(a){

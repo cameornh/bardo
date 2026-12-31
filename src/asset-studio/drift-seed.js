@@ -192,6 +192,20 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
  }
 }
 
+export const woodyGoldenrod={
+ id:'woody-goldenrod',name:'Woody goldenrod',scientificName:'Chrysoma pauciflosculosa',
+ note:'Look in open patches of scrub behind the dunes. Small gray-green leaves grow along woody branches. Clusters of bright yellow flower heads tip the shoots in fall, long after dune blueberry finishes flowering.',
+ rates:chrysomaRates,gap:.56,scale:[.17,.125],survey:'chrysoma',buds:0,understorey:true,reach:205
+};
+
+// Share the open, stabilized seedbed with gopher apple. Salt spray
+// limits how far down the exposed seaward face the shrubs establish.
+export function chrysomaRates(e,datum){
+ const site=gopherRates(e,datum),shelter=ramp((.72-e.saltSpray)/.43);
+ const fit=site.fit*shelter;
+ return {arrival:.29*fit,loss:site.loss+.38*(1-shelter),fit};
+}
+
 // Low evergreen scrub in the lee of stabilized dunes. Root-zone
 // drainage, exposure and humus stand in for a full soil chemistry model.
 export const duneBlueberry={

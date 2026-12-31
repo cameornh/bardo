@@ -2967,6 +2967,57 @@ export function growGoldenrod(spec,seed){
  return asset;
 }
 
+// A short woody stool fans out into evergreen shoots. The smaller
+// terminal corymbs sit above the leaves, with rays around each disc.
+export function growWoodyGoldenrod(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'scrub',scientificName:spec.scientificName,maxRenderDist:120,conform:.4,
+   naturalScale:.27,canopyTint:[.24,.36,.18]}};
+ const root=makeSegment('root','Woody base',new Vector3(0,-.22,0),UP,.75,.092,'ground','scrub-bark',920,38,2410);
+ asset.parts.push(root.section);
+ const leaves=['#70915b','#799361','#5f8258','#88a379','#72916c'];
+ for(let i=0;i<8;i++){
+  const az=turn+i*GOLDEN,spread=Math.sqrt(i/7),axis=axisVec(az,.11+1.18*spread);
+  const {section:s,length:L,dir}=makeSegment('shoot-'+i,'Shoot '+(i+1),root.tip,axis,2.1+.51*rng()-.15*spread,
+   .032,'root','scrub-bark',475,16,1320);
+  asset.parts.push(s);
+  const local=v=>worldDirToLocal(dir,v);
+  for(let j=0;j<29;j++){
+   const t=.07+.87*j/28,phi=az+GOLDEN*j+.17*centered(rng);
+   const node=mountOnCapsule(s,t*L,phi),v=axisVec(phi,2.1-1.5*t);
+   const length=(.229+.092*Math.sin(t*Math.PI))*(.83+.23*rng());
+   addRibbon(s,'leaf-'+j,node,v,UP,length,.315,-.21,.34,'woolly-leaf',1.5,.41,.31*centered(rng));
+   s.marks.at(-1).color=leaves[Math.floor(rng()*leaves.length)];
+   if(j%4||j>24)continue;
+   addRibbon(s,'twig-'+j,node,v,UP,.415,.052,.18,.16,'scrub-bark');
+   for(let k=-2;k<=2;k++){
+    addRibbon(s,'spray-'+j+'-'+k,node,axisVec(phi+.26*k,1.55+.35*k),UP,
+     .405+.14*rng(),.155,.16,.32,'woolly-leaf',2.9,.39,.24*k);
+    s.marks.at(-1).color=leaves[Math.floor(rng()*leaves.length)];
+   }
+  }
+  // 29 leaves, 7 six-mark side shoots and 9 six-mark flower heads
+  // fit the 126-mark limit without dropping the terminal buds.
+  for(let j=0;j<9;j++){
+   const t=j/8,phi=az+GOLDEN*j;
+   const axis=local(axisVec(phi,1.75*(1-t))),node=mountOnCapsule(s,L*(.906+.094*t),Math.atan2(axis.z,axis.x));
+   const r=.103+.126*(1-t);
+   const across=local(new Vector3(-Math.sin(phi),0,Math.cos(phi))),rise=axis.clone().cross(across);
+   addRibbon(s,'stalk-'+j,node,axis,across,r,.07,0,.24,'herb-stem');
+   for(let k=0;k<4;k++){
+    const theta=TAU*k/4,ray=across.clone().multiplyScalar(Math.cos(theta)).addScaledVector(rise,Math.sin(theta));
+    const v=axis.clone().addScaledVector(ray,.052/r);
+    addDab(s,'bloom-ray-'+j+'-'+k,node,v,ray,r+.025,.044/r,.09,.21,'dune-bloom-gold');
+    s.marks.at(-1).color=rng()<.5?'#f9c516':'#ffdf29';
+   }
+   addDab(s,'bloom-disc-'+j,node,axis,across,r+.033,.052/r,.1,.21,'dune-bloom-gold');
+   s.marks.at(-1).color='#ec9905';
+  }
+ }
+ return asset;
+}
+
 // Darrow's blueberry. Each cane forks below its terminal raceme.
 // Suspended flowers and the two stages of fruit share the same mounts.
 export function growDuneBlueberry(spec,seed){

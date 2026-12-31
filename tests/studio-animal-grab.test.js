@@ -12,6 +12,8 @@ import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {stepBuckeyes} from '../src/asset-studio/buckeye.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
 import {stepBackswimmers} from '../src/asset-studio/backswimmer.js';
+import {swimArrow} from '../src/asset-studio/arrow-shrimp.js';
+import {stepRoves} from '../src/asset-studio/rove-beetle.js';
 import {stepEarwigs} from '../src/asset-studio/beach-earwig.js';
 import {stepIsopods} from '../src/asset-studio/wrack-isopod.js';
 import {stepDarklings} from '../src/asset-studio/beach-darkling.js';
@@ -118,6 +120,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  assert.ok(isopod);
  forms.set(isopod.kind,{a:isopod,group:'isopods'});
  nightShore.spawnSector(4,strand,'gulf');
+ const rove=nightShore.sectorRecords.get('gulf:4').roveBeetles.find(a=>a.present);
+ assert.ok(rove);
+ forms.set(rove.kind,{a:rove,group:'roveBeetles'});
  const earwig=nightShore.sectorRecords.get('gulf:4').earwigs.find(a=>a.present);
  assert.ok(earwig);
  forms.set(earwig.kind,{a:earwig,group:'earwigs'});
@@ -195,6 +200,16 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   const hawk=coastal.sectorRecords.get('gulf:'+i).pondhawks.find(a=>a.present);
   if(hawk)forms.set(hawk.kind,{a:hawk,group:'pondhawks'});
  }
+ // The original survey omits the live seagrass census. Include
+ // the free-moving blade grazers in the same hand checks.
+ const meadow=Object.assign(new CoastalFaunaSim(2187),{
+  land,ecology:coastal.ecology,smallBedWildlife:true,habitatTravel:true
+ });
+ meadow.spawnSector(0,land,'bay');
+ for(const id of ['arrow-shrimp','bay-hermit-crab']){
+  const a=meadow.agents.find(p=>p.speciesId===id&&p.alive&&p.lifeStage==='adult');
+  if(a)forms.set(id,{a});
+ }
  // A rare offshore migrant can be well outside the short survey.
  const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
  live.ensureSectorsAround(site.x,site.z,land);
@@ -266,6 +281,17 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
    continue;
   }
+  if(a.arrow){
+   // This swimmer must accelerate by flicking its tail in water.
+   assert.ok(animated&&a.releaseAlarm&&!a.arrow.grip&&a.handMemory.until===35);
+   assert.equal(a.vx,0);
+   const {x,y,z}=a;
+   // A struggling shrimp may already have flicked while held. Give
+   // it time to recover and power the next stroke after release.
+   for(let i=1;i<=60;i++)swimArrow(a,1/60,{land:world.land,seaLevel:5,time:i/60});
+   assert.ok(Math.hypot(a.x-x,a.y-y,a.z-z)>.04*a.len,id);
+   continue;
+  }
   if(group==='backswimmers'){
    assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
    const y=a.y;
@@ -281,13 +307,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }
-  if(group==='earwigs'){
+  if(group==='earwigs'||group==='roveBeetles'){
+   const walk=group==='earwigs'?stepEarwigs:stepRoves;
    assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
    assert.ok(a.stride.feet.length===6&&a.stride.feet.every(f=>!f.plant));
    const {y}=a;
    // The articulated abdomen drags during the four metre fall.
    for(let i=1;i<=210&&!a.stride.contacts;i++){
-    stepEarwigs([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
+    walk([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
     if(i===1)assert.ok(a.y<y&&a.stride.contacts===0&&a.state==='evading');
    }
    assert.ok(a.stride.contacts>0&&a.y<a.size);

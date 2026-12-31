@@ -738,3 +738,9 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Texas A&M Galveston, Arrow shrimp](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Tozeuma+carolinense) · Chat · Slender body, long toothed rostrum, bent abdomen and variable translucent colour.
 - [FSU Marine Lab, Florida Big Bend seagrass food web, p. 11](https://marinelab.fsu.edu/media/1490/big-bend-bio.pdf#page=11) · Chat · Tozeuma carolinense grazes algae growing on seagrass leaves.
 - [Revista Mexicana de Biodiversidad, Tozeuma carolinense at Laguna de Términos](https://revista.ib.unam.mx/index.php/bio/article/view/3026) · Chat · Female and male growth, recruitment over the year and estimated lifetimes of six and five months in a Gulf lagoon.
+
+### Woody goldenrod and rove beetles
+
+- [UF/IFAS, Woody goldenrod](https://ask.ifas.ufl.edu/publication/SG165) · Chat · Scrub and dune habitat, branching habit, foliage, composite heads and flowering through autumn in the Florida Panhandle.
+- [UF/IFAS, Rove beetles of the world](https://ask.ifas.ufl.edu/publication/in271) · Chat · Coastal *Cafius* prey on fly larvae in decaying stranded algae.
+- [Integrative taxonomy of the coastal Cafius bistriatus species complex](https://pmc.ncbi.nlm.nih.gov/articles/PMC9848982/) · Chat · Florida Gulf records under seagrass, adult dimensions, colour and proportions of the head, thorax and short wing cases.

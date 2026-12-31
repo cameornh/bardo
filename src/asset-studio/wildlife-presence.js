@@ -5,7 +5,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','croakers','spots','gulfFlounders','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal','treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal','treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function passageSupply(eco,v,key){
@@ -64,7 +64,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),...(forage?{forage}:{}),present:false};
 }
 
-export const visitorGroups=['isopods','earwigs','striders','backswimmers','anoles','mockingbirds','teal','treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
+export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','teal','treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
 
 // Open surveys sample a staggered sequence of visits. Transfer the
 // individual, never the source of future arrivals, between sites.

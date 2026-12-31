@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon,sandHolly} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod} from '../../src/asset-studio/drift-seed.js';
 import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
 import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
@@ -44,7 +44,7 @@ for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmarant
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
-for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
+for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -109,6 +109,7 @@ for(const s of nightCommunity.values()){
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
+add('Beach','Animals','Open beach','rove-beetle','Rove beetle','Cafius bistriatus','Look in damp washed-up seagrass after dark. A pair of short chestnut wing cases leaves most of the dark, flexible abdomen exposed. The beetles search the folds for young flies.');
 add('Beach','Animals','Open beach','beach-earwig','Beach earwig','Anisolabis maritima','Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae.');
 add('Beach','Animals','Open beach','wrack-isopod','Wrack isopod','Tylos sp.','Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze.');
 add('Beach','Animals','Open beach','beach-darkling-beetle','Beach darkling beetle','Phaleria testacea','Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line.');
@@ -278,7 +279,7 @@ const handling=[
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
- [['beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
+ [['rove-beetle','beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
  [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper','american-bird-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],

@@ -13,7 +13,8 @@ export function exposedEdge(f,ctx,fit){
  const bed=ctx.land.height(x,z);
  if(bed<=ctx.seaLevel)return;
  const q=fit(f.age,ctx.land.environment(x,z,bed).moisture);
- if(q>0)return {x,y:bed+.001*scale,z,r:f.edge.r*scale,id:f.edge.id,quality:q*min(1,scale)};
+ const halfHeight=.001*scale;
+ if(q>0)return {x,y:bed+halfHeight,halfHeight,z,r:f.edge.r*scale,id:f.edge.id,quality:q*min(1,scale)};
 }
 
 export function closestEdge(a,ctx,L,group,fit){

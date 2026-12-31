@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 74 | 64 | 10 |
-| Invertebrates | 130–180 | 156 | 72 | 84 |
+| Plants and algae | 65–85 | 74 | 65 | 9 |
+| Invertebrates | 130–180 | 156 | 73 | 83 |
 | Vertebrates | 50–70 | 64 | 38 | 26 |
-| Total | 245–335 | 294 | 174 | 120 |
+| Total | 245–335 | 294 | 176 | 118 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Woody goldenrod and rove beetles](FOOD-WEB-CHECKS.md#woody-goldenrod-and-rove-beetles) extend autumn flowering into open scrub and bring a second predator to the wrack line. The two hunters draw from the same local fly nursery.
 
 [Chapman oak and arrow shrimp](FOOD-WEB-CHECKS.md#chapman-oak-and-arrow-shrimp) bring clonal thickets to dry scrub and a small grazer to submerged grass. Acorn production draws on scrub cover and light. A shrimp needs contact with a blade to feed.
 
@@ -94,7 +96,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
+| 18 | Plants | Dune scrub | Frostweed, Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
@@ -107,7 +109,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
-| 19 | Invertebrates | Open beach | Rove beetle, Shore fly, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
+| 19 | Invertebrates | Open beach | Shore fly, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |

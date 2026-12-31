@@ -480,6 +480,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "woody-goldenrod",
+  "name": "Woody goldenrod",
+  "latin": "Chrysoma pauciflosculosa",
+  "note": "Look in open patches of scrub behind the dunes. Small gray-green leaves grow along woody branches. Clusters of bright yellow flower heads tip the shoots in fall, long after dune blueberry finishes flowering."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -1239,6 +1248,15 @@ const inventory=[
   "note": "A drifting swimmer with two dark, bronze-rimmed eyes above a narrow mouth. Pale canals fork down a pleated blue skirt. The gills show through the thin folds and soften behind the thicker hood. Each contraction expels water, leaving two feelers trailing as it coasts toward sinking carrion. Active after dark in the gulf and bay.",
   "group": "Night decomposers",
   "animal": true
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "rove-beetle",
+  "name": "Rove beetle",
+  "latin": "Cafius bistriatus",
+  "note": "Look in damp washed-up seagrass after dark. A pair of short chestnut wing cases leaves most of the dark, flexible abdomen exposed. The beetles search the folds for young flies. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -2172,17 +2190,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": null,
-  "name": "Woody goldenrod",
-  "latin": "",
-  "note": "Stagger the nectar supply across scrub openings.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
   "name": "Frostweed",
   "latin": "",
   "note": "Stagger the nectar supply across scrub openings.",
@@ -2880,17 +2887,6 @@ const inventory=[
   "latin": "",
   "note": "Distinguish active swimming, wind-driven arrivals and rafting.",
   "item": 21,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Rove beetle",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
   "category": "Invertebrates"
  },
  {
