@@ -3,7 +3,7 @@ import {schoolTurnover,youngStage,fishLength} from './coastal-fish-nursery.js';
 import {bedExposure,bottomEncounter} from './coastal-bed-life.js';
 import {bottomFood,gulfPassages} from './gulf-cohorts.js';
 import {barrierDiets} from './barrier-residents.js';
-import {shellProtection} from './coastal-hermits.js';
+import {shellProtection,bayHermit,bladeAccess} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
 import {strandDiet,gullDiet,gullCarrion} from './coastal-gulls.js';
 import {marshAccess} from './coastal-periwinkles.js';
@@ -83,7 +83,13 @@ diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
 diets['brief-squid']={baitfish:1};
 diets['gulf-flounder']={baitfish:1};
-export const dietFor=(guild,id)=>sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
+// Small subtidal grazers share the regional hermit biomass. Allocate
+// a fraction of its search time to seagrass without adding more mouths.
+const bladeShare=.06;
+const mixedHermits={wrack:(1-bladeShare)*diets.hermitCrabs.wrack,
+ benthicAlgae:(1-bladeShare)*diets.hermitCrabs.benthicAlgae,epiphytes:bladeShare};
+const hermitDiet=eco=>eco?.origins&&eco.barrierWildlife?mixedHermits:diets.hermitCrabs;
+export const dietFor=(guild,id)=>id===bayHermit.id?bayHermit.diet:sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const gnatTurnover=.0005;
 const flightTurnover={kelpFlies:.12,dragonlets:.32};
@@ -96,7 +102,7 @@ function swashAccess(guild,key,x){
  if(key==='moleCrabs')return x/(x+(guild==='shorebirds'?.015:.075));
  return 1;
 }
-export const acceptsPrey=(guild,source)=>!!diets[guild]?.[source] || (guild==='laughingGulls' && source==='baitfish');
+export const acceptsPrey=(guild,source)=>!!(guild==='hermitCrabs'?mixedHermits:diets[guild])?.[source] || (guild==='laughingGulls' && source==='baitfish');
 export function bedMeal(guild,source){
  return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && acceptsPrey(guild,source));
 }
@@ -228,6 +234,11 @@ export function hourlyLocalMeal(eco,guild,source,key,preyStage){
   for(const k in diet)if(k!=='tigerBeetles')total+=diet[k]*edible(localStock(eco,k,key));
   const access=source==='tigerBeetles'?x/(x+.17):1;
   return adults*(shoreTurnover[source]??.19)*dietShare(diet,source,x,total)*response(x)*access/PATCH_COUNT;
+ }
+ if(guild==='hermitCrabs'){
+  const share=hermitDiet(eco)[source]??0;
+  const access=source==='epiphytes'?bladeAccess(eco.canopyAt(key)):1;
+  return adults*aquaticTurnover(guild,source)*share*response(x)*access/PATCH_COUNT;
  }
  const access=guild==='fiddlerCrabs'?fiddlerAccess(eco.tide,source):isFlier(source)?x/(x+.35):1;
  const share=guild==='dragonlets'?dragonletShare(source,localStock(eco,'sandGnats',key),localStock(eco,'kelpFlies',key)):diets[guild][source]??0;
@@ -393,6 +404,7 @@ export function swimmerExposure(stock,grass){
 // Ghost crabs switch effort among strandline foods. Beetles are incidental
 // encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
+ if(removed&&guild==='hermitCrabs')diet=hermitDiet(eco);
  if(guild==='shorebirds')diet=sanderlingDiet(eco,sector,R,N);
  if(isSeabird(guild)||guild==='coastalSharks'||guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
@@ -407,6 +419,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   const share=guild==='dragonlets'?dragonletShare(key,sector?localStock(eco,'sandGnats',sector):N.sandGnats,
    sector?localStock(eco,'kelpFlies',sector):N.kelpFlies):dietShare(diet,key,x,total);
   let rate=share*response(x)*capacity;
+  if(guild==='hermitCrabs'&&key==='epiphytes')rate*=bladeAccess(grass);
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
   if((isDuneHunter(guild)||nectar) && flows)rate*=flows.duneActivity?.[guild]??1;
@@ -507,7 +520,7 @@ export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassH
 export function foodSupply(eco,guild,id,sector,canopy){
  if(!eco)return 1;
  const diet=dietFor(guild,id);
- const resident=guild==='seagrassShrimp'||id==='bay-scallop';
+ const resident=guild==='seagrassShrimp'||id==='bay-scallop'||id===bayHermit.id;
  const needsCover=resident||diet?.seagrassShrimp||diet?.bayScallops;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
  const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);

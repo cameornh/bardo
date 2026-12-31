@@ -7,6 +7,8 @@ const paddle={arm:.13,palm:.11,finger:.065,hinge:.38,overhang:.05,paddles:true};
 const major={arm:.4*.78,palm:.4*1.18,finger:.4*.56,hinge:.35,overhang:.08,major:true};
 export const crabForms={
  'ghost-crab':walking,'hermit-crab':{...walking,housed:true},
+ 'bay-hermit-crab':{...walking,housed:true,stalk:.235,lip:.19,loadedStance:true,toeScale:.095,
+  majorSide:1,largeClaw:{...major,elbow:1.26,tip:.74,palm:.28,finger:.13,arm:.205}},
  'bead-hermit':{...walking,housed:true,stalk:.105,compact:true,elbow:.84,tip:.92},
  'fiddler-crab':{...walking,largeClaw:major},
  'gulf-marsh-fiddler':{...walking,loadedStance:true,toeScale:.095,reach:.68,fan:.76,
@@ -35,7 +37,7 @@ export function strikeRadius(a,prey,sweep){
 
 export function cheliped(a,side){
  const form=a.crabForm??crabAnatomy(a);
- return form.largeClaw&&a.sex==='M'&&side===(a.clawRight?1:-1)?form.largeClaw:form;
+ return form.largeClaw&&side===(form.majorSide??(a.sex==='M'?(a.clawRight?1:-1):0))?form.largeClaw:form;
 }
 
 // Local shoulder, elbow and digit landmarks. Both gait paths can reuse a

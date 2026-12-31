@@ -357,7 +357,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
  const sandVer = land ? (bedRevision(land)) : -1;
- const isFiddler = !!form?.largeClaw;
+ const isFiddler = !!form?.largeClaw&&!form.majorSide;
  const isMaleFiddler = isFiddler && agent.sex === 'M';
  const state = agent.state || 'active';
 
@@ -405,7 +405,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    }
    claw.waveAngle = lift;
    claw.open = clawOpen;
-   const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike,form);
+   const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler||form?.majorSide===s,spread,sweepFwd,lift,strike,form);
 
    claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
    claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;
@@ -678,7 +678,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   }
   claw.waveAngle = lift;
   claw.open = clawOpen;
-  const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike,form);
+  const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler||form?.majorSide===s,spread,sweepFwd,lift,strike,form);
 
   claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
   claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;

@@ -14,7 +14,7 @@ import {gulfSector,surveySite} from './wildlife-presence.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {scrubAccess,smallPrey,catchInsect} from './scrub-foraging.js';
 import {scrubPlot,perchSurface,stemFooting} from './scrub-perch.js';
-import {windfallSource,exposeFruit,berrySeason} from './woodland-edge.js';
+import {windfallSource,exposeFruit,scrubFruit} from './woodland-edge.js';
 
 const {min,max,sin,cos,atan2,hypot,PI,floor}=Math;
 const limit=(x,m)=>min(m,max(-m,x));
@@ -202,7 +202,7 @@ function replay(jobs,ctx){
 export function stepMockingbirds(sites,dt,field){
  const c=field.land.climate;
  const light=solarGeometry(c,field.weather).globalWm2/820;
- const ctx={...field,fruit:[],light,ripe:berrySeason(c.dayOfYear)};
+ const ctx={...field,fruit:[],light,ripe:scrubFruit(c.dayOfYear)};
  let earliest=ctx.bioHours;
  for(const plot of ctx.sector?.windfalls??[]){
   const fruit=exposeFruit(plot,ctx);

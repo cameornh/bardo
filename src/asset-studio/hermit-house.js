@@ -1,4 +1,4 @@
-import {earlyHermit} from './crab-form.js';
+import {earlyHermit,crabAnatomy} from './crab-form.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {grainMass,looseGrain} from './shore-bedload.js';
 
@@ -139,7 +139,14 @@ export function housePose(a){
   const rest=.82*h-.58*a.height*a.sizeScale;
   return [-.14*l,rest+t*.15*L,0];
  }
- if(home.spiral)return [-.17*L,lift+whorls(d)[0][3]*d,0];
+ if(home.spiral){
+  // A small thorax can fit far inside the last whorl. In an extended
+  // stance the lip must clear the eye stalks. Both clearance and drawing
+  // measure this from the actual case, even after a change of shell.
+  const [,radius,,height]=whorls(d)[0],lip=crabAnatomy(a)?.lip;
+  const back=lip==null?.17*L:Math.max(.17*L,radius*d-lip*L);
+  return [-back,lift+height*d,0];
+ }
  const {sole,pivot}=shellFit(home.form,home.seed);
  // Keep the front of the folded abdomen at the shoulder as the
  // internal chamber widens around it.

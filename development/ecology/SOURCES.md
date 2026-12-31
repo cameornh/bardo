@@ -718,3 +718,15 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Texas A&M, Salt marsh mud crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Panopeus+obesus) · Chat · Tidal mud habitat, broad shell, plum and brown colors, striped palms and white claw tips.
 - [Georgia Coastal Ecosystems LTER, Panopeus obesus](https://gce-lter.marsci.uga.edu/public/app/species_details.asp?id=Panopeus+obesus) · Chat · Predatory feeding guild in salt marshes.
 - [Toscano et al., Polymorphism promotes edge utilization by marsh crabs](https://rcosta-pereira.weebly.com/uploads/1/1/9/9/119972734/toscano_et_al_2022_oecologia.pdf#page=9) · Chat · Marsh and edge animals differ in resource use. Small crustaceans, plant material and bivalves all occur in the diets. The simulation currently covers only small bottom prey.
+
+## 2026-12-31
+
+### Sand holly and bay hermits
+
+- [US Forest Service, Sand heath](https://research.fs.usda.gov/feis/species-reviews/cereri) · Chat · Sand heath and Florida rosemary refer to the same species, *Ceratiola ericoides*.
+- [Florida Native Plant Society, Ilex ambigua](https://www.fnps.org/plant/ilex-ambigua) · Chat · Scrub habitat, insect pollination and fruit eaten by birds and mammals.
+- [US Forest Service, Carolina holly](https://research.fs.usda.gov/feis/species-reviews/ileamb) · Chat · Variable winter leaf retention, spring flowering and a late summer to December fruit season.
+- [Florida Wildflowers and Wildlife, Carolina holly](https://www.wildflphoto.com/species.php?id=239&k=p) · Chat · Dry sites, leaf arrangement and separate male and female plants.
+- [Population ecology of Pagurus maclaughlinae](https://academic.oup.com/jcb/article-abstract/14/4/686/2328223) · Chat · Florida seagrass surveys report two recruitment seasons, preference for blades carrying algae and the use of several small gastropod shells.
+- [USF, Project Oceanography, Seagrasses and Mangroves, p. 7](https://www.marine.usf.edu/pjocean/packets/sp99/sp99u4le1.pdf#page=7) · Chat · Feeding on surface growth along blades and travel within the meadow.
+- [USF, Hermit crabs and shell supply in Tampa Bay](https://pure.lib.usf.edu/en/publications/relationships-between-a-hermit-crab-and-its-shell-resource-spatia-2/) · Chat · The spatial distribution of suitable shells helped explain crab abundance within grass beds. Canopy height alone was a poor predictor.

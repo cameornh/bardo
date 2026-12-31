@@ -34,6 +34,7 @@ const plants={
  'prickly-pear':[97,163,270,'fruit'], 'saw-palmetto':[95,199,296,'berry'],
  rosemary:[38,101,211,'berry'], 'sand-live-oak':[60,241,336,'acorn'],
  'yaupon-holly':[72,128,428,'fruit'],
+ 'sand-holly':[72,151,340,'fruit'],
  'dune-blueberry':[48,116,218,'berry'],
  'gopher-apple':[85,210,300,'fruit'],
  'myrtle-oak':[76,264,350,'acorn'],
@@ -45,17 +46,17 @@ const plants={
  'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
 };
 // The first drupes are green. Ripe pigment crosses in as these same clusters mature.
-const ripening={'dune-blueberry':142,'yaupon-holly':282,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
+const ripening={'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
-const foliageWindows={'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
+const foliageWindows={'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
 function organFor(id){
  if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
  if(id.startsWith('fruit-'))return 'fruit';
  return null;
 }
 export function plantWindow(species,id){
- // An annual patch keeps its old stem framework through winter. The
+ // Deciduous crowns and annual patches retain bare stems in winter. The
  // fresh leaves, flowers and seed all use the same local phase offset.
  const foliage=foliageWindows[species];
  if(foliage&&id.startsWith('leaf-'))return foliage[0]*512+foliage[1]-foliage[0];

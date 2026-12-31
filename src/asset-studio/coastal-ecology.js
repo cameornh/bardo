@@ -1166,7 +1166,7 @@ export class CoastalEcologySim {
    efficiency=flightYield(consumer);
   }
   if((isHunter(source)||isDuneHunter(source)||isFlier(source)||isShoreCrab(source)||isResidentFish(source)) && consumer && !dietFor(consumer)?.[source])return 0;
-  if(isShoreCrab(consumer) && ((!dietFor(consumer)[source] && !(consumer==='hermitCrabs' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02))return 0;
+  if(isShoreCrab(consumer) && ((!dietFor(consumer,crabId)[source] && !(consumer==='hermitCrabs' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02))return 0;
   if((isResidentFish(consumer)||isMollusk(consumer)) && (!dietFor(consumer)[source] || this.foodAt(consumer,sector)<=.02))return 0;
   if(finiteColony(consumer) && this.foodAt(consumer,sector)<=.02)return 0;
   if((this._residentBudget(consumer)||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;

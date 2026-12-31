@@ -2,7 +2,7 @@ import {dimensions} from './wildlife-anatomy.js';
 import {insectMass} from './coastal-insect-audit.js';
 import {remainingLoss,takeStage,PATCH_COUNT} from './coastal-food.js';
 
-import {berrySeason} from './woodland-edge.js';
+import {scrubFruit} from './woodland-edge.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
 
@@ -45,7 +45,7 @@ export function searchScrub(eco,kind,key,hours,share,f,exposure,young,adults){
  const effort=huntingWindow(body,light)*accessible;
  // Small birds can handle larger prey and forage on cooler days.
  // Their insect encounters fall as alternative fruit ripens.
- const birds=sat((light-.09)/.24)*accessible*(1-.69*berrySeason(f.season?.day??155));
+ const birds=sat((light-.09)/.24)*accessible*(1-.69*scrubFruit(f.season?.day??155));
  // Exposure to a passing hunter is shared by successive cohorts at
  // this edge. Observed strikes replace the hazard for this stage only.
  const lizard=-Math.expm1(-.009*effort*hours/24);

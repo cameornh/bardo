@@ -8,39 +8,50 @@ export const yaupon={
  id:'yaupon-holly',name:'Yaupon holly',scientificName:'Ilex vomitoria',
  note:'Look along the sheltered edge of the dunes for a low evergreen with small oval leaves. Both sexes flower white in spring. A mature female within pollen range can carry red fruit into winter. Watch the ground beneath it for feeding mockingbirds.'
 };
+export const sandHolly={
+ id:'sand-holly',name:'Sand holly',scientificName:'Ilex ambigua',
+ note:'Look for a loose crown of pointed leaves in dry oak scrub. Small white flowers open in spring. Pollinated females bear red fruit in late summer and autumn. Watch for birds feeding on fallen fruit as the branches lose their leaves.'
+};
 const ripe=plantWindow(yaupon.id,'fruit-ripe-0');
+const early=plantWindow(sandHolly.id,'fruit-ripe-0');
 export const berrySeason=(day,x,z)=>growthOnDay(ripe,day,x,z);
+
+// The coarse scrub survey resolves one combined fruit supply. Give
+// the sparser dry-ridge shrubs one quarter of the fruiting area.
+export const scrubFruit=day=>.75*berrySeason(day)+.25*growthOnDay(early,day);
 
 // Annual seed arrival and loss hazards in a patch of stable sand.
 // Occasional wetting is tolerable. Standing salt water excludes roots.
-export function hollyRates(e){
- const water=sat((e.depthToWater+.03)/.33)*sat((.72-e.moisture)/.26);
- const shelter=sat((.58-e.salinity)/.37)*sat((.75-e.saltSpray)/.52);
+export function hollyRates(e,species=yaupon){
+ const dry=species===sandHolly;
+ const water=dry?sat((e.depthToWater-.38)/.54)*sat((.48-e.moisture)/.24):sat((e.depthToWater+.03)/.33)*sat((.72-e.moisture)/.26);
+ const shelter=dry?sat((.29-e.salinity)/.23)*sat((.50-e.saltSpray)/.39):sat((.58-e.salinity)/.37)*sat((.75-e.saltSpray)/.52);
  const firm=sat((.49-e.sandMobility)/.34)*sat((.47-e.slope)/.29);
  const gap=sat((e.shoreDistance-42)/32)*sat((172-e.shoreDistance)/27);
  const fit=gap*water*shelter*firm*e.duneCover*(1-e.rosemaryInhibition);
- return {arrival:.096*fit*(.46+.54*e.organicMatter),loss:.052+.21*(1-fit)};
+ return {arrival:(dry?.083:.096)*fit*(.46+.54*e.organicMatter),loss:.052+.21*(1-fit)};
 }
 
 // One potential root per jittered cell, including the halo needed by
 // pollen. Consult the same neighbouring roots on either side of a tile.
 // Constant local hazards give occupancy b/(b+d) and Exp(d) survivor ages.
-const pitch=5.4;
-export function recruitHolly(land,tx,tz,tile,out,variants){
+export function recruitHolly(land,tx,tz,tile,out,variants,species=yaupon){
+ const dry=species===sandHolly,pitch=dry?6.2:5.4;
+ const prefix=dry?'sand-holly/':'holly/',salt=dry?0x79fa2dd5:0x5a9d3bb1;
  const d=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
  if(d<22||d>193)return;
  const memo=new Map();
  function root(i,j){
-  const id='holly/'+i+'/'+j;
+  const id=prefix+i+'/'+j;
   if(memo.has(id))return memo.get(id);
-  const rng=randomSequence(land.seed^Math.imul(i,0x4b1dcdad)^Math.imul(j,0x1876d417)^0x5a9d3bb1);
+  const rng=randomSequence(land.seed^Math.imul(i,0x4b1dcdad)^Math.imul(j,0x1876d417)^salt);
   const x=(i+.17+.66*rng())*pitch,z=(j+.17+.66*rng())*pitch;
-  const e=land.environment(x,z),{arrival,loss}=hollyRates(e);
+  const e=land.environment(x,z),{arrival,loss}=hollyRates(e,species);
   let p;
   if(rng()<arrival/(arrival+loss)){
    const age=-log(1-rng())/loss,adult=age>=3;
    const size=(.2+.8*(1-exp(-age/5)))*(.84+.34*rng())*(1-.36*e.saltSpray);
-   p={id,speciesId:yaupon.id,x,z,y:e.elevation,terrainY:e.elevation,slopeX:e.slopeX,slopeZ:e.slopeZ,
+   p={id,speciesId:species.id,x,z,y:e.elevation,terrainY:e.elevation,slopeX:e.slopeX,slopeZ:e.slopeZ,
     age,adult,sex:rng()<.5?'M':'F',size,vitality:arrival/(arrival+loss),yaw:2*PI*rng(),subVariant:rng()<.5?0:1,
     leanX:e.windDirX*.11*e.windExposure,leanZ:e.windDirZ*.11*e.windExposure,hueShift:(rng()-.5)*.085,
     origin:'dispersed seed'};
@@ -73,7 +84,7 @@ export function windfallSource(p,seed){
  const rate=p.size*p.size*(1-exp(-3*p.pollen));
  if(!(rate>0))return;
  const rng=randomSequence(seed);
- return {tree:p.id,x:p.x,z:p.z,size:p.size,interval:1.8/min(1.6,rate),offset:rng(),seed};
+ return {tree:p.id,speciesId:p.speciesId,x:p.x,z:p.z,size:p.size,interval:1.8/min(1.6,rate),offset:rng(),seed};
 }
 export function exposeFruit(plot,ctx){
  const {x,z,size,interval,offset,seed}=plot;
@@ -84,7 +95,7 @@ export function exposeFruit(plot,ctx){
   const hour=(cycle-offset)*interval;
   // Sample ripeness at abscission, including a winter crop across New Year.
   const date=(ctx.land.climate.dayOfYear??155)-(ctx.bioHours-hour)/24;
-  const growth=berrySeason(date,x,z);
+  const growth=growthOnDay(plot.speciesId===sandHolly.id?early:ripe,date,x,z);
   const stand=ctx.marshStand??ctx.physics?.stand;
   const part='stem-'+floor(3*rng());
   const root=stand?.active?.get(plot.tree)?.records?.find(q=>q.part.id===part)??

@@ -96,7 +96,7 @@ import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {drawHermit,firstHermit} from './hermit-form.js';
-import {hermitActivity,houseHermit,releaseShell,seedHermits} from './coastal-hermits.js';
+import {hermitActivity,houseHermit,releaseShell,seedHermits,seedBayHermits,bayHermit,settlementAge} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
@@ -1312,6 +1312,8 @@ export class CoastalFaunaSim {
    // The first hard shell can cover less than 20% of the growth clock.
    initAgentDrives(a, rng, this.smallBedWildlife&&crabMolts[a.speciesId]?0:undefined);
    if(a.guild==='hermitCrabs'){
+    if(!returning&&a.speciesId===bayHermit.id&&spec.age==null)
+     a.age=settlementAge(land.climate.dayOfYear??155,a.maxAge,rng());
     if(this.smallBedWildlife)houseHermit(a,land);
     else a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    }
@@ -1445,7 +1447,7 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
-  const finishSector=flats=>{
+  const finishSector=(flats,meadow)=>{
    if(this.habitatTravel&&this.smallBedWildlife){
     const old=this.archive.get(secKey)??this.shellArchive.get(secKey);
     this.shellArchive.delete(secKey);
@@ -1497,6 +1499,15 @@ export class CoastalFaunaSim {
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,addResident);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
+   if(band==='bay'&&this.habitatTravel&&this.smallBedWildlife&&land.barrierRunup&&
+      this.ecology?.origins&&this.ecology.barrierWildlife){
+    const survey=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62177));
+    const sites=seaLevel===0?meadow:findSectorSeagrass(land,aStart,aEnd,226,286,0);
+    seedBayHermits(sites,this.ecology,secKey,survey,spec=>{
+     const traits=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62179+Math.floor(spec.rank*65536)));
+     pushAgent(spec,false,traits);
+    });
+   }
    if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)
     seedNight(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+56413)),pushAgent,band==='bay',this.ecology,secKey);
    if(band==='gulf'&&this.habitatTravel&&this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup){
@@ -1565,7 +1576,7 @@ export class CoastalFaunaSim {
     spec.slot=sites.length;
     sites.push(spec);
    }
-   if(spec.bedAnimal&&spec.vacant)return;
+   if(spec.vacant&&(spec.bedAnimal||(!returning&&spec.guild==='hermitCrabs')))return;
    // Meadows and swales occupy separate plots. Opening or losing one
    // of those sites must not redraw the condition and orientation of
    // unrelated residents on the flat. Later recruits use the saved cursor.
@@ -1734,7 +1745,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.0046, 0.0074, rng());
     pushAgent({speciesId: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', rank: (i + 0.3) / n, sex: rng() < 0.7 ? 'M' : 'F', len, width: len * 0.48, height: len * 0.48, wingSpan: len * 2.3, color: [0.025, 0.022, 0.018], accent: [0.62, 0.56, 0.42], x: cloud.x, y: cloud.h + 0.5, z: cloud.z, bedY: cloud.h, cloudX: cloud.x, cloudZ: cloud.z, orbitR: lerp(0.28, 1.05, rng()), orbitH: lerp(0.24, 0.88, rng()), orbitFreq: lerp(2.4, 4.8, rng()), state: 'zipping', stateLabel: 'zipping marsh swarm'});
    });
-   finishSector(hamBasins);
+   finishSector(hamBasins,baySea);
    return true;
   }
 
@@ -2687,7 +2698,7 @@ export class CoastalFaunaSim {
      continue;
     }
     countBedGrazer(bedCounts,a);
-    if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'||a.guild==='bayScallops'){
+    if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'||a.guild==='bayScallops'||a.speciesId===bayHermit.id){
      const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
      a.bedCanopy=ecology?.canopyAt?.(a.foodSector,a.bedY,alongFromWorld(a.x,a.z),wave);
     }

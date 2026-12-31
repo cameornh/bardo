@@ -260,6 +260,10 @@ export function checkpointPose(a){
  }
  if(a.crabRig){
   const {legs,claws,gaitClock,comHeave,pelagicSwim,supportCount}=a.crabRig;
+  if(a.hermit){
+   const {attention,gazeYaw,gazePitch,gazeWeight,yawVel,yawRate,smoothYawRate,retracted,fear,state,stateLabel}=a;
+   Object.assign(pose,structuredClone({attention,gazeYaw,gazePitch,gazeWeight,yawVel,yawRate,smoothYawRate,retracted,fear,state,stateLabel}));
+  }
   if(a.guild==='fiddlerCrabs'){
    const {displayPhase,waveTimer,alertStage,alertTimer,fear,state,stateLabel,burrowDepth,attention,gazeYaw,gazeWeight}=a;
    Object.assign(pose,{displayPhase,waveTimer,alertStage,alertTimer,fear,state,stateLabel,burrowDepth,attention,gazeYaw,gazeWeight});

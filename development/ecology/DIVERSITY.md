@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 62 | 13 |
-| Invertebrates | 130–180 | 156 | 70 | 86 |
+| Plants and algae | 65–85 | 74 | 63 | 11 |
+| Invertebrates | 130–180 | 156 | 71 | 85 |
 | Vertebrates | 50–70 | 64 | 38 | 26 |
-| Total | 245–335 | 295 | 170 | 125 |
+| Total | 245–335 | 294 | 172 | 122 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Sand holly and bay hermit crabs](FOOD-WEB-CHECKS.md#dry-scrub-and-grass-flats) add a deciduous fruit crop and a grazer on submerged blades. [Sand heath](https://research.fs.usda.gov/feis/species-reviews/cereri) is another name for Florida rosemary, already counted here.
 
 [Sand cordgrass and marsh mud crabs](FOOD-WEB-CHECKS.md#pond-banks-and-tidal-mud) bring spring grain to dune pond margins and a small predator to tidal mussel beds.
 
@@ -90,13 +92,13 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Dune scrub | Sand heath, Sand holly, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
+| 18 | Plants | Dune scrub | Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
-| 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Skeleton shrimp | Compare shelter and grazing before and after blade loss. |
+| 16 | Invertebrates | Seagrass & seabed | Arrow shrimp, Longnose spider crab, Skeleton shrimp | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |

@@ -6,6 +6,67 @@ const {abs,hypot,max,min,floor}=Math;
 const spiralLimit=spiralFit(.062);
 const lengthAt=(a,i)=>a.len*scale(hermitGrowth(a),i);
 
+export const bayHermit={
+ id:'bay-hermit-crab',commonName:'Bay hermit crab',scientific:'Pagurus maclaughlinae',
+ guild:'hermitCrabs',medium:'submerged',scaleRangeCm:[.47,.79],diet:{epiphytes:1}
+};
+
+// Encounter with an upright blade approaches zero as the last edible
+// leaves disappear. Both regional search and individual bites use the
+// same half-saturation, in local seagrass stock above the root reserve.
+export function bladeAccess(grass){
+ const leaves=max(0,grass-.15);
+ return leaves/(leaves+.18);
+}
+
+// Florida surveys find two broad runs of recruits, in late autumn to
+// winter and around June. Use a smooth annual intensity for both the
+// local pair's surviving settlers and the unknown pre-survey history.
+const omega=4*Math.PI/365;
+export const baySettlement=day=>.55+.45*Math.cos(omega*(day-166));
+
+// At fixed adult supply, survival to the sampled lifetime gives an age
+// density proportional to past arrivals. Invert the integrated intensity
+// using a single draw. Hours, as in the live growth and mortality clocks.
+export function settlementAge(day,life,draw){
+ const phase=omega*(day-166),rate=omega/24;
+ const integral=t=>.55*t+.45*(Math.sin(phase)-Math.sin(phase-rate*t))/rate;
+ const target=draw*integral(life);
+ let lo=0,hi=life;
+ for(let i=0;i<22;i++){
+  const mid=(lo+hi)*.5;
+  if(integral(mid)<target)lo=mid;
+  else hi=mid;
+ }
+ return (lo+hi)*.5;
+}
+
+// A subtidal survey samples old, usable shells in grass at mean tide.
+// At steady turnover, supply scales with local gastropod stock and
+// retention with rooted cover. A shell can be empty or already occupied.
+// Keep the *sites* independent of current stocks, so losing a meadow
+// doesn't renumber survivors or mint a fresh shell on the next visit.
+export function seedBayHermits(flats,eco,key,rng,push){
+ const {id,commonName,scientific,guild,scaleRangeCm:[lo,hi]}=bayHermit;
+ const grass=bladeAccess(eco.canopyAt(key));
+ const source=eco.foodAt('grassCeriths',key),grazers=eco.foodAt(guild,key);
+ const food=eco.foodAt('epiphytes',key);
+ const count=min(flats.length,16);
+ for(let i=0;i<count;i++){
+  const p=flats[floor((i+rng())*flats.length/count)];
+  const len=.01*(lo+(hi-lo)*rng());
+  const rank=(i+rng())/count,orientation=rng()*2*Math.PI;
+  const retained=grass*unit(p.patch)*max(0,source-.02);
+  const arrival=grass*max(0,grazers-.02)*max(0,food-.02);
+  const house=rng()<retained/(retained+.025);
+  const occupied=rng()<arrival/(arrival+.09);
+  if(p.patch<.36)continue;
+  push({speciesId:id,commonName,scientific,guild,x:p.x,z:p.z,bedY:p.bed,homeD:p.d,homeAlong:p.a,
+   len,width:.91*len,height:.53*len,y:p.bed+.31*len,yaw:orientation,rank,
+   color:[.43,.32,.19],vacant:!house||!occupied,spareShell:house&&!occupied});
+ }
+}
+
 export const beadHermit={
  id:'bead-hermit',commonName:'Bead Hermit',scientific:'Imagined species',
  guild:'hermitCrabs',medium:'beach',scaleRangeCm:[.9,1.2]
@@ -75,7 +136,7 @@ export function houseHermit(a,land){
 // One entry per whole gastropod shell, measured in metres of supported
 // crab length. Decorative shell fragments and bivalves are not homes.
 export function vacantShells(sites){
- return sites.filter(s=>s.slot%2===0).map(s=>s.len*(.73+.35*s.rank));
+ return sites.filter(s=>s.spareShell??(s.slot%2===0)).map(s=>s.len*(.73+.35*s.rank));
 }
 
 export function releaseShell(a,pool,eco){

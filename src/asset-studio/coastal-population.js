@@ -26,7 +26,7 @@ import {feedingCapacity} from './coastal-resident-fish.js';
 import {cycleSwales,swaleWater,growJuvenile,releaseMinnow} from './coastal-swales.js';
 import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
 import {abandon} from './hermit-house.js';
-import {houseHermit,withdrawHermit,vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
+import {bayHermit,baySettlement,houseHermit,withdrawHermit,vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
 import {cycleLarvae} from './coastal-larvae.js';
 import {fishLength,youngStage,youngSupply,growFry} from './coastal-fish-nursery.js';
 import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
@@ -1243,9 +1243,11 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     // Recruitment represents surviving settlers. A pair pays for one
     // cohort at a time. Recruitment cannot originate from immigrant stock alone.
     // Approximate winter/spring return of pinfish settlers from offshore.
-    const warmth=pinfish?refuge*Math.max(0,Math.cos(((sim.day??155)-52)*2*Math.PI/365))
-     :Math.max(0,Math.cos(((sim.day??155)-195)*Math.PI/200));
-    birth=mother && father ? -Math.expm1(-hours*warmth*quality*vacancy/(24*12)):0;
+    const day=sim.day??155;
+    const season=id===bayHermit.id?baySettlement(day)
+     :pinfish?refuge*Math.max(0,Math.cos((day-52)*2*Math.PI/365))
+     :Math.max(0,Math.cos((day-195)*Math.PI/200));
+    birth=mother && father ? -Math.expm1(-hours*season*quality*vacancy/(24*12)):0;
    }
    const occupied=finite ? new Set(residents.map(a=>a.slot)) : null;
    let moved=0;

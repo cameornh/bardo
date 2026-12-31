@@ -87,7 +87,7 @@ const inventory=[
   "id": "rosemary",
   "name": "Florida rosemary",
   "latin": "Ceratiola ericoides",
-  "note": "Look between thickets for well-lit sand where seedlings can take hold. Scrub spreads more slowly where sand keeps burying the shoots. In the dune scrub, neighboring roots compete for nutrients released as litter breaks down."
+  "note": "Florida rosemary is also called sand heath. Look between thickets for well-lit sand where seedlings can take hold. Scrub spreads more slowly where sand keeps burying the shoots. In the dune scrub, neighboring roots compete for nutrients released as litter breaks down."
  },
  {
   "status": "Beach",
@@ -437,6 +437,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
+  "id": "sand-holly",
+  "name": "Sand holly",
+  "latin": "Ilex ambigua",
+  "note": "Look for a loose crown of pointed leaves in dry oak scrub. Small white flowers open in spring. Pollinated females bear red fruit in late summer and autumn. Watch for birds feeding on fallen fruit as the branches lose their leaves."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
   "id": "myrtle-oak",
   "name": "Myrtle oak",
   "latin": "Quercus myrtifolia",
@@ -781,6 +790,15 @@ const inventory=[
   "name": "Lightning whelk",
   "latin": "Sinistrofulgur sinistrum",
   "note": "Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "bay-hermit-crab",
+  "name": "Bay hermit crab",
+  "latin": "Pagurus maclaughlinae",
+  "note": "Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -2136,28 +2154,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": null,
-  "name": "Sand heath",
-  "latin": "",
-  "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Sand holly",
-  "latin": "",
-  "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
   "name": "Chapman oak",
   "latin": "",
   "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
@@ -2381,17 +2377,6 @@ const inventory=[
   "name": "Long-spined brittle star",
   "latin": "",
   "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Bay hermit crab",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,
   "category": "Invertebrates"
  },

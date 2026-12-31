@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {yaupon} from '../../src/asset-studio/woodland-edge.js';
+import {yaupon,sandHolly} from '../../src/asset-studio/woodland-edge.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
@@ -20,7 +20,7 @@ import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
 import {doubleCrab,marshMudCrab} from '../../src/asset-studio/reef-traits.js';
 import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
 import {lantern,vacant} from '../../src/asset-studio/lantern-hermit.js';
-import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
+import {beadHermit,bayHermit} from '../../src/asset-studio/coastal-hermits.js';
 import {REGIONAL_FAUNA} from '../../src/asset-studio/coastal-fauna.js';
 
 const records=[];
@@ -42,6 +42,7 @@ for(const s of [...marshPlants,...swalePlants])add('Beach','Plants & algae','Mar
 for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmaranth])add('Beach','Plants & algae','Open beach',s.id,s.name,s.scientificName,s.note);
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
+add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
 for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
@@ -84,6 +85,8 @@ add('Beach','Animals','Shallows','southern-quahog','Southern quahog','Mercenaria
  'Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply.');
 add('Beach','Animals','Seagrass & seabed','lightning-whelk','Lightning whelk','Sinistrofulgur sinistrum',
  'Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed.');
+add('Beach','Animals','Seagrass & seabed',bayHermit.id,bayHermit.commonName,bayHermit.scientific,
+ 'Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt.');
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
@@ -265,7 +268,7 @@ const handling=[
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','snowy-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab','gulf-marsh-fiddler'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
- [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
+ [['hermit-crab','bead-hermit','bay-hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
  [['blue-winged-teal'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
@@ -302,7 +305,7 @@ const ecologyNotes={
  goldenaster:'Look for autumn flowers among grass heads. Seedlings have a better chance in gaps where sunlight reaches the sand. Scrub overhead also limits nectar. Below ground, the grass layer shares a supply of nutrients with creeping plants and scrub.',
  'prickly-pear':'Look for sunny gaps at the edges of scrub. As the surrounding crowns expand, they shade both grass and new seedlings. Scrub roots also draw from the soil beneath those gaps.',
  'saw-palmetto':'On stable sand, the edge of a thicket can expand into gaps. Thick stands leave less light for dune grasses and low flowers. On the dune, thickets and grasses compete for soil nutrients.',
- rosemary:'Look between thickets for well-lit sand where seedlings can take hold. Scrub spreads more slowly where sand keeps burying the shoots. In the dune scrub, neighboring roots compete for nutrients released as litter breaks down.',
+ rosemary:'Florida rosemary is also called sand heath. Look between thickets for well-lit sand where seedlings can take hold. Scrub spreads more slowly where sand keeps burying the shoots. In the dune scrub, neighboring roots compete for nutrients released as litter breaks down.',
  'sand-live-oak':'Sheltered scrub can expand into bare patches on the ridge, shading the grass below. Its roots share the nutrient supply with the grass.',
  'sand-pine':'As neighboring crowns fill gaps on the ridge, shade slows the spread of grass below. The scrub and grass also draw nutrients from the same sand.',
  'myrtle-oak':'A well-rooted dune crest shelters scrub from smaller surges. Water crossing the whole ridge can still thin the stand. Scrub on the sheltered side shares soil nutrients with the crest grasses.',

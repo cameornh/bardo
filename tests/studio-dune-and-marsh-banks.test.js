@@ -42,9 +42,9 @@ const ecology=()=>{
 test('sand cordgrass occupies moist sand at the dune pond edge and keeps stem and seed attachments',()=>{
  assert.ok(!reedFamily(scene.create(null,seed),true).some(a=>a.speciesId===grass.id));
  validateLibrary(copy(library));
- const asset=assets.at(-1);
+ const index=assets.findIndex(a=>a.speciesId===grass.id),asset=assets[index];
  assert.equal(asset.speciesId,grass.id);
- assert.equal(assets.at(-2).speciesId,'dune-sandspur');
+ assert.equal(assets[index-1].speciesId,'dune-sandspur');
  assert.ok(instancedReed(asset)&&assets.reduce((sum,a)=>sum+a.parts.length,0)<=MAX_WIND_REFERENCE_PARTS);
  const materials=new Map(library.materials.map(m=>[m.id,m]));
  let heads=0;

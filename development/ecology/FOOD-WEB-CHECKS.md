@@ -1313,3 +1313,32 @@ On the bay side, a flooded ribbed mussel offers a settlement margin. Shell lengt
 The survey uses four-hour shell growth intervals and half-hour arrivals over the last 60 days. The 60-day limit describes a visit to the survey area. The model leaves total lifespan open. Historical feeding assumes quiet contact and ambient food. Only survivors solve individual steps during the last eight seconds. The largest horizontal shift on the first live frame was below 0.000008 body lengths. These comparisons check the model’s continuity. They do not estimate field densities or reconstruct foraging paths, burrow excavation, attacks on bivalves or a full reproductive cycle.
 
 The live tests check attention, planted steps, retreat, loss of support, a carry to another sector, release, restore during descent and travel back to the same animal. Moving the displayed sediment by ±4 cm shifts the entire visible crab, the view target and the pointer hit together. Its physical pose and rock contacts stay fixed.
+
+## Dry scrub and grass flats
+
+[New checks](../../tests/studio-sand-holly-and-bay-hermit.test.js) · [Field observations](SOURCES.md#sand-holly-and-bay-hermits) · [Sand holly](../../tests/results/shell-island-field-guide/sand-holly.webp) · [Bay hermit crab](../../tests/results/shell-island-field-guide/bay-hermit-crab.webp)
+
+Sand heath is already present as Florida rosemary. The checklist counts it once. Sand holly (*Ilex ambigua*) shares yaupon's establishment and fruit model. The drier shrub needs deeper groundwater and more shelter from spray. Each 6.2 m cell has one potential root. With constant local establishment and death rates, the occupied fraction is establishment divided by the sum of both rates. Ages among survivors are exponential. The comparison uses 10,000 cells per treatment and independently alternates vacant and occupied spans over 200 years.
+
+| Relative spray | Occupied cells at entry | Long run | Generated age in years | Long run age in years |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.11 | 39.14% | 39.77% | 12.71 ± 12.85 | 12.96 ± 12.75 |
+| 0.32 | 12.04% | 12.12% | 5.65 ± 5.43 | 5.46 ± 5.21 |
+
+A mature female needs a mature male of that species within 15 m. Pollen delivery declines with distance. The same neighbor search works across tile edges. The deciduous form flowers in spring and drops berries before yaupon. Mockingbirds can eat each exposed drop once. The regional alternative to hunting insects weights those fruit seasons by estimated area, three parts yaupon to one part sand holly. Pollination is a neighborhood estimate and seeds leave the local litter sample. The survey conditions on the present terrain without reconstructing each prior storm.
+
+McLaughlin’s hermit (*Pagurus maclaughlinae*) is the small bay hermit. A 48 m bay stretch samples up to 16 places in grass at mean tide. Local snail abundance estimates the long-term supply of small empty shells. Each sampled shell starts vacant or with one occupant. The estimate treats shell supply as an open boundary and uses grass cerith abundance as a proxy for multiple shell producers. It never debits a living snail. Once surveyed, a settler needs a free shell of suitable aperture. In matched 540-hour runs a pair settled one juvenile in a shell fitting a 5.3 mm crab and left the 1 mm shell vacant. The active crab can stall at a molt, seek a larger shell and leave the old one behind. Growth uses water temperature and oxygen.
+
+An extended crab with planted feet grazes blade algae where the smaller claw reaches a submerged patch. Contact uses local meadow cover. Individual blades are below that resolution. Removing the canopy cuts off grazing. The regional solver allots 6% of the existing hermit search effort to blades. A local bite pays down the corresponding regional meal. Both crab and marine budgets closed to within 10⁻⁹ after feeding, restore and a further hour.
+
+A periodic settlement rate has broad peaks in June and December. The prior samples past arrivals up to each animal's lifespan assuming steady breeding opportunity and survival until that age. In a check with a fixed 490-day lifespan, 10,000 draws per date were compared with daily arrivals across five years. Ages show mean and standard deviation.
+
+| Day | Under 40 days at entry | Daily reference | Age in days at entry | Daily reference age |
+| ---: | ---: | ---: | ---: | ---: |
+| 179 | 15.23% | 14.30% | 227.8 ± 140.4 | 229.6 ± 139.5 |
+| 257 | 3.25% | 3.29% | 260.4 ± 146.2 | 257.2 ± 145.3 |
+| 8 | 13.63% | 13.96% | 231.6 ± 142.5 | 230.4 ± 142.8 |
+
+Under fixed conditions 1,442 of 2,500 crabs rested on arrival and 1,432 after four minutes. Save checks retain the eyes, support points and shell through reload. A separate travel check changes water level and confirms that the same houses return and an emptied survey stays empty. The live population can diverge from the age reference through predation, emigration, lost habitat or limited shell exchange.
+
+The CPU food web was run for 15 years on four coasts. [Replay](../../tools/asset-studio/dune-years.mjs) of the resulting 100 checkpoints agreed over all 96 adjacent intervals to within 6.34 × 10⁻¹⁰. This checks the regional handoff. It does not establish stationarity for the whole coast.

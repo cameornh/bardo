@@ -15,6 +15,7 @@ const reserves={marshScrapes:0,grassWounds:0,seagrassHealth:.15,detritusPool:.05
 const returns={
  plankton:['baitfish','sedimentFood'],
  benthicAlgae:['fiddlerCrabs','hermitCrabs','detritusPool'],
+ epiphytes:['hermitCrabs','detritusPool'],
  swaleLarvae:['sandGnats','dragonlets','sheepsheadMinnows','swaleNutrients'],
  sandGnats:['dragonlets','detritusPool'],
  kelpFlies:['dragonlets','detritusPool'],

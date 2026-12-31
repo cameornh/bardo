@@ -40,7 +40,7 @@ export function travelSpeed(a,mode){
 const effectors={
  'southern-quahog':{dig:true,withdraw:true,valves:true,run:0},'lightning-whelk':{withdraw:true},
  'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
- 'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
+ 'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'bay-hermit-crab':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
  'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},
  'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
  'diamondback-terrapin':{amphibious:true},'green-treefrog':{amphibious:true,leap:true},

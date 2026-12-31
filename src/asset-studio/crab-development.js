@@ -23,7 +23,8 @@ export const openGrowth={first:.72,ratio:1.23,days:14,mature:2,steps:Infinity};
 // A finite series of molts can still require vacant houses. Both schedules
 // start at settlement, and use individual reference length for allometry.
 const twoMolts={first:.72,ratio:1/Math.sqrt(.72),days:4,mature:2,steps:2};
-export const hermitGrowth=a=>a.speciesId==='bead-hermit'?twoMolts:openGrowth;
+const smallGrazer={aquatic:true,first:.68,ratio:1.2,days:7,mature:2,steps:4};
+export const hermitGrowth=a=>a.speciesId==='bead-hermit'?twoMolts:a.speciesId==='bay-hermit-crab'?smallGrazer:openGrowth;
 export const scale=(p,i)=>p.first!=null?p.first*p.ratio**i:p.ratio**(i-p.steps);
 export const hours=(p,i)=>24*p.days*p.ratio**i;
 

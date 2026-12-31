@@ -16,7 +16,8 @@ import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {tidalHunters,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
-import {restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
+import {meadowSite} from './submerged-cover.js';
+import {bayHermit,bladeAccess,restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
@@ -43,7 +44,7 @@ const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
- 'grass-shrimp': 390, 'fiddler-crab': 780, 'gulf-marsh-fiddler': 780, 'hermit-crab': 1400, 'bead-hermit': 230, 'ghost-crab': 920,
+ 'grass-shrimp': 390, 'fiddler-crab': 780, 'gulf-marsh-fiddler': 780, 'hermit-crab': 1400, 'bead-hermit': 230, 'bay-hermit-crab': 490, 'ghost-crab': 920,
  'blue-crab': 960, 'speckled-crab': 920, 'bay-scallop': 640, baitfish: 640,
  killifish: 720, pinfish: 1825, pompano: 1080, racerunner: 1460,
  sanderling: 2920, 'laughing-gull': 5475, 'royal-tern': 6205,
@@ -852,6 +853,7 @@ function graze(a, ctx, source, ration, effort) {
 // Blades screen prey near the bed during both search and the final strike.
 export function preyExposure(prey,ecology,hunter){
  if(prey.raftShade>0&&prey.y-prey.bedY>=.18)return bedExposure(prey.raftShade)**2;
+ if(prey.speciesId===bayHermit.id&&prey.y-prey.bedY<.18)return bedExposure(prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??1);
  if(!(prey.y-prey.bedY<.18) || (prey.guild!=='bayScallops' && prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
  if(prey.guild==='bayScallops')return bedExposure(grass);
@@ -3734,7 +3736,8 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
   const goal=!threatened&&!(a.shellWait>0)&&a.energy>.4&&localW.saltation<=.55&&seekHouse(a,ctx);
   const wait=threatened?1.2:Math.max(0,(a.shellWait??0)-dt);
   let car=null,bestC2=4*4;
-  if(!wait&&!goal&&carcasses?.length&&!isPlaced){
+  const grazer=a.speciesId===bayHermit.id;
+  if(!grazer&&!wait&&!goal&&carcasses?.length&&!isPlaced){
    for(const c of carcasses){
     if(!c||c.nutrition<=.02)continue;
     const d2=(c.x-a.x)**2+(c.z-a.z)**2;
@@ -3785,13 +3788,30 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
     const targD = a.band === 'bay' ? (a.homeD ?? 242) : lerp(-0.2, 2.6, 0.5 + 0.5 * Math.sin(ang * 0.5));
     [tx, tz] = isPlaced ? [(a.anchorX ?? a.x) + Math.cos(ang) * 0.8, (a.anchorZ ?? a.z) + Math.sin(ang) * 0.8] : worldAtShoreFn(land, targD, (a.homeAlong ?? 0) + Math.sin(ang) * 2.5);
    }
-   smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 2.2*grip, yawAccel: 4.5, targetSpeed: pace*(car ? 0.11 : 0.075), speedRate: 3.5, rollGain: 0.05});
+   // Resolve blade encounters at meadow-patch scale. At a loaded stance
+   // the smaller claw samples the local film. An exposed or retracted
+   // animal, bare sediment and a depleted food patch yield no bite.
+   let scraping=0;
+   if(grazer&&grip>0){
+    const claw=a.crabRig?.claws.find(f=>f.side<0);
+    const stock=ctx.ecology?.foodAt('epiphytes',a.foodSector??a.sectorKey)??0;
+    if(claw&&claw.tipY<seaLevel&&stock>.02){
+     const {tipX:x,tipY:y,tipZ:z}=claw;
+     const cover=meadowSite(land,x,z).cover;
+     const leaves=bladeAccess(a.bedCanopy??ctx.ecology.canopyAt(a.foodSector??a.sectorKey));
+     scraping=grip*cover*leaves;
+     if(scraping>0)notice(a,a.foodSector??a.sectorKey,'food',x,y,z,.37+scraping*.42,time,.35);
+    }
+   }
+   const browse=1/(1+4*scraping);
+   smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 2.2*grip, yawAccel: 4.5, targetSpeed: pace*browse*(car ? 0.11 : 0.075), speedRate: 3.5, rollGain: 0.05});
    a.vx = Math.cos(a.yaw) * a.speed;
    a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   if (!car) grazeDiet(a, ctx, dt * 0.022,dt);
+   if(scraping>0)grazeDiet(a,ctx,dt*.022*scraping,dt);
+   else if(!car&&!grazer)grazeDiet(a,ctx,dt*.022,dt);
    a.state = 'foraging';
-   a.stateLabel = car ? 'scavenging carrion along foreshore' : 'grazing at the waterline';
+   a.stateLabel = grazer?(scraping>0?'scraping algae from seagrass':'searching for seagrass'):car ? 'scavenging carrion along foreshore' : 'grazing at the waterline';
   }
   const scSz = a.sizeScale ?? 1;
   const supBed = a.hermit?cachedLandHeight(a,land):cachedGroundSupport(a, land, Math.max(0.032, (a.len || 0.028) * scSz * 1.1));
@@ -4158,7 +4178,7 @@ const SPECIES_HANDLERS = {
  'atlantic-stingray': aiStingray,
  'bonnethead-shark': aiBonnetheadShark,
  'coquina-clam': aiCoquinaClam,
- 'hermit-crab': aiHermitCrab, 'bead-hermit': aiHermitCrab,
+ 'hermit-crab': aiHermitCrab, 'bead-hermit': aiHermitCrab, 'bay-hermit-crab': aiHermitCrab,
  'tiger-beetle': aiTigerBeetle,
  'racerunner': aiRacerunner,
  'grass-shrimp': aiGrassShrimp,
@@ -4282,7 +4302,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   case 'atlantic-stingray': aiStingray(a, dt, ctx, isPlaced, s); break;
   case 'bonnethead-shark': aiBonnetheadShark(a, dt, ctx, isPlaced, s); break;
   case 'coquina-clam': aiCoquinaClam(a, dt, ctx, isPlaced, s); break;
-  case 'bead-hermit': case 'hermit-crab': aiHermitCrab(a, dt, ctx, isPlaced, s); break;
+  case 'bay-hermit-crab': case 'bead-hermit': case 'hermit-crab': aiHermitCrab(a, dt, ctx, isPlaced, s); break;
   case 'tiger-beetle': aiTigerBeetle(a, dt, ctx, isPlaced, s); break;
   case 'racerunner': aiRacerunner(a, dt, ctx, isPlaced, s); break;
   case 'grass-shrimp': aiGrassShrimp(a, dt, ctx, isPlaced, s); break;

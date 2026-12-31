@@ -207,7 +207,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrier||sketch||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch||key==='bay-hermit-crab'||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
@@ -237,7 +237,7 @@ function cameraBed(land,surface,x,z){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const shot=seat(sim,land,key,subject,displayBed);
  shot.subject=subject;
- shot.grounded=!!(subject.bedAnimal&&!dorsalRig(subject)||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
+ shot.grounded=!!(subject.bedAnimal&&!dorsalRig(subject)||key==='coquina-clam'||key==='bay-hermit-crab'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
  return shot;
 }
 
@@ -285,7 +285,7 @@ function seat(sim,land,key,subject,displayBed){
   const eye=Math.max(sketch.subtidal?Math.min(level-.032,desired):desired,bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
  }
- if(sketch){
+ if(sketch||subject.hermit){
   const L=subject.len*subject.sizeScale;
   const d=Math.max(.069,L*(subject.clubbed?2.88:key==='violet-lookout'?2.56:1.91));
   const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'||subject.clubbed?.39:1.14);

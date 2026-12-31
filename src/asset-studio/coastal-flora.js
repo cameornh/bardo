@@ -3008,7 +3008,8 @@ export function growGopherApple(spec,seed){
 // A short, multi-stemmed evergreen at the exposed edge of the hammock.
 // Each spray represents leafy twigs. The small dabs at its leaf axils
 // stand for clusters. All three stages grow from the same node.
-export function growYaupon(spec,seed,stage){
+export function growHolly(spec,seed,stage){
+ const dry=spec.id==='sand-holly';
  const rng=randomSequence(seed),turn=TAU*rng();
  const suffix=['','-flowering','-young'][stage];
  const asset={id:'example-'+spec.id+suffix,speciesId:spec.id,name:spec.name+['',' · flowers only',' · young'][stage],
@@ -3019,9 +3020,17 @@ export function growYaupon(spec,seed,stage){
    const phi=GOLDEN*i+turn+.27*centered(rng),t=lo+(1-lo)*(i+.85)/n;
    const root=mountOnCapsule(s.section,t*s.length,phi),len=(.31+.14*rng())*(1-.44*t*t);
    const at=(angle,y)=>new Vector3(Math.cos(angle),y,Math.sin(angle));
-   const axis=at(phi,.27+.64*t);
+   const axis=at(phi,dry?.14+.46*t:.27+.64*t);
    addRibbon(s.section,'wood-'+i,root,axis,UP,.83*len,.05,.08,.19,'scrub-bark',.81,.71);
-   for(let j=0;j<5;j++){
+   // Alternate pointed leaves along the open crown. Each blade has a
+   // separate attachment so bare winter twigs remain on the same axes.
+   if(dry)for(let j=0;j<4;j++){
+    const a=phi+(j%2?1:-1)*(.22+.19*j),leaf=at(a,.06+.56*t+.53*centered(rng));
+    const base=mountOnCapsule(s.section,t*s.length+.016*(j-1),a);
+    addRibbon(s.section,'leaf-'+i+'-'+j,base,leaf,UP,len*(.81+.31*rng()),.24+.1*rng(),
+     -.28+.22*centered(rng),.39,'myrtle-leaf',1.08,.82,1.14*centered(rng));
+    s.section.marks.at(-1).color=t+.52*rng()>1.24?'#93a745':rng()>.48?'#607c32':'#496635';
+   }else for(let j=0;j<5;j++){
     const a=phi+.38*(j-2),leaf=at(a,.24+.49*t+.62*centered(rng));
     addRibbon(s.section,'leaf-'+i+'-'+j,root,leaf,UP,len*(.74+.39*rng()),.25+.11*rng(),
      -.14+.28*centered(rng),.31,'myrtle-leaf',1.33,.31,1.36*centered(rng));
@@ -3029,11 +3038,11 @@ export function growYaupon(spec,seed,stage){
    }
    const flower=rng()<.69;
    if(stage===2||!flower)continue;
-   const hang=at(phi,-.51);
+   const hang=at(phi,dry?-.76:-.51);
    addDab(s.section,'bloom-'+i,root,axis,UP,.061,.43,0,.18,'herb-stem');
    s.section.marks.at(-1).color='#f3efd7';
    if(stage===0)for(const [phase,color] of [['green','#809140'],['ripe','#bc271a']]){
-    addDab(s.section,'fruit-'+phase+'-'+i,root,hang,UP,.083,.49,0,.12,'berry-pulp');
+    addDab(s.section,'fruit-'+phase+'-'+i,root,hang,UP,dry?.096:.083,.49,0,.12,'berry-pulp');
     s.section.marks.at(-1).color=color;
    }
   }
@@ -3041,12 +3050,12 @@ export function growYaupon(spec,seed,stage){
  for(let i=0;i<3;i++){
   const yaw=turn+TAU*i/3;
   const start=new Vector3(.066*Math.cos(yaw),0,.066*Math.sin(yaw));
-  const stem=makeSegment('stem-'+i,'Yaupon trunk',start,axisVec(yaw,.19+.18*rng()),1.92+.63*rng(),.048,'ground','scrub-bark',3600,340,9400);
+  const stem=makeSegment('stem-'+i,dry?'Sand holly trunk':'Yaupon trunk',start,axisVec(yaw,(dry?.15:.19)+.18*rng()),(dry?2.36:1.92)+.63*rng(),.048,'ground','scrub-bark',3600,340,9400);
   asset.parts.push(stem.section);
-  spray(stem,.34,13);
+  spray(stem,dry?.43:.34,13);
   for(let j=0;j<2;j++){
    const root=start.clone().addScaledVector(stem.dir,stem.length*(.27+.27*j+.07*rng()));
-   const b=makeSegment('arm-'+i+'-'+j,'Spreading branch',root,axisVec(yaw+(j?1:-1)*.99,1.8-.53*j),.75+.45*rng(),.028,
+   const b=makeSegment('arm-'+i+'-'+j,'Spreading branch',root,axisVec(yaw+(j?1:-1)*.99,(dry?1.48:1.8)-.53*j),(dry?1.03:.75)+.45*rng(),.028,
     stem.section.id,'scrub-bark',450,41,1380);
    asset.parts.push(b.section);
    spray(b,.09,13);

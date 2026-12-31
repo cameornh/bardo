@@ -45,7 +45,7 @@ export function feedingChains(a,size=body(a)){
  const crab=a.crabForm??crabForms[a.speciesId];
  if(crab&&hasChelae(a)){
   const pair=[claw(a,size,-1)];
-  if(crab.largeClaw&&a.sex==='M')pair.push(claw(a,size,1));
+  if(crab.largeClaw&&(crab.majorSide||a.sex==='M'))pair.push(claw(a,size,1));
   return pair;
  }
  const nose=sketchById.get(a.speciesId)?.nose;

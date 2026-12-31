@@ -105,10 +105,11 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  // length, independently of when the next shell becomes available.
  const u=Math.max(0,Math.min(1,Math.log(L/.023)/Math.log(.104/.023)));
  const adult=u*u*(3-2*u);
- const olive=mix(compact?[.149,.197,.098]:[.127,.209,.079],[.173,.159,.104],adult);
- const ochre=mix(compact?[.192,.259,.131]:[.183,.268,.096],[.373,.205,.107],adult);
- const chest=mix([.565,.256,.092],[.373,.205,.107],adult);
- const reach=.71+.29*adult;
+ const banded=a.speciesId==='bay-hermit-crab';
+ const olive=banded?[.325,.216,.114]:mix(compact?[.149,.197,.098]:[.127,.209,.079],[.173,.159,.104],adult);
+ const ochre=banded?[.54,.39,.213]:mix(compact?[.192,.259,.131]:[.183,.268,.096],[.373,.205,.107],adult);
+ const chest=banded?[.66,.54,.32]:mix([.565,.256,.092],[.373,.205,.107],adult);
+ const reach=banded?.91:.71+.29*adult;
  const fold=p=>t===1?p:mix(target,p,t);
  const local=(u,h,w)=>fold(point(L*u,L*h,L*w));
  const span=L*spread;
@@ -117,6 +118,13 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  if(!a.crabRig)return;
  const joint=(f,name)=>fold([f[name+'X'],f[name+'Y'],f[name+'Z']]);
  function striped(p,q,r,c){
+  if(banded&&detail){
+   const base=mix(p,q,.19),end=mix(p,q,.73);
+   line(p,base,r,olive);
+   line(base,end,r,mix(c,ivory,.53));
+   line(end,q,r*.94,c);
+   return;
+  }
   line(p,q,r,c);
   if(!detail||adult<.04)return;
   const flank=axis(0,.88*r*L,0);
@@ -138,20 +146,21 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  }
  for(const f of a.crabRig.claws){
   const elbow=joint(f,'el'),tip=joint(f,'tip');
+  const palm=banded&&f.side>0?1.43*reach:reach;
   if(compact){
    line(joint(f,'sh'),elbow,.076,olive);
    line(elbow,tip,.063,ochre);
   }else{
    striped(joint(f,'sh'),elbow,.065,olive);
-   striped(elbow,tip,.081*reach,ochre);
-   body(tip,.102*L*reach,.096*L*reach,.086*L*reach,tint(ochre,.81));
+   striped(elbow,tip,.081*palm,ochre);
+   body(tip,.102*L*palm,.096*L*palm,.086*L*palm,banded?mix(ochre,ivory,.34):tint(ochre,.81));
   }
   if(!mid)continue;
   if(!compact)for(const side of [-1,1]){
-   const digit=(u,h,w)=>axis(u*L*reach*t,h*L*reach*t,w*L*reach*t).map((v,i)=>v+tip[i]);
+   const digit=(u,h,w)=>axis(u*L*palm*t,h*L*palm*t,w*L*palm*t).map((v,i)=>v+tip[i]);
    const bend=digit(.102,side*.055,0);
-   line(digit(.02,side*.04,0),bend,.043*reach,ochre);
-   line(bend,digit(.16,side*(.013+.06*(f.open??.12)),0),.025*reach,mix(ochre,ivory,.33+.67*adult));
+   line(digit(.02,side*.04,0),bend,.043*palm,ochre);
+   line(bend,digit(.16,side*(.013+.06*(f.open??.12)),0),.025*palm,banded?ivory:mix(ochre,ivory,.33+.67*adult));
   }
   const s=f.side,look=a.gazeWeight??0;
   const yaw=s*.28+.58*(a.gazeYaw??0)*look,pitch=.79+.46*(a.gazePitch??0)*look;
