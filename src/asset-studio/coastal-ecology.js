@@ -445,7 +445,7 @@ export class CoastalEcologySim {
   const wtf = f.waterTempFactor;
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,baitPaid,hunterPaid,hunterMeals,hunterCatches,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,swimmerMix,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity,f.tide);
+  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,baitPaid,hunterPaid,hunterMeals,hunterCatches,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,swimmerMix,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity,f.tide,C.swaleFloraVigor);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -579,7 +579,7 @@ export class CoastalEcologySim {
    seagrassHealth: -clipped,
    swaleDO: swaleNetO2,
    duneFloraVigor: C.duneFloraVigor * (duneGrowth - duneLoss),
-   swaleFloraVigor: C.swaleFloraVigor * (swaleGrowth - swaleLoss),
+   swaleFloraVigor: C.swaleFloraVigor * (swaleGrowth - swaleLoss) - (removed.swaleFloraVigor??0),
    duneStability: 0.16 * (stabTarget - C.duneStability)
   };
 
@@ -1177,10 +1177,11 @@ export class CoastalEcologySim {
   if(insect && (!Object.hasOwn(insectMass,stage)||(consumer&&!isDuneHunter(consumer))))return 0;
   const singerBudget=insect && this.insectBudgets[source];
   const units = insect ? insectMass[stage] : 1;
-  const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
+  const leaf=source==='swaleFloraVigor';
+  const pool = insect || (carrion||leaf ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
-  let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
+  let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : leaf ? .15 : .02)));
   if(source==='baitfish'&&stage&&this.baitfishBudget.young)amount=takeYoung(this,stage,sector,requested,!consumer);
   else if(sector && insect && !consumer)amount=-changeFood(this,stageKey,sector,-amount/units)*units;
   else if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
@@ -1545,9 +1546,9 @@ export class CoastalEcologySim {
   if(live&&snapshot.guilds?.greatBlueHerons==null&&prior()){
    this.guilds.greatBlueHerons=regional.guilds.greatBlueHerons;
   }
-  if(live&&!snapshot.migration?.['gulf-flounder']&&prior()){
-   const fish=regional.migration['gulf-flounder'];
-   this.migration['gulf-flounder']=fish;
+  for(const id of ['gulf-flounder','bluefish'])if(live&&!snapshot.migration?.[id]&&prior()?.migration[id]){
+   const fish=regional.migration[id];
+   this.migration[id]=fish;
    if(snapshot.baitfishBudget?.audit)this.baitfishBudget.audit.visitor+=fish.meals;
   }
   // Older saves have no local squid or historic squid imports.

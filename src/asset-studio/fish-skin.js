@@ -56,6 +56,11 @@ export const fishGLSL=/* glsl */`
    float field=smoothstep(.175,.29,u)*(1.-smoothstep(.64,.768,u))*(1.-smoothstep(.41,.707,abs(y)));
    color=mix(color,vec3(.86,.441,.045),field*fishSpots(uv*vec2(22.,34.)+vec2(.16*cos(84.*uv.y),.21*sin(u*19.))+seed,.252));
    line=.019-.025*smoothstep(.34,.59,u);
+  }else if(id==14){
+   // Dark pigment around the base of each pectoral fin.
+   vec2 spot=(uv-vec2(.244,-.011))*vec2(.89,1.34);
+   color=mix(vec3(.009,.019,.023),color,smoothstep(.012,.025,length(spot)+.002*grain));
+   line=.009-.012*smoothstep(.29,.74,u);
   }else if(id==2||id==13){
    // Ragged patches and pale speckling on the eyed side of flatfish.
    vec2 q=uv+seed+.009*grain;

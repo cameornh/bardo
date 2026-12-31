@@ -1,6 +1,5 @@
-import {fishHead} from './fish-form.js';
-import {canHunt} from './coastal-diets.js';
-import {notice,advanceGaze,obscured} from './animal-attention.js';
+import {sightPrey} from './gulf-hunting.js';
+import {notice,advanceGaze} from './animal-attention.js';
 import {finStroke,swimNearBed} from './bottom-swimming.js';
 import {gulfPassages} from './gulf-cohorts.js';
 import {dimensions} from './wildlife-anatomy.js';
@@ -38,20 +37,9 @@ export function seedFlatfish(land,atShore,mid,rng){
  return sites;
 }
 
-function targetVisible(a,p,eye,ctx){
- if(!p.emerged||p.guild!==gulfPassages[a.guild].prey||p.outOfHabitat||p.visibility<=.05)return false;
- const bed=ctx.land.height(p.x,p.z),top=ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel;
- return p.y>=bed&&p.y<top&&canHunt(a,p,ctx.ecology)&&!obscured(ctx.land,eye,p.x,p.y,p.z);
-}
-
 export function ambush(a,dt,ctx,escape,hunting,eat){
- const {l:L,h:H}=dimensions(a),{eye}=fishHead(a);
- let prey,reach=2.9*L;
- if(hunting)for(const p of ctx.nearList?.('forageFish',a)??ctx.forageFish??[]){
-  const d=hypot(p.x-eye.x,p.y-eye.y,p.z-eye.z);
-  if(d>=reach||p.y-a.bed>1.3*L||!targetVisible(a,p,eye,ctx))continue;
-  prey=p;reach=d;
- }
+ const {l:L,h:H}=dimensions(a);
+ const prey=hunting?sightPrey(a,ctx,2.9*L,a.bed+1.3*L):null;
  if(prey)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.9,ctx.time,.22);
  advanceGaze(a,dt,ctx.time);
  // A remembered school can draw a turn after breaking line of sight,

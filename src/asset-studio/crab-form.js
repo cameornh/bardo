@@ -11,6 +11,9 @@ export const crabForms={
   majorSide:1,largeClaw:{...major,elbow:1.26,tip:.74,palm:.28,finger:.13,arm:.205}},
  'bead-hermit':{...walking,housed:true,stalk:.105,compact:true,elbow:.84,tip:.92},
  'fiddler-crab':{...walking,largeClaw:major},
+ 'purple-marsh-crab':{...walking,loadedStance:true,toeScale:.107,reach:.73,fan:.85,
+  burrower:true,shoulder:.42,eyeSpan:.71,eyeHeight:.71,eyeRadius:.108,
+  arm:.202,palm:.28,finger:.109,elbow:1.19,tip:.47,distal:.36,digit:[.53,.35,.27]},
  'gulf-marsh-fiddler':{...walking,loadedStance:true,toeScale:.095,reach:.68,fan:.76,
   largeClaw:{...major,arm:.232,palm:.358,hinge:.35,overhang:.07,finger:.108,elbow:1.42,tip:.45,distal:.42}},
  'blue-crab':paddle,'speckled-crab':paddle
@@ -26,7 +29,7 @@ export const chelaRadius=(halfWidth,side)=>halfWidth*.14*chelaLength(side);
 export const toeRadius=halfWidth=>halfWidth*.085;
 
 // Hermits retain chelipeds through every molt. Legacy rigs have no staged claws.
-export const hasChelae=a=>!crabMolts[a.speciesId]?.clubbed&&(a.crabStage==null||a.lifeStage==='adult');
+export const hasChelae=a=>!crabMolts[a.speciesId]?.clubbed&&(a.crabStage==null||crabMolts[a.speciesId]?.earlyClaws||a.lifeStage==='adult');
 
 // Without chelipeds the mouth must reach the prey's near surface.
 export function strikeRadius(a,prey,sweep){

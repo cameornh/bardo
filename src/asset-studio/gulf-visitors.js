@@ -1,5 +1,6 @@
 import {menhadenLane,menhadenPace,swimMenhaden} from './gulf-menhaden.js';
 import {mulletPace,swimMullet,shoalIntent} from './striped-mullet.js';
+import {bluefishLane,bluefishPace,chaseSchool} from './bluefish.js';
 import {ambush} from './gulf-flounder.js';
 import {spotLane,spotPace} from './spot.js';
 import {swimCroaker,croakerPace} from './atlantic-croaker.js';
@@ -360,7 +361,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
     lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
    }
-  }else if(v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
+  }else if(v.speciesId==='bluefish'||v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
    drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
    if(close&&v.speciesId==='atlantic-croaker')for(const side of [-1,1])for(let j=0;j<4;j++){
     const f=.784-.036*j,b=side*(.028+.009*j),y=-.16-.008*j;
@@ -719,8 +720,9 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
  const eco=ctx.ecology;
  const straining=school[0]?.speciesId==='gulf-menhaden';
  const spot=school[0]?.speciesId==='spot';
- const shoal=straining||spot||school[0]?.speciesId==='striped-mullet'?
-  school.map(v=>shoalIntent(v,school,straining?menhadenLane:spot?spotLane:undefined)):null;
+ const pursuit=school[0]?.speciesId==='bluefish';
+ const shoal=pursuit||straining||spot||school[0]?.speciesId==='striped-mullet'?
+  school.map(v=>shoalIntent(v,school,pursuit?bluefishLane:straining?menhadenLane:spot?spotLane:undefined)):null;
  for(const [i,v] of school.entries()){
   if(v.carried)continue;
   v.foodSector=gulfSector(v);
@@ -734,11 +736,12 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   if(squid&&eco?.migration?.['brief-squid']?.shelf)v.schoolSize??=school.length;
   const croaker=v.speciesId==='atlantic-croaker';
   const bottom=gulfPassages[v.speciesId]?.ambush;
-  if(!bottom)v.route+=dt*(squid?.041:straining?menhadenPace:spot?spotPace:shoal?mulletPace:croaker?croakerPace:.085);
+  if(!bottom)v.route+=dt*(squid?.041:pursuit?bluefishPace:straining?menhadenPace:spot?spotPace:shoal?mulletPace:croaker?croakerPace:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
   const hunting=!ctx.paused && !escape && target && inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 &&
    ctx.time>=v.digestUntil && (bottom||hypot(v.x-v.homeX,v.z-v.homeZ)<19);
+  if(pursuit){chaseSchool(v,dt,ctx,escape,hunting,consumePrey,shoal[i]);continue;}
   if(bottom){ambush(v,dt,ctx,escape,hunting,consumePrey);continue;}
   if(straining){swimMenhaden(v,dt,ctx,escape,hunting,shoal[i]);continue;}
   if(croaker||spot){swimCroaker(v,dt,ctx,escape,hunting,consumePrey,shoal?.[i]);continue;}

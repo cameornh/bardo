@@ -435,7 +435,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   out.push(oval(axis(.89),tail,cross.clone().cross(tail),cross,.114*l,.16*h,.215*w));
   return out;
  }
- if(a.speciesId==='spot'||a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'||a.speciesId==='gulf-menhaden'){
+ if(a.speciesId==='bluefish'||a.speciesId==='spot'||a.speciesId==='atlantic-croaker'||a.speciesId==='striped-mullet'||a.speciesId==='gulf-menhaden'){
   const {at}=fishPose(a);
   const axis=t=>new V().copy(at(t));
   out.push(oval(axis(.353),forward,vertical,side,l*.349,.5*h,.5*w));

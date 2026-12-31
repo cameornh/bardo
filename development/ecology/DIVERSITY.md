@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 65 | 9 |
-| Invertebrates | 130–180 | 156 | 73 | 83 |
-| Vertebrates | 50–70 | 64 | 38 | 26 |
-| Total | 245–335 | 294 | 176 | 118 |
+| Invertebrates | 130–180 | 156 | 74 | 82 |
+| Vertebrates | 50–70 | 64 | 39 | 25 |
+| Total | 245–335 | 294 | 178 | 116 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Purple marsh crabs and bluefish](FOOD-WEB-CHECKS.md#purple-marsh-crabs-and-bluefish) bring grazing to cordgrass banks and open-water pursuit to the same schools that Gulf flounder hunt from below.
 
 [Woody goldenrod and rove beetles](FOOD-WEB-CHECKS.md#woody-goldenrod-and-rove-beetles) extend autumn flowering into open scrub and bring a second predator to the wrack line. The two hunters draw from the same local fly nursery.
 
@@ -105,7 +107,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
-| 16 | Invertebrates | Marsh & swale | Purple marsh crab, Marsh tree crab, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
+| 16 | Invertebrates | Marsh & swale | Marsh tree crab, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
@@ -119,7 +121,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
-| 20 | Vertebrates | Shallows | Bluefish | Compare pursuit in open water with attacks from the bed. |
 | 20 | Vertebrates | Seagrass & seabed | Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
 | 21 | Vertebrates | Shallows | Ruddy turnstone, Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |

@@ -74,6 +74,7 @@ export function fiddlerAccess(tide,food){
  const flooded=Math.min(1,Math.max(0,(water-.1)/.52));
  // Higher wrack lines stay available longer than algal films on the mud.
  // The regional ration includes elevated and disconnected swale margins.
+ if(food==='swaleFloraVigor')return Math.min(1,Math.max(0,(.40-water)/.33));
  if(food==='wrack')return 1-.35*Math.min(1,Math.max(0,(water-.4)/.25));
  if(food==='benthicAlgae')return 1-.6*flooded;
  // Blue crabs can reach the advancing edge, then lose access as holes seal.

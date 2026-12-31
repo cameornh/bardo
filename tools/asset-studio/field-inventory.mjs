@@ -88,7 +88,7 @@ add('Beach','Animals','Seagrass & seabed','lightning-whelk','Lightning whelk','S
  'Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed.');
 add('Beach','Animals','Seagrass & seabed',arrowShrimp.id,arrowShrimp.commonName,arrowShrimp.scientific,arrowShrimp.note);
 add('Beach','Animals','Seagrass & seabed',bayHermit.id,bayHermit.commonName,bayHermit.scientific,
- 'Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt.');
+ 'Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit braces on its walking legs while grazing the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt.');
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
@@ -236,12 +236,14 @@ for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants 
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
 add('Beach','Animals','Woodland','northern-mockingbird','Northern mockingbird','Mimus polyglottos','Look for two white bars formed by pale feather tips on each folded wing. When the bird takes off, watch for white patches on the open wings and white outer feathers on its long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter.');
-add('Beach','Animals','Marsh & swale','gulf-marsh-fiddler','Gulf marsh fiddler crab','Minuca longisignalis','Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches.');
+add('Beach','Animals','Marsh & swale','gulf-marsh-fiddler','Gulf marsh fiddler crab','Minuca longisignalis','Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males plant their feet and wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches.');
 add('Beach','Animals','Marsh & swale','blue-winged-teal','Blue-winged teal','Spatula discors','Check shallow ponds from autumn through spring. A spring drake has a white crescent ahead of each eye. Look for a dark eye stripe on the mottled brown birds. Both show powder-blue patches when they spread their wings. Watch them dip their flat bills to sift larvae from the bottom.');
 add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla cinerea','Look for round toe pads, gold eyes and a pale stripe along the jaw. These small green frogs cling to sturdy stems above fresh ponds and hunt flying insects on warm nights. Froglets arrive after several weeks of uninterrupted fresh water.');
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea herodias','Follow the black stripe above the eye to the fine plumes behind the head. A hint of cinnamon shows at the shoulder. Watch the long neck unfold for a strike, then tuck back in flight as dark flight feathers fan out under the blue-grey wing.');
+add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
+add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Open beach','snowy-plover','Snowy plover','Anarhynchus nivosus','Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves.');
@@ -263,13 +265,14 @@ for(const row of backlog.split('\n')){
 // Describe only responses that can be observed in the live beach.
 const handling=[
  [['great-blue-heron'],'A startled bird can push off, fold its neck and fly to another stretch of shore.'],
+ [['bluefish'],'Release it in open water and watch the tail drive it away from your hand.'],
  [['gulf-flounder'],'Follow the tail as it twists free. After a short escape it settles back onto the sand.'],
  [['willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
  [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','snowy-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
- [['blue-crab','speckled-crab','ghost-crab','fiddler-crab','gulf-marsh-fiddler'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
+ [['blue-crab','speckled-crab','ghost-crab','fiddler-crab','gulf-marsh-fiddler','purple-marsh-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','bay-hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
@@ -358,6 +361,8 @@ for(const r of records){
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
    r.id==='lined-seahorse'?'Watch the tail flex as the fish turns or drifts in a current.':
+   r.id==='purple-marsh-crab'?'Check exposed burrow mouths beside cordgrass on the bay.':
+   r.id==='bluefish'?'Look above the Gulf sandbars when baitfish are schooling in warm water.':
    r.id==='gulf-flounder'?'Look down on shallow Gulf sand during a warm feeding visit.':
    r.id==='great-blue-heron'?'Look for a solitary bird in ankle-deep water, or on a dry bank after dark.':
    r.id==='spot'?'Watch the bottom of the Gulf shallows in warm weather.':

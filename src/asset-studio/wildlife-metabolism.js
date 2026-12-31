@@ -1,7 +1,7 @@
 // A resident's reserve update has no world side effects. Birth, death, nest
 // expenditure and feeding are committed in the original animal turn order.
 import {predators} from './coastal-predators.js';
-export const aquaticSpecies=new Set(['sargassum-crab','planehead-filefish','checker-curl','blue-veilfin',...Object.keys(predators),'spanish-mackerel','atlantic-croaker','spot','gulf-flounder','gulf-menhaden','gulf-pipefish','lined-seahorse','naked-goby','striped-mullet','cownose-ray','baitfish','pompano','pinfish','killifish','blue-crab','speckled-crab','bay-scallop','atlantic-stingray','bonnethead-shark','grass-shrimp','arrow-shrimp']);
+export const aquaticSpecies=new Set(['sargassum-crab','planehead-filefish','checker-curl','blue-veilfin',...Object.keys(predators),'spanish-mackerel','bluefish','atlantic-croaker','spot','gulf-flounder','gulf-menhaden','gulf-pipefish','lined-seahorse','naked-goby','striped-mullet','cownose-ray','baitfish','pompano','pinfish','killifish','blue-crab','speckled-crab','bay-scallop','atlantic-stingray','bonnethead-shark','grass-shrimp','arrow-shrimp']);
 const resting=new Set(['ambushing','afloat','burrowed','buried-resting','resting','incubating','loafing','roosting','perched','alighted','hiding','burrow-watching','shell-retracted','basking']);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const reserveInputs=14,reserveOutputs=3;

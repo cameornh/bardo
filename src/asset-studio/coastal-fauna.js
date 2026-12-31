@@ -169,6 +169,7 @@ import {seedSweatBees,stepSweatBees,drawSweatBees} from './sweat-bee.js';
 import {seedMenhaden,surveyMenhaden} from './gulf-menhaden.js';
 import {seedMullet,surveyMullet} from './striped-mullet.js';
 import {seedSpot,surveySpot} from './spot.js';
+import {seedBluefish,surveyBluefish} from './bluefish.js';
 import {seedFlatfish,restOnBed} from './gulf-flounder.js';
 import {seedCroakers} from './atlantic-croaker.js';
 import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,squidSurveyVisibility,resolveSurveyedSquid,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
@@ -190,6 +191,7 @@ import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
 import {crabMolts,setCrabStage,surveyCast,growCrab} from './crab-development.js';
 import {crabForms,cheliped,hasChelae} from './crab-form.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
+import {bankStem,stemGrazer,purple} from './bank-grazing.js';
 import {bankFiddler} from './marsh-fiddler.js';
 import {tideAt} from './swale-surface.js';
 import {StimulusField, surveyFiddler, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
@@ -270,6 +272,7 @@ export const SP_PER_SECTOR_MAP = new Map([...REGIONAL_FAUNA,snowyPlover].map(s =
 // These residents choose actual prey or graze directly. Their AI never reads
 // the extra local food estimate used by stepCyberneticLoop. Other species
 // sample it before their turn, including before a fiddler takes its first bite.
+const fixedDigit=[.92,.81,.57],hingedDigit=[.94,.91,.84];
 const directForagers=new Set(['mole-crab','beach-hopper','sand-gnat','baitfish',
  'red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
  'coquina-clam','tiger-beetle','grass-shrimp','marsh-periwinkle']);
@@ -1341,11 +1344,11 @@ export class CoastalFaunaSim {
    }
    if(sp===arrowShrimp.id)startArrow(a,land,seaLevel,this.ecology,this.time??0,!returning);
    else this._initAgentRig(a, land, true);
-   if(sp==='gulf-marsh-fiddler'){
+   if(sp==='gulf-marsh-fiddler'||sp===purple){
     // A fixed offset for the feeding circuit and cheliped display.
     // The gait phase advances independently on each locomotion tick.
     a.displayPhase??=a.phase;
-    if(!returning)surveyFiddler(a,land,this.ecology,this.time,swaleWater(this)*a.tideFactor);
+    if(!returning)surveyFiddler(a,land,this.ecology,this.time,swaleWater(this)*a.tideFactor,this.marshStand);
    }
    if(dorsalRig(a)&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
    if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
@@ -1725,9 +1728,16 @@ export class CoastalFaunaSim {
      const cw = lerp(0.017, 0.025, rng());
      const sup = groundSupportHeight(land, bx, bz, cw * 1.25);
      const sex=rng()<.55?'M':'F';
-     const traits=marsh&&bankFiddler(land,bx,bz,sex,(cw-.017)/.008,bankRoll(),
-      previous?previous.marshSlots?.[i]??false:undefined);
-     if(marsh)rec.marshSlots.push(!!traits);
+     const prior=previous?previous.marshSlots?.[i]??false:undefined;
+     const size=(cw-.017)/.008;
+     let traits=marsh&&bankFiddler(land,bx,bz,sex,size,bankRoll(),prior);
+     if(marsh){
+      // Old booleans keep their original species. A saved grazer keeps
+      // its own stem even if a storm has since removed that food source.
+      const stem=prior?.forageStem??(!previous&&traits&&bankStem(this,land,habitatTiles,bx,bz,.44));
+      if(stem)traits=stemGrazer(stem,sex,size);
+      rec.marshSlots.push(stem?{forageStem:stem}:!!traits);
+     }
      const span=traits?.width??cw;
      const tideFactor=marsh?tideAt({land,seaLevel:1},bx,bz):undefined;
      const bed=traits?groundSupportHeight(land,bx,bz,span*1.25,0):sup;
@@ -2455,6 +2465,21 @@ export class CoastalFaunaSim {
      }
     }
    }
+   const pursuit=this.ecology?.migration?.bluefish;
+   if(this.habitatTravel&&pursuit&&(!saved||saved.bluefish||saved.awaySince!=null)){
+    const current=saved?.bluefish?.[0]?.visit===pursuit.visits;
+    sector.bluefish=roster('bluefish',current?null:()=>seedBluefish(land,worldAtShore,aMid,
+     makeRng(sectorHash(this.seed,land.seed,sectorIdx,1531)),pursuit));
+    const fresh=[];
+    for(const [i,v] of sector.bluefish.entries()){
+     v.id??=secKey+'/'+v.speciesId+'/'+i;
+     if(v.presence==null||saved?.awaySince!=null){
+      syncVisitorPresence(v,this.ecology,0);
+      fresh.push(v);
+     }
+    }
+    if(fresh.length)surveyBluefish(fresh,{land,time:this.time,seaLevel});
+   }
    const flatPassage=this.ecology?.migration?.['gulf-flounder'];
    if(this.habitatTravel&&flatPassage&&(!saved||saved.gulfFlounders||saved.awaySince!=null)){
     const current=saved?.gulfFlounders?.[0]?.visit===flatPassage.visits;
@@ -2812,7 +2837,7 @@ export class CoastalFaunaSim {
     // Use the same start-of-step positions as the resident predator lists.
     // The passage budget already pays for these hunters, so never add them
     // to the resident population or charge another meal.
-    for(const group of [sector.visitors,sector.mackerel,sector.squid,sector.gulfFlounders,sector.spots,sector.croakers,sector.mullet,sector.menhaden]){
+    for(const group of [sector.visitors,sector.mackerel,sector.squid,sector.bluefish,sector.gulfFlounders,sector.spots,sector.croakers,sector.mullet,sector.menhaden]){
      if(!group)continue;
      for(let i=0;i<group.length;i++){
       const v=group[i],sk='gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M);
@@ -2823,7 +2848,7 @@ export class CoastalFaunaSim {
       if(v.handMemory&&dt>0)watchHandler(v,this.stimuli,seaLevel);
       if(v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
        if(this.sketchWildlife)pushBucket('silhouettes',sk,v);
-      }else if(v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
+      }else if(v.speciesId==='bluefish'||v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
        if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !this.habitatTravel&&!(v.visibility*v.presence>.15))continue;
        if(this.sketchWildlife)pushBucket('silhouettes',sk,v);
        pushBucket(v.speciesId==='cownose-ray'?'raysAndSharks':'predatorsSea',sk,v);
@@ -3139,6 +3164,7 @@ export class CoastalFaunaSim {
     }
     if(sector.menhaden)stepGulfHunters(sector.menhaden,dt,ctx);
     if(sector.mullet)stepGulfHunters(sector.mullet,dt,ctx);
+    if(sector.bluefish)stepGulfHunters(sector.bluefish,dt,ctx);
     if(sector.gulfFlounders)stepGulfHunters(sector.gulfFlounders,dt,ctx);
     if(sector.croakers)stepGulfHunters(sector.croakers,dt,ctx);
     if(sector.spots)stepGulfHunters(sector.spots,dt,ctx);
@@ -3555,6 +3581,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.menhaden)drawVisitors(rec.menhaden,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.mullet)drawVisitors(rec.mullet,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.croakers)drawVisitors(rec.croakers,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
+  if(rec.bluefish)drawVisitors(rec.bluefish,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.gulfFlounders)drawVisitors(rec.gulfFlounders,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.spots)drawVisitors(rec.spots,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,null,record,focalPixels,outside);
   if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null,outside);
@@ -3618,7 +3645,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const fade = clamp((reach-dist)/(reach*.28),0,1);
 
   // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs (slope-aligned, flush, non-shadow-casting)
-  if ((rawA.speciesId === 'ghost-crab' || crabForms[rawA.speciesId]?.largeClaw) && rawA.burrowX !== undefined) {
+  if ((rawA.speciesId === 'ghost-crab' || crabForms[rawA.speciesId]?.largeClaw || crabForms[rawA.speciesId]?.burrower) && rawA.burrowX !== undefined) {
    const bdx = cameraPos ? rawA.burrowX - cameraPos.x : 0;
    const bdz = cameraPos ? rawA.burrowZ - cameraPos.z : 0;
    if (!cameraPos || (bdx * bdx + bdz * bdz) < (maxDist * 0.85) ** 2) {
@@ -3779,11 +3806,12 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    return;
   }
 
-  if (a.speciesId === 'ghost-crab' || crabForms[a.speciesId]?.largeClaw) {
-   const isFiddler = !!crabForms[a.speciesId]?.largeClaw;
+  if (a.speciesId === 'ghost-crab' || crabForms[a.speciesId]?.largeClaw || crabForms[a.speciesId]?.burrower) {
+   const form=crabForms[a.speciesId];
+   const isFiddler = !!form.largeClaw;
    const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
-   const shellTrans = isFiddler ? 0.06 : 0.14;
+   const shellTrans = isFiddler||form.burrower ? 0.06 : 0.14;
    // Sculpted quadrate carapace: main thoracic shield + paired anterior brow angles + branchial shoulders
    pushEllipsoid(out, a.x, a.y, a.z, lx * hw, tiltR * hw, lz * hw, fx * hl, tiltP * hl, fz * hl, ht / hl, a.color[0], a.color[1], a.color[2], 0.98 * dens, 0.07, 0, 0.26, 0.0, shellTrans, 0.05);
    if (detailFull) {
@@ -3791,6 +3819,13 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     pushEllipsoid(out, a.x - fx * hl * 0.10, a.y + ht * 0.56, a.z - fz * hl * 0.10, lx * hw * 0.68, tiltR * hw * 0.68, lz * hw * 0.68, fx * hl * 0.56, tiltP * hl * 0.56, fz * hl * 0.56, 0.32, a.color[0] * 0.80, a.color[1] * 0.77, a.color[2] * 0.72, 0.93 * dens, 0.10, 0, 0.32, 0.0, shellTrans, 0.06);
    }
 
+   // Broader side plates carry the front corners out to the eye sockets.
+   if(form.shoulder&&detailMid)for(const side of [-1,1]){
+    const x=side*hw*form.shoulder;
+    pushEllipsoid(out,a.x+lx*x+fx*hl*.085,a.y+tiltR*x,a.z+lz*x+fz*hl*.085,
+     lx*hw*.59,tiltR*hw*.59,lz*hw*.59,fx*hl*.9,tiltP*hl*.9,fz*hl*.9,
+     ht*.82/(hl*.9),...a.color,.98*dens,.07,0,.26,0,shellTrans,.05);
+   }
    if (detailFull && a.crabRig) {
     const legs = a.crabRig.legs;
     const toe=crabForms[a.speciesId].toeScale;
@@ -3815,17 +3850,18 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
      if(shape.distal){
       // The fixed digit tapers out of the palm, below the hinged finger.
       pushSegment(out,cl.elX+dx*shape.hinge,cl.elY+lower*shape.hinge-.10*cr,cl.elZ+dz*shape.hinge,
-       cl.tipX,cl.elY+lower,cl.tipZ,hw*shape.finger,.92,.81,.57,.98*dens,.07,0,.83,.24,0,.02,.05);
+       cl.tipX,cl.elY+lower,cl.tipZ,hw*shape.finger,...(shape.digit??fixedDigit),.98*dens,.07,0,.83,.24,0,.02,.05);
      }
-     pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + cr * 0.32, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, 0.94, 0.91, 0.84, 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
+     pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + cr * 0.32, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, ...(shape.digit??hingedDigit), 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
     }
-    const eyeRaise = a.alertStage === 1 ? 1.55 : 1.22+.24*(a.gazeWeight||0);
+    const eyeRaise = (form.eyeHeight??1)*(a.alertStage === 1 ? 1.55 : 1.22+.24*(a.gazeWeight||0));
+    const eyeSpan=form.eyeSpan??.38,eye=hw*(form.eyeRadius??.15);
     const lean=Math.sin(a.gazeYaw||0)*(a.gazeWeight||0)*hw*.15;
     for (const s of [-1, 1]) {
-     const ex = a.x + fx * hl * 0.68 + lx * s * hw * 0.38;
-     const ez = a.z + fz * hl * 0.68 + lz * s * hw * 0.38;
+     const ex = a.x + fx * hl * 0.68 + lx * s * hw * eyeSpan;
+     const ez = a.z + fz * hl * 0.68 + lz * s * hw * eyeSpan;
      pushEllipsoid(out, ex+lx*lean*.5, a.y + ht * (eyeRaise * 0.78), ez+lz*lean*.5, lx*lean*.5, ht * 0.50, lz*lean*.5, lx * hw * 0.10, 0, lz * hw * 0.10, 0.9, a.color[0] * 0.85, a.color[1] * 0.82, a.color[2] * 0.78, 0.96 * dens, 0.08, 0, 0.26, 0.0, 0.0, 0.07);
-     pushEllipsoid(out, ex+lx*lean, a.y + ht * (eyeRaise * 1.12), ez+lz*lean, 0, ht * 0.24, 0, lx * hw * 0.15, 0, lz * hw * 0.15, 0.95, 0.03, 0.03, 0.04, 0.98 * dens, 0.07, 0, 0.10, 0.0, 0.0, 0.09);
+     pushEllipsoid(out, ex+lx*lean, a.y + ht * (eyeRaise * 1.12), ez+lz*lean, 0, ht * (form.eyeRadius?.195:.24), 0, lx * eye, 0, lz * eye, 0.95, 0.03, 0.03, 0.04, 0.98 * dens, 0.07, 0, 0.10, 0.0, 0.0, 0.09);
     }
    } else if (detailMid) {
     for (const s of [-1, 1]) {

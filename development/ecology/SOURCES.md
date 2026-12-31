@@ -744,3 +744,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [UF/IFAS, Woody goldenrod](https://ask.ifas.ufl.edu/publication/SG165) · Chat · Scrub and dune habitat, branching habit, foliage, composite heads and flowering through autumn in the Florida Panhandle.
 - [UF/IFAS, Rove beetles of the world](https://ask.ifas.ufl.edu/publication/in271) · Chat · Coastal *Cafius* prey on fly larvae in decaying stranded algae.
 - [Integrative taxonomy of the coastal Cafius bistriatus species complex](https://pmc.ncbi.nlm.nih.gov/articles/PMC9848982/) · Chat · Florida Gulf records under seagrass, adult dimensions, colour and proportions of the head, thorax and short wing cases.
+
+### Purple marsh crabs and bluefish
+
+- [NOAA library, Sesarma reticulatum, printed page 54](https://repository.library.noaa.gov/view/noaa/13648/noaa_13648_DS1.pdf#page=58) · Chat · Adult shell width up to 28 mm, stronger purple colouring in large males, tidal burrows and predation by blue crabs.
+- [Chesapeake Bay Program, Marsh crab](https://www.chesapeakebay.net/discover/field-guide/entry/marsh-crab) · Chat · Cordgrass leaves as food and burrow entrances near the high tide line. The feeding distances in Bardo are estimates.
+- [Florida Fish and Wildlife Conservation Commission, Bluefish](https://myfwc.com/wildlifehabitats/profiles/saltwater/bluefish/) · Chat · Groups of similar-sized fish following baitfish, seasonal inshore use by young bluefish, silver sides and pigment at the base of the pectoral fins.
+- [UF/IFAS, Bluefish of the Florida Panhandle](https://blogs.ifas.ufl.edu/escambiaco/2022/06/11/bluefish-of-the-florida-panhandle/) · Chat · Panhandle feeding schools, blue-green back, slender tail base and forked tail.

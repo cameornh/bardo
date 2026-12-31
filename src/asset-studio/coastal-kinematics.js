@@ -362,7 +362,10 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const state = agent.state || 'active';
 
  // Fast path for completely stationary, already-seated terrestrial crabs
+ // When planted feet determine traction, the body still settles over
+ // them at rest. A local pose cache cannot decide the next claw contact.
  const staticPose =
+  !form?.loadedStance &&
   speed < 0.002 &&
   swimBlend <= 0.25 &&
   alertStage !== 3 &&

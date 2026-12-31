@@ -20,6 +20,7 @@ import {swimArrow} from './arrow-shrimp.js';
 import {meadowSite} from './submerged-cover.js';
 import {bayHermit,bladeAccess,restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
 import {usableRefuge} from './coastal-dune-broods.js';
+import {grazeBank,purple} from './bank-grazing.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
@@ -45,7 +46,7 @@ const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
- 'grass-shrimp': 390, 'fiddler-crab': 780, 'gulf-marsh-fiddler': 780, 'hermit-crab': 1400, 'bead-hermit': 230, 'bay-hermit-crab': 490, 'ghost-crab': 920,
+ 'grass-shrimp': 390, 'fiddler-crab': 780, 'gulf-marsh-fiddler': 780, [purple]: 960, 'hermit-crab': 1400, 'bead-hermit': 230, 'bay-hermit-crab': 490, 'ghost-crab': 920,
  'blue-crab': 960, 'speckled-crab': 920, 'bay-scallop': 640, baitfish: 640,
  killifish: 720, pinfish: 1825, pompano: 1080, racerunner: 1460,
  sanderling: 2920, 'laughing-gull': 5475, 'royal-tern': 6205,
@@ -1046,7 +1047,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
  const route=gulfPassages[predator.guild],bottom=route&&bottomFood(ecology,route);
- if(route?.ambush){
+ if(route?.ambush||route?.pursuit){
   const {eye,lip,radius}=fishHead(predator);
   const edge=.5*(prey.width??prey.height??0)*(prey.sizeScale??1);
   if(Math.hypot(lip.x-prey.x,lip.y-prey.y,lip.z-prey.z)>radius+edge||
@@ -1627,8 +1628,8 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
 // ---------------- FIDDLER CRAB (Leptuca pugilator) ----------------
 // Settle the fast display and gait cycle against the opening tide.
 // Past intake belongs to the regional history. Do not bill it again.
-export function surveyFiddler(a,land,eco,time,water){
- const ctx={land,seaLevel:water,time};
+export function surveyFiddler(a,land,eco,time,water,marshStand){
+ const ctx={land,seaLevel:water,time,ecology:eco,marshStand};
  const s={ecoTide:eco.tide,rainInt:0,history:true};
  a.waveTimer=3.4*detHash(a.phase*41);
  // A feeding lap takes about 18 seconds. Cover a lap and at least
@@ -1638,15 +1639,18 @@ export function surveyFiddler(a,land,eco,time,water){
   ctx.time=time-i/24;
   s.prevYaw=a.yaw;s.bedRaw=land.height(a.x,a.z);
   aiFiddlerCrab(a,1/24,ctx,false,s);
+  if(a.speciesId===purple)advanceGaze(a,1/24,ctx.time);
  }
 }
 
 function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
  const {time, land, ecology, stimuli, seaLevel} = ctx;
  const {prevYaw,bedRaw,ecoTide,rainInt}=s;
- const traction=a.speciesId==='gulf-marsh-fiddler';
+ const cutter=a.speciesId===purple;
+ const traction=cutter||a.speciesId==='gulf-marsh-fiddler';
  const idNum=traction?(a.displayPhase??a.phase)*100:s.idNum;
  const span=traction?a.width*(a.sizeScale??1):0;
+ const entry=cutter?.27*span:.02;
  const vx=a.vx,vz=a.vz;
  const localW=s.history?{spd:0}:_localW;
  const localGhostCrabs = ctx.nearList ? ctx.nearList('ghostCrabs', a) : ctx.ghostCrabs;
@@ -1676,7 +1680,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   const lip=land.height(bx,bz);
   const floodRetreat=!isPlaced && (rainInt>.46 || bedRaw<=water ||
    lip<=waterAt(bx,bz)+(rising?.035:.005) || (rising && ecoTide.effectiveDatumM==null && ecoTide.astroTideM>.14));
-  if(floodRetreat && Math.hypot(bx-a.x,bz-a.z)<=.02){
+  if(floodRetreat && Math.hypot(bx-a.x,bz-a.z)<=entry){
    a.x=bx;a.z=bz;a.alertStage=3;a.alertTimer=.35;
   }
   if (a.alertStage === 3) {
@@ -1699,11 +1703,11 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    }
   } else if (a.alertStage === 2) {
    const dx = bx - a.x, dz = bz - a.z, dB = Math.hypot(dx, dz);
-   if (dB <= .02 && !isPlaced) {
+   if (dB <= entry && !isPlaced) {
     a.x=bx; a.z=bz; a.state='burrowed'; a.stateLabel='sheltered in swale burrow';
     a.alertStage = 3; a.vx = 0; a.vz = 0;
     a.alertTimer = 1.6 + detHash(idNum * 41) * 1.6;
-   } else if (dB > (isPlaced ? .12 : .02)) {
+   } else if (dB > (isPlaced ? .12 : entry)) {
     const spd = Math.min(.52,dB/Math.max(dt,1e-6));
     a.vx = (dx / dB) * spd; a.vz = (dz / dB) * spd;
     a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
@@ -1712,6 +1716,8 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
     a.vx = 0; a.vz = 0;
     if (a.fear < 0.3) a.alertStage = 0;
    }
+  } else if(cutter&&!floodRetreat){
+   if(grazeBank(a,ctx,waterAt,s.history))grazeDiet(a,ctx,dt*.061,dt);
   } else {
    a.waveTimer = (a.waveTimer ?? 2) - dt * (ecoTide?.phaseLabel === 'ebb' ? 1.25 : 1.0);
    if (a.waveTimer <= 0) {
@@ -1725,7 +1731,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    }
    if (floodRetreat) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
-    if (d > 0.02) {
+    if (d > entry) {
      const speed=Math.min(.22,d/Math.max(dt,1e-6));
      a.vx = (dx / d) * speed; a.vz = (dz / d) * speed;
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
@@ -4171,6 +4177,7 @@ const SPECIES_HANDLERS = {
  'ghost-crab': aiGhostCrab,
  'fiddler-crab': aiFiddlerCrab,
  'gulf-marsh-fiddler': aiFiddlerCrab,
+ [purple]: aiFiddlerCrab,
  'blue-crab': aiSwimmingCrab,
  'speckled-crab': aiSwimmingCrab,
  'sand-gnat': aiSandGnat,
@@ -4295,7 +4302,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   case 'mole-crab': aiMoleCrab(a, dt, ctx, isPlaced, s); break;
   case 'beach-hopper': aiBeachHopper(a, dt, ctx, isPlaced, s); break;
   case 'ghost-crab': aiGhostCrab(a, dt, ctx, isPlaced, s); break;
-  case 'gulf-marsh-fiddler': case 'fiddler-crab': aiFiddlerCrab(a, dt, ctx, isPlaced, s); break;
+  case purple: case 'gulf-marsh-fiddler': case 'fiddler-crab': aiFiddlerCrab(a, dt, ctx, isPlaced, s); break;
   case 'blue-crab':
   case 'speckled-crab': aiSwimmingCrab(a, dt, ctx, isPlaced, s); break;
   case 'sand-gnat': aiSandGnat(a, dt, ctx, isPlaced, s); break;

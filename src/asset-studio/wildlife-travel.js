@@ -1,4 +1,5 @@
 import {dorsalRig} from './lined-seahorse.js';
+import {bluefishLane,bluefishPace,bluefishLeadIn} from './bluefish.js';
 import {menhadenLane,menhadenPace} from './gulf-menhaden.js';
 import {mulletLane,mulletPace} from './striped-mullet.js';
 import {spotLane,spotPace} from './spot.js';
@@ -388,10 +389,12 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
    if(!pocket)return a;
   }
   let x=a.homeX,z=a.homeZ;
-  const search=id==='spot'?spotLane:id==='gulf-menhaden'?menhadenLane:id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
+  const search=id==='bluefish'?bluefishLane:id==='spot'?spotLane:id==='gulf-menhaden'?menhadenLane:id==='striped-mullet'?mulletLane:id==='atlantic-croaker'?croakerLane:null;
   if(search){
-   a.route=(a.route+seconds*(search===spotLane?spotPace:search===menhadenLane?menhadenPace:search===mulletLane?mulletPace:croakerPace))%(2*Math.PI);
-   const lane=search(a,2);
+   const pace=search===bluefishLane?bluefishPace:search===spotLane?spotPace:search===menhadenLane?menhadenPace:search===mulletLane?mulletPace:croakerPace;
+   // A new bluefish passage was already sampled at the present age.
+   if(!fresh||search!==bluefishLane||stay)a.route=(a.route+seconds*pace)%(2*Math.PI);
+   const lane=search(a,search===bluefishLane?bluefishLeadIn:2);
    if(level-land.height(lane.x,lane.z)>3*a.size){
     x=lane.x;z=lane.z;
    }
@@ -404,9 +407,16 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   }
   const bed=land.height(x,z);
   const lift=a.kind?(a.kind==='bees'?a.height??.14:a.perch||(a.kind==='sand-field-cricket'?.007:a.kind==='seaside-grasshopper'?.008:a.kind==='american-bird-grasshopper'?.225*dimensions(a).l:0)):
-   search===menhadenLane?Math.max(.35*a.size,level-bed-3*a.size):search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
+   search===menhadenLane||search===bluefishLane?Math.max(.35*a.size,level-bed-3*a.size):search?Math.min((level-bed)*.5,a.size*1.35):.53*Math.max(0,level-bed);
   Object.assign(a,{x,z,bed,y:bed+lift,yaw:0,vx:0,vy:0,vz:0,surface:level,datum:level});
-  placeReturn(sim,key,a,i,seconds,pocket,level,land);
+  // Schoolmates already have individual offsets in their home lanes.
+  // Independent dispersal here would erase the school on every visit.
+  if(search===bluefishLane&&!pocket){
+   restoreReserve(a,a.stamina,seconds);
+   if(a.handMemory?.until<=sim.time)a.handMemory=undefined;
+   const {vx,vz}=search(a,bluefishLeadIn);
+   Object.assign(a,{vx,vz,yaw:Math.atan2(vz,vx)});
+  }else placeReturn(sim,key,a,i,seconds,pocket,level,land);
   if(id==='cownose-ray'){
    a.offsetX=a.x-x;a.offsetZ=a.z-z;
   }

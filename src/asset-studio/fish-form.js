@@ -99,8 +99,14 @@ export const gulfFlounderProfile={
  upper:gulfOutline,lower:gulfOutline.map(y=>-y),
  back:[.139,.089,.052],flank:[.362,.266,.136],fin:[.36,.263,.149],tail:[.112,1.006,.868,.941]
 };
-const drawingProfiles={...fishProfiles,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile,gulfFlounderProfile];
+export const bluefishProfile={
+ id:14,ratio:.575,eye:[.089,.021,.018],gill:.213,jaw:[.135,-.033],
+ upper:[.004,.028,.050,.076,.098,.106,.103,.089,.069,.045,.025,.019,0],
+ lower:[.004,-.028,-.057,-.085,-.099,-.103,-.098,-.083,-.063,-.044,-.026,-.019,0],
+ back:[.017,.113,.137],flank:[.414,.576,.608],fin:[.118,.187,.211],tail:[.139,.908,.882,1]
+};
+const drawingProfiles={...fishProfiles,bluefish:bluefishProfile,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile,gulfFlounderProfile,bluefishProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -144,6 +150,13 @@ function finPlan(p){
    p.id===9?[notch,1.009,.999,tip]:[notch,fork?notch-.009:Math.min(1.035,notch+.011),fork?tip-.063:tip+.018,tip],p.id===1?[.108,.115,.103]:p.fin);
  }
  switch(p.id){
+  case 14:
+   longitudinal('dorsal-fin',.294,.475,[.085,.094,.086,.079],[.099,.182,.136,.087]);
+   for(const sign of [1,-1]){
+    longitudinal(sign>0?'soft-dorsal':'anal-fin',sign>0?.456:.487,.792,
+     [.08,.062,.033,.016].map(y=>sign*y),[.091,.196,.079,.031].map(y=>sign*y));
+   }
+   break;
   case 11:
    longitudinal('dorsal-fin',.399,.593,[.126,.107,.077,.049],[.136,.317,.147,.063]);
    longitudinal('anal-fin',.573,.751,[-.067,-.045,-.031,-.028],[-.067,-.155,-.087,-.043]);

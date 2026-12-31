@@ -10,7 +10,7 @@ import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,P
 const routes=Object.entries(gulfPassages);
 const feedingCapacity=c=>Math.max(0,1.15*c.arrival-c.mass)/tissueYield;
 export function initialMigration(briefSquid=false,bedWildlife=false){
- return Object.fromEntries(routes.filter(([id,r])=>r.probing||r.grazing||r.suspension||r.ambush?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
+ return Object.fromEntries(routes.filter(([id,r])=>r.probing||r.grazing||r.suspension||r.ambush||r.pursuit?bedWildlife:briefSquid||id!=='brief-squid').map(([id])=>[id,{
   arrival:0,mass:0,imports:0,exports:0,meals:0,waste:0,visits:0,age:0,stay:0,rest:0,credit:0
  }]));
 }

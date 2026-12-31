@@ -825,7 +825,7 @@ const inventory=[
   "id": "bay-hermit-crab",
   "name": "Bay hermit crab",
   "latin": "Pagurus maclaughlinae",
-  "note": "Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit braces on its walking legs while grazing the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -2100,7 +2100,7 @@ const inventory=[
   "id": "gulf-marsh-fiddler",
   "name": "Gulf marsh fiddler crab",
   "latin": "Minuca longisignalis",
-  "note": "Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males plant their feet and wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -2148,6 +2148,24 @@ const inventory=[
   "name": "Great blue heron",
   "latin": "Ardea herodias",
   "note": "Follow the black stripe above the eye to the fine plumes behind the head. A hint of cinnamon shows at the shoulder. Watch the long neck unfold for a strike, then tuck back in flight as dark flight feathers fan out under the blue-grey wing. A startled bird can push off, fold its neck and fly to another stretch of shore. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. Look for a solitary bird in ankle-deep water, or on a dry bank after dark."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "purple-marsh-crab",
+  "name": "Purple marsh crab",
+  "latin": "Sesarma reticulatum",
+  "note": "Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "bluefish",
+  "name": "Bluefish",
+  "latin": "Pomatomus saltatrix",
+  "note": "A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish. Release it in open water and watch the tail drive it away from your hand. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Look above the Gulf sandbars when baitfish are schooling in warm water."
  },
  {
   "status": "Beach",
@@ -2622,17 +2640,6 @@ const inventory=[
   "name": "Florida stone crab",
   "latin": "",
   "note": "Test nursery cover, molting, migration and prey size.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Purple marsh crab",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3327,17 +3334,6 @@ const inventory=[
   "latin": "",
   "note": "Couple cover, seasonal prey and fruit to foraging visits.",
   "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Bluefish",
-  "latin": "",
-  "note": "Compare pursuit in open water with attacks from the bed.",
-  "item": 20,
   "category": "Vertebrates"
  },
  {
