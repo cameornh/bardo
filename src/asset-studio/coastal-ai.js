@@ -16,6 +16,7 @@ import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {tidalHunters,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
+import {swimArrow} from './arrow-shrimp.js';
 import {meadowSite} from './submerged-cover.js';
 import {bayHermit,bladeAccess,restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
 import {usableRefuge} from './coastal-dune-broods.js';
@@ -852,6 +853,15 @@ function graze(a, ctx, source, ration, effort) {
 
 // Blades screen prey near the bed during both search and the final strike.
 export function preyExposure(prey,ecology,hunter){
+ if(prey.arrow){
+  const b=prey.arrow.support;
+  if(!b)return 1;
+  // Alignment shortens the silhouette across a blade. Losing the grip
+  // or the canopy restores an unobstructed strike.
+  const cover=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??.15;
+  const aligned=Math.abs(Math.cos(prey.pitch)*Math.cos(b.pitch)*Math.cos(prey.yaw-b.yaw)+Math.sin(prey.pitch)*Math.sin(b.pitch));
+  return 1-(1-shrimpCover(cover,hunter))*prey.arrow.grip*aligned;
+ }
  if(prey.raftShade>0&&prey.y-prey.bedY>=.18)return bedExposure(prey.raftShade)**2;
  if(prey.speciesId===bayHermit.id&&prey.y-prey.bedY<.18)return bedExposure(prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??1);
  if(!(prey.y-prey.bedY<.18) || (prey.guild!=='bayScallops' && prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
@@ -1113,7 +1123,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  // Standalone fauna previews can run before the ecology clock starts.
  // Once running, only the shared clock advances live and archived juveniles.
  const timedLizard=a.guild==='racerunners' && (ctx.elapsedHours>0 || ctx.ecology?.ecoHours>0);
- const nurseryResident=timedLizard||a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=timedLizard||a.arrow||a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (a.crabStage==null && !a.bedAnimal && !a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -1123,7 +1133,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && !a.bedAnimal && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && (a.guild!=='hermitCrabs'||!ctx.smallBedWildlife&&!ctx.ecology) && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !a.bedAnimal && !a.arrow && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && (a.guild!=='hermitCrabs'||!ctx.smallBedWildlife&&!ctx.ecology) && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -4243,6 +4253,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   if(!a.coverRun)a.fear=Math.max(0,(a.fear??0)-dt*.45);
   return;
  }
+ if(a.arrow){swimArrow(a,dt,ctx,grazeDiet);return;}
  if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
  if(a.releaseAlarm){
   // Keep tracking a school swimmer through a strong alarm. Only defer

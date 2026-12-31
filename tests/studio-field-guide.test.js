@@ -15,7 +15,7 @@ test('the published guide covers the live rosters and keeps future forms separat
  for(const {id} of [...COASTAL_SPECIES,...marshPlants,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
  assert.deepEqual(inventory.filter(r=>r.group==='Salt marsh').map(r=>r.id).sort(),marshPlants.map(s=>s.id).sort());
  assert.ok(current.has('spionid')&&current.has('epiphytes'));
- for(const id of ['sand-holly','bay-hermit-crab','sand-cordgrass','marsh-mud-crab','gulf-flounder','great-blue-heron','dune-sandspur','american-bird-grasshopper','southern-quahog','lightning-whelk','seabeach-amaranth','beach-earwig','maidencane','backswimmer','seaside-spurge','wrack-isopod','blue-winged-teal','gulf-marsh-fiddler','southern-cattail','green-treefrog','dune-blueberry','southeastern-blueberry-bee','crested-oyster','spot','blanketflower','american-sand-wasp','hooked-mussel','lined-seahorse','duck-potato','eastern-pondhawk','beach-croton','snowy-plover','northern-mockingbird','yaupon-holly','green-anole','gopher-apple','water-strider','gulf-coast-spikerush','needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
+ for(const id of ['chapman-oak','arrow-shrimp','sand-holly','bay-hermit-crab','sand-cordgrass','marsh-mud-crab','gulf-flounder','great-blue-heron','dune-sandspur','american-bird-grasshopper','southern-quahog','lightning-whelk','seabeach-amaranth','beach-earwig','maidencane','backswimmer','seaside-spurge','wrack-isopod','blue-winged-teal','gulf-marsh-fiddler','southern-cattail','green-treefrog','dune-blueberry','southeastern-blueberry-bee','crested-oyster','spot','blanketflower','american-sand-wasp','hooked-mussel','lined-seahorse','duck-potato','eastern-pondhawk','beach-croton','snowy-plover','northern-mockingbird','yaupon-holly','green-anole','gopher-apple','water-strider','gulf-coast-spikerush','needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
  assert.ok(!current.has('sea-star')&&!current.has('sargassum-wrack'));
  for(const row of inventory){
   if(row.status==='Shore finds'){
@@ -58,9 +58,9 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   names.add(name);
  }
  assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
- assert.deepEqual(living,{Plants:63,Invertebrates:71,Vertebrates:38});
- assert.deepEqual(planned,{Plants:11,Invertebrates:85,Vertebrates:26});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,124);
+ assert.deepEqual(living,{Plants:64,Invertebrates:72,Vertebrates:38});
+ assert.deepEqual(planned,{Plants:10,Invertebrates:84,Vertebrates:26});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,122);
  for(const name of ['Redhead duck','Lesser scaup','Black skimmer']){
   assert.ok(inventory.some(r=>r.name===name&&r.kind==='Animals'&&r.status==='Planned'));
  }

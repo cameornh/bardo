@@ -1,3 +1,5 @@
+import {drawArrow} from './arrow-shrimp-form.js';
+import {arrowShrimp,startArrow,surveyArrows,holdArrow} from './arrow-shrimp.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {cuticleReliefGLSL} from './layered-cuticle.js';
 import {birdMaterials,greenShell,OrganismSurfaces} from './organism-materials.js';
@@ -662,6 +664,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
+  if(sp===arrowShrimp.id)return startArrow(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0,false);
   if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
   if(bedById.get(sp)?.swimmer){
    startPipefish(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0);
@@ -1310,7 +1313,7 @@ export class CoastalFaunaSim {
    }, spec);
    if(!inTerritory(this.ecology,a)){a.emerged=false;a.visibility=0;}
    // The first hard shell can cover less than 20% of the growth clock.
-   initAgentDrives(a, rng, this.smallBedWildlife&&crabMolts[a.speciesId]?0:undefined);
+   initAgentDrives(a, rng, (this.smallBedWildlife&&crabMolts[a.speciesId])||a.speciesId===arrowShrimp.id?0:undefined);
    if(a.guild==='hermitCrabs'){
     if(!returning&&a.speciesId===bayHermit.id&&spec.age==null)
      a.age=settlementAge(land.climate.dayOfYear??155,a.maxAge,rng());
@@ -1335,7 +1338,8 @@ export class CoastalFaunaSim {
     const p=lookoutSeat(a);
     if(p)mountLookout(a,p,land);
    }
-   this._initAgentRig(a, land, true);
+   if(sp===arrowShrimp.id)startArrow(a,land,seaLevel,this.ecology,this.time??0,!returning);
+   else this._initAgentRig(a, land, true);
    if(sp==='gulf-marsh-fiddler'){
     // A fixed offset for the feeding circuit and cheliped display.
     // The gait phase advances independently on each locomotion tick.
@@ -1503,10 +1507,18 @@ export class CoastalFaunaSim {
       this.ecology?.origins&&this.ecology.barrierWildlife){
     const survey=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62177));
     const sites=seaLevel===0?meadow:findSectorSeagrass(land,aStart,aEnd,226,286,0);
-    seedBayHermits(sites,this.ecology,secKey,survey,spec=>{
-     const traits=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62179+Math.floor(spec.rank*65536)));
-     pushAgent(spec,false,traits);
-    });
+    // Preserve an active save's exact roster. Start any missing meadow
+    // surveys on the next visit, including available shells and blades.
+    const census=this.archive.get(secKey);
+    const returningToShore=!census||census.awaySince!=null;
+    if(returningToShore||census.arrowSurvey)
+     surveyArrows(land,sites,this.ecology,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62893)),
+      (spec,seed)=>pushAgent(spec,false,makeRng(seed)));
+    if(returningToShore||census.hermitSpecies?.includes(bayHermit.id))
+     seedBayHermits(sites,this.ecology,secKey,survey,spec=>{
+      const traits=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62179+Math.floor(spec.rank*65536)));
+      pushAgent(spec,false,traits);
+     });
    }
    if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)
     seedNight(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+56413)),pushAgent,band==='bay',this.ecology,secKey);
@@ -1569,14 +1581,14 @@ export class CoastalFaunaSim {
     spec.sex=pinfishSex()<.5?'F':'M';
    }
    if(!returning && spec.guild==='hermitCrabs')spec.sex=hermitSex()<.5?'F':'M';
-   if(!returning && spec.guild==='seagrassShrimp')spec.sex=shrimpSex()<.5?'F':'M';
+   if(!returning && spec.guild==='seagrassShrimp'&&!spec.sex)spec.sex=shrimpSex()<.5?'F':'M';
    if(!returning){
     let sites=habitat.get(spec.speciesId);
     if(!sites)habitat.set(spec.speciesId,sites=[]);
     spec.slot=sites.length;
     sites.push(spec);
    }
-   if(spec.vacant&&(spec.bedAnimal||(!returning&&spec.guild==='hermitCrabs')))return;
+   if(spec.vacant&&(spec.bedAnimal||(!returning&&spec.sampledOccupancy)))return;
    // Meadows and swales occupy separate plots. Opening or losing one
    // of those sites must not redraw the condition and orientation of
    // unrelated residents on the flat. Later recruits use the saved cursor.
@@ -2665,7 +2677,7 @@ export class CoastalFaunaSim {
     else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') pushBucket('dunePrey', pKey, pl);
     else if (sp === 'racerunner') pushBucket('dunePredators', pKey, pl);
     else if (sp === 'hermit-crab' || sp === 'marsh-periwinkle' || sp === 'coquina-clam') pushBucket('snails', pKey, pl);
-    else if (sp === 'grass-shrimp') pushBucket('shrimp', pKey, pl);
+    else if (sp === 'grass-shrimp'||sp===arrowShrimp.id) pushBucket('shrimp', pKey, pl);
    }
 
    const weak=this._weak??=[];
@@ -2706,7 +2718,10 @@ export class CoastalFaunaSim {
     if (!counts) secSpeciesCounts.set(a.speciesId, counts = new Map());
     counts.set(sk, (counts.get(sk) || 0) + 1);
 
-    let frac = guildFraction.get(a.guild) ?? 1.0;
+    // These surveys already drew occupied sites from local stock.
+    // Applying the regional quota again would freeze real occupants
+    // and hide their bodies. Depleted local stock still retires them.
+    let frac = a.sampledOccupancy ? 1 : guildFraction.get(a.guild) ?? 1.0;
     if(this.sketchWildlife&&shoreSketchById.has(a.speciesId)&&ecology){
      frac=clamp(((openingStock(a.guild,sk)??0)-.02)/.49,0,1);
     }
@@ -2767,7 +2782,7 @@ export class CoastalFaunaSim {
      if (sp==='baitfish'||sp==='pinfish'||sp==='pompano') pushBucket('forageFish',sk,a);
      if (predators[sp] || sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
-    } else if (sp === 'grass-shrimp') {
+    } else if (sp === 'grass-shrimp'||sp===arrowShrimp.id) {
      pushBucket('shrimp', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'coquina-clam' || a.guild === 'hermitCrabs' || sp === 'marsh-periwinkle') {
@@ -3081,6 +3096,7 @@ export class CoastalFaunaSim {
    ctx.exchange=water.exchange;
    if(this.smallBedWildlife&&this.habitatTravel)ctx.shieldSteps=[];
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
+   ctx.bladeCuts=cuts?.blades;
    if(ecology?.origins){
     ctx.filefish=[];
     ctx.raftCrabs=[];
@@ -3661,10 +3677,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if((a.vault||a.decomposer&&a.sessile)&&groundContact?.land){
-   // Rooted patches already follow the ground at each stem.
+  if((a.arrow||a.vault||a.decomposer&&a.sessile)&&groundContact?.land){
+   // Rooted patches and animals gripping their blades already
+   // follow the world positions of those stems.
    for(let i=first;i<out.length;i++)out[i].bedAligned=true;
-  }else if(!a.worm&&!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
+  }else if(!a.arrow&&!a.worm&&!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
@@ -4125,6 +4142,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    return;
   }
 
+  if(a.arrow)return drawArrow(a,out,dens,!cameraPos||dist<2,pushSegment,pushEllipsoid);
   if (a.speciesId === 'grass-shrimp') {
    // Strictly uw = 1.0 & soft <= 0.20 so zero underwater soft-edge halo artifacts
    const flip = clamp(a.tailFlex ?? 0, 0, 1);
@@ -5579,7 +5597,10 @@ export class CoastalFaunaView {
    this.hand=hand;
    this.sim.handSectors=new Set(hand.map(item=>item.sector));
    this.sim.beforeWorldEdit?.('grab');
-   for(const {animal} of hand)animal.releaseAlarm=undefined;
+   for(const {animal} of hand){
+    animal.releaseAlarm=undefined;
+    if(animal.arrow)holdArrow(animal,0,0);
+   }
    hand[0].pickup={x:point.x,y:point.y,z:point.z,radius};
    alertNeighbors(this.sim,point,radius,true);
    return hand.length;
@@ -5605,7 +5626,7 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
-   if(animal.shellBody||animal.skate||animal.oars||animal.frog||animal.kind==='blue-winged-teal'){
+   if(animal.arrow||animal.shellBody||animal.skate||animal.oars||animal.frog||animal.kind==='blue-winged-teal'){
     if(animal.frog)holdFrog(animal,0);
     if(animal.skate||animal.oars)delete animal.initialY;
     animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
@@ -5689,7 +5710,7 @@ export class CoastalFaunaView {
     point: closest.clone(),
     normal: closest.clone().sub(p).normalize(),
     distance,
-    materialId: this.sim.materialByGuild?.[a.guild] ?? 'crab-chitin',
+    materialId: a.bodyMaterial ?? this.sim.materialByGuild?.[a.guild] ?? 'crab-chitin',
     propLabel: a.vault?'Giant hobbleshell':`${a.commonName} (${a.scientific}) · ${a.stateLabel}${a.attention&&a.gazeWeight>.35?' · attending to '+a.attention.kind:''}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
    };
   }

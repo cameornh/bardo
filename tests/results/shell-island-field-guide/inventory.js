@@ -455,6 +455,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
+  "id": "chapman-oak",
+  "name": "Chapman oak",
+  "latin": "Quercus chapmanii",
+  "note": "Look for colonies of upright shoots on sheltered, well-drained sand. Broad leaves with rounded tips stay on the twigs into winter. Paired acorns mature in autumn and add to the seed supply available to mice."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
   "id": "gopher-apple",
   "name": "Gopher apple",
   "latin": "Geobalanus oblongifolius",
@@ -795,10 +804,19 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "arrow-shrimp",
+  "name": "Arrow shrimp",
+  "latin": "Tozeuma carolinense",
+  "note": "Look along a blade for a fine, slightly upturned saw and a kink in a translucent green or pale abdomen. Six feet hold the shrimp in line with the grass while its front claws pick at the film. A sudden threat can send it backwards in a tail flick. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "bay-hermit-crab",
   "name": "Bay hermit crab",
   "latin": "Pagurus maclaughlinae",
-  "note": "Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -2154,17 +2172,6 @@ const inventory=[
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": null,
-  "name": "Chapman oak",
-  "latin": "",
-  "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
   "name": "Woody goldenrod",
   "latin": "",
   "note": "Stagger the nectar supply across scrub openings.",
@@ -2377,17 +2384,6 @@ const inventory=[
   "name": "Long-spined brittle star",
   "latin": "",
   "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Arrow shrimp",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,
   "category": "Invertebrates"
  },

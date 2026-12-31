@@ -1,3 +1,4 @@
+import {arrowLimbs,shrimpSpine} from './arrow-shrimp.js';
 import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
@@ -153,6 +154,16 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  if(a.sandShell)return sandShellParts(a);
  if(a.reefMobile||a.speciesId==='dwarf-sea-hare')return reefParts(a);
  if(a.speciesId===porcelainId)return porcelainParts(a);
+ if(a.arrow){
+  const parts=[],nodes=shrimpSpine(a),L=a.len*a.sizeScale;
+  const link=(p,q,r)=>segment(parts,new V().copy(p),new V().copy(q),L*r);
+  for(let i=1;i<nodes.length;i++){
+   const p=nodes[i-1],q=nodes[i];
+   link(p,q,(p.r+q.r)*.5);
+  }
+  arrowLimbs(a,(p,q,t)=>{link(p,q,.005);link(q,t,.004);});
+  return parts;
+ }
  if(dorsalRig(a)){
   const parts=[];
   pipeHull(a,(p,q,r,h)=>segment(parts,new V(p.x,p.y,p.z),new V(q.x,q.y,q.z),r,h));

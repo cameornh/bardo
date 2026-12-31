@@ -207,7 +207,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrier||sketch||key==='bay-hermit-crab'||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch||key==='arrow-shrimp'||key==='bay-hermit-crab'||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
@@ -249,7 +249,7 @@ function seat(sim,land,key,subject,displayBed){
   const angle=yaw+.49,d=subject.len*2.1;
   return {target:[x,y,z],position:[x+d*Math.cos(angle),y+.22*d,z+d*Math.sin(angle)]};
  }
- if(dorsalRig(subject)){
+ if(subject.arrow||dorsalRig(subject)){
   const d=subject.len*subject.sizeScale*(subject.seahorse?1.55:1.28);
   return {sample:true,target:[x,y,z],position:[x-d*Math.sin(yaw),y+.22*d,z+d*Math.cos(yaw)]};
  }

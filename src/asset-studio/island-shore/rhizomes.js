@@ -7,7 +7,7 @@ import {rootEdge} from './blade-contact.js';
 import {bladeWater,exchangeBlade} from './blade-water.js';
 import {CELL} from './hydraulic-grid.js';
 import {meadow,runnerForm,benthicWave} from '../coastal-benthos.js';
-import {meadowSite} from '../submerged-cover.js';
+import {SIDE,STEP,siteSeed,recruit} from '../runner-sites.js';
 import {randomSequence} from '../family.js';
 import {REED_TILE} from '../wetland.js';
 import {overlapsLobe,displayedLobe} from './prop-contact.js';
@@ -16,25 +16,13 @@ import {overlapsLobe,displayedLobe} from './prop-contact.js';
 // Each occupied site is a short run of nodes on a single rhizome. Resolve
 // individual blades within reach. Beyond that the same cover attenuates
 // the bottom. Retain only disturbed rhizomes when streaming out.
-const SIDE=144, STEP=REED_TILE/SIDE, RANGE=4.8;
-const siteSeed=(land,i,j)=>land.seed^Math.imul(i,0x1f123bb5)^Math.imul(j,0x5f356495);
+const RANGE=4.8;
 const reachOf=seed=>{
  // Sub-pixel blades thin progressively in projection. This sample
  // never enters establishment, species, gripping or the journal.
  const n=Math.imul(seed^(seed>>>15),0x2c1b3c6d);
  return Math.min(RANGE,.82/Math.sqrt(.001+((n^(n>>>13))>>>0)/4294967296));
 };
-function recruit(land,i,j,cell,seed){
- const rng=randomSequence(seed);
- const x=(i+.08+.84*rng())*STEP,z=(j+.08+.84*rng())*STEP;
- const bed=land.height(x,z);
- if(bed>=-.22||bed<=-3.4)return null;
- const habitat=meadowSite(land,x,z,bed);
- if(rng()>=habitat.cover)return null;
- habitat.runnerLength=.38+.26*rng();
- return {x,z,bed,cell,seed:seed^0x6b818ab3,habitat,heights:[]};
-}
-
 // Survey the same unmodified runners as the hand query without loading
 // any render tiles. Look for an open view of a well developed crown.
 export function findShoot(land,origin,id,lifted){

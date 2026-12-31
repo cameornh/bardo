@@ -1,3 +1,4 @@
+import {arrowShrimp,arrowQuality,newArrow,broodDays as arrowBroodDays} from './arrow-shrimp.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {rememberSwimmers} from './raft-fauna.js';
 import {exportEggs} from './filefish-life.js';
@@ -70,7 +71,7 @@ const colonies={
 // The generated sites describe habitat area, not a minimum resident count.
 // Species sharing a nursery draw from one inventory. Settlement, pairing
 // and migration use species-local slots even when two species share a guild.
-const sharedColony=guild=>guild==='hermitCrabs'||guild==='fiddlerCrabs';
+const sharedColony=guild=>guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='seagrassShrimp';
 function colonySites(habitat,id,guild){
  if(!sharedColony(guild))return habitat?.get(id);
  const sites=[];
@@ -184,7 +185,7 @@ export function rememberSector(sim, key, away=false) {
   heronSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.greatBlueHerons||undefined,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
   marshSlots:rec.marshSlots,teal:rec.teal,isopods:rec.isopods,earwigs:rec.earwigs,
-  egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+  arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -337,7 +338,10 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // its unoccupied shells. A surveyed but empty population stays empty.
  const previousHermits=sim.hermitColonies?.get(key);
  const surveyed=saved?.hermitSpecies??previousHermits?.sites.map(s=>s.speciesId)??['hermit-crab'];
- const firstSurvey=a=>a.guild==='hermitCrabs'&&!surveyed.includes(a.speciesId);
+ const previousShrimp=sim.shrimpColonies?.get(key);
+ const arrowsKnown=saved?.arrowSurvey||previousShrimp?.sites.some(s=>s.speciesId===arrowShrimp.id);
+ const firstSurvey=a=>a.guild==='hermitCrabs'&&!surveyed.includes(a.speciesId)||
+  a.speciesId===arrowShrimp.id&&!arrowsKnown;
  if(hermits){
   const pool=previousHermits?.vacantShells??saved?.vacantShells?.slice();
   if(pool)pool.push(...vacantShells(hermits.filter(firstSurvey)));
@@ -379,7 +383,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   }
   if(replace.size){
    rec.nurseries=rec.nurseries?.filter(s=>!replace.has(colonyKey(s.parent)));
-   sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(colonyKey(a)) || (previousHermits&&firstSurvey(a)));
+   sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(colonyKey(a)) || ((a.guild==='hermitCrabs'?previousHermits:previousShrimp)&&firstSurvey(a)));
    for(const colony of returning)restoreColony(rec,colony,sim,key);
   }
   return;
@@ -606,6 +610,10 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(a.guild==='swimmingCrabs' && site.x!=null)Object.assign(a,{
   homeX:site.homeX,homeZ:site.homeZ,podObj:site.podObj,bedCanopy:undefined,
   state:site.state,stateLabel:site.stateLabel,pelagicSwim:0,alertStage:0,fear:0,preyTarget:null});
+ if(a.speciesId===arrowShrimp.id){
+  delete a.bladePose;
+  if(a.arrow)Object.assign(a.arrow,{grip:0,blade:site.blade,support:null});
+ }
  if(a.guild==='seagrassShrimp' && site.x!=null)Object.assign(a,{homeX:site.homeX,homeZ:site.homeZ,y:site.y,
   bedCanopy:undefined,tailFlipTimer:0,flipCooldown:0,fear:0,state:site.state,stateLabel:site.stateLabel});
  if(a.guild==='coquinaClams' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-emerging',stateLabel:'tumbling in swash'});
@@ -697,6 +705,7 @@ function compactAway(sim,a,saved){
  const record=compact(a);
  if(sim.habitatTravel){
   delete record.flight;delete record.landing;
+  if(a.arrow)record.bladePose=checkpointPose(a);
   const pocket=travelPocket(a,sim.land,swaleWater(sim));
   if(pocket){
    record.pocket=pocket;
@@ -711,7 +720,12 @@ function restoreColony(rec,colony,sim,key){
   const live=materialize(rec,a);
   if(live&&sim.habitatTravel&&colony.awaySince!=null&&!a.dependent){
    const seconds=travelClock(sim,colony);
-   placeReturn(sim,key,live,a.slot,seconds,a.pocket,swaleWater(sim));
+   // A stationary animal stays on the same plant. Free swimmers
+   // disperse when time actually elapses outside the active patch.
+   if(a.bladePose&&(!seconds||a.bladePose.arrow.grip)){
+    restoreCheckpointPose(sim,live,a.bladePose);
+    if(seconds)live.bedCanopy=undefined;
+   }else placeReturn(sim,key,live,a.slot,seconds,a.pocket,swaleWater(sim));
   }
   return live;
  };
@@ -1118,7 +1132,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   const fiddler=guild==='fiddlerCrabs',hermit=guild==='hermitCrabs';
   const swimming=guild==='swimmingCrabs',species=swimming?id:guild;
   const pinfish=guild==='pinfish';
-  const paired=pinfish||swimming||fiddler||hermit||guild==='marshPeriwinkles';
+  const arrow=id===arrowShrimp.id;
+  const paired=arrow||pinfish||swimming||fiddler||hermit||guild==='marshPeriwinkles';
   const localStock=sim.ecology?.foodAt?.(species,key)??sim.ecology?.guilds[guild]??1;
   // Standalone single-sector experiments can sample an intact local school.
   // The streamed world skips this path and moves whole groups in exchangeSchools.
@@ -1131,9 +1146,9 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     if(localStock<=.02 && group.available.length)stock=Math.max(stock,group.stock);
    }
   }
-  const habitat=guild==='seagrassShrimp'?shrimpHabitat(sim.ecology,key):1;
-  const supply=foodSupply(sim.ecology,guild,id,key);
-  let quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
+  const habitat=guild==='seagrassShrimp'&&!arrow?shrimpHabitat(sim.ecology,key):1;
+  const supply=arrow?1:foodSupply(sim.ecology,guild,id,key);
+  let quality=arrow?arrowQuality(sim.ecology,key,stock):Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
   let capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
   // These slots sample the whole flyway. Seasonal departures already
   // reduce occupancy. Do not evict the pair a second time in winter.
@@ -1244,10 +1259,10 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     // cohort at a time. Recruitment cannot originate from immigrant stock alone.
     // Approximate winter/spring return of pinfish settlers from offshore.
     const day=sim.day??155;
-    const season=id===bayHermit.id?baySettlement(day)
+    const season=arrow?1:id===bayHermit.id?baySettlement(day)
      :pinfish?refuge*Math.max(0,Math.cos((day-52)*2*Math.PI/365))
      :Math.max(0,Math.cos((day-195)*Math.PI/200));
-    birth=mother && father ? -Math.expm1(-hours*season*quality*vacancy/(24*12)):0;
+    birth=mother && father ? -Math.expm1(-hours*season*quality*vacancy/(24*(arrow?arrowBroodDays:12))):0;
    }
    const occupied=finite ? new Set(residents.map(a=>a.slot)) : null;
    let moved=0;
@@ -1272,13 +1287,15 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      if(paired){
       spendReserve(father,.04,sim.ecology);
       mother=null;
-      site={...site,sex:rec.random()<.5?'M':'F'};
+      // An arrow shrimp plot samples a sex and mature size together.
+      // Draw from the same founding size range for a new individual.
+      site=arrow?{...site,...newArrow(rec.random)}:{...site,sex:rec.random()<.5?'M':'F'};
      }
      spendReserve(parent,.28,sim.ecology);
      occupied.add(site.slot);
      moved++;
      const child=compact({...site,band:rec.band,sectorKey:key,sectorIdx:rec.sectorIdx,
-      age:0,maxAge:parent.maxAge,lifeStage:'juvenile',growth:.3,sizeScale:.72,energy:.65,
+      age:0,maxAge:arrow?site.maxAge:parent.maxAge,lifeStage:'juvenile',growth:arrow?0:.3,sizeScale:arrow?.6:.72,energy:.65,
       satiation:.6,rank:rec.random(),movedHour:sim.bioHours});
      if(sim.smallBedWildlife){
       setCrabStage(child);

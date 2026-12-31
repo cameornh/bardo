@@ -104,6 +104,11 @@ export function shelfCuts(props){
  let edits=props?.settlementBases?{settlement:props.settlementBases}:undefined;
  if(!props?.cuts?.size)return edits;
  for(const [tile,cuts] of props.cuts)for(const c of cuts){
+  // Share only the recovered fraction of a torn blade with the wildlife
+  // worker. The strand itself and the loose fragment stay in the shore.
+  const wound=c.fringe?.wound;
+  if(wound&&!wound.replaced&&wound.length<1)
+   ((edits??={}).blades??={})[tile+'/'+c.fringe.id]=wound.length;
   const joint=c.joint??c.row?.joint;
   if(c.flake&&joint!=null)((edits??={})[tile]??={})[joint]=c.remainder;
  }

@@ -2453,6 +2453,54 @@ export function growMarshPlant(spec,seed){
 
 // Low evergreen scrub. Unequal shoots emerge together at the root crown.
 // Alternate leafy sprays follow the local stem, shortening near its tip.
+// Upright root sprouts with broad, rounded sprays. The young form has
+// the same phyllotaxis without reproductive organs. Paired cups and nuts
+// grow from the same leaf axil and shed together.
+export function growChapmanOak(spec,seed,young){
+ // Work in enlarged authoring coordinates so the acorn cups clear
+ // the minimum brush size. Every placement applies the same reduction.
+ const scale=1/spec.naturalScale;
+ const rng=randomSequence(seed),turn=rng()*TAU;
+ const asset={id:'example-'+spec.id+(young?'-young':''),speciesId:spec.id,name:spec.name,
+  spacing:.05,duration:3,parts:[],ecology:{guild:'scrub',scientificName:spec.scientificName,
+   maxRenderDist:240,naturalScale:spec.naturalScale,conform:.05,canopyTint:[.166,.229,.072]}};
+ for(let i=0;i<8;i++){
+  const yaw=turn+GOLDEN*i+.39*centered(rng),out=Math.sqrt(i/7);
+  const base=new Vector3(.13*out*Math.cos(yaw),.004,.13*out*Math.sin(yaw));
+  const rise=(1.72-.73*out*out)*(.86+.27*rng()),reach=out*(.56+.33*rng());
+  const axis=new Vector3(reach*Math.cos(yaw),rise,reach*Math.sin(yaw));
+  const {section:s,length:L}=makeSegment('bole-'+i,'Oak stem '+(i+1),base.multiplyScalar(scale),axis,axis.length()*scale,
+   (.027+.017*(1-out))*scale,'ground','scrub-bark',1120,80,3520);
+  asset.parts.push(s);
+  for(let j=0;j<21;j++){
+   const t=.22+.78*j/20,a=yaw+j*GOLDEN+.23*centered(rng);
+   const root=mountOnCapsule(s,t*L,a),incline=.18+.74*t;
+   const shoot=scale*(.14+.105*Math.sin(Math.PI*(t-.14)))*(.88+.29*rng());
+   const dir=(angle,slope)=>new Vector3(Math.cos(angle),slope,Math.sin(angle));
+   addRibbon(s,'wood-'+j,root,dir(a,incline),UP,shoot*.75,.043,.08,.07,'scrub-bark');
+   for(let k=0;k<4;k++){
+    const f=a+(k-1.5)*.47;
+    addRibbon(s,'leaf-'+j+'-'+k,root,dir(f,incline+centered(rng)*.65),UP,
+     shoot*(k===1||k===2?1.09:.73)*(.92+.19*rng()),.31+.14*rng(),
+     -.38+.69*rng(),.29,'oak-leaf',1.72,.16,1.3*centered(rng));
+    const flush=.64*t+.43*rng();
+    s.marks.at(-1).color=flush>.89?'#b6ac5e':flush>.72?'#89994a':flush>.49?'#637838':'#43582d';
+   }
+   if(young||j<9||j%7!==2)continue;
+   addRibbon(s,'bloom-'+j,root,dir(a,-1.9),UP,.073*scale,.125,.18,.65,'oak-leaf');
+   s.marks.at(-1).color='#c2b366';
+   for(const side of [-1,1]){
+    const d=dir(a+.49*side,-.76);
+    for(const [name,length,width,color] of [['green',.019,.46,'#94a14e'],['ripe',.02,.46,'#97532b'],['cup',.011,.81,'#958472']]){
+     addDab(s,'fruit-'+name+'-'+j+'-'+side,root,d,UP,length*scale,width,0,.12,name==='cup'?'scrub-bark':'oak-leaf');
+     s.marks.at(-1).color=color;
+    }
+   }
+  }
+ }
+ return asset;
+}
+
 export function growMyrtleOak(spec,seed){
  const rng=randomSequence(seed),turn=rng()*TAU;
  const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],

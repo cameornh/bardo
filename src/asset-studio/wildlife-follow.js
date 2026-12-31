@@ -25,7 +25,7 @@ export function poseLag(a,lag){
 // the physical bed. Never add either displacement to the simulation.
 export function subjectHeight(a,p,physical,bed){
  if(a.sandShell||a.reefMobile)return p.y+shellBedOffset(a,physical,bed)+(a.siphons?.19*a.len:0);
- if(a.carried||a.falling||dorsalRig(a))return p.y;
+ if(a.carried||a.falling||a.arrow||dorsalRig(a))return p.y;
  if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
  const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;
  if(a.hermit?.home)return floor+.5*a.hermit.home.len;

@@ -38,6 +38,7 @@ const plants={
  'dune-blueberry':[48,116,218,'berry'],
  'gopher-apple':[85,210,300,'fruit'],
  'myrtle-oak':[76,264,350,'acorn'],
+ 'chapman-oak':[69,120,330,'acorn'],
  'wax-myrtle':[44,242,410,'berry'], 'cabbage-palm':[139,220,375,'berry'],
  'dwarf-palmetto':[131,203,326,'berry'], 'needle-palm':[104,180,310,'berry'],
  'slash-pine':[42,240,333,'cone'], 'sand-pine':[35,213,384,'cone'],
@@ -46,10 +47,10 @@ const plants={
  'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
 };
 // The first drupes are green. Ripe pigment crosses in as these same clusters mature.
-const ripening={'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
+const ripening={'chapman-oak':251,'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
-const foliageWindows={'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
+const foliageWindows={'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
 function organFor(id){
  if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
  if(id.startsWith('fruit-'))return 'fruit';

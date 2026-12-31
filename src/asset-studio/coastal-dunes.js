@@ -14,6 +14,13 @@ export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster
 export const huntingHeight=.12;
 const flowers=Object.keys(flowerHeights).map(s=>({species:s,guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const sandspur=plantWindow('dune-sandspur','spikelet-');
+// One share of stable scrub bears an autumn mast crop. Wind pollination
+// leaves it independent of the flower visitor budget. Use the live crown's
+// ripening window. The patch represents the combined dry shrub layer.
+const mast=plantWindow('chapman-oak','fruit-ripe-0');
+export function scrubMast(cover,day){
+ return .16*sat(cover/initialCover.scrub)*growthOnDay(mast,day);
+}
 const bankSpike=plantWindow(sandCordgrass.id,'spikelet-');
 const oats=plantWindow('sea-oats','spikelet-');
 // Short annual grasses occupy gaps in the taller foredune stand.
@@ -842,6 +849,10 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   const grainFill=grain*(1-annual-fringe)+spikes*fringe+burs*annual;
   allocate(fruit,dt*.0011*green*grainFill*foredune*(light?.foredune??1)*sat(1-sumLots(r,bank.fruit)/1.6),
    island?lots.fruit[1]:fruit);
+  // Acorns enter the local mixed seed lot after ripening. Pay for
+  // filling them from the same limited canopy as other crops.
+  if(grassMix&&p.scrub>0)allocate(fruit,dt*.0011*green*scrubMast(p.scrub,day)*
+   (light?.scrub??1)*sat(1-sumLots(r,bank.fruit)/1.6));
   // Self-compatible flowers have pollen against the stigma at opening.
   // Use the same dry-mass rate as filling grain, paid by the low canopy.
   // Capsules join the mixed seed supply rather than the buoyant vine lot.

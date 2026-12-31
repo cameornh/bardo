@@ -22,7 +22,7 @@ register('bead-hermit',.044,.31,'shore',true);
 register('tiger-beetle',.24,.65,.003,true);
 register('racerunner',.83,1.45,.002);
 register('marsh-periwinkle',.012,.12,'shore',true);
-register('grass-shrimp',.24,.95,'wet',true);
+register('grass-shrimp arrow-shrimp',.24,.95,'wet',true);
 register('pinfish baitfish killifish',.38,1.2,'wet',true);
 register('southern-flounder',.39,.87,'wet');
 register('diamondback-terrapin',.26,.92,'shore');
@@ -41,7 +41,7 @@ register('snakes',.42,1.35,.003);
 register('sand-field-cricket marsh-conehead',.152,.45,.003,true);
 export const profile=a=>profiles.get(a.speciesId??a.kind);
 export const established=new Set(['mudbean','petal-mite','pink-thread']);
-export const swimmers=new Set(['grass-shrimp','pinfish','baitfish','killifish','checker-curl','blue-veilfin','diamondback-terrapin']);
+export const swimmers=new Set(['grass-shrimp','arrow-shrimp','pinfish','baitfish','killifish','checker-curl','blue-veilfin','diamondback-terrapin']);
 export function body(a){
  const size=dimensions(a,true);
  const {l,w,h}=a.hermit?.home?caseClearance(a,size):size;

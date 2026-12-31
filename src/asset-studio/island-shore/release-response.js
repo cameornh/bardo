@@ -26,7 +26,7 @@ export function startEscape(a,angle,source,scale=1,kind='hand',time=0,id){
  if(a.swimY!=null)a.swimY=a.y;
  // Contact-driven walkers have to regain purchase before accelerating.
  if(a.mantle){a.mantle.rest=false;a.mantle.level=null;}
- if(!a.motor&&!a.walk&&!a.stride&&!a.bipedRig?.motion&&!a.buzz&&!a.skate&&!a.oars&&!a.frog&&!a.spine?.body&&!a.mantle&&!a.fishSpine?.driven){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
+ if(!a.arrow&&!a.motor&&!a.walk&&!a.stride&&!a.bipedRig?.motion&&!a.buzz&&!a.skate&&!a.oars&&!a.frog&&!a.spine?.body&&!a.mantle&&!a.fishSpine?.driven){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
  Object.assign(a,{prevSimX:a.x,prevSimY:a.y,prevSimZ:a.z,
   state:r.fly?'flushing':'escaping',stateLabel:r.fly?'taking flight':'fleeing'});
  if(r.bird)Object.assign(a,{airborne:r.fly,preening:false,tucked:false,probing:false,distraction:0});

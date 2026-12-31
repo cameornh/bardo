@@ -1,7 +1,8 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon,sandHolly} from '../../src/asset-studio/woodland-edge.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry} from '../../src/asset-studio/drift-seed.js';
-import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
+import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
+import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {development} from '../../src/asset-studio/crab-development.js';
 import {crabForms} from '../../src/asset-studio/crab-form.js';
@@ -43,7 +44,7 @@ for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmarant
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
-for(const s of [myrtleOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
+for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -85,8 +86,9 @@ add('Beach','Animals','Shallows','southern-quahog','Southern quahog','Mercenaria
  'Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply.');
 add('Beach','Animals','Seagrass & seabed','lightning-whelk','Lightning whelk','Sinistrofulgur sinistrum',
  'Chestnut streaks run from a knobby shoulder toward a long, narrow canal. The shell coils to the left. Look beneath it for a dark foot and two feelers. Follow a hunting whelk toward an open clam. With a firm grip on the bottom it can wedge the valves apart and feed.');
+add('Beach','Animals','Seagrass & seabed',arrowShrimp.id,arrowShrimp.commonName,arrowShrimp.scientific,arrowShrimp.note);
 add('Beach','Animals','Seagrass & seabed',bayHermit.id,bayHermit.commonName,bayHermit.scientific,
- 'Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt.');
+ 'Look for pale bands on the legs and a heavier right claw under a small spiral shell. McLaughlin’s hermit grazes the film on seagrass. Look for occupied and empty shells together among the blades. A resting crab stays in its shell. Loss of blades cuts off its food. Growing crabs need a wider shell opening to molt.');
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. A loose shell can turn as it glances off the curved back of the occupied one.');
 add('Beach','Animals','Seagrass & seabed',giantClam.id,giantClam.name,'Imagined species',
@@ -287,7 +289,7 @@ const handling=[
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
- [['grass-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
+ [['grass-shrimp','arrow-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
  [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],

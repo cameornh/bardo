@@ -35,7 +35,7 @@ register('ghost-crab fiddler-crab gulf-marsh-fiddler eyed-crab hermit-crab bead-
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
 register('planehead-filefish pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel gulf-flounder atlantic-croaker spot striped-mullet gulf-menhaden','water',3.6,1.4,1.7);
-register('sargassum-crab blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
+register('sargassum-crab blue-crab speckled-crab grass-shrimp arrow-shrimp bay-scallop','water',1.2,.55,.8);
 register('backswimmer','water',.52,.26,.85);
 register('naked-goby','water',.52,.21,1.1);
 register('flatback-mud-crab marsh-mud-crab double-crab','water',.24,.11,.84);

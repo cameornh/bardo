@@ -6,7 +6,7 @@ import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from 
 import {recruitPalms} from './hammock-palms.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
 import {yaupon,sandHolly,recruitHolly} from './woodland-edge.js';
-import {myrtleOak,recruitScrub} from './dune-scrub.js';
+import {myrtleOak,recruitScrub,chapmanOak,recruitChapman} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
 // travel-order-independent plant recruitment calibrated to St. Andrews State Park /
@@ -679,11 +679,15 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,drift,perennial,autumn,apple,holly,dryHolly,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
+  let marsh,swale,scrub,chapman,drift,perennial,autumn,apple,holly,dryHolly,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
     if(!a)continue;
+    if(a.speciesId===chapmanOak.id){
+     (chapman??=[])[a.id.endsWith('-young')?1:0]=variant;
+     continue;
+    }
     if(a.speciesId===yaupon.id||a.speciesId===sandHolly.id){
      const stage=a.id.endsWith('-young')?2:a.id.endsWith('-flowering')?1:0;
      const slots=a.speciesId===sandHolly.id?(dryHolly??=[]):(holly??=[]);
@@ -983,6 +987,7 @@ export class Wetland {
   if(amaranth!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,amaranth,randomSequence(salt^0x74c173f9),seabeachAmaranth);
   if(sandspur!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,sandspur,randomSequence(salt^0x1a731f83),duneSandspur);
   if(dryHolly)recruitHolly(this,tx,tz,REED_TILE,out,dryHolly,sandHolly);
+  if(chapman)recruitChapman(this,tx,tz,REED_TILE,out,chapman);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }

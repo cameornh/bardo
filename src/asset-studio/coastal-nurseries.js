@@ -104,6 +104,7 @@ export function releaseShrimp(a){
 // Bonnetheads use an independent juvenile as a marker for a nursery area.
 // Its younger neighbours come from regional stock, never from a juvenile mating.
 export function nurseryAnchor(a){
+ if(a.guild==='seagrassShrimp'&&!broods[a.speciesId])return false;
  if(isSeabird(a.guild))return a.hasNest && a.lifeStage==='adult' && !a.dependent && !a.natalSite;
  return a.guild==='coastalSharks' ? !a.dependent && !a.natalSite && a.growth===1 :
   (a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult';
@@ -139,7 +140,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
   if(site.care)bindPair(site,parent,c.residents.find(a=>a!==parent&&a.pouch?.care));
   else if(sim.speciesCare&&plan.type==='nest')linkResidents(site,c.residents);
   for(const child of site.children)child.natalSite=site;
-  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.length}]};
+  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.filter(site=>!site.speciesId||site.speciesId===id).length}]};
   syncNurseries(proxy,land,()=>({...parent,raidFood:null,brood:null,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
    ...(plan.type==='nest'?{x:site.x,z:site.z,hasNest:false}:null)}));
   c.residents=proxy.agents;
@@ -240,6 +241,7 @@ export function syncNurseries(sim,land,makeYoung){
      const attached=s.plan.type==='attached';
      const wet=!attached || land.height(p.basinX,p.basinZ)<swaleWater(sim)-.08;
      const mate=sim.agents.find(a=>a.guild===p.guild && a.sectorKey===p.sectorKey &&
+      (s.plan.type!=='brooding'||a.speciesId===p.speciesId) &&
       (!attached || (a.basinX===p.basinX && a.basinZ===p.basinZ)) &&
       a.sex==='M' && a.lifeStage==='adult' && a.alive!==false && !a.carried && a.energy>.25);
      s.remaining=wet && mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
@@ -281,7 +283,7 @@ export function syncNurseries(sim,land,makeYoung){
       Object.assign(a,{slot,energy:.65,satiation:.6,rank:.04,growth:0,sizeScale:1,shortageHours:0,natalIndex:i});
      }
      if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
-      const slots=new Set(sim.agents.filter(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey).map(b=>b.slot));
+      const slots=new Set(sim.agents.filter(b=>b.speciesId===parent.speciesId && b.sectorKey===parent.sectorKey).map(b=>b.slot));
       let slot=0;
       while(slots.has(slot))slot++;
       if(s.plan.type==='pelagic'){

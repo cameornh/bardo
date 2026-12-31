@@ -205,6 +205,7 @@ export function restoreCheckpointPose(sim,a,pose){
   if(!pose.bipedRig)sim._initAgentRig(a,sim.land);
   return a;
  }
+ if(a.arrow)return Object.assign(a,structuredClone(pose));
  if(a.worm){
   // The live muscle solver and shelter planner mutate their state in
   // place. A replay must never advance the saved joint or route arrays.
@@ -232,6 +233,10 @@ export function restoreCheckpointPose(sim,a,pose){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.arrow){
+  const {arrow,pitch,phase,speed,gait,bedCanopy,state,stateLabel,fear,attention,gazeYaw,gazePitch,gazeWeight}=a;
+  Object.assign(pose,structuredClone({arrow,pitch,phase,speed,gait,bedCanopy,state,stateLabel,fear,attention,gazeYaw,gazePitch,gazeWeight}));
+ }
  if(a.recoil)pose.recoil={...a.recoil};
  if(a.speciesId==='baitfish'){
   // Pitch determines the displaced volume. Restore the turn and the
@@ -431,7 +436,7 @@ export function checkReturnStep(a,x,y,z,land,level,time,shellField){
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   if(a.jet)carryBell(a,x,Math.max(y,bed),z);
   if(dorsalRig(a)&&back!=null){a.bearing=back;a.stateTimer=.5;}
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||dorsalRig(a)||a.buzz||a.skate||a.oars||a.frog||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.jet||a.arrow||dorsalRig(a)||a.buzz||a.skate||a.oars||a.frog||a.stride?.feet||a.bipedRig?.motion?a.yaw:a.yaw+Math.PI});
   if(articulatedStride(a))rebaseStride(a,false);
   if(a.bipedRig?.motion)rebaseBird(a);
   if(alarm&&back!=null){

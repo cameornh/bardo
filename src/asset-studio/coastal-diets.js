@@ -89,7 +89,10 @@ const bladeShare=.06;
 const mixedHermits={wrack:(1-bladeShare)*diets.hermitCrabs.wrack,
  benthicAlgae:(1-bladeShare)*diets.hermitCrabs.benthicAlgae,epiphytes:bladeShare};
 const hermitDiet=eco=>eco?.origins&&eco.barrierWildlife?mixedHermits:diets.hermitCrabs;
-export const dietFor=(guild,id)=>id===bayHermit.id?bayHermit.diet:sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
+// A grazer on a specific blade can only take the attached film.
+// Individual choices still spend the existing regional guild ration.
+const residents={[bayHermit.id]:bayHermit.diet,'arrow-shrimp':{epiphytes:1}};
+export const dietFor=(guild,id)=>residents[id]??sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const gnatTurnover=.0005;
 const flightTurnover={kelpFlies:.12,dragonlets:.32};

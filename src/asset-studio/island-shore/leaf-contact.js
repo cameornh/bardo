@@ -1,3 +1,4 @@
+import {leafScale} from '../runner-sites.js';
 import {Vector3} from 'three';
 import {joinSheet} from '../seagrass-blades.js';
 import {bladeLength} from './leaf-renewal.js';
@@ -165,9 +166,8 @@ export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  const alga=src.benthic[3]>=4;
  if(!alga)canopy(root,props.ecology,props.land,props.view.sea);
  const age=(day*(alga?2:5)/365+src.benthic[3])%1;
- const green=ramp(0,.28,age)*(1-ramp(.72,1,age));
  const scale=alga?u.ecoProps.value.z*(.64+.36*ramp(0,.44,age)*(1-ramp(.78,1,age))):
-  (root.biomass??u.ecoProps.value.y)*(.79+.21*Math.cos((day-221)*.017214))*(.31+.69*green);
+  leafScale(day,age,root.biomass??u.ecoProps.value.y);
  const depth=Math.max(0,u.benthicDatum.value-y);
  const surge=b=>Math.cos(x*b.x+z*b.y+b.z)*b.w*Math.exp(-Math.hypot(b.x,b.y)*depth);
  const flow=surge(u.benthicWaveA.value)+surge(u.benthicWaveB.value);

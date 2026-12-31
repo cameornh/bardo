@@ -1342,3 +1342,30 @@ A periodic settlement rate has broad peaks in June and December. The prior sampl
 Under fixed conditions 1,442 of 2,500 crabs rested on arrival and 1,432 after four minutes. Save checks retain the eyes, support points and shell through reload. A separate travel check changes water level and confirms that the same houses return and an emptied survey stays empty. The live population can diverge from the age reference through predation, emigration, lost habitat or limited shell exchange.
 
 The CPU food web was run for 15 years on four coasts. [Replay](../../tools/asset-studio/dune-years.mjs) of the resulting 100 checkpoints agreed over all 96 adjacent intervals to within 6.34 × 10⁻¹⁰. This checks the regional handoff. It does not establish stationarity for the whole coast.
+
+## Chapman oak and arrow shrimp
+
+[Checks](../../tests/studio-chapman-oak-and-arrow-shrimp.test.js) · [Field observations](SOURCES.md#chapman-oak-and-arrow-shrimp) · [Chapman oak](../../tests/results/shell-island-field-guide/chapman-oak.webp) · [Arrow shrimp](../../tests/results/shell-island-field-guide/arrow-shrimp.webp)
+
+**Dry scrub.** Each 6 m patch of sand can support a rootstock. Drainage, salt exposure, sand movement and inhibition by rosemary affect establishment and loss. The initial census draws occupancy from the balance of those two rates and age from the survival curve. Six possible root tips have their own histories, starting when the spreading root reaches them at an assumed 38 cm per year. Shoots inherit the parent’s colour. The same plot divided into 12 m or 18 m tiles produced identical families.
+
+A control started 10,000 empty patches and ran 500 years of arrivals and losses on each soil. Age is in years, with one standard deviation. No sprouts occurred on roots aged three years or less. Saline soil, flooding, active sand and strong inhibition each excluded the oak in separate checks.
+
+| Salt spray | Roots at entry | Roots after 500 years | Age at entry | Control age | Sprouts per root over 12 years old at entry |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.110 | 5,002 | 5,160 | 22.70 ± 22.87 | 23.02 ± 23.02 | 4.07 |
+| 0.405 | 2,769 | 2,772 | 12.31 ± 12.46 | 12.28 ± 11.82 | 3.25 |
+
+Only mature shoots bear spring flowers and paired acorns. The autumn crop uses the same ripening window in the stand and the regional food web. Light, canopy reserves and seed storage limit production. Ripe acorns join the existing mixed seed lot available to mice. The stand samples root histories under steady site conditions. Regional succession tracks combined scrub, with an assumed 16% contribution to seed production at reference cover. Individual roots do not advance through decades of succession or track the fate of individual cached acorns.
+
+**Bay grass flats.** A 48 m stretch samples up to nine places among living shoots. The hand, plants and animals share the same 12.5 cm runner survey. Each shrimp seeks a reachable blade. Six walking feet can brace against it while the shorter front limbs graze its algae. Cover and alignment reduce exposure to predators. A cut or strong flow breaks contact and feeding stops until the animal finds purchase again. A test current of 0.008 m/s held the animal in place on its blade. Flow of 0.45 m/s across and 0.25 m/s along the other horizontal axis dislodged it. The shrimp returned after the current subsided.
+
+The CPU solves the tail and swimming strokes in steps of at most 1/180 s. A released animal curls its abdomen and pushes back against the water. Tests balance momentum on all three axes, change the attention target, restore a mid-stroke checkpoint, vary drawing detail and revisit a new perch. The model assumes neutral buoyancy when submerged. The fixed bed absorbs foot loads. Blade positions include seasonal growth, wave shear and cutting, with local bending around obstacles below the contact model’s resolution.
+
+A connected meadow with steady settlement starts with more long-lived animals. Females and males have mean lifetimes of 180 and 150 days. A 15,000-animal sample gave ages of 84.68 ± 50.65 days, 54.47% female and 14.77% juvenile. Five years of daily arrivals and survival gave 83.75 ± 50.30 days, 54.32% female and 15.06% juvenile. At normalized shrimp stocks of 0.09 and 0.32, predicted occupancy was 39.78% and 59.73%. Starting empty with a continuous supply of mates, five years of daily settlement and losses on 3,000 sites gave 40.07% and 60.57%.
+
+This balance assumes one settlement opportunity per site every 12 days, limited by vacancies, attached algae, oxygen and grass cover. It approximates a connected bed. Finite groups can lose their last breeding pair. Local recruits require two adults of the same species and consume parental reserves. Neighbouring populations can supply migrants. Both shrimp species share the regional shrimp inventory. The model resolves successful settlers and omits the planktonic larval journey. Restoring an older active save preserves its exact roster. Previously missing meadow surveys wait for the next visit, and surveyed vacancies persist.
+
+Both meadow surveys draw occupied sites from local resources once. In a live bay on seed 2187 all five arrow shrimp and five small hermits stayed active after the first decision. Depleting just the shrimp pool retired all five shrimp at the next exchange while the hermits remained.
+
+The [regional CPU history](../../tools/asset-studio/dune-years.mjs) was regenerated for four coasts over 15 years each. Replay of all 96 intervals between 100 checkpoints agreed within 3.59 × 10⁻¹⁰. This checks the regional handoff. The controls above measure local distributions under fixed conditions.

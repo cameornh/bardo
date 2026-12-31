@@ -63,7 +63,7 @@ export function seedBayHermits(flats,eco,key,rng,push){
   if(p.patch<.36)continue;
   push({speciesId:id,commonName,scientific,guild,x:p.x,z:p.z,bedY:p.bed,homeD:p.d,homeAlong:p.a,
    len,width:.91*len,height:.53*len,y:p.bed+.31*len,yaw:orientation,rank,
-   color:[.43,.32,.19],vacant:!house||!occupied,spareShell:house&&!occupied});
+   color:[.43,.32,.19],sampledOccupancy:true,vacant:!house||!occupied,spareShell:house&&!occupied});
  }
 }
 

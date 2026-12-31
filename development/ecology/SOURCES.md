@@ -730,3 +730,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Population ecology of Pagurus maclaughlinae](https://academic.oup.com/jcb/article-abstract/14/4/686/2328223) · Chat · Florida seagrass surveys report two recruitment seasons, preference for blades carrying algae and the use of several small gastropod shells.
 - [USF, Project Oceanography, Seagrasses and Mangroves, p. 7](https://www.marine.usf.edu/pjocean/packets/sp99/sp99u4le1.pdf#page=7) · Chat · Feeding on surface growth along blades and travel within the meadow.
 - [USF, Hermit crabs and shell supply in Tampa Bay](https://pure.lib.usf.edu/en/publications/relationships-between-a-hermit-crab-and-its-shell-resource-spatia-2/) · Chat · The spatial distribution of suitable shells helped explain crab abundance within grass beds. Canopy height alone was a poor predictor.
+
+### Chapman oak and arrow shrimp
+
+- [UF/IFAS, Chapman oak](https://ask.ifas.ufl.edu/publication/fr305) · Chat · Dry sandy sites, rounded leaves, late leaf loss and the shape and arrangement of acorns.
+- [Florida Native Plant Society, Quercus chapmanii](https://www.fnps.org/plant/quercus-chapmanii) · Chat · Clonal growth from underground stems, spring flowering and sensitivity to saltwater flooding.
+- [Texas A&M Galveston, Arrow shrimp](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Tozeuma+carolinense) · Chat · Slender body, long toothed rostrum, bent abdomen and variable translucent colour.
+- [FSU Marine Lab, Florida Big Bend seagrass food web, p. 11](https://marinelab.fsu.edu/media/1490/big-bend-bio.pdf#page=11) · Chat · Tozeuma carolinense grazes algae growing on seagrass leaves.
+- [Revista Mexicana de Biodiversidad, Tozeuma carolinense at Laguna de Términos](https://revista.ib.unam.mx/index.php/bio/article/view/3026) · Chat · Female and male growth, recruitment over the year and estimated lifetimes of six and five months in a Gulf lagoon.
