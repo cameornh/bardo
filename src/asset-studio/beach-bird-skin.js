@@ -110,13 +110,13 @@ export const beachBirdGLSL=/* glsl */`
   col*=.69+.31*smoothstep(.0,.13,1.-u);
   return mix(ground,col,fine);
  }
- vec3 birdPlumage(vec3 p,vec3 skull,vec4 r,float radius,vec3 data,vec4 frame,vec3 back,bool willet,bool brokenBand){
+ vec3 birdPlumage(vec3 p,vec3 skull,vec4 r,float radius,vec3 data,vec4 frame,vec3 back,bool willet,bool brokenBand,bool turnstone){
   float plover=data.y,summer=data.z,adult=frame.z,seed=frame.w;
   vec3 cream=vec3(.797,.789,.746);
   vec3 black=mix(vec3(.168,.094,.052),vec3(.013,.009,.008),summer);
   if(brokenBand)black=mix(back*.62,vec3(.019,.014,.012),summer);
   vec3 rust=vec3(.399,.176,.062);
-  if(!willet)back=mix(back,rust,summer*(1.-plover)*.76);
+  if(!willet&&!turnstone)back=mix(back,rust,summer*(1.-plover)*.76);
   vec3 q=birdFace(p-skull,r)/radius;
   vec2 uv=vec2(p.x+.37*p.z,p.y+.54*p.z);
   float grain=barbNoise(uv*vec2(87.,185.)+seed)+.58*barbNoise(uv*vec2(211.,394.));
@@ -128,7 +128,16 @@ export const beachBirdGLSL=/* glsl */`
   float bib=smoothstep(.076,.168,p.x);
   vec3 cape=birdCoverts(vec2(p.x,.15*atan(abs(p.z),p.y)),back,summer,plover,seed);
   color=mix(color,cape,mantle*(1.-bib));
-  if(willet){
+  if(turnstone){
+   // The bib wraps around the crop, dipping on either side of
+   // the breast. The centre of the throat stays pale as it extends.
+   vec3 axis=normalize(skull-vec3(.109,.01,0.));
+   float along=dot(p-vec3(.109,.01,0.),axis);
+   float saddle=abs(p.z)+.011*grain;
+   float edge=along+.61*saddle+.015*grain;
+   float breastBand=smoothstep(.054,.084,edge)*(1.-smoothstep(.123,.16,along-.53*saddle));
+   color=mix(color,mix(vec3(.077,.055,.039),vec3(.013,.012,.012),summer),breastBand*smoothstep(.012,.088,p.x));
+  }else if(willet){
    // Transverse bars follow the curve from the breast to the flanks.
    // In basic plumage the pale grey breast has little visible barring.
    float chest=smoothstep(-.13,.034,p.x)*smoothstep(-.134,.038,p.y+grain*.016);
@@ -160,7 +169,15 @@ export const beachBirdGLSL=/* glsl */`
   float brow=.428+.026*q.x+.07*q.x*q.x;
   float eyeLine=q.y-.113+.127*q.x+.051*fleck;
   vec3 hood=cream;
-  if(willet){
+  if(turnstone){
+   float cap=smoothstep(.35,.59,crown-.23*q.x);
+   float ear=1.-smoothstep(.11,.27,abs(eyeLine+.18*min(0.,q.x)));
+   float bridle=1.-smoothstep(.065,.22,abs(q.x-.29-.61*q.y+.09*fleck));
+   hood=mix(cream,back,(1.-summer)*smoothstep(-.54,.38,crown));
+   hood=mix(hood,back,cap*(1.-.72*summer));
+   hood=mix(hood,black,max(ear,max(cap*smoothstep(.024,.5,fleck)*summer,
+     bridle*(1.-smoothstep(-.2,.02,q.y)))));
+  }else if(willet){
    face=1.-smoothstep(.65,1.64,length(q*vec3(.88,.84,.91)));
    hood=mix(cream,back,smoothstep(-.84,.68,crown-.22*q.x));
    hood=mix(hood,cream,.56*(1.-smoothstep(.035,.18,abs(eyeLine-.22))));
@@ -196,9 +213,9 @@ export const beachBirdGLSL=/* glsl */`
                        out float depth,inout vec3 color,out vec3 normal){
   float part=data.x;
   // Form 2 uses the narrow sanderling skull and a different plumage.
-  bool willet=data.y==2.,brokenBand=data.y==3.;
+  bool willet=data.y==2.,brokenBand=data.y==3.,turnstone=data.y==4.;
   if(brokenBand)data.y=1.;
-  if(willet)data.y=0.;
+  if(willet||turnstone)data.y=0.;
   if(part==0.){
    vec3 skull=vec3(frame.xy,0.);
    vec3 center=vec3(.5*(frame.x-.218),.4*frame.y,0.);
@@ -225,7 +242,7 @@ export const beachBirdGLSL=/* glsl */`
                birdField(p+e.yxz,skull,pose,radius,frame.z,data.y),
                birdField(p+e.zyx,skull,pose,radius,frame.z,data.y))-a;
    normal=normalize(axes*n);
-   color=birdPlumage(p,skull,pose,radius,data,frame,color,willet,brokenBand)*featherTint;
+   color=birdPlumage(p,skull,pose,radius,data,frame,color,willet,brokenBand,turnstone)*featherTint;
    return;
   }
   // The folded wing is broad at the wrist and narrows into projecting
@@ -280,7 +297,14 @@ export const beachBirdGLSL=/* glsl */`
    float v=atan(p.y,abs(p.z));
    float grain=barbNoise(p.xy*vec2(27.,38.)+frame.w);
    vec2 uv=vec2(-p.x*.28,.081*v+.027*p.x-.013*p.x*p.x);
+   // Irregular chestnut coverts separated by dark scapulars. The
+   // rufous tracts recede in basic plumage, leaving pale feather edges.
    vec3 mantle=willet?color:mix(color,vec3(.387,.196,.081),data.z*(1.-data.y)*.78);
+   if(turnstone){
+    float blotch=barbNoise(uv*vec2(15.,21.)+frame.w)+.21*grain;
+    mantle=mix(vec3(.038,.027,.021),mix(color,vec3(.518,.154,.039),data.z),
+                smoothstep(-.23,.15,blotch));
+   }
    color=birdCoverts(uv,mantle,data.z,data.y,frame.w);
    float pinion=smoothstep(.16,.39,p.x+.067*grain-.16*p.y);
    float stripe=fract(v*2.25+.44*p.x+.025*grain);

@@ -1,7 +1,7 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub'
+ 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub',frostweed:'scrub'
 };
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
@@ -11,6 +11,7 @@ const plants={
  'beach-evening-primrose':[91,305,352,'capsule'],
  blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
+ frostweed:[222,305,357,'seed',.012],
  'woody-goldenrod':[250,339,387,'seed',.013],
  'dune-sandspur':[169,259,331,'grain'], 'seabeach-amaranth':[164,247,320,'seed'],
  'seaside-spurge':[60,248,351,'capsule'],
@@ -51,7 +52,7 @@ const plants={
 const ripening={'chapman-oak':251,'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
-const foliageWindows={'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
+const foliageWindows={frostweed:[72,342],'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
 function organFor(id){
  if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
  if(id.startsWith('fruit-'))return 'fruit';

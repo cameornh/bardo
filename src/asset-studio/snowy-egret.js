@@ -6,6 +6,10 @@ export const egret={id:'snowy-egret',guild:'snowyEgrets',commonName:'Snowy egret
  scientific:'Egretta thula',group:'Shallow-water wader',scaleRangeCm:[56,66],
  bodyHeight:.21,width:.195,span:1.66,legs:.34,color:[.92,.916,.885],accent:[.95,.59,.061],
  surveySalt:18359,searchLengths:4,bucket:'shrimp',food:'shrimp',submerged:true,watch:'watching the shallows'};
+export const turnstone={id:'ruddy-turnstone',guild:'ruddyTurnstones',commonName:'Ruddy turnstone',
+ scientific:'Arenaria interpres',group:'Wash-line shorebird',scaleRangeCm:[21,25],
+ bodyHeight:.305,width:.302,span:2.21,legs:.17,color:[.199,.129,.083],accent:[.91,.187,.026],
+ surveySalt:77387,wrack:true,searchLengths:11,stride:.82,bucket:'hoppers',food:'wrack crustacean',submerged:false,watch:'searching the wash line'};
 export const willet={id:'willet',guild:'willets',commonName:'Willet',
  scientific:'Tringa semipalmata',group:'Tidal flat shorebird',scaleRangeCm:[33,39],
  bodyHeight:.28,width:.292,span:1.99,legs:.23,color:[.42,.373,.304],accent:[.155,.181,.189],
@@ -14,7 +18,7 @@ export const heron={id:'great-blue-heron',guild:'greatBlueHerons',commonName:'Gr
  scientific:'Ardea herodias',group:'Shallow-water wader',scaleRangeCm:[103,129],
  bodyHeight:.233,width:.22,span:1.64,legs:.38,upperLeg:.47,lowerLeg:.58,color:[.222,.292,.366],accent:[.91,.476,.049],
  surveySalt:71909,searchLengths:4.6,stride:.23,bucket:'forageFish',food:'fish',submerged:true,watch:'waiting for fish'};
-export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet};
+export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet,[turnstone.guild]:turnstone};
 export const wadingBirds=Object.fromEntries(Object.values(tidalHunters).map(b=>[b.id,b]));
 const water=(ctx,x,z)=>ctx.waterHeightAtFn?.(ctx.sea,ctx.land,x,z)??ctx.seaLevel;
 const reach=a=>waders[a.guild].wade*a.len*(a.sizeScale??1);
@@ -28,7 +32,7 @@ function dryBank(land,sea,bank){
  return shallows(land,sea,bank.x,bank.z,0,0,bankProfile)??bank;
 }
 const feedingRadii=[.8,2.7,6];
-function shallows(land,sea,x,z,limit,phase,diet){
+function shallows(land,sea,x,z,limit,phase,diet,preferred=diet.flat){
  const radii=diet.radii??feedingRadii;
  let best,score=Infinity;
  for(let i=0;i<=radii.length*8;i++){
@@ -37,25 +41,29 @@ function shallows(land,sea,x,z,limit,phase,diet){
   const u=x+r*Math.cos(theta),v=z+r*Math.sin(theta),h=land.height(u,v);
   const d=sea-h;
   if(d<diet.minDepth||d>limit)continue;
-  const cost=Math.abs(d+diet.flat)+.006*r;
+  const cost=Math.abs(d+preferred)+.006*r;
   if(cost<score){score=cost;best={x:u,z:v,h};}
  }
  return best;
 }
 
-export function surveyWader(bird,land,point,along,rng,add,sea,bay,flats){
+export function surveyWader(bird,land,point,along,rng,add,sea,bay,flats,wrackAt){
  const diet=waders[bird.guild];
  // Prospect the same physical terraces as the surface fauna, regardless
  // of occupancy. Pick a transect independently where none were surveyed.
  const level=land.climate.seaLevelOffset,t=rng();
- const plots=flats?.filter(s=>Math.abs(s.h-level-diet.flat)<.16);
+ const half=diet.halfBand??.16;
+ const plots=flats?.filter(s=>Math.abs(s.h-level-diet.flat)<half);
  const plot=plots?.[Math.floor(t*plots.length)];
  const axis=plot?.a??along+(t-.5)*24;
+ // Where drift accumulates, prospect the same strand as the litter
+ // fauna. Never consult the current list of visible prey to place a bird.
+ const line=bird.wrack?wrackAt?.(land,axis,sea):undefined;
  let flat=plot,bank;
  for(let d=bay?205:-8;d<=(bay?294:46);d++){
   const [x,z]=point(land,d,axis),h=land.height(x,z),y=h-level;
-  const err=Math.abs(y-diet.flat);
-  if(!plot&&err<.16&&(!flat||err<flat.err))flat={x,z,h,err};
+  const delta=Math.abs(y-diet.flat),err=line==null?delta:Math.abs(line-d);
+  if(!plot&&delta<half&&(!flat||err<flat.err))flat={x,z,h,err};
   if(y>.38&&(!bank||y<bank.h-level))bank={x,z,h};
  }
  if(!flat||!bank)return;
@@ -64,7 +72,7 @@ export function surveyWader(bird,land,point,along,rng,add,sea,bay,flats){
  const roost=dryBank(land,sea,bank);
  // Store the bank selected at mean tide. Use the nearest dry landing
  // during a flood without shifting the territory on each visit.
- const site=awake(land.climate.solarHour)&&shallows(land,sea,flat.x,flat.z,diet.wade*len,phase,diet)||roost;
+ const site=awake(land.climate.solarHour)&&shallows(land,sea,flat.x,flat.z,diet.wade*len,phase,diet,bird.wrack?flat.h-sea:diet.flat)||roost;
  add({speciesId:bird.id,guild:bird.guild,commonName:bird.commonName,scientific:bird.scientific,
   len,height,width:bird.width*len,wingSpan:bird.span*len,color:bird.color.slice(),accent:bird.accent.slice(),
   rank:rng(),lifeStage:'adult',sex:rng()<.5?'F':'M',maxAge:16*365*24,
@@ -102,7 +110,7 @@ export function huntShallows(a,dt,ctx,placed,consume,exposure){
  const flooded=water(ctx,a.x,a.z)-land.height(a.x,a.z)>limit;
  const phase=(a.phase??0)+time*.14;
  if(!(a.surveyAt>time)||Math.abs(seaLevel-a.surveyLevel)>.025){
-  a.flatSite=shallows(land,seaLevel,hx,hz,limit,phase,diet);
+  a.flatSite=shallows(land,seaLevel,hx,hz,limit,phase,diet,bird.wrack?land.height(hx,hz)-seaLevel:diet.flat);
   a.roostSite=dryBank(land,seaLevel,{x:a.bankX??hx,z:a.bankZ??hz});
   a.surveyAt=time+1.3;a.surveyLevel=seaLevel;
  }

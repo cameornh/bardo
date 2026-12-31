@@ -1536,10 +1536,12 @@ export class CoastalFaunaSim {
     seedWaterColumn(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+71221)),
      pushAgent,band==='bay',this.swaleLevel??this.ecology?.tide?.effectiveDatumM??seaLevel);
    if(this.articulatedBirds)for(const bird of Object.values(tidalHunters)){
+    const {shore}=waders[bird.guild];
+    if(shore&&band!==shore)continue;
     if(!this.ecology?.seabirdBudgets?.[bird.guild]||bird.bayOnly&&band!=='bay')continue;
     const visitor=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+bird.surveySalt));
     surveyWader(bird,land,worldAtShore,aMid,visitor,spec=>pushAgent(spec,false,visitor),
-     this.ecology.tide?.effectiveDatumM??seaLevel,band==='bay',bird.submerged?undefined:flats);
+     this.ecology.tide?.effectiveDatumM??seaLevel,band==='bay',bird.submerged?undefined:flats,wrackDAt);
    }
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.

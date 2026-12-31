@@ -1404,3 +1404,24 @@ On day 78 of seed 2187, 15 of 50 bank crabs in bay stretches 0–5 were grazers.
 The school survey starts nine seconds earlier along the bar, then advances the local swimming model without billing prior meals. In still water with no prey, all six swimmers returned within half a body length of their original positions after a full circuit. The depth range was 0.211 m at both samples. Mean speed changed from 0.211 to 0.232 m/s and end-to-end spacing from 3.314 to 3.318 m. The simulation pools the offshore population. It reconstructs open-water movement between visits without replaying individual offshore hunts.
 
 The four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) include both new feeding paths and begin 15 years before the sampled year. All 96 checkpoint intervals replayed within 4.27 × 10⁻¹⁰. These finite histories check the handoff to live stepping. They cannot establish equilibrium for every possible coast. A legacy save takes only missing visitor stocks from its dated history and retains past baitfish losses, burrow occupancy and existing species assignments.
+
+## Frostweed and ruddy turnstones
+
+[Frostweed](../../tests/results/shell-island-field-guide/frostweed.webp) occupies sheltered openings where scrub meets moist, drained sand. It shares the root survey and crowding model with woody goldenrod. Moisture, the water table, salt, burial and exposure affect establishment. Once the site is occupied, the same annual loss rate determines the age distribution and age determines size. Leaves, flower heads and seeds follow separate calendars. The insect survey and the renderer use the same flowering stems.
+
+The [clearing comparison](../../tests/studio-frostweed-and-turnstones.test.js) sampled 10,000 widely spaced sites at each of two moisture levels. The control started empty and alternated arrival and loss for 100 years under fixed conditions.
+
+| Soil moisture index | Occupied at generation | Occupied after 100 years | Generated age, mean ± SD in years | Control age in years |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.24 | 62.18% | 61.36% | 2.53 ± 2.51 | 2.50 ± 2.50 |
+| 0.08 | 18.08% | 18.62% | 0.94 ± 0.94 | 0.92 ± 0.92 |
+
+The model allocates up to 13% of the reference scrub flowering area to frostweed in late summer and fall. Local moisture, salt and remaining open area limit the contribution. A wasp visit draws from the existing local sugar stock. Population turnover is resolved statistically at the root survey and in aggregate in the scrub. Individual seed pedigrees and frost ribbons are outside this model.
+
+[Ruddy turnstones](../../tests/results/shell-island-field-guide/ruddy-turnstone.webp) visit Gulf wash and wrack lines. Each surveys the coast independently of visible prey. A feeding bird must have a planted foot, see an exposed crustacean and bring its articulated bill into contact. Flooding restricts its reach. Hopper and isopod meals reduce the same finite prey supply that plovers use. A local catch pays down the next background meal even across a save.
+
+In the same [checks](../../tests/studio-frostweed-and-turnstones.test.js), the bill reached a moving hopper on flat sand and a wild visitor caught a wrack isopod on seed 2187 in Gulf sector 10. A second bird lost foot support when lifted, flew on release and retained its bill pose and trailing tail through restore. Leaving and returning preserved one identity. The [field sources](SOURCES.md#frostweed-and-ruddy-turnstones) inform appearance and habitat. The model resolves exposed prey only. It does not simulate turning over cover. Distant breeding grounds contribute through seasonal population exchange.
+
+The four [regional histories](../../tools/asset-studio/build-coastal-history.mjs) sample the whole food web after 15 simulated years. Across the 24 samples from days 1–89 the local turnstone index averaged 0.0479 ± 0.0025 SD. Across 12 samples from days 146–187 it averaged 0.0318 ± 0.0008, with 0.0830 ± 0.0062 away. These indices include a local reserve of 0.02. The corresponding correlations between the local bird and hopper indices were 0.37 and −0.06. These are descriptive samples from four trajectories, with seasonal forcing shared across populations.
+
+All 96 intervals [replayed](../../tools/asset-studio/dune-years.mjs) from their preceding checkpoints on the CPU with a maximum absolute difference of 5.35 × 10⁻¹⁰. This checks continuity across the sampled dates. Equilibrium on every coast remains unproven. Older islands take the missing visitor from the nearest seasonal sample and retain their saved prey stock.

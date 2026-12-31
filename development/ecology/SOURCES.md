@@ -751,3 +751,9 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Chesapeake Bay Program, Marsh crab](https://www.chesapeakebay.net/discover/field-guide/entry/marsh-crab) · Chat · Cordgrass leaves as food and burrow entrances near the high tide line. The feeding distances in Bardo are estimates.
 - [Florida Fish and Wildlife Conservation Commission, Bluefish](https://myfwc.com/wildlifehabitats/profiles/saltwater/bluefish/) · Chat · Groups of similar-sized fish following baitfish, seasonal inshore use by young bluefish, silver sides and pigment at the base of the pectoral fins.
 - [UF/IFAS, Bluefish of the Florida Panhandle](https://blogs.ifas.ufl.edu/escambiaco/2022/06/11/bluefish-of-the-florida-panhandle/) · Chat · Panhandle feeding schools, blue-green back, slender tail base and forked tail.
+
+### Frostweed and ruddy turnstones
+
+- [Florida Wildflower Foundation, Frostweed](https://www.flawildflowers.org/flower-friday-verbesina-virginica/) · Chat · Hammock edges, winged stems, alternate leaves, dark anthers and white flower clusters in late summer and fall.
+- [Cornell Lab, Ruddy Turnstone identification](https://www.allaboutbirds.org/guide/Ruddy_Turnstone/id/) · Chat · Compact build, short bill, orange legs, chest markings and seasonal changes in the head and back.
+- [Cornell Lab, Ruddy Turnstone life history](https://www.allaboutbirds.org/guide/Ruddy_Turnstone/lifehistory) · Chat · Coastal foraging among seaweed and beach debris, small crustaceans and distant breeding grounds. The simulated visitor can take exposed prey. Moving heavy cover with the bill remains outside this model.

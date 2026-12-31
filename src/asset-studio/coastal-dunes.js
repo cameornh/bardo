@@ -34,6 +34,7 @@ export function annualGrassShare(p){
 export function bankGrassShare(p){
  return .10*bankSoil(sandCordgrass,p.seedMoisture??0,p.seedSalt??0)*sandCordgrass.rates.emerges(p.burial??0);
 }
+const frostweed=plantWindow('frostweed','bloom-');
 const chrysoma=plantWindow('woody-goldenrod','bloom-');
 const blueberry=plantWindow('dune-blueberry','bloom-');
 const primrose=plantWindow('beach-evening-primrose','bloom-');
@@ -69,7 +70,11 @@ export function flowering(day,barrier=false,hour){
  // evergreen composites flower along the sunny margin of the same scrub.
  const scrub=barrier?.32*growthOnDay(blueberry,day):0;
  const margin=barrier?.18*growthOnDay(chrysoma,day):0;
- return {pioneer,foredune,scrub,margin,lowPioneer,lowForedune,vine,selfing,bloom:sat((pioneer+foredune+scrub+margin)/flowers.length)};
+ // Moist clearings carry a second, earlier peak. These fractions
+ // partition flowering area within the existing scrub carbon budget.
+ const moistMargin=barrier?.13*growthOnDay(frostweed,day):0;
+ return {pioneer,foredune,scrub,margin,moistMargin,lowPioneer,lowForedune,vine,selfing,
+  bloom:sat((pioneer+foredune+scrub+margin+moistMargin)/flowers.length)};
 }
 export const bloomAt=(day,barrier=false,hour)=>flowering(day,barrier,hour).bloom;
 export function initialDunes(day){
@@ -446,7 +451,8 @@ const openSand=1-initialCover.pioneer-initialCover.foredune-initialCover.scrub;
 export function scrubFlowering(open,p){
  const shrub=p.scrub??0;
  const gaps=sat((1-p.pioneer-p.foredune-shrub)/openSand);
- return (open.scrub+open.margin*gaps)*Math.min(1.6,shrub/initialCover.scrub);
+ const fresh=sat(((p.seedMoisture??0)-.13)/.23)*sat((.38-(p.seedSalt??0))/.23);
+ return (open.scrub+(open.margin+(open.moistMargin??0)*fresh)*gaps)*Math.min(1.6,shrub/initialCover.scrub);
 }
 function localFlowers(open,p){
  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);

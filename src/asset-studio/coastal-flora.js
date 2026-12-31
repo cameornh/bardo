@@ -2967,6 +2967,68 @@ export function growGoldenrod(spec,seed){
  return asset;
 }
 
+// Alternate leaves carry narrow wings down the main stem. The outer
+// pedicels start lower but end at about the height of the inner heads.
+export function growFrostweed(spec,seed){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'scrub',scientificName:spec.scientificName,maxRenderDist:100,conform:.32,
+   naturalScale:.32,canopyTint:[.21,.32,.14]}};
+ const trunk=makeSegment('root','Winged stem',new Vector3(0,-.12,0),axisVec(turn,.085),3.22,
+  .034,'ground','herb-stem',382,13,1260);
+ asset.parts.push(trunk.section);
+ const greens=['#496d32','#375d29','#3e672e','#507837','#567638'];
+ function foliage({section:s,length:L},n,length){
+  for(let j=0;j<n;j++){
+   const t=(j+.8)/(n+.6),phi=turn+GOLDEN*j+.16*centered(rng);
+   const node=mountOnCapsule(s,t*L,phi);
+   const dir=new Vector3(Math.cos(phi),.17+.5*t,Math.sin(phi));
+   const size=length*(.75+.28*Math.sin(t*Math.PI)-.22*t*t)*(.88+.2*rng());
+   addRibbon(s,'leaf-'+j,node,dir,UP,size,.408,-.65+.24*t,.36,'elder-leaf',1.43,.62,.26*centered(rng));
+   s.marks.at(-1).color=greens[Math.floor(rng()*greens.length)];
+   const wing=new Vector3(.055*dir.x,-1,.055*dir.z);
+   addRibbon(s,'leaf-wing-'+j,node,wing,dir,L/(n+1),.114,0,.06,'elder-leaf',.54,.43);
+   s.marks.at(-1).color='#719143';
+  }
+ }
+ foliage(trunk,14,.86);
+ for(let i=0;i<6;i++){
+  const az=turn+GOLDEN*i,spread=Math.sqrt(i/5);
+  const start=trunk.tip.clone().addScaledVector(trunk.dir,-.74*spread);
+  const v=new Vector3(.93*spread*Math.cos(az),.86+.42*spread+.13*rng(),.93*spread*Math.sin(az));
+  const branch=makeSegment('spray-'+i,'Flowering branch '+(i+1),start,v,v.length(),
+   .025,'root','herb-stem',193,7,540);
+  const {section:s,length:L,dir}=branch;
+  asset.parts.push(s);
+  foliage(branch,5,.45);
+  const local=v=>worldDirToLocal(dir,v);
+  for(let j=0;j<15;j++){
+   const phi=az+j*GOLDEN,d=Math.sqrt(j/14);
+   const below=.072*d,node=mountOnCapsule(s,L-below,phi);
+   // Spread the smaller heads across a common flowering plane.
+   const reach=.295*d,raise=.106+.042*rng()+below*dir.y;
+   const axis=local(axisVec(phi,reach/raise)),r=Math.hypot(raise,reach);
+   const side=local(new Vector3(-Math.sin(phi),0,Math.cos(phi)));
+   const up=local(UP);
+   addRibbon(s,'pedicel-'+j,node,axis,side,r,.055,0,.21,'herb-stem');
+   const head=axis.clone().multiplyScalar(r);
+   for(let k=0;k<4;k++){
+    const theta=phi+TAU*k/4;
+    const ray=local(axisVec(theta,4));
+    const petal=head.clone().addScaledVector(ray,.039);
+    addDab(s,'bloom-ray-'+j+'-'+k,node,petal,ray,petal.length(),.038/r,0,.14,'dune-bloom-gold');
+    s.marks.at(-1).color=rng()<.5?'#fffcf0':'#f6f5e9';
+   }
+   const centre=head.addScaledVector(up,.019);
+   addDab(s,'bloom-disc-'+j,node,centre,side,centre.length(),.034/r,0,.12,'dune-bloom-gold');
+   s.marks.at(-1).color='#f0ead0';
+   addDab(s,'bloom-anther-'+j,node,centre,side,centre.length()+.021,.014/r,0,.11,'dune-bloom-gold');
+   s.marks.at(-1).color='#473040';
+  }
+ }
+ return asset;
+}
+
 // A short woody stool fans out into evergreen shoots. The smaller
 // terminal corymbs sit above the leaves, with rays around each disc.
 export function growWoodyGoldenrod(spec,seed){

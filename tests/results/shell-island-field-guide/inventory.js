@@ -489,6 +489,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "frostweed",
+  "name": "Frostweed",
+  "latin": "Verbesina virginica",
+  "note": "Look for tall, winged stems with broad alternate leaves where open scrub meets damp, sheltered sand. In late summer and fall, flat clusters of white flower heads draw insects. Look closely for the dark anthers among the white florets."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -2180,6 +2189,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "ruddy-turnstone",
+  "name": "Ruddy turnstone",
+  "latin": "Arenaria interpres",
+  "note": "Look along the Gulf wash and stranded wrack, especially in the cooler months. Orange legs and a short, stout bill distinguish this visitor. The dark bib and brown back give way to bolder black, white and chestnut markings in spring. Watch it step toward a beach hopper and dip its bill before the hopper jumps or burrows. A released bird can fly off. Look for it on higher ground when the flat floods. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "willet",
   "name": "Willet",
   "latin": "Tringa semipalmata",
@@ -2202,17 +2220,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Frostweed",
-  "latin": "",
-  "note": "Stagger the nectar supply across scrub openings.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
@@ -3345,17 +3352,6 @@ const inventory=[
   "latin": "",
   "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Ruddy turnstone",
-  "latin": "",
-  "note": "Match hunting depths and seasonal stopovers to exposed prey.",
-  "item": 21,
   "category": "Vertebrates"
  },
  {

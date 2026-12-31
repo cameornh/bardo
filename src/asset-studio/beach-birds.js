@@ -1,9 +1,10 @@
 // Fractions of bill-to-tail length. Local axes run forward, up and across.
 // Share the resting landmarks with the editable specimens.
-import {billBed,birdAnatomy,faceFrame,featherGrowth} from './shorebird-form.js';
+import {billBed,birdAnatomy,faceFrame,featherGrowth,liveBirdForms,tailHalfSpan,tailVaneWidth} from './shorebird-form.js';
 import {updateCurveSize} from './curve-stroke.js';
 
 export const beachBirds={
+ 'ruddy-turnstone':{head:[.249,.183],radius:.097,bill:.119,depth:.021,tail:.492,wing:.428,turnstone:true},
  willet:{head:[.246,.210],radius:.097,bill:.188,depth:.017,tail:.45,wing:.405},
  sanderling:{head:[.249,.157],radius:.097,bill:.174,depth:.014,tail:.463,wing:.436},
  'snowy-plover':{head:[.224,.218],radius:.118,bill:.103,depth:.012,tail:.46,wing:.416,brokenBand:true},
@@ -41,7 +42,7 @@ export function beachBirdPose(a,day=15,probeDepth){
  // Solve for the head height at full reach, including the rotating bill
  // and the pitch of a running bird. A prey item on a slope can be above
  // or below the feet. Bound the extra neck excursion by body length.
- const lower=plover||a.speciesId==='willet'||a.tucked||a.carried?0:.067*(1-spread);
+ const lower=plover||p.turnstone||a.speciesId==='willet'||a.tucked||a.carried?0:.067*(1-spread);
  const length=a.len*(a.sizeScale??1),bed=billBed(a,length),target=a.attention;
  const dy=peck&&target?.kind==='prey'&&Math.hypot(target.x-a.x,target.z-a.z)<length*.7?
   Math.max(-.1,Math.min(.1,(target.y-bed)/length)):0;
@@ -99,8 +100,8 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
  };
  const frame=[head[0],head[1],adult,seed],pose=[Math.cos(az),Math.sin(az),Math.cos(tilt+pitch),Math.sin(tilt+pitch)];
  const willet=a.speciesId==='willet';
- const back=p.brokenBand?[.481,.414,.337]:willet?[.265,.244,.211]:plover?[.205,.156,.114]:[.365,.383,.395];
- const legColor=p.brokenBand?[.087,.084,.083]:willet?[.114,.148,.166]:plover?[.407,.255,.188]:dark;
+ const back=p.turnstone?a.color:p.brokenBand?[.481,.414,.337]:willet?[.265,.244,.211]:plover?[.205,.156,.114]:[.365,.383,.395];
+ const legColor=p.turnstone?a.accent:p.brokenBand?[.087,.084,.083]:willet?[.114,.148,.166]:plover?[.407,.255,.188]:dark;
  function shape(name,type,at,d,u,l,h,w,col,rough=.56){
   const [x,y,z]=world(at,L);
   const row=oval(out,a.x+x,a.y+y-L*lower,a.z+z,...world(d,L*l),...world(u,L*h),w/h,...col,density,.057,0,rough);
@@ -113,7 +114,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
     // The same rounded primitive is used for the eyes, ankles and toes.
     row.materialId=name==='eye'?materials.eye:name==='bill'?materials.bill:materials.leg;
    }
-   row.bird={name,tag:[type,p.brokenBand?3:willet?2:+plover,plumage,-9],frame,pose};
+   row.bird={name,tag:[type,p.turnstone?4:p.brokenBand?3:willet?2:+plover,plumage,-9],frame,pose};
   }
  }
  function link(name,type,start,end,h,w,col,normal=up,lap=.5){
@@ -147,12 +148,33 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
  }
  if(dist>19&&normalSpread<.02)return;
  const rig=a.bipedRig;
- if(normalSpread>.02)link('tail',4,[-.18,.018,0],[-tail-.006,.043,0],.017,.054,quill);
+ // A flexible fan follows the solved centreline used by collisions.
+ // The dark subterminal band belongs to the same stretch of each vane.
+ const chain=rig?.motion?.tail?.nodes;
+ if(chain){
+  const anatomy=liveBirdForms[a.speciesId],pairs=dist<5?5:3;
+  const points=[local([-.20*fx*L,.045*L,-.20*fz*L]),...chain.map(q=>local([q.x-a.x,q.y-a.y,q.z-a.z]))];
+  const width=tailVaneWidth(anatomy,normalSpread)*5/pairs;
+  for(let j=.5-pairs;j<pairs;j++){
+   const t=j/(pairs-.5);
+   let prev;
+   for(let i=0;i<points.length;i++){
+    const pt=add(points[i],across,t*tailHalfSpan(anatomy,normalSpread,i/chain.length));
+    pt[1]-=.009*t*t;
+    if(i){
+     const end=i===chain.length;
+     const ink=end&&Math.abs(t)<.97;
+     link('tail',7,prev,pt,.007,width,ink?quill:pale,up,1.25);
+    }
+    prev=pt;
+   }
+  }
+ }else if(normalSpread>.02)link('tail',4,[-.18,.018,0],[-tail-.006,.043,0],.017,.054,quill);
  for(const side of [-1,1]){
   const feint=plover&&!a.airborne&&!a.carried&&a.distraction>0&&side===(a.sex==='M'?1:-1);
   const spread=feint?a.distraction:normalSpread;
   const fan=.022+.039*spread;
-  link('tail',4,[-.16,.019,side*.014],[-tail,.037,side*fan],.018,.06,pale);
+  if(!chain)link('tail',4,[-.16,.019,side*.014],[-tail,.037,side*fan],.018,.06,pale);
   if(spread>.02){
    // Span is measured tip-to-tip, including the body. The upper arm
    // and hand rotate around the same wrist and carry the same white bar.
@@ -226,7 +248,7 @@ export function sculptBeachBird(id,body,stamp,mark,upHint){
  const stroke=(key,at,dir,len,width,mat,taper=.71)=>
   mark(body,key,point(...at),dir,upHint,len*L,width,0,mat,'ribbon',1,taper);
  const leg=(name,at,points)=>{
-  const material=p.brokenBand?black:plover?'hermit-shell':black;
+  const material=p.brokenBand?black:p.turnstone||plover?'hermit-shell':black;
   if(!mark(body,name,point(...at),[0,-1,0],[0,0,1],L,.1,0,material,'curve'))return;
   const m=body.marks.at(-1),unit=L*body._sculptScale;
   Object.assign(m,{section:'tube',radius:unit*.008,twist:0,flatten:0,taper:0,flex:.08,
@@ -240,7 +262,10 @@ export function sculptBeachBird(id,body,stamp,mark,upHint){
  volume(white,[x,y],r*1.08,r,.9*r,.036);
  volume(back,[-.08,.087],.232,.074,.131,.016);
  paint(back,[x-.017,y+r],r*1.36,r*.61,r*1.34);
- if(plover){
+ if(p.turnstone){
+  paint(black,[.225,.019],.088,.065,.137);
+  paint(black,[x+.028,y-.021],.042,.055,.11);
+ }else if(plover){
   paint(black,[x+.05,y+.094],.018,.059,.123);
   // The broken collar ends either side of the white breast.
   for(let i=-5;i<=5;i++){

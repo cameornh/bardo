@@ -7,6 +7,10 @@ import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
 export const waders={
  greatBlueHerons:{diet:{baitfish:1},length:1.16,flat:-.22,minDepth:.025,wade:.356,
   winter:1,summer:.82,spring:70,autumn:240,search:.017,maintenance:.00031,crowding:.005},
+ // Winter visitors pick surface prey on the wash and wrack lines. The
+ // summer fraction represents birds remaining on their winter grounds.
+ ruddyTurnstones:{diet:{beachHoppers:1},length:.225,flat:.50,halfBand:.49,minDepth:-1.08,wade:.17,shore:'gulf',
+  winter:1,summer:.12,spring:101,autumn:199,search:.064,maintenance:.00084,crowding:.021},
  willets:{diet:{fiddlerCrabs:1},length:.36,flat:.12,minDepth:-.23,wade:.16,
   winter:1,summer:.62,spring:65,autumn:211,search:.115,maintenance:.0011,crowding:.014},
  snowyEgrets:{diet:{seagrassShrimp:1},length:.61,flat:-.10,minDepth:.012,wade:.32,
@@ -44,10 +48,11 @@ export function flatAccess(p,tide){
  const water=tide?.effectiveDatumM??0;
  const edge=water-(p.wade??.29)*p.length;
  if(p.minDepth==null)return saturate((p.flat+.16-edge)/.32);
- const top=Math.min(p.flat+.16,water-p.minDepth);
- return saturate((top-Math.max(p.flat-.16,edge))/.32);
+ const half=p.halfBand??.16,top=Math.min(p.flat+half,water-p.minDepth);
+ return saturate((top-Math.max(p.flat-half,edge))/(2*half));
 }
 function encounter(p,source,stock,key){
+ if(p.shore&&key&&!key.startsWith(p.shore+':'))return 0;
  if(key?.startsWith('gulf:')&&(source==='fiddlerCrabs'||source==='bayScallops'))return 0;
  return p.search*(p.diet[source]??0)*feedingResponse(Math.max(0,stock-.02));
 }

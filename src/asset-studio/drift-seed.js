@@ -192,6 +192,23 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
  }
 }
 
+export const frostweed={
+ id:'frostweed',name:'Frostweed',scientificName:'Verbesina virginica',
+ note:'Look for tall, winged stems with broad alternate leaves where open scrub meets damp, sheltered sand. In late summer and fall, flat clusters of white flower heads draw insects. Look closely for the dark anthers among the white florets.',
+ rates:frostweedRates,gap:.41,scale:[.21,.145],survey:'verbesina',buds:0,understorey:true,reach:210
+};
+// A moist, aerated edge. The same root zone that supports blueberry
+// can be too dry for this tall herb, or shaded by a closed canopy.
+export function frostweedRates(e,datum){
+ const moist=ramp((e.moisture-.032)/.115)*ramp((.74-e.moisture)/.29);
+ const drained=ramp((e.elevation-Math.max(datum,e.waterTable)-.055)/.245);
+ const sheltered=ramp((.25-e.salinity)/.14)*ramp((.42-e.saltSpray)/.27);
+ const stable=ramp((.56-e.sandMobility)/.32)*ramp((.125-e.burial)/.105)*ramp((.48-e.slope)/.31);
+ const light=ramp((e.organicMatter-.06)/.21)*ramp((.76-e.organicMatter)/.25)*(1-e.rosemaryInhibition);
+ const fit=moist*drained*sheltered*stable*light*e.duneCover;
+ return {arrival:.73*fit,loss:.39+1.12*(1-moist*drained*sheltered)+.75*(1-stable),fit};
+}
+
 export const woodyGoldenrod={
  id:'woody-goldenrod',name:'Woody goldenrod',scientificName:'Chrysoma pauciflosculosa',
  note:'Look in open patches of scrub behind the dunes. Small gray-green leaves grow along woody branches. Clusters of bright yellow flower heads tip the shoots in fall, long after dune blueberry finishes flowering.',

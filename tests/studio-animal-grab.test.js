@@ -180,6 +180,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  forms.set(wader.speciesId,{a:wader});
  forms.set('great-blue-heron',{a:coastal.agents.find(a=>a.speciesId==='great-blue-heron')});
  forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
+ forms.set('ruddy-turnstone',{a:coastal.agents.find(a=>a.speciesId==='ruddy-turnstone')});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
  // The unfixed adult has a valve motor but no travelling gait. Exercise

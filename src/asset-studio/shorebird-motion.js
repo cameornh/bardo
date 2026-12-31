@@ -4,7 +4,7 @@ import {contactSpace,footing,reaction,resolveTrunk} from './animal-support.js';
 import {localWater} from './limb-water.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {billLandmarks} from './beach-birds.js';
-import {birdAnatomy} from './shorebird-form.js';
+import {birdAnatomy,liveBirdForms} from './shorebird-form.js';
 import {hits} from './wildlife-barriers.js';
 
 const {min,max,sin,cos,hypot,atan2,exp,abs,sqrt}=Math;
@@ -20,6 +20,7 @@ const build={
  'wilsons-plover':[.18,.063,.0015],
  'great-blue-heron':[1.16,2.45,.0021],
  'snowy-egret':[.61,.37,.002],
+ 'ruddy-turnstone':[.225,.112,.0017],
  willet:[.36,.215,.0017],
  'sanderling':[.19,.060,.0015],
  'royal-tern':[.46,.41,.008],
@@ -72,7 +73,7 @@ function joints(a,s,frame){
 // Long rectrices are a light flexible fan. Its centre line carries
 // the feather mass. The root moves with the rump, leaving the tip free.
 export function tailSocket(a,L){
- const x=-cos(a.yaw),z=-sin(a.yaw),slope=.43-.33*a.bipedRig.spread;
+ const x=-cos(a.yaw),z=-sin(a.yaw),slope=liveBirdForms[a.speciesId]?.tailSlope??(.43-.33*a.bipedRig.spread);
  const root={x:a.x+.20*L*x,y:a.y+.045*L,z:a.z+.20*L*z};
  return {root,dir:{x:x*cos(slope),y:sin(slope),z:z*cos(slope)}};
 }

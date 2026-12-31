@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
 import {yaupon,sandHolly} from '../../src/asset-studio/woodland-edge.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod} from '../../src/asset-studio/drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod,frostweed} from '../../src/asset-studio/drift-seed.js';
 import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
 import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
@@ -44,7 +44,7 @@ for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmarant
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
-for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
+for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod,frostweed])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -245,6 +245,7 @@ add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea he
 add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
 add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
+add('Beach','Animals','Shallows','ruddy-turnstone','Ruddy turnstone','Arenaria interpres','Look along the Gulf wash and stranded wrack, especially in the cooler months. Orange legs and a short, stout bill distinguish this visitor. The dark bib and brown back give way to bolder black, white and chestnut markings in spring. Watch it step toward a beach hopper and dip its bill before the hopper jumps or burrows.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Open beach','snowy-plover','Snowy plover','Anarhynchus nivosus','Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves.');
 add('Beach','Animals','Shallows','snowy-egret','Snowy egret','Egretta thula','Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back.');
@@ -267,7 +268,7 @@ const handling=[
  [['great-blue-heron'],'A startled bird can push off, fold its neck and fly to another stretch of shore.'],
  [['bluefish'],'Release it in open water and watch the tail drive it away from your hand.'],
  [['gulf-flounder'],'Follow the tail as it twists free. After a short escape it settles back onto the sand.'],
- [['willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
+ [['ruddy-turnstone','willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
  [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],

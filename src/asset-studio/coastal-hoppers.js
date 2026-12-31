@@ -42,6 +42,7 @@ const reach={
  tigerBeetles:[.014,0,.002,.15],
  racerunners:[.045,0,.005,.25],
  ghostCrabs:[.08,.005,.025,.26],
+ ruddyTurnstones:[.035,0,.03825,.205,.225],
  snowyPlovers:[.026,.003,.033,.15,.158],
  wilsonsPlovers:[.04,.008,.052,.18,.18],
  shorebirds:[.055,.014,.016,.24],

@@ -21,7 +21,7 @@ const profiles={
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
 // A new nectar site draws on the existing regional pioneer allowance.
-const heights={...flowerHeights,'beach-bean':.14,'beach-croton':.85,'seaside-spurge':.55,'beach-evening-primrose':.46,blanketflower:1.12,'coastal-groundcherry':.15,'seaside-goldenrod':2.7,'gopher-apple':1.2,'dune-blueberry':1.62,'woody-goldenrod':2.78};
+const heights={...flowerHeights,'beach-bean':.14,'beach-croton':.85,'seaside-spurge':.55,'beach-evening-primrose':.46,blanketflower:1.12,'coastal-groundcherry':.15,'seaside-goldenrod':2.7,'gopher-apple':1.2,'dune-blueberry':1.62,'woody-goldenrod':2.78,frostweed:4.32};
 // Retain only low, dense plant bases within a mouse's usual run. The
 // entrance sits just outside the roots. No additional tile generation.
 function mouseRefuge(a,plants,sites,land){
