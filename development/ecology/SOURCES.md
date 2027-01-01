@@ -817,3 +817,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Agavaceae pollination survey](https://www.oikos.unam.mx/macroecologia/ArticulosArita/Aliso2006.pdf#page=3) · Chat · Limited or absent nectar rewards in yuccas. The model assigns no generalist nectar to Adam’s needle.
 - [Florida Wildflower Foundation, Coastalplain honeycombhead](https://www.flawildflowers.org/flower-friday-balduina-angustifolia/) · Chat · Sandy openings, annual or biennial growth, yellow rays around a disk, flower visitors and the pitted head that persists after flowering.
 - [UF/IFAS, Coastalplain honeycombhead](https://ask.ifas.ufl.edu/publication/sg163) · Chat · Gulf dune habitat, branching form, flower height, pollinator use and chambers in the mature dry head.
+
+### Maritime woodland
+
+- [Florida Natural Areas Inventory, Maritime Hammock](https://www.fnai.org/PDFs/NC/Maritime_Hammock_Final_2010.pdf#page=2) · Chat · Panhandle barrier islands have isolated woodland pockets. West of Gulf County, sand live oak takes the canopy role of southern live oak. The simulation includes the latter as a wider Gulf possibility.
+- [US Forest Service, Live Oak](https://research.fs.usda.gov/silvics/live-oak) · Chat · Sandy soils, spray tolerance, spreading habit, spring flowering and autumn acorns.
+- [US Forest Service, Southern Magnolia](https://research.fs.usda.gov/silvics/southern-magnolia) · Chat · Seedling response to shade, competition, early seed production, flowering and fruit maturation.
+- [UF/IFAS, Southern Magnolia](https://ask.ifas.ufl.edu/publication/st371) · Chat · Tapering crown, broad leaves with brown undersides, white flowers and red seeds.
+- [NC Cooperative Extension, Yaupon holly](https://brunswick.ces.ncsu.edu/news/ilex-vomitoria-f-pendula-weeping-yaupon-holly/) · Chat · Both sexes bear spring flowers that provide nectar to insects.

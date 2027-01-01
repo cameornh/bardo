@@ -212,6 +212,27 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
     continue;
    }
    const curve=t=>root.clone().addScaledVector(axis,mark.length*t).addScaledVector(normal,mark.length*mark.curl*.48*t*t);
+   const leafLength=asset.ecology?.sprayLeafLength;
+   if(leafLength&&isWoodyLeaf&&mark.id.startsWith('leaf-')){
+    // One flexible shoot per hinge. Alternate leaves along its bent
+    // axis, grouping neighbours into a single lobe on longer shoots.
+    // The fitted distance levels sample these same lobes.
+    const count=lod?3:Math.max(3,Math.min(7,Math.ceil(mark.length/leafLength)));
+    const fade=primary?0:secondaryFade;
+    const blade=Math.min(.44*mark.length,Math.max(leafLength,1.65*mark.length/count));
+    const end=1-.61*blade/mark.length;
+    lobe(root,curve(end),.008,side,cane,hinge,0,.8,fade,1);
+    for(let k=0;k<count;k++){
+     const t=end*(.19+.81*k/(count-1)),phase=j*2.4+k*2.92;
+     const across=side.clone().multiplyScalar(Math.cos(phase)).addScaledVector(normal,Math.sin(phase));
+     const petiole=curve(t);
+     const tip=curve(t+.66*blade/mark.length).addScaledVector(across,k===count-1?0:.76*blade);
+     const width=blade*mark.width*(lod?1.24:1);
+     const edge=axis.clone().cross(across).normalize();
+     lobe(petiole,tip,width,edge,tint,hinge,.33,.37,fade,1.31);
+    }
+    continue;
+   }
    const narrowMark=isWoodyLeaf||mark.materialId==='rush-stem'||mark.id.startsWith('areole-')||mark.id.startsWith('plate-')||mark.id.startsWith('buttress-');
    const divisions=coastalCrown?(lod===1?(spike||isWoodyLeaf||narrowMark?1:2):(spike||isWoodyLeaf||narrowMark?2:3)):(coarse?2:spike?(lod?1:3):lod?5:9);
    const lanes=lod||spike||(coastalCrown&&narrowMark)?[0]:[-1,0,1];

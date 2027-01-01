@@ -1209,7 +1209,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    activeGroup=null;
   }
   litterLimit=Math.min(litterLimit,ellipsoids.length+64);
-  shedLitter(land,sites,logs,litterRng,sea,litterSink);
+  shedLitter(land,sites,logs,litterRng,sea,litterSink,liveShore);
  }
  // ---------------------------------------------------------------------------
  // Layer B1: Clean 5x5 Beach / Bay Micro-Texture Pass — Small Dark Pebbles & Shell Assemblage

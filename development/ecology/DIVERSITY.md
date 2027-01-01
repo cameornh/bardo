@@ -8,12 +8,14 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 74 | 70 | 4 |
+| Plants and algae | 65–85 | 74 | 72 | 2 |
 | Invertebrates | 130–180 | 156 | 79 | 77 |
 | Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 194 | 100 |
+| Total | 245–335 | 294 | 196 | 98 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Southern live oak and southern magnolia](FOOD-WEB-CHECKS.md#maritime-woodland) grow in sheltered pockets. Crown size and light affect the loose leaves below them. Gaps left by broken limbs let nearby shrubs produce berries faster.
 
 [Adam’s needle and coastalplain honeycombhead](FOOD-WEB-CHECKS.md#dune-scrub-flowers) grow in gaps on drained sand. Yucca rosettes spread by underground stems. Honeycombhead feeds late summer and autumn pollinators.
 
@@ -114,7 +116,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Woodland | Southern live oak, Southern magnolia | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Mermaid’s wineglass, Green sea grapes | Compare rooting in sand with drift and attachment to hard surfaces. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |

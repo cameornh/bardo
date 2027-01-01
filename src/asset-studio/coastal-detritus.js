@@ -1,10 +1,13 @@
 // Shore deposits are sampled along the shoreline, independently of the tiles
 // used to stream them. Blades and branches in one fragment move together.
 import {backshoreExtension,strandCenter} from './coastal-morphology.js';
+import {hammockTrees} from './woodland-edge.js';
 import {randomSequence} from './family.js';
 import {ALONG_DIR_X as ax, ALONG_DIR_Z as az, INLAND_DIR_X as ix, INLAND_DIR_Z as iz} from './coastal-climate.js';
 
 const rootOffset=.45;
+const strokes={weed:12,grassWrack:3,grass:3,leaf:2,needle:3,frond:8};
+const scatterRadius={grass:.44,leaf:.65,needle:1.05,frond:.86};
 export function wrackEdge(x,z,form,yaw,size){
  const d=litter[form].length*size*rootOffset;
  return {x:x-d*Math.cos(yaw),z:z-d*Math.sin(yaw),r:.5*litter[form].width*size};
@@ -41,18 +44,20 @@ export function sampleWrackEdges(land,start,end,center,rand,fit,limit){
 
 export const litterLabels = Object.fromEntries(Object.values(litter).map(spec => [spec.id, spec.label]));
 
+const canopyLeaves=new Map(hammockTrees.map(tree=>[tree.id,tree]));
 const sourceForms = new Map([
+ ...hammockTrees.map(tree=>[tree.id,'leaf']),
  ...['adams-needle','dune-sandspur','sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail','maidencane','sand-cordgrass'].map(id=>[id,'grass']),
  ...['sand-live-oak','myrtle-oak','chapman-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seabeach-amaranth','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','woody-goldenrod','frostweed','coastalplain-honeycombhead','yaupon-holly','sand-holly','red-bay','sparkleberry'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);
-const leafMaterials = {'adams-needle':'glaucous-blade','coastalplain-honeycombhead':'woolly-leaf',frostweed:'elder-leaf','woody-goldenrod':'woolly-leaf','dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','red-bay':'myrtle-leaf',sparkleberry:'myrtle-leaf','sand-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','beach-evening-primrose':'woolly-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seabeach-amaranth':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
+const leafMaterials = {...Object.fromEntries(hammockTrees.map(tree=>[tree.id,tree.leafMaterial])),'adams-needle':'glaucous-blade','coastalplain-honeycombhead':'woolly-leaf',frostweed:'elder-leaf','woody-goldenrod':'woolly-leaf','dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','red-bay':'myrtle-leaf',sparkleberry:'myrtle-leaf','sand-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','beach-evening-primrose':'woolly-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seabeach-amaranth':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
 
 // Each stroke has a lifted middle and ends sampled on the local bed. Long
 // ribbons curve in plan, and fallen leaves turn up at one end.
 function fragment(sink, x, z, form, yaw, size, age, rng, source) {
  const spec=litter[form], len=spec.length*size;
- const budget={weed:12,grassWrack:3,grass:3,leaf:2,needle:3,frond:8}[form];
+ const budget=strokes[form];
  if(sink.remaining()<budget)return;
  const color=spec.color.map((c,i)=>(c*(1-age)+[.51,.42,.29][i]*age)*(.92+.12*rng()));
  const width=spec.width*size, rough=.56+.35*age;
@@ -206,7 +211,7 @@ export function visitWrack(land,aMin,aMax,bay,sea,wrackCenter,visit){
  }
 }
 
-export function shedLitter(land, crowns, logs, rng, sea, sink) {
+export function shedLitter(land, crowns, logs, rng, sea, sink, sampleArea=false) {
  if(!crowns.length&&!logs.length)return;
  const wind=Math.atan2(land.windDirZ??iz,land.windDirX??ix);
  // Put a small lee deposit against obstacles; wood and its catch remain
@@ -223,19 +228,41 @@ export function shedLitter(land, crowns, logs, rng, sea, sink) {
     fragment(sink,x,z,caught,a+(rng()-.5)*1.6,.5+.52*rng(),.48+.3*rng(),rng,'driftwood');
   }
  }
+ // A tile holds only a sample of the leaves that fell there. When
+ // crowded, thin the whole survey by the same fraction so a low herb
+ // and a broad tree compete by lit area, independent of roster order.
+ // Historical scenes retain the earlier cyclic batches per plant.
+ const radius=(site,form)=>(canopyLeaves.get(site.speciesId)?.radius??scatterRadius[form])*(site.size??1);
+ const load=(site,reach)=>.42*reach*reach*(site.light??1);
+ let fraction=1;
+ if(sampleArea){
+  let demand=0;
+  for(const site of crowns){
+   const form=sourceForms.get(site.speciesId);
+   if(form&&site.y>sea+.045)demand+=load(site,radius(site,form))*strokes[form];
+  }
+  if(!demand)return;
+  fraction=Math.min(1,sink.remaining()/demand);
+ }
  // A deterministic cyclic start samples a different portion of each colony.
  const start=Math.floor(rng()*crowns.length);
  for(let j=0;j<crowns.length&&sink.remaining()>=3;j++){
   const site=crowns[(start+j)%crowns.length],form=sourceForms.get(site.speciesId);
   if(!form||site.y<=sea+.045)continue;
-  const reach={grass:.44,leaf:.65,needle:1.05,frond:.86}[form]*(site.size??1);
-  const q=form==='frond'?1:2+Math.floor(rng()*4);
+  const canopy=canopyLeaves.get(site.speciesId);
+  const reach=radius(site,form);
+  const scale=canopy?canopy.leafLength/litter.leaf.length:1;
+  // A sparse sample of retained fall, proportional to lit leaf area.
+  // Draw counts by stochastic rounding, so a sapling can shed nothing.
+  const q=sampleArea?Math.floor(rng()+fraction*load(site,reach)):
+   form==='frond'?1:2+Math.floor(rng()*4);
+  if(!q)continue;
   const lee=wind+(rng()-.5)*2.0;
   for(let i=0;i<q;i++){
    const angle=lee+(rng()+rng()-1)*1.9,radius=reach*(.08+.95*rng());
    const x=site.x+radius*Math.cos(angle),z=site.z+radius*Math.sin(angle);
    if(land.height(x,z)<=sea+.025)continue;
-   fragment(sink,x,z,form,lee+(rng()-.5)*3.4,.66+.75*rng(),.20+.57*rng(),rng,site.speciesId);
+   fragment(sink,x,z,form,lee+(rng()-.5)*3.4,scale*(.66+.75*rng()),.20+.57*rng(),rng,site.speciesId);
   }
  }
 }

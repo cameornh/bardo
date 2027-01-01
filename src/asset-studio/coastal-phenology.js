@@ -2,7 +2,7 @@
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
  'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub',frostweed:'scrub',
- 'coastalplain-honeycombhead':'scrub'
+ 'coastalplain-honeycombhead':'scrub','yaupon-holly':'woodland'
 };
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
@@ -41,6 +41,8 @@ const plants={
  'yaupon-holly':[72,128,428,'fruit'],
  'sand-holly':[72,151,340,'fruit'],
  'red-bay':[86,139,309,'fruit'],
+ 'southern-live-oak':[59,111,355,'acorn'],
+ 'southern-magnolia':[96,180,337,'cone'],
  sparkleberry:[64,132,405,'fruit'],
  'dune-blueberry':[48,116,218,'berry'],
  'gopher-apple':[85,210,300,'fruit'],
@@ -54,7 +56,7 @@ const plants={
  'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
 };
 // The first drupes are green. Ripe pigment crosses in as these same clusters mature.
-const ripening={'chapman-oak':251,'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'red-bay':249,sparkleberry:268,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
+const ripening={'southern-live-oak':267,'southern-magnolia':251,'chapman-oak':251,'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'red-bay':249,sparkleberry:268,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
 const foliageWindows={'coastalplain-honeycombhead':[49,333],frostweed:[72,342],'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};

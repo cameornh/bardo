@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {yaupon,sandHolly,redBay,sparkleberry} from '../../src/asset-studio/woodland-edge.js';
+import {yaupon,sandHolly,redBay,sparkleberry,hammockTrees} from '../../src/asset-studio/woodland-edge.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod,frostweed,adamsNeedle,honeycombhead} from '../../src/asset-studio/drift-seed.js';
 import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
 import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
@@ -45,6 +45,7 @@ for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach',
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 add('Beach','Plants & algae','Woodland',redBay.id,redBay.name,redBay.scientificName,redBay.note);
 add('Beach','Plants & algae','Woodland',sparkleberry.id,sparkleberry.name,sparkleberry.scientificName,sparkleberry.note);
+for(const tree of hammockTrees)add('Beach','Plants & algae','Woodland',tree.id,tree.name,tree.scientificName,tree.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
 for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod,frostweed,adamsNeedle,honeycombhead])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={

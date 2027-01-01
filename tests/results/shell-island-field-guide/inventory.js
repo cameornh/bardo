@@ -431,7 +431,7 @@ const inventory=[
   "id": "yaupon-holly",
   "name": "Yaupon holly",
   "latin": "Ilex vomitoria",
-  "note": "Look along the sheltered edge of the dunes for a low evergreen with small oval leaves. Both sexes flower white in spring. A mature female within pollen range can carry red fruit into winter. Watch the ground beneath it for feeding mockingbirds."
+  "note": "Look along the sheltered edge of the dunes for a low evergreen with small oval leaves. Both sexes offer nectar in spring. A mature female within pollen range can carry red fruit into winter, with larger crops in gaps between trees. Watch the ground beneath it for feeding mockingbirds."
  },
  {
   "status": "Beach",
@@ -450,6 +450,24 @@ const inventory=[
   "name": "Sparkleberry",
   "latin": "Vaccinium arboreum",
   "note": "Look beneath the taller trees for twisting cinnamon stems and small oval leaves. Clusters of white bells in spring give way to nearly black berries that can last into winter. More fruit falls beneath well-lit crowns with flowering neighbours."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Woodland",
+  "id": "southern-live-oak",
+  "name": "Southern live oak",
+  "latin": "Quercus virginiana",
+  "note": "On stable ground behind the dunes, look for long, low limbs spreading wider than the tree is tall. Clusters of small evergreen leaves cast patchy shade over fruiting shrubs. Catkins hang in spring and acorns ripen in autumn."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Woodland",
+  "id": "southern-magnolia",
+  "name": "Southern magnolia",
+  "latin": "Magnolia grandiflora",
+  "note": "Search sheltered woodland on fresh, well-drained sand. Large leathery leaves crowd the tips of branches on a tapering evergreen crown. Creamy white cups open in spring and early summer. Red seeds emerge from upright cones in autumn."
  },
  {
   "status": "Beach",
@@ -2346,28 +2364,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Southern live oak",
-  "latin": "",
-  "note": "Canopy gaps alter understory light, berries and litter.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Southern magnolia",
-  "latin": "",
-  "note": "Canopy gaps alter understory light, berries and litter.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",
