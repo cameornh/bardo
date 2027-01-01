@@ -13,6 +13,8 @@ import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './
 // frame, consume the recruitment RNG, or use the viewing distance as time.
 import {randomSequence} from './family.js';
 import {muscleReserve} from './wildlife-metabolism.js';
+import {startFisher} from './surface-fishers.js';
+import {fishers} from './fishing-bill.js';
 import {idOf,travelMode,travelSpeed} from './wildlife-locomotion.js';
 import {visitorGroups,groups} from './wildlife-presence.js';
 import {bodyLength,dimensions} from './wildlife-anatomy.js';
@@ -141,6 +143,9 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  restoreReserve(a,a.stamina,seconds);
  if(a.handMemory?.until<=sim.time)a.handMemory=undefined;
  if(!pocket&&settled(a))return;
+ // For an open flight lane the survey already supplies the phase and
+ // extent. Use the current time and reserves instead of a random offset.
+ if(!pocket&&a.patrol&&fishers[a.guild])return startFisher(a,land,level,sim.time);
  const mode=travelMode(a),id=idOf(a),random=draws(sim,key,a,index);
  const speed=travelSpeed(a,mode);
  const oldBed=land.height(a.x,a.z),lift=a.y-oldBed;
@@ -257,6 +262,10 @@ export function checkpointPose(a){
    outward,inward,tripAt,turnBack,shoreUntil,fleeUntil,fleeHeading,fear,alertStage}));
  }
  if(a.bipedRig?.motion){
+  if(a.patrol){
+   const {patrol,homeX,homeZ,state,stateLabel,feedTimer,digestUntil,captures}=a;
+   Object.assign(pose,structuredClone({patrol,homeX,homeZ,state,stateLabel,feedTimer,digestUntil,captures}));
+  }
   if(a.bankX!=null){
    const {strikeY,bankX,bankZ,flatSite,roostSite,surveyLevel,surveyAt}=a;
    Object.assign(pose,{strikeY,bankX,bankZ,flatSite,roostSite,surveyLevel,surveyAt});

@@ -195,6 +195,7 @@ export function rememberSector(sim, key, away=false) {
  return {...pelagic,bases,encrusters,biodeposits,sandBed:rec.sandBed,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
   flyRoster:!away&&rec.habitat?.has('shore-fly')?colonySites(rec.habitat,'kelp-fly','kelpFlies').map(({speciesId})=>({speciesId})):undefined,
   snowyPloverSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyPlovers||undefined,
+  fisherSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.leastTerns||undefined,
   heronSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.greatBlueHerons||undefined,
   turnstoneSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.ruddyTurnstones||undefined,
   semipalmatedSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.semipalmatedPlovers||undefined,
@@ -444,6 +445,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  const newPlovers=!saved.snowyPloverSurvey&&!saved.rows.some(row=>row[0]==='snowy-plover');
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||a.vault&&!saved.vaultSurvey||
   (newPlovers&&a.guild==='snowyPlovers')||
+  (!saved.fisherSurvey&&waders[a.guild]?.aerial&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.heronSurvey&&a.guild==='greatBlueHerons'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.turnstoneSurvey&&a.guild==='ruddyTurnstones'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.semipalmatedSurvey&&a.guild==='semipalmatedPlovers'&&!saved.rows.some(row=>row[0]===a.speciesId))||

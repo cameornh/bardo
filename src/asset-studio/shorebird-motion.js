@@ -1,3 +1,4 @@
+import {billResistance,fisherForms} from './fishing-bill.js';
 import {trailingChain,resizeChain,advanceChain} from './passive-chain.js';
 import {contactForces,solveLimb} from './ground-stride.js';
 import {contactSpace,footing,reaction,resolveTrunk} from './animal-support.js';
@@ -27,6 +28,8 @@ const build={
  'ruddy-turnstone':[.225,.112,.0017],
  willet:[.36,.215,.0017],
  'sanderling':[.19,.060,.0015],
+ 'least-tern':[.22,.045,.006],
+ 'black-skimmer':[.45,.315,.008],
  'royal-tern':[.46,.41,.008],
  'laughing-gull':[.39,.29,.009]
 };
@@ -125,7 +128,7 @@ export function floatBird(a,surface){
 const bodyKeys=['x','y','z','yaw','vx','vy','vz','airborne','headYaw','pitch','roll','bedY','bed','speed'];
 const poseKeys=['x','y','z','yaw','pitch','roll','headYaw','gazePitch','gazeYaw','gazeWeight','phase','strikeY'];
 const limbKeys=['hipX','hipY','hipZ','kneeX','kneeY','kneeZ','footX','footY','footZ','footYaw'];
-const rigKeys=['wingFlap','wingOuterFlap','spread','neckPitch'];
+const rigKeys=['gape','wingFlap','wingOuterFlap','spread','neckPitch'];
 function copy(out,a,keys){for(const k of keys)out[k]=a[k];return out;}
 
 // Behaviour predicts a desired step, including turns, takeoff and
@@ -216,7 +219,8 @@ function wingStroke(a,frame,ctx,order,space,h,held){
  rig.wingFlap=.84*s.effort*sin(s.beat);
  // Distal primaries lag the driven shoulder. Limit extension against
  // the substrate, particularly during liftoff and landing.
- const low=-(a.y-a.bed+.02*L)/(.81*maxSpan);
+ const floor=fisherForms[a.speciesId]?max(a.bed,space.water?.surface??-Infinity):a.bed;
+ const low=-(a.y-floor+.02*L)/(.81*maxSpan);
  rig.wingFlap=max(rig.wingFlap,low);
  rig.wingOuterFlap=max(low,rig.wingOuterFlap+(1-exp(-h*omega))*(1.12*rig.wingFlap-rig.wingOuterFlap));
  s.lift=0;
@@ -319,7 +323,12 @@ export function stepBird(a,dt,ctx,order){
   for(let i=0;i<2;i++)solveLimb(a,s,s.feet[i],frame.feet[i],ik);
  }
  const g=1-exp(-dt*11);
- rig.neckPitch+=g*((order.probing?.78:0)-rig.neckPitch);
+ rig.neckPitch+=g*((order.neckPitch??(order.probing?.78:0))-rig.neckPitch);
+ if(fisherForms[a.speciesId]){
+  const gape=rig.gape??0;
+  rig.gape=gape+((order.gape??0)-gape)*(-Math.expm1(-dt*32));
+  if(rig.neckPitch>.01)billResistance(a,ctx,dt);
+ }
  a.headYaw=(a.headYaw||0)+g*turn((order.headYaw||0)-(a.headYaw||0));
  a.pitch=(a.pitch||0)+g*((order.pitch||0)-(a.pitch||0));
  a.roll=(a.roll||0)+g*((order.roll||0)-(a.roll||0));

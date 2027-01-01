@@ -14,6 +14,8 @@ import {observeDanger,respondToCue,advanceAlarm,power} from './wildlife-defence.
 import {immersion,swimColumn,verticalRadius} from './island-shore/surface-swimming.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {stepShoreFly} from './shore-fly.js';
+import {fishingOrder} from './surface-fishers.js';
+import {fishers,bladeContact} from './fishing-bill.js';
 import {tidalHunters,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
@@ -386,7 +388,7 @@ export class StimulusField {
   out.sourceId=null;let strongest=0;
 
   const isAquatic = AQUATIC_SPECIES.has(agent.speciesId);
-  const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'shore-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
+  const isAerial = !!(fishers[agent.guild]&&agent.airborne) || agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'shore-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
   const R = 0.22; // nominal threat visual half-radius for Hemmi (2005) retinal rate
 
   // Keep same-step alarms and player interactions synchronous.
@@ -912,6 +914,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(fishers[a.guild])return bladeContact(a,p,ctx);
  if(tidalHunters[a.guild])return inWadingRange(a,p,ctx);
  if(a.guild==='swimmingCrabs' && (p.guild==='bayScallops'||p.guild==='seagrassShrimp') &&
     Math.abs(a.y-p.y)>strikeRadius(a,p,crabReach))return false;
@@ -997,7 +1000,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   const {eye,tip,radius}=billLandmarks(pose);
   if(obscured(ctx.land,eye,prey.x,prey.y,prey.z))return false;
   const reach=radius+.5*(prey.width??prey.height??.2*prey.len)*(prey.sizeScale??1);
-  if(Math.hypot(tip.x-prey.x,tip.y-prey.y,tip.z-prey.z)>reach){
+  if(!fishers[predator.guild]&&Math.hypot(tip.x-prey.x,tip.y-prey.y,tip.z-prey.z)>reach){
    if(requested&&!requested.quarry)requested.quarry={x:prey.x,y:prey.y,z:prey.z};
    return false;
   }
@@ -4293,6 +4296,10 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  }
  if(a.handMemory&&watchLanding(a,dt,ctx))return;
  if(shoreSketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
+ if(fishers[a.guild]){
+  if(a.bipedRig?.intent&&dt>0)a.bipedRig.intent.order=fishingOrder(a,ctx);
+  return;
+ }
  if(tidalHunters[a.guild]){huntShallows(a,dt,ctx,isPlaced,consumePrey,preyExposure);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);

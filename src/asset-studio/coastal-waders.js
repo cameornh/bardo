@@ -5,6 +5,13 @@ import {recordMeal,recordSwashMeal,strandBudget} from './coastal-meal-audit.js';
 // of the oystercatchers use distant breeding grounds. The timing, turnover
 // and relative densities are model parameters, not survey counts.
 export const waders={
+ // Flying birds search a wet strip without needing a foothold. The
+ // shorter winter days limit visual search, but a trailing blade can
+ // encounter fish in the dark as well.
+ leastTerns:{diet:{baitfish:1},length:.22,flat:-.36,minDepth:.04,aerial:true,
+  winter:0,summer:1,spring:64,autumn:218,search:.018,maintenance:.00035,crowding:.005},
+ blackSkimmers:{diet:{baitfish:1},length:.45,flat:-.29,minDepth:.06,aerial:true,tactile:true,
+  winter:.75,summer:1,spring:67,autumn:235,search:.0045,maintenance:.00033,crowding:.005},
  greatBlueHerons:{diet:{baitfish:1},length:1.16,flat:-.22,minDepth:.025,wade:.356,
   winter:1,summer:.82,spring:70,autumn:240,search:.017,maintenance:.00031,crowding:.005},
  // Winter visitors pick surface prey on the wash and wrack lines. The
@@ -49,6 +56,10 @@ export function localShare(k,day){
 // reachable by a standing bird. Live birds additionally test the actual bed.
 export function flatAccess(p,tide){
  const water=tide?.effectiveDatumM??0;
+ if(p.aerial){
+  const half=p.halfBand??.16;
+  return saturate((water-p.minDepth-p.flat+half)/(2*half));
+ }
  const edge=water-(p.wade??.29)*p.length;
  if(p.minDepth==null)return saturate((p.flat+.16-edge)/.32);
  const half=p.halfBand??.16,top=Math.min(p.flat+half,water-p.minDepth);
@@ -66,13 +77,21 @@ export function waderRation(eco,k,source,key){
 
 const menus=Object.fromEntries(waderGuilds.map(k=>[k,[k,...Object.keys(waders[k].diet),'detritusPool','duneNutrients']]));
 
+// The regional light field retains an ambient floor at midnight.
+// Visual search fades through twilight even when that floor is nonzero.
+export function fishingLight(p,daylight,night=0){
+ return p.tactile?1:saturate(2*daylight)*(1-night);
+}
+
 // Settle local catches before pooling. Food already carried away in a bill
 // offsets only this consumer, prey and stretch. Tissue lost to crowding
 // enters litter. The guano share applies only to unassimilated food.
 export function feedWaders(eco,k,h,f,yieldShare,guanoShare){
  const p=waders[k],b=eco.seabirdBudgets[k],menu=menus[k],channel=mealChannel(k);
  const nutrients=menu.length-1,debrisPool=nutrients-1;
- const effort=h*flatAccess(p,f.tide)*saturate(f.daylight*2);
+ const light=p.aerial?fishingLight(p,f.daylight,f.nightSearch):saturate(f.daylight*2);
+ const clarity=p.aerial&&!p.tactile?Math.exp(-1.5*(eco.cycles.waterTurbidity??0)):1;
+ const effort=h*flatAccess(p,f.tide)*light*clarity;
  const paid=eco.mealCredits[k];
  advanceHabitat(eco,menu,(row,key,area)=>{
   const stock=Math.max(0,row[0]-.02);

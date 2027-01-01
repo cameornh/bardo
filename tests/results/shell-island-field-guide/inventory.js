@@ -2416,6 +2416,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "least-tern",
+  "name": "Least tern",
+  "latin": "Sternula antillarum",
+  "note": "Look for a white forehead below a black cap and a yellow bill with a dark tip. This small summer visitor can slow to a hover before diving at a fish. Cloudy water shortens its view. Look along the dry bank after dark. Disturbing a feeding bird can send it climbing away. Watch the wingtips trail the shoulders as it banks after release. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "black-skimmer",
+  "name": "Black skimmer",
+  "latin": "Rynchops niger",
+  "note": "The red and black lower bill extends beyond the upper one. Watch it dip into the water on low passes over the shallows. A fish near the surface can brush the blade even at night. The bird lifts its bill as it turns. Disturbing a feeding bird can send it climbing away. Watch the wingtips trail the shoulders as it banks after release. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "semipalmated-plover",
   "name": "Semipalmated plover",
   "latin": "Charadrius semipalmatus",
@@ -3375,17 +3393,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Gulf visitors",
   "id": null,
-  "name": "Black skimmer",
-  "latin": "",
-  "note": "Budget feeding visits, departure and long absences.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Gulf visitors",
-  "id": null,
   "name": "Blacktip shark",
   "latin": "",
   "note": "Budget feeding visits, departure and long absences.",
@@ -3411,17 +3418,6 @@ const inventory=[
   "name": "Loggerhead sea turtle",
   "latin": "",
   "note": "Budget feeding visits, departure and long absences.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Least tern",
-  "latin": "",
-  "note": "Test passage, disturbance and nesting only where appropriate.",
   "item": 21,
   "category": "Vertebrates"
  },

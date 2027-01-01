@@ -1,5 +1,6 @@
 // Fractions of bill-to-tail length. Local axes run forward, up and across.
 // Share the resting landmarks with the editable specimens.
+import {fishingBill,fisherForms} from './fishing-bill.js';
 import {billBed,birdAnatomy,faceFrame,featherGrowth,liveBirdForms,tailHalfSpan,tailVaneWidth} from './shorebird-form.js';
 import {updateCurveSize} from './curve-stroke.js';
 
@@ -66,6 +67,7 @@ function worldFrame(a,pitch,roll){
 // Both sight and contact use the drawn upper jaw. A hypothetical full dip
 // gives a stance to aim for. Only the current pose can actually take a bite.
 export function billLandmarks(a,probeDepth){
+ if(fisherForms[a.speciesId])return fishingBill(a);
  if(!beachBirds[a.speciesId]){
   const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
   const L=a.len*(a.sizeScale??1),c=Math.cos(a.yaw),s=Math.sin(a.yaw);

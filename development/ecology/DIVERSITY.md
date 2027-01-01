@@ -10,10 +10,12 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
 | Invertebrates | 130–180 | 156 | 87 | 69 |
-| Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 206 | 88 |
+| Vertebrates | 50–70 | 64 | 47 | 17 |
+| Total | 245–335 | 294 | 208 | 86 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Least terns and black skimmers](FOOD-WEB-CHECKS.md#fishing-in-flight) hunt small fish from the air. A tern looks down and dives toward a fish. A skimmer trails its longer lower bill through the water and can feed in darkness.
 
 [Predaceous diving beetles and giant water bugs](FOOD-WEB-CHECKS.md#pond-hunters) share emerging midges with backswimmers and water striders. A swimming beetle sweeps the pond with its jaws. A water bug can intercept rising prey with folded forelegs close to the surface.
 
@@ -143,7 +145,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
-| 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
-| 21 | Vertebrates | Open beach | Least tern | Test passage, disturbance and nesting only where appropriate. |
+| 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
 | 15 | Life stages | Water column | Marine invertebrate larvae | Move larval food and recruits between plankton and benthic stocks. |
 | 18 | Other organisms | Woodland | Litter fungi | Follow damp leaf decomposition into nutrients and visible fruiting. |

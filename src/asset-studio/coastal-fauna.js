@@ -206,7 +206,8 @@ import {buildBodyBasis, groundSupportHeight, createCrabRig, createBipedRig, step
 import {bankStem,stemGrazer,purple,treeCrab,climber} from './bank-grazing.js';
 import {bankFiddler} from './marsh-fiddler.js';
 import {tideAt} from './swale-surface.js';
-import {StimulusField, surveyFiddler, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
+import {fishPass,startFisher} from './surface-fishers.js';
+import {StimulusField, consumePrey, surveyFiddler, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 
 export {FAUNA_SECTOR_M};
@@ -1376,6 +1377,8 @@ export class CoastalFaunaSim {
     a.displayPhase??=a.phase;
     if(!returning)surveyFiddler(a,land,this.ecology,this.time,swaleWater(this)*a.tideFactor,this.marshStand);
    }
+   if(a.patrol&&waders[a.guild]?.aerial&&!returning&&!this.archive.get(secKey)?.fisherSurvey)
+    startFisher(a,land,this.ecology.tide?.effectiveDatumM??seaLevel,this.time??0);
    if(dorsalRig(a)&&!returning)surveyPipefish(a,land,seaLevel,this.ecology);
    if(a.jet&&!returning)primeBell(a,this.swaleLevel??seaLevel);
    if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
@@ -3358,7 +3361,11 @@ export class CoastalFaunaSim {
      if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!shoreSketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
-    if(a.bipedRig?.intent)finishBird(a,dt,ctx);
+    if(a.bipedRig?.intent){
+     const fishing=a.bipedRig.intent.order?.fishing;
+     finishBird(a,dt,ctx);
+     if(fishing)fishPass(a,ctx,consumePrey);
+    }
     if((a.confined||obstacles)&&ctx.shieldSteps?.at(-1)?.a!==a)
      checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t,shellField);
    }

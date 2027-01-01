@@ -542,7 +542,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   }
  }
  if(a.bipedRig&&(beachBirds[a.speciesId]||a.bipedRig.motion)){
-  const {eye,tip,radius,neck}=billLandmarks(a);
+  const {eye,tip,radius,neck,hinge,upper}=billLandmarks(a);
   const head=new V(eye.x,eye.y,eye.z);
   if(neck){
    let last=new V(...neck.start);
@@ -553,7 +553,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    }
    segment(out,last,head,.041*l);
   }else segment(out,center,head,.08*l);
-  segment(out,head,new V(tip.x,tip.y,tip.z),radius);
+  if(hinge){
+   const base=new V(hinge.x,hinge.y,hinge.z);
+   segment(out,head,base,.048*l);
+   for(const q of [tip,upper])segment(out,base,new V(q.x,q.y,q.z),radius);
+  }else segment(out,head,new V(tip.x,tip.y,tip.z),radius);
  }
  if(a.bipedRig?.motion?.tail){
   let prev=point(-.20*l,.045*l,0);

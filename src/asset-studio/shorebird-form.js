@@ -1,3 +1,5 @@
+import {drawFisher} from './surface-fisher-form.js';
+import {fisherForms} from './fishing-bill.js';
 import {drawWader} from './wader-form.js';
 import {waderFace} from './wader-neck.js';
 
@@ -11,7 +13,7 @@ export const shorebirdForms = {
  'american-oystercatcher': {width:.126,keel:.13,head:.086,neck:.238,crown:.177,bill:.222,tail:.38,chord:.14,wrist:.54,sweep:.26},
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
-export const liveBirdForms={...shorebirdForms,
+export const liveBirdForms={...shorebirdForms,...fisherForms,
  redhead:{width:.164,keel:.146,head:.111,neck:.24,crown:.197,bill:.128,
   tail:.41,chord:.174,wrist:.5,sweep:.2,toe:.125,freeTail:.208,immersedDensity:800},
  'lesser-scaup':{width:.164,keel:.146,head:.106,neck:.225,crown:.191,bill:.134,
@@ -128,6 +130,8 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  density*=emerge;
  if(density<.002)return;
  const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
+ if(p.lower)return drawFisher(a,p,L,point,s=>shorebirdWing(a,p,s,L,dimensions),
+  out,tools,density,full,mid,detail,materials);
  if(p.longNeck){
   const {headPoint,tip,neck}=faceFrame(a,p,L,point,probing);
   return drawWader(a,p,L,point,headPoint,tip,neck,s=>shorebirdWing(a,p,s,L,dimensions),
@@ -270,7 +274,7 @@ export function shorebirdWing(a,p,s,L,dimensions,spread=a.bipedRig?.spread??(a.a
  const rig=a.bipedRig;
  const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
  const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
- if(p.longNeck){
+ if(p.longNeck||p.lower){
   // The span includes the body. Resolve the vertical excursion out of
   // the available span and share the wrist with the contact envelope.
   const sh=[.048,.043,s*p.width*.60],w=half*p.wrist;

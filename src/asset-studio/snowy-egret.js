@@ -1,3 +1,5 @@
+import {fishers} from './fishing-bill.js';
+import {surveyFisher} from './surface-fishers.js';
 import {notice,obscured} from './animal-attention.js';
 import {billLandmarks} from './beach-birds.js';
 import {waders} from './coastal-waders.js';
@@ -22,7 +24,7 @@ export const heron={id:'great-blue-heron',guild:'greatBlueHerons',commonName:'Gr
  scientific:'Ardea herodias',group:'Shallow-water wader',scaleRangeCm:[103,129],
  bodyHeight:.233,width:.22,span:1.64,legs:.38,upperLeg:.47,lowerLeg:.58,color:[.222,.292,.366],accent:[.91,.476,.049],
  surveySalt:71909,searchLengths:4.6,stride:.23,bucket:'forageFish',food:'fish',submerged:true,watch:'waiting for fish'};
-export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet,[turnstone.guild]:turnstone,[semipalmated.guild]:semipalmated};
+export const tidalHunters={...fishers,[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet,[turnstone.guild]:turnstone,[semipalmated.guild]:semipalmated};
 export const wadingBirds=Object.fromEntries(Object.values(tidalHunters).map(b=>[b.id,b]));
 const water=(ctx,x,z)=>ctx.waterHeightAtFn?.(ctx.sea,ctx.land,x,z)??ctx.seaLevel;
 const reach=a=>waders[a.guild].wade*a.len*(a.sizeScale??1);
@@ -53,6 +55,7 @@ function shallows(land,sea,x,z,limit,phase,diet,preferred=diet.flat){
 
 export function surveyWader(bird,land,point,along,rng,add,sea,bay,flats,wrackAt){
  const diet=waders[bird.guild];
+ if(diet.aerial)return surveyFisher(bird,land,point,along,rng,add,sea,bay);
  // Prospect the same physical terraces as the surface fauna, regardless
  // of occupancy. Pick a transect independently where none were surveyed.
  const level=land.climate.seaLevelOffset,t=rng();

@@ -207,6 +207,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const wader=coastal.agents.find(a=>a.speciesId==='snowy-egret');
  assert.ok(wader);
  forms.set(wader.speciesId,{a:wader});
+ for(const id of ['least-tern','black-skimmer'])forms.set(id,{a:coastal.agents.find(a=>a.speciesId===id)});
  forms.set('great-blue-heron',{a:coastal.agents.find(a=>a.speciesId==='great-blue-heron')});
  forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
  forms.set('semipalmated-plover',{a:coastal.agents.find(a=>a.speciesId==='semipalmated-plover')});

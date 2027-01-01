@@ -862,3 +862,12 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [University of Virginia, Mountain Lake Biological Station, Predaceous diving beetles](https://mlbs.virginia.edu/organism/predaceous-diving-beetle-larvae) · Chat · Fringed hind legs and the buoyancy of the air stored under adult wing covers.
 - [University of Florida IFAS, Giant water bugs](https://ask.ifas.ufl.edu/publication/IN578) · Chat · Florida members of Belostomatidae and their aquatic prey.
 - [National Park Service, Giant water bug](https://www.nps.gov/articles/giant-water-bug.htm) · Chat · Flattened body, ambush posture, grasping forelegs and the rear breathing appendage.
+
+### Fishing in flight
+
+- [Florida Fish and Wildlife Conservation Commission, Least tern](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/least-tern/) · Chat · Seasonal presence on Florida beaches, bare sand and small fish.
+- [Audubon Gulf Restoration, Least tern](https://www.audubon.org/gulf-restoration/least-tern) · Chat · Hovering and plunge diving in shallow water.
+- [Cornell Lab of Ornithology, Least tern identification](https://blog.allaboutbirds.org/guide/Least_Tern/id) · Chat · Length, mass, span, forked tail and field marks.
+- [Florida Fish and Wildlife Conservation Commission, Black skimmer](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/black-skimmer/) · Chat · Florida presence including Bay County, beach habitat and feeding flights.
+- [Audubon, Black skimmer](https://www.audubon.org/field-guide/bird/black-skimmer?nid=15336&site=fl) · Chat · Tactile feeding at night with the elongated lower bill.
+- [Cornell Lab of Ornithology, Black skimmer identification](https://www.allaboutbirds.org/guide/Black_Skimmer/id) · Chat · Adult dimensions, wing shape and the two colours on the bill.
