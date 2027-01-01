@@ -1,3 +1,4 @@
+import {bankFrame} from './bank-form.js';
 import {reefFrame} from './reef-frame.js';
 import {raccoonFrame} from './raccoon-form.js';
 import {beetleFrame,hopperFrame,isopodFrame,earwigFrame,roveFrame,amphipodFrame} from './hopper-frame.js';
@@ -123,6 +124,7 @@ function carry(a,s){
   f.x+=dx;f.y+=dy;f.z+=dz;
   f.plant=false;f.anchor=null;f.swing=0;f.load=0;
  }
+ if(s.onAxis)s.onAxis=false;
  s.contacts=0;
  a.vx=a.vy=a.vz=s.rate=0;
  s.previous=null;
@@ -165,6 +167,40 @@ function pedalContacts(a,s,frame,space,walk,turnRate,h,contacts){
  }
 }
 
+// A flexible sole can turn onto a fixed, rooted axis. Only skin in
+// reach supplies shear. Adhesion scales with the width of the contact
+// strip, while the weight and impulse to arrest a slip scale with mass.
+// The support takes the opposite reaction at the fixed land boundary.
+function climbAxis(a,s,frame,{axis,bed,speed},h,lift){
+ const L=frame.length,base=frame.base,t=(a.y-bed)/axis.height;
+ const x=axis.x+axis.dx*t,z=axis.z+axis.dz*t;
+ const dx=x-a.x,dz=z-a.z,d=hypot(dx,dz),gap=d-axis.radius-base;
+ const error=turn(atan2(dz,dx)-a.yaw);
+ if(t<0||t>=1||!d||abs(gap)>frame.reach||abs(error)>.59)return false;
+ const nx=dx/d,nz=dz/d;
+ const width=min(axis.radius*2,.32*L);
+ const shear=frame.adhesion*width*.63*L*(1-(gap/frame.reach)**2)*cos(error);
+ const accel=shear/s.mass;
+ if(!accel)return false;
+ const rate=-Math.expm1(-60*h)/h;
+ const ay=(speed-a.vy)*rate+9.81-lift;
+ const ax=(axis.dx*speed/axis.height+gap*nx*18-a.vx)*rate;
+ const az=(axis.dz*speed/axis.height+gap*nz*18-a.vz)*rate;
+ const scale=min(1,accel/(hypot(ax,ay,az)||1));
+ a.vx+=ax*h*scale;a.vz+=az*h*scale;a.vy+=(ay*scale+lift-9.81)*h;
+ s.rate+=(clamp(5*error,frame.maxTurn)-s.rate)*rate*h*scale;
+ s.wave=((s.wave??0)+h*speed/L*8*Math.PI)%(2*Math.PI);
+ s.contacts=s.feet.length;s.onAxis=true;
+ for(let i=0;i<s.feet.length;i++){
+  const f=s.feet[i],b=frame.feet[i],w=clamp(b.z,width*.43);
+  const radial=base+gap-frame.sole;
+  f.x=a.x+nx*radial-nz*w;f.z=a.z+nz*radial+nx*w;
+  f.y=a.y+b.f;f.yaw=a.yaw;f.plant=true;f.anchor=null;
+  f.load=abs(ay)*s.mass*scale*(1+.9*cos(s.wave-b.offset))/s.contacts;
+ }
+ return true;
+}
+
 export function contactForces(a,s,frame,space,order,h,dt,alpha){
  const {feet,mass}=s,hand=a.carried;
  const error=turn(order.heading-a.yaw);
@@ -177,6 +213,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
  const base=frame.base??0;
  if(frame.webArea)s.dive=order.depthGoal==null?0:clamp((a.y-order.depthGoal)/(order.brakingDistance??frame.length),1);
  const lift=frame.webArea||frame.wade?immerse(a,s,frame,space.water,h,walk,yaw):0;
+ if(order.climb&&frame.adhesion&&!hand&&climbAxis(a,s,frame,order.climb,h,lift))return;
  const contacts=[];
  if(frame.pedal)pedalContacts(a,s,frame,space,walk,yaw,h,contacts);
  else for(let i=0;i<feet.length;i++){
@@ -235,7 +272,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -256,6 +293,7 @@ export function initPair(a,land){
 }
 
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
+ if(a.stride?.walker==='bank')return stepStride(a,dt,ctx,order,bankFrame(a));
  if(a.stride?.walker==='rove')return stepStride(a,dt,ctx,order,roveFrame(a));
  if(a.stride?.walker==='earwig')return stepStride(a,dt,ctx,order,earwigFrame(a));
  if(a.stride?.walker==='isopod')return stepStride(a,dt,ctx,order,isopodFrame(a));
@@ -354,6 +392,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
   q.ground=floor.y;q.support=floor.part?.handle??null;
  }
  for(let j=1;j<=ticks;j++){
+  if(s.onAxis)s.onAxis=false;
   contactForces(a,s,frame,space,order,h,dt,j/ticks);
   if(order.aerodynamics)order.aerodynamics(a,s,h,ctx,order);
   if(!a.carried){
@@ -407,7 +446,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
  const span=frame.span??.023;
  const fore=at(a,span,0,0),rear=at(a,-span,0,0);
  const top=p=>footing(space,p.x,p.z,a.y-base+frame.reach).y;
- const pitch=a.carried||s.paddling>.14?0:atan2(clamp(top(fore)-top(rear),1.5*span),2*span);
+ const pitch=s.onAxis?Math.PI*.5:a.carried||s.paddling>.14?0:atan2(clamp(top(fore)-top(rear),1.5*span),2*span);
  s.pitch+=(1-exp(-dt*23))*(pitch-s.pitch);
  s.x=a.x;s.y=a.y;s.z=a.z;
  space.finish();

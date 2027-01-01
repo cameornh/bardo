@@ -5,8 +5,9 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
+export const bankGroups=['coffeeSnails','marshIsopods'];
 export const bottomGroups=['scaup','pinks','sardines','redheads'];
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal',...bottomGroups,'treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function shoreSector(land,a){
@@ -70,7 +71,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),...(forage?{forage}:{}),present:false};
 }
 
-export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal',...bottomGroups,'treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
+export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
 
 // Open surveys sample a staggered sequence of visits. Transfer the
 // individual, never the source of future arrivals, between sites.
@@ -112,7 +113,7 @@ export function transferVisitors(sim){
    const target=sim.sectorRecords.get(next);
    if(!target)continue;
    if(a.transferred)sites.splice(i,1);
-   else if(bottomGroups.includes(group)){
+   else if(bottomGroups.includes(group)||bankGroups.includes(group)){
     (source.pendingVisits??=[]).push({group,slot:{...surveySite(a),cycle:a.cycle}});
     sites.splice(i,1);
    }

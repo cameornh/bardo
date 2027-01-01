@@ -5,6 +5,7 @@ import {shellContacts} from './clam-form.js';
 import {amphipodShape} from './amphipod-form.js';
 import {roveShape} from './rove-form.js';
 import {earwigShape} from './earwig-form.js';
+import {bankShape} from './bank-form.js';
 import {isopodShape} from './wrack-isopod-form.js';
 import {birdHopperPose} from './bird-hopper-form.js';
 import {darklingPose} from './beach-darkling.js';
@@ -125,6 +126,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  if(a.stride?.walker==='amphipod'){
   const parts=[];
   amphipodShape(a,parts,span);
+  return parts;
+ }
+ if(a.stride?.walker==='bank'){
+  const parts=[];
+  bankShape(a,parts,span);
   return parts;
  }
  if(a.kind==='wrack-isopod'||a.kind==='beach-earwig'||a.kind==='rove-beetle'){

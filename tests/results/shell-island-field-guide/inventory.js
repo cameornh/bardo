@@ -2189,6 +2189,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Marsh & swale",
+  "id": "coffee-bean-snail",
+  "name": "Coffee bean snail",
+  "latin": "Melampus bidentatus",
+  "note": "Look for a chestnut shell with a low spire and pale spiral bands on the damp bank. At night the snail rasps fallen plant material. Watch it turn up a rooted cordgrass stem when the flat floods. Lifting the foot breaks its grip. Once it lands, watch it creep away from your hand. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "saltmarsh-isopod",
+  "name": "Saltmarsh isopod",
+  "latin": "Cyathura polita",
+  "note": "Look for a slender, jointed crustacean with two pairs of feelers. It ventures out to feed in quiet shallow water and retreats between low banks of sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
   "id": "marsh-tree-crab",
   "name": "Marsh tree crab",
   "latin": "Aratus pisonii",
@@ -2704,28 +2722,6 @@ const inventory=[
   "name": "Florida stone crab",
   "latin": "",
   "note": "Test nursery cover, molting, migration and prey size.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Coffee bean snail",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Saltmarsh isopod",
-  "latin": "",
-  "note": "Connect burrows and stem refuges to tidal exposure.",
   "item": 16,
   "category": "Invertebrates"
  },

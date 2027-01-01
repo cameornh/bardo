@@ -30,7 +30,7 @@ import {bindReef} from './island-shore/reef-feeding.js';
 import {orientTenant} from './refuge-interiors.js';
 import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
-import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
+import {archiveSites,travelClock,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {amphipodShape} from './amphipod-form.js';
 import {startAmphipod} from './amphipod.js';
 import {stepPockets,drawPockets} from './sediment-pocket.js';
@@ -82,7 +82,7 @@ import {connectActor,packJoinPigment} from './fauna-joins.js';
 import {PoseVisibility} from './fauna-visibility.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
-import {occupied,visitorPresent,transferVisitors,bottomGroups,reopenVisits} from './wildlife-presence.js';
+import {occupied,visitorPresent,transferVisitors,bottomGroups,bankGroups,reopenVisits} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
 import {tidalHunters,surveyWader} from './snowy-egret.js';
 import {barrierSpecies,snowyPlover,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
@@ -140,6 +140,7 @@ import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {roveSites,stepRoves,drawRoves} from './rove-beetle.js';
 import {earwigSites,stepEarwigs,drawEarwigs} from './beach-earwig.js';
+import {bankSites,stepBank,drawBank} from './bank-visitors.js';
 import {isopodSites,stepIsopods,drawIsopods} from './wrack-isopod.js';
 import {seedDarklings,stepDarklings,drawDarklings} from './beach-darkling.js';
 import {birdHopper} from './coastal-insects.js';
@@ -1528,11 +1529,21 @@ export class CoastalFaunaSim {
      }
      rec[group]=sites??survey?.[group]??grazers[group];
     }
+    let bank;
+    for(const group of bankGroups){
+     if(saved&&!saved[group]&&saved.awaySince==null)continue;
+     const sites=returnSites(this,land,secKey,saved,group,field.seaLevel);
+     if(!sites&&band==='bay')bank??=bankSites(this,land,secKey,aStart,aEnd,worldAtShore,
+      makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+67591)));
+     if(sites||bank)rec[group]=sites??bank[group];
+    }
+    if(saved?.bankPockets||bank)rec.bankPockets=structuredClone(saved?.bankPockets??bank.bankPockets);
     if(saved?.pendingVisits){
      rec.pendingVisits=structuredClone(saved.pendingVisits);
      reopenVisits(rec,field);
     }
     for(const group of bottomGroups)if(rec[group])stepBottomSites(rec[group],0,field);
+    if(rec.coffeeSnails||rec.marshIsopods)stepBank(rec,0,field,saved?.awaySince==null?0:travelClock(this,saved));
     if(band==='bay'){
      const survey=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62177));
      // Preserve an active save's exact roster. Start any missing meadow
@@ -2914,6 +2925,7 @@ export class CoastalFaunaSim {
     if(sector.sandWasps?.length)stepSandWasps(sector.sandWasps,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.pendingVisits)reopenVisits(sector,insectCtx);
+    if(sector.coffeeSnails||sector.marshIsopods)stepBank(sector,dt,{...insectCtx,sea,seaLevel:swaleWater(this),exchange:water.exchange});
     if(sector.pinks?.length||sector.scaup?.length||sector.redheads?.length||sector.sardines?.length){
      const field={...insectCtx,sea,seaLevel:swaleWater(this),waterHeightAtFn:sea?.height?waterHeightAt:undefined,
       exchange:water.exchange,shellField,predatorsSea:this._flat.predatorsSea};
@@ -3603,6 +3615,9 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
+  if(rec.bankPockets?.length)drawPockets(rec.bankPockets,cameraPos,displayBed,out,pushSegment);
+  for(const group of bankGroups)if(rec[group]?.length)
+   drawBank(rec[group],cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.pockets?.length)drawPockets(rec.pockets,cameraPos,displayBed,out,pushSegment);
   if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
@@ -4410,7 +4425,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.bandPigment){
   core.set([...e.bandPigment,-.625],i4);
   const u=1/(e.ax**2+e.ay**2+e.az**2),v=1/(e.sx**2+e.sy**2+e.sz**2);
-  axis.set([e.ax*u,e.ay*u,e.az*u,0],i4);
+  axis.set([e.ax*u,e.ay*u,e.az*u,e.bandSpacing??0],i4);
   buffers.mate.set([e.sx*v,e.sy*v,e.sz*v,0],i4);
  }
  if(e.reefPigment){
@@ -5055,7 +5070,16 @@ export class CoastalFaunaView {
       float aa=clamp(fwidth(edge),.016,.48);
       pigment=mix(pigment,vCore.xyz,1.-smoothstep(-aa,aa,edge));
      }
-     if(vCore.w == -.625){
+     if(vCore.w == -.625 && vFrame.w>0.){
+      vec3 q=vRimWorld+vFrontW*(thick*dome);
+      float u=dot(q,vFrame.xyz),v=dot(q,vMate.xyz);
+      float t=(u-.043*v)*vFrame.w+.07;
+      float edge=abs(abs(t)-.5)-.068;
+      float aa=clamp(fwidth(t),.012,.38);
+      float growth=.035*sin(54.*t+.5*v)*max(0.,1.-aa*10.);
+      pigment=mix(pigment*(1.+growth),vCore.xyz,.73*(1.-smoothstep(-aa,aa,edge)));
+     }
+     else if(vCore.w == -.625){
       // Five pairs of interrupted bands. Pigment stays on the shell
       // through body turns and flexion, without raised spots.
       vec3 q=vRimWorld+vFrontW*(thick*dome);
@@ -5829,7 +5853,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.earwigs,sector.roveBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.coffeeSnails,sector.marshIsopods,sector.isopods,sector.earwigs,sector.roveBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

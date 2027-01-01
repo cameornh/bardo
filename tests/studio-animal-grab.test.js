@@ -15,6 +15,7 @@ import {stepBackswimmers} from '../src/asset-studio/backswimmer.js';
 import {swimArrow} from '../src/asset-studio/arrow-shrimp.js';
 import {stepRoves} from '../src/asset-studio/rove-beetle.js';
 import {stepEarwigs} from '../src/asset-studio/beach-earwig.js';
+import {stepBank} from '../src/asset-studio/bank-visitors.js';
 import {stepIsopods} from '../src/asset-studio/wrack-isopod.js';
 import {stepDarklings} from '../src/asset-studio/beach-darkling.js';
 import {stepGrasshoppers} from '../src/asset-studio/seaside-grasshopper.js';
@@ -161,7 +162,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const warbler=bayVisitors.sectorRecords.get('gulf:0').warblers.find(a=>a.present);
  assert.ok(warbler);
  forms.set(warbler.kind,{a:warbler,group:'warblers'});
- for(const group of ['scaup','pinks','sardines','redheads']){
+ for(const group of ['scaup','pinks','sardines','redheads','coffeeSnails','marshIsopods']){
   const a=bayVisitors.sectorRecords.get('bay:1')[group].find(a=>a.present);
   assert.ok(a,group);
   forms.set(a.kind,{a,group});
@@ -352,6 +353,19 @@ test('live hand carries the entire articulated pose and releases each mobile sho
     if(i===1)assert.ok(a.y<y&&a.stride.contacts===0&&a.state==='evading');
    }
    assert.ok(a.stride.contacts>0&&a.y<a.size);
+   continue;
+  }
+  if(group==='coffeeSnails'||group==='marshIsopods'){
+   assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35,id);
+   assert.equal(a.stride.feet.length,group==='coffeeSnails'?12:14);
+   assert.ok(a.stride.feet.every(f=>!f.plant)&&!a.stride.onAxis);
+   const {y,vx}=a;
+   const rec={[group]:[a]};
+   for(let i=1;i<=105;i++){
+    stepBank(rec,1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
+    if(i===1)assert.ok(a.y<y&&a.stride.contacts===0&&a.vx===vx&&a.state==='evading');
+   }
+   assert.ok(a.stride.contacts>0&&a.y<a.size,id);
    continue;
   }
   if(group==='isopods'){

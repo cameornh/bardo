@@ -35,6 +35,7 @@ import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
 import {startInsectAudit} from './coastal-insect-audit.js';
 import {advanceBottomHunt,advanceMeadowVisits} from './bottom-forage.js';
+import {advanceBankLitter} from './bank-litter.js';
 import {advanceWrackHunt} from './wrack-hunt.js';
 import {advanceSurfaceHunt} from './swale-emergence.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance,seaside,darkling,birdHopper} from './coastal-insects.js';
@@ -826,6 +827,7 @@ export class CoastalEcologySim {
    const end=duneClock.endHour??(f2.solarHour+duration/2);
    const duneHour=duneClock.fixed||dated?f2.solarHour:end-remaining+h/2;
    advanceWrackHunt(this,h,duneHour);
+   advanceBankLitter(this,h,duneHour,f2.tide?.effectiveDatumM??0);
    advanceBottomHunt(this,h,f2.season.day,duneHour);
    advanceMeadowVisits(this,h,f2.season.day);
    advanceDunes(this,h,f2,duneHour,duneClock.fixed?0:h,q);

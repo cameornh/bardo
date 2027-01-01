@@ -246,6 +246,8 @@ add('Beach','Animals','Marsh & swale','green-treefrog','Green treefrog','Hyla ci
 add('Beach','Animals','Dune scrub','green-anole','Green anole','Anolis carolinensis','Look for a long tapering tail, pointed snout and blue-green eyelids. On warm days anoles bask on low branches and dart after crickets and young grasshoppers. Cooler air and fading light slow the hunt.');
 add('Beach','Animals','Open beach','raccoon','Raccoon','Procyon lotor','Look for widely spaced eyes in a dark mask, pale brows and a ringed tail near the dunes. At night some woodland visitors search the upper beach for unattended gull and tern eggs or small chicks. A defending parent can drive them away.');
 add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea herodias','Follow the black stripe above the eye to the fine plumes behind the head. A hint of cinnamon shows at the shoulder. Watch the long neck unfold for a strike, then tuck back in flight as dark flight feathers fan out under the blue-grey wing.');
+add('Beach','Animals','Marsh & swale','coffee-bean-snail','Coffee bean snail','Melampus bidentatus','Look for a chestnut shell with a low spire and pale spiral bands on the damp bank. At night the snail rasps fallen plant material. Watch it turn up a rooted cordgrass stem when the flat floods.');
+add('Beach','Animals','Marsh & swale','saltmarsh-isopod','Saltmarsh isopod','Cyathura polita','Look for a slender, jointed crustacean with two pairs of feelers. It ventures out to feed in quiet shallow water and retreats between low banks of sediment as the tide falls.');
 add('Beach','Animals','Marsh & swale','marsh-tree-crab','Marsh tree crab','Aratus pisonii','Look for a small olive-brown crab with long legs and orange pincers on the bay side. At low water it grazes at the foot of smooth cordgrass. As the water rises, watch alternate feet take hold higher up the stem.');
 add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
 add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
@@ -296,6 +298,8 @@ const handling=[
  [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
  [['rove-beetle','beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
+ [['coffee-bean-snail'],'Lifting the foot breaks its grip. Once it lands, watch it creep away from your hand.'],
+ [['saltmarsh-isopod'],'Its seven pairs of legs reach for the bottom after release. The shelter stays behind.'],
  [['wrack-isopod'],'After release, seven pairs of legs find purchase and push away from the hand.'],
  [['beach-darkling-beetle'],'Walks on alternating sets of three feet and runs from a disturbance.'],
  [['seaside-grasshopper','american-bird-grasshopper'],'Pushes off with its long hind legs when it has a foothold.'],

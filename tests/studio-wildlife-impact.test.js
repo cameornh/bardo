@@ -119,12 +119,18 @@ test('the shared collision shape receives an impulse across the resident, site a
  // Seasonal flights and nocturnal strand visitors can be absent from
  // the daylight survey. Use occupied sites under their own forcing.
  const plants=reedFamily(exampleWorlds.find(w=>w.id==='wetland').create(null,2187,{live:true}),true);
- for(const [weather,count] of [[{dayOfYear:78},1],[{dayOfYear:115,solarHour:8.2,airTemperature:24},2],[{dayOfYear:200,solarHour:0},5]]){
+ // Include winter bay meadows and banks. The Gulf-only seasonal
+ // transects can miss the entire diving flock and its shore neighbours.
+ for(const [weather,count,band='gulf'] of [
+  [{dayOfYear:78},1],[{dayOfYear:115,solarHour:8.2,airTemperature:24},2],[{dayOfYear:200,solarHour:0},5],
+  [{dayOfYear:21,solarHour:1},3,'bay']
+ ]){
   const shore=new Wetland(2187,{...land.climate,...weather},null,1,initialRunup);
   const local=Object.assign(new CoastalFaunaSim(2187),{habitatTravel:true,land:shore,marshAssets:plants,
    ecology:new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true})});
   local.ecology.reset(2187,shore.climate);
-  for(let i=0;i<count;i++)local.spawnSector(i,shore,'gulf');
+  if(band==='bay')local.smallBedWildlife=local.articulatedBirds=true;
+  for(let i=0;i<count;i++)local.spawnSector(i,shore,band);
   forEachAnimal(local,a=>{if(!forms.has(a.kind??a.speciesId))add(a);});
  }
  for(const rec of live.sectorRecords.values())for(const a of rec.encrusters??[]){

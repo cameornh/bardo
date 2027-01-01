@@ -40,6 +40,7 @@ register('backswimmer','water',.52,.26,.85);
 register('naked-goby','water',.52,.21,1.1);
 register('flatback-mud-crab marsh-mud-crab double-crab','water',.24,.11,.84);
 register('green-porcelain-crab','water',.18,.075,.65);
+register('coffee-bean-snail saltmarsh-isopod','substrate',.16,.073,.54);
 register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
 // Extra coastal residents have their own routine player logic. Share the
 // sensory checks below while they are wary after a hand encounter.

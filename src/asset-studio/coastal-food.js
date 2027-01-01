@@ -782,7 +782,7 @@ const channels={raccoons:'raccoonMeal',racerunners:'racerunnerMeal',tigerBeetles
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','gulf-flounder':'gulfFlounderMeal',bluefish:'bluefishMeal','brief-squid':'squidMeal',
  'gulf-menhaden':'menhadenMeal','striped-mullet':'mulletMeal',spot:'spotMeal','atlantic-croaker':'croakerMeal'};
 const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
-const localChannels=[...Object.values(channels),...lossChannels,'squidCatch','surfaceHunt','dabbling','sifting','diving','rooting','sieving'];
+const localChannels=[...Object.values(channels),...lossChannels,'squidCatch','surfaceHunt','dabbling','sifting','diving','rooting','sieving','bankRasp','bankShred'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};

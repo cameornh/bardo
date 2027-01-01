@@ -124,9 +124,9 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const side=subject.climbAngle>1?-1:1;
   return {sample:true,subject,target:[x,y,z],position:[x+side*d*Math.cos(yaw),y+.74*d,z+side*d*Math.sin(yaw)]};
  }
- if(key==='redhead'||key==='scaled-sardine'||key==='pink-shrimp'||key==='lesser-scaup'||key==='blue-winged-teal'||key==='yellow-rumped-warbler'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='mining-bee'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='rove-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='coffee-bean-snail'||key==='saltmarsh-isopod'||key==='redhead'||key==='scaled-sardine'||key==='pink-shrimp'||key==='lesser-scaup'||key==='blue-winged-teal'||key==='yellow-rumped-warbler'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='mining-bee'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='rove-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='redhead'?rec.redheads:key==='scaled-sardine'?rec.sardines:key==='pink-shrimp'?rec.pinks:key==='lesser-scaup'?rec.scaup:key==='blue-winged-teal'?rec.teal:key==='yellow-rumped-warbler'?rec.warblers:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='backswimmer'?rec.backswimmers:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='mining-bee'?rec.miningBees:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:key==='rove-beetle'?rec.roveBeetles:key==='beach-earwig'?rec.earwigs:key==='wrack-isopod'?rec.isopods:key==='american-bird-grasshopper'?rec.grasshoppers:rec.darklings)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='coffee-bean-snail'?rec.coffeeSnails:key==='saltmarsh-isopod'?rec.marshIsopods:key==='redhead'?rec.redheads:key==='scaled-sardine'?rec.sardines:key==='pink-shrimp'?rec.pinks:key==='lesser-scaup'?rec.scaup:key==='blue-winged-teal'?rec.teal:key==='yellow-rumped-warbler'?rec.warblers:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='backswimmer'?rec.backswimmers:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='mining-bee'?rec.miningBees:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:key==='rove-beetle'?rec.roveBeetles:key==='beach-earwig'?rec.earwigs:key==='wrack-isopod'?rec.isopods:key==='american-bird-grasshopper'?rec.grasshoppers:rec.darklings)??[]){
    if(key==='american-bird-grasshopper'&&a.kind!==key)continue;
    if(!a.present||a.alive===false||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
@@ -149,7 +149,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
    return {sample:true,subject,target:[x,y,z],position:[x+k*u+1.65*v,y+.8*size,z+k*v-1.65*u]};
   }
   if(key==='american-bird-grasshopper')return {sample:true,subject,target:[x,y,z],position:[x+.72*u+1.55*v,y+.68*size,z+.72*v-1.55*u]};
-  if(key==='rove-beetle'||key==='beach-earwig'){
+  if(key==='coffee-bean-snail'||key==='saltmarsh-isopod'||key==='rove-beetle'||key==='beach-earwig'){
    const dx=1.04*u+1.8*v,dy=1.95*size,dz=1.04*v-1.8*u;
    const k=Math.max(1,.045/Math.hypot(dx,dy,dz));
    return {sample:true,subject,target:[x,y,z],position:[x+k*dx,y+k*dy,z+k*dz]};
