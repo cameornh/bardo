@@ -1,3 +1,4 @@
+import {flutedWood,branchingSpray} from './woodland-form.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {leafCohort,leafLifeGLSL,packLeafTraits} from './coastal-leaf-life.js';
 import {coastalStudy,usesCoastalCurves} from './coastal-curves.js';
@@ -167,13 +168,15 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
   const stemBaseW=coastalCrown&&lod===1?(isWoody?1.06:1.18):1.0;
   const stemGrow=coastalCrown?(lod===0?(isWoody?1.06:1.18):lod===1?1.12:1.0):1.0;
   const pad=p.id.startsWith('pad-')&&p.marks.find(mark=>mark.id.startsWith('cladode-face-'));
-  if(pad)padSurface(pad,p.marks.find(mark=>mark.id.startsWith('areole-field-')),lod,lobe);
+  const branching=asset.ecology?.branchingSprays;
+  if(branching)flutedWood(p,length,stem.size[0],lod,lobe);
+  else if(pad)padSurface(pad,p.marks.find(mark=>mark.id.startsWith('areole-field-')),lod,lobe);
   else if(!study?.stem({length,right,up,radius:stem.size[0],emit:surface(cane,null,0,0)}))for(let k=0;k<sections;k++){
    const t=(k+.5)/sections;
    lobe(up.clone().multiplyScalar(length*k/sections),up.clone().multiplyScalar(length*(k+1)/sections),
     stem.size[0]*(isWoody?(.64-.05*t):(.57-.13*t))*stemBaseW,right,cane.clone().lerp(basalTone,(1-t)*.55),null,0,.56,0,stemGrow);
   }
-  if(!lod)for(const mark of p.marks){
+  if(!lod&&!branching)for(const mark of p.marks){
    if(!mark.id.startsWith('leaf-'))continue;
    const y=mark.root[1],r=stem.size[0];
    lobe(up.clone().multiplyScalar(Math.max(0,y-.42*r)),up.clone().multiplyScalar(y+.42*r),
@@ -184,7 +187,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
    const isDab=mark.kind==='dab';
    const spike=mark.id.startsWith('spikelet')||mark.id.startsWith('oat-')||mark.id.startsWith('panicle-');
    const isWoodyLeaf=mark.materialId==='oak-leaf'||mark.materialId==='pine-needle'||mark.materialId==='myrtle-leaf'||mark.materialId==='rosemary-needle';
-   const primary=mark.seasonHinge!==undefined||isPrimaryCoastalMark(mark,j);
+   const primary=branching||mark.seasonHinge!==undefined||isPrimaryCoastalMark(mark,j);
    if(coastalCrown){
     if(lod===1&&!primary)continue;
    }else{
@@ -196,6 +199,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
    const markMat=matMap.get(mark.materialId);
    const rough=markMat?.roughness??0.7;
    const hinge={origin:root,mark,season:plantWindow(species,mark.id),index:mark.seasonHinge??j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
+   if(branching&&branchingSpray(hinge,axis,normal,side,tint,asset.ecology.sprayLeafLength,lod,lobe))continue;
    if(isDab){
     const tangent=axis.clone().addScaledVector(normal,.48*mark.curl).normalize();
     const n=side.clone().cross(tangent).normalize();
@@ -535,7 +539,11 @@ ${leafLifeGLSL}
    #endif
    if(projectionMatrix[3][3]<.5&&abs(projectionMatrix[0][2])<.01&&abs(projectionMatrix[1][2])<.01){
     vec4 siteV=viewMatrix*vec4(site.xyz,1.);
+    // A root can be outside the view while the camera is under a limb.
     float siteRad=4.2*size+1.8;
+    #ifdef ISLAND_GRID
+     siteRad=max(siteRad,(length(world)+length(axis)+length(width))*size+1.8);
+    #endif
     float siteZ=-siteV.z;
     if(siteZ<-siteRad){gl_Position=vec4(2.,2.,2.,1.);return;}
     float effDepth=max(0.,siteZ);
@@ -1057,7 +1065,8 @@ export class WetlandReeds{
    // Scale the outer fade distance by crown height. Keep the
    // longer range of trees, tall shrubs and the kilometre-scale stands.
    const specMax=this.balanced?Math.min(authoredRange,Math.max(60,48*(maxY-minY))):authoredRange;
-   return {specMax,conform,guild:a.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild??a.ecology?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
+   const spread=this.liveShore?2*(a.ecology?.canopyRadius??0):0;
+   return {specMax,conform,spread,guild:a.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild??a.ecology?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
   });
   for(const [variant,a] of assets.entries()){
    if(!instancedReed(a))continue;
@@ -1623,7 +1632,9 @@ export class WetlandReeds{
     if(d<minDist)minDist=d;
     s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,meta.guild,s.x,s.z);
     if(lod===2&&meta.source){
-     const span=Math.max(.12,meta.radius-.35)*s.size*s._successionScale;
+     // Measure broad canopies across their full spread. Fitting only
+     // the bounding radius merges neighbouring fans into large discs.
+     const span=Math.max(.12,meta.radius-.35,meta.spread??0)*s.size*s._successionScale;
      // Contact poses include the site transform. Wind samples are local.
     s._worldPose=slots.has(s.id);
     const sample=!s._worldPose&&windDmgByVar?.[variant]?.intactFrac===1?stand.sample(s):null;
@@ -1804,7 +1815,11 @@ export class WetlandReeds{
        float size=growthPose.x;
        if(projectionMatrix[3][3]>.5){
         vec4 sClip=projectionMatrix*viewMatrix*vec4(site.xyz,1.);
-        vec2 padClip=vec2(abs(projectionMatrix[0][0]),abs(projectionMatrix[1][1]))*(4.2*size+2.5);
+        float span=4.2;
+        #ifdef ISLAND_GRID
+         span=max(span,length(position)+length(along)+length(sideways));
+        #endif
+        vec2 padClip=vec2(abs(projectionMatrix[0][0]),abs(projectionMatrix[1][1]))*(span*size+2.5);
         if(any(greaterThan(abs(sClip.xy),vec2(1.)+padClip))){
          gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;
         }

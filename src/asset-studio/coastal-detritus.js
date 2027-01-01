@@ -1,7 +1,7 @@
 // Shore deposits are sampled along the shoreline, independently of the tiles
 // used to stream them. Blades and branches in one fragment move together.
 import {backshoreExtension,strandCenter} from './coastal-morphology.js';
-import {hammockTrees} from './woodland-edge.js';
+import {hammockTrees,crownRadius} from './woodland-edge.js';
 import {randomSequence} from './family.js';
 import {ALONG_DIR_X as ax, ALONG_DIR_Z as az, INLAND_DIR_X as ix, INLAND_DIR_Z as iz} from './coastal-climate.js';
 
@@ -232,7 +232,7 @@ export function shedLitter(land, crowns, logs, rng, sea, sink, sampleArea=false)
  // crowded, thin the whole survey by the same fraction so a low herb
  // and a broad tree compete by lit area, independent of roster order.
  // Historical scenes retain the earlier cyclic batches per plant.
- const radius=(site,form)=>(canopyLeaves.get(site.speciesId)?.radius??scatterRadius[form])*(site.size??1);
+ const radius=(site,form)=>(crownRadius(canopyLeaves.get(site.speciesId),site)??scatterRadius[form])*(site.size??1);
  const load=(site,reach)=>.42*reach*reach*(site.light??1);
  let fraction=1;
  if(sampleArea){

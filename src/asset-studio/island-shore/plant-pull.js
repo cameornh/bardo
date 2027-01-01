@@ -6,6 +6,15 @@ import {assess,composite,ellipse,hullSection,soundFraction} from './residual-sec
 // Mean of the base and tip radii used by crownGeometry before visual LOD.
 export const stemRadius=(shape,m)=>shape.radius*(m.density>=620?.615:.505);
 
+// Reduce a circular cantilever to its rotational spring at the parent.
+// End moment M turns it by ML/EI. Approximate inertia about its base
+// with a uniform rod and damp each free span at 17.5% of critical.
+export function stemFlexure(joint,radius,length,material){
+ const inertia=material.density*Math.PI*radius**2*length**3/3;
+ const stiffness=material.youngModulus*Math.PI*radius**4/(4*length);
+ return {...joint,stiffness,damping:.35*Math.sqrt(stiffness*inertia)};
+}
+
 const axis=new Vector3(0,1,0),inverse=new Quaternion(),force=new Vector3(),moment=new Vector3(),arm=new Vector3();
 function rootSection(sim,l){
  const {child:r,anchorChild:p}=l;

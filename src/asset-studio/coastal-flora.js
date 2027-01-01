@@ -127,6 +127,9 @@ export function installCoastalMaterials(library,live=false) {
 
  if(live){
   const algal=defs.find(([id])=>id==='benthic-algae');
+  // Bulk properties of porous, tangled strands, including air between shoots.
+  defs.push(['spanish-moss','Spanish moss','#a3a789',{...baseHerb,density:62,porosity:.88,
+   fiberLength:.24,roughness:.85,moisture:.33,youngModulus:4e6,tensileStrength:8e5}]);
   defs.push(['sea-lettuce','Sea lettuce','#75af35',algal[3]]);
   // Imagined resinous protein axis. A low-soot vapour and a blue
   // trace emitter use the same spectral and thermal paths as other fuels.

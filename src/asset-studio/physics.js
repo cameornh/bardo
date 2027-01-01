@@ -1,5 +1,5 @@
 import {beforeRigidEdges,rigidContacts,resolveRigidEdges} from './island-shore/rigid-edge-work.js';
-import {seatDetachedStems,stemRadius} from './island-shore/plant-pull.js';
+import {seatDetachedStems,stemRadius,stemFlexure} from './island-shore/plant-pull.js';
 import {RodRigidContacts} from './rod-rigid-contact.js';
 import {RodWorld} from '../xpbd-rod.js';
 import {FabricContactWorld} from '../fabric-contact.js';
@@ -245,7 +245,11 @@ export class StudioPhysics {
  }
  attachPartJoint(library,initial){
    if(initial.structure&&initial.structure.root!==initial)return;
-   let child=initial;const j=child.part.joint;if(!j)return;
+   let child=initial;
+   const joint=child.part.joint;if(!joint)return;
+   const j=joint.type==='flexure'&&joint.bending==='section'&&child.stemRadius
+    ?stemFlexure(joint,child.stemRadius*child.scale.x,2*child.part.stamps[0].size[1]*child.scale.y,child.stemMaterial)
+    :joint;
    const R=this.R;
    let parent=j.parentId==='ground'?null:this.bodies.get(child.instance.id+':'+j.parentId);
    if(j.parentId!=='ground'&&!parent){this.skipped.push(child.part.name+': joint parent has no rigid support');return;}

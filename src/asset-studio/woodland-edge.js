@@ -24,8 +24,8 @@ export const sparkleberry={
 // branch loads use the same number of crown sectors as the wind model.
 export const liveOak={
  id:'southern-live-oak',name:'Southern live oak',scientificName:'Quercus virginiana',
- note:'On stable ground behind the dunes, look for long, low limbs spreading wider than the tree is tall. Clusters of small evergreen leaves cast patchy shade over fruiting shrubs. Catkins hang in spring and acorns ripen in autumn.',
- limbs:5,height:5.2,radius:5.8,leafLength:.072,leafMaterial:'oak-leaf'
+ note:'Look behind the dunes for a broad evergreen dome. Follow the furrows of the flared trunk into heavy, twisting limbs that dip and rise again. Small leaves crowd the outer twigs. Look underneath for silvery curtains of Spanish moss on old boughs, catkins in spring and acorns in autumn.',
+ limbs:5,height:10,radius:9.3,youngRadius:4.85,leafLength:.072,leafMaterial:'oak-leaf'
 };
 export const magnolia={
  id:'southern-magnolia',name:'Southern magnolia',scientificName:'Magnolia grandiflora',
@@ -33,6 +33,10 @@ export const magnolia={
  limbs:13,height:8,radius:3.15,leafLength:.196,leafMaterial:'myrtle-leaf'
 };
 export const hammockTrees=[liveOak,magnolia];
+
+export function crownRadius(tree,site){
+ return site.adult===false&&tree?.youngRadius!=null?tree.youngRadius:tree?.radius;
+}
 
 const ripe=plantWindow(yaupon.id,'fruit-ripe-0');
 const early=plantWindow(sandHolly.id,'fruit-ripe-0');
@@ -145,15 +149,20 @@ export function recruitWoodland(land,tx,tz,tile,out,variants,species=yaupon,over
   const i=floor(p.x/pitch),j=floor(p.z/pitch);
   const scale=p.speciesId===redBay.id?1:p.speciesId===sparkleberry.id?.66:.5;
   const receiver=hammockTrees.find(tree=>tree.id===p.speciesId);
+  // Mature crowns can overlap across a whole intervening root cell.
+  // A taller receiver needs no additional search once 'above' is zero.
+  const height=(receiver?.height??5*scale)*p.size;
+  const reach=(crownRadius(receiver,p)??4*scale)*p.size;
+  if(canopy&&height>=1.18*species.height+.35*1.7)return 1;
+  const cells=canopy?Math.ceil((1.18*species.radius+reach)/pitch):1;
   let shade=0;
-  for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+  for(let u=i-cells;u<=i+cells;u++)for(let v=j-cells;v<=j+cells;v++){
    const q=root(u,v);
    if(!q||q.id===p.id)continue;
    const d=Math.hypot(q.x-p.x,q.z-p.z);
    if(canopy){
-    const height=(receiver?.height??5*scale)*p.size;
     const above=sat((q.size*species.height-height)/1.7+.35);
-    const overlap=sat(1-d/(species.radius*q.size+(receiver?.radius??4*scale)*p.size));
+    const overlap=sat(1-d/(crownRadius(species,q)*q.size+reach));
     const depth=1.8*q.size*q.size*above*overlap;
     shade+=depth;
     if(terms&&depth>0)terms.push({id:q.id,limbs:species.limbs,depth});

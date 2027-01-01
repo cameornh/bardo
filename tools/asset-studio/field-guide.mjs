@@ -68,6 +68,17 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   if(id==='southern-live-oak'){
+    const views={
+     understory:{understory:true,direction:[.27,-.15,-.93],solarHour:13.7},
+     sapling:{young:true,direction:[.23,-.08,-1],solarHour:13.7}
+    };
+    for(const [name,exposure] of Object.entries(views)){
+     const shot=await evaluate('field.take("southern-live-oak",null,'+JSON.stringify(exposure)+')');
+     assert.ok(shot.data.startsWith('data:image/webp;base64,'));
+     await writeFile(new URL('../../../development/ecology/live-oak-'+name+'.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+    }
+   }
    // Hold pose and camera fixed to compare the structural colour as the
    // sun moves. The daylight triptych lives with the ecology checks.
    if(id==='sweat-bee'){

@@ -458,7 +458,7 @@ const inventory=[
   "id": "southern-live-oak",
   "name": "Southern live oak",
   "latin": "Quercus virginiana",
-  "note": "On stable ground behind the dunes, look for long, low limbs spreading wider than the tree is tall. Clusters of small evergreen leaves cast patchy shade over fruiting shrubs. Catkins hang in spring and acorns ripen in autumn."
+  "note": "Look behind the dunes for a broad evergreen dome. Follow the furrows of the flared trunk into heavy, twisting limbs that dip and rise again. Small leaves crowd the outer twigs. Look underneath for silvery curtains of Spanish moss on old boughs, catkins in spring and acorns in autumn."
  },
  {
   "status": "Beach",

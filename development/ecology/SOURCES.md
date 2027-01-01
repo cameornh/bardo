@@ -897,3 +897,8 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Arbacia, Sea Urchins](https://www.sciencedirect.com/science/article/pii/B9780123964915000198) · Chat · The two regular urchins often occupy different surfaces on the Florida Gulf coast, with some overlap.
 - [Florida Gulf shelf comparison of Lytechinus and Arbacia](https://acsess.onlinelibrary.wiley.com/doi/full/10.1046/j.1439-0485.2003.03775.x) · Chat · Inshore mixed shell and sand habitat and offshore populations of both urchins.
 - [Arbacia feeding preference for algal turf](https://www.sciencedirect.com/science/article/pii/S0022098123001089) · Chat · The feeding trial concerns a different coast. The account of Florida diets includes attached animals and detritus alongside algae.
+
+### Southern live oak form
+
+- [UF/IFAS, Southern Live Oak](https://ask.ifas.ufl.edu/publication/ST564) · Chat · Curving trunks and limbs, furrowed bark, spreading crown and leaf size. The coastal form in the simulation is smaller than the large inland examples.
+- [UF/IFAS, Spanish Moss](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/bromeliads/spanish-moss/) · Chat · Humidity, vegetative dispersal and the role of exposed branches as supports for an epiphyte.
