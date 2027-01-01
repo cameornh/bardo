@@ -22,6 +22,8 @@ This is a local engine experiment. Keep the interface limited to functional test
 
 Use actual covariance-projected Gaussian primitives, with spherical harmonics for directional environment response. Model eye reflections and other highlights through the interaction of light with surface geometry and materials. Never bake shine, reflected light or shadows into color, decals or extra geometry. Keep simulation independent of camera motion and visual LOD. Preserve the user's saved clay and terrain edits when adding isolated test scenes.
 
+For each animal model, study reference images on the first pass and compare the in-engine silhouette, pose, proportions and finish with them. Look for soft joins, translucent tissue, iridescent surfaces and fur or fine bristles where the animal shows them. Put color variation into the material on the moving surface. Reserve raised geometry for real structures that change the contour. Check the result close up and at a normal viewing distance.
+
 Use available GPU compute for suitable parallel workloads in new tests, not only for drawing. Keep an explicit CPU reference/fallback, report the active backend, and validate GPU results numerically. Be clear about simulations that still run on the CPU. Camera coarsening must stay proportional to speed, with an early, gentle onset and gradual completion.
 
 Run the relevant numerical tests and `npm run build`, and visually inspect new rendering work in the existing local preview.

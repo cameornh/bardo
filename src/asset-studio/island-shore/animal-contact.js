@@ -5,7 +5,7 @@ import {Vector3} from 'three';
 import {holdSwimmer,wavePose} from '../raft-motion.js';
 import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,contactReach} from '../wildlife-anatomy.js';
-import {shellBedOffset} from '../fauna-contact.js';
+import {shellBedOffset,stanceProjection} from '../fauna-contact.js';
 import {poseLag} from '../wildlife-follow.js';
 import {sampleBird} from '../shorebird-motion.js';
 import {sampleStride} from '../ground-stride.js';
@@ -72,7 +72,8 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed,in
   const x=a.x-p.x,z=a.z-p.z;
   if(a.motor&&!ray&&x*x+z*z>(radius+2*a.width+2*a.len)**2)return;
   const current=a.motor?wavePose(a,sea):a;
-  const shift=displayBed?.land&&(ray||sample===a)?shellBedOffset(a,land,displayBed):0;
+  const displayed=displayBed?.land&&(ray||sample===a);
+  const shift=displayed?shellBedOffset(a,land,displayBed):0;
   const y=current.y+shift-p.y;
   const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
   const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
@@ -100,8 +101,15 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed,in
   let hit,dist=ray?limit:radius+1e-9;
   const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):current;
   const passage=waterPath(sim,a,key,inspect,ray?.origin);
+  const frame=displayed&&a.browse?stanceProjection(pose,land,displayBed,shift):null;
   for(const e of envelope(pose,size,land,mouth)){
    if(shift)e.center.y+=shift;
+   if(frame){
+    frame.rotate(e.center);
+    e.x.applyQuaternion(frame.rotation);
+    e.y.applyQuaternion(frame.rotation);
+    e.z.applyQuaternion(frame.rotation);
+   }
    let q,d;
    if(ray){
     d=rayDistance(e,ray);
@@ -113,7 +121,10 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed,in
     if(!(d<dist))continue;
    }
    if(geo){
-    const physical=v=>shift?{x:v.x,y:v.y-shift,z:v.z}:v;
+    const physical=v=>{
+     if(frame)v=frame.undo(new Vector3().copy(v));
+     return shift?{x:v.x,y:v.y-shift,z:v.z}:v;
+    };
     if(!clear(geo,physical(p),physical(q),0,parts,mouth,passage))continue;
    }
    hit=q;dist=d;

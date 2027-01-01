@@ -1,3 +1,4 @@
+import {tissueEllipsoid as membrane} from './tissue-ellipsoid.js';
 import {randomSequence} from './family.js';
 import {section,apron} from './gallery-section.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -96,15 +97,6 @@ function mud(a,line,L,d,dy,fine){
   line([f.hx,f.hy+dy,f.hz],knee,.018,malt);
   line(knee,[f.x,f.y+dy,f.z],.012,cream);
  }
-}
-
-// Thin, cupped blades use the common volume transport pass. The field is
-// measured in radii along each axis and extinction in inverse metres.
-function membrane(e,extinction,cup=0){
- if(!e)return;
- const a=hypot(e.ax,e.ay,e.az),b=hypot(e.sx,e.sy,e.sz);
- e.soft=.5;
- e.seaForm={tag:[a,b/a,b*e.thirdRatio,-21],frame:[cup,extinction,0,0],optics:[1.388,.89,.31,.35]};
 }
 
 const milk=[.88,.811,.688],blush=[.81,.441,.298],silk=[.934,.893,.79];

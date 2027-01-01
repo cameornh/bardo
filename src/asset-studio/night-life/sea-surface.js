@@ -1,5 +1,6 @@
 import {transportGLSL} from '../volume-transport.js';
 import {hareSurfaceGLSL} from '../sea-hare-surface.js';
+import {shieldGLSL} from '../longnose-surface.js';
 import {seahorseGLSL} from '../seahorse-surface.js';
 import {maskGLSL} from './mask-surface.js';
 
@@ -48,6 +49,7 @@ export const seaSurfaceGLSL=/* glsl */`
  #ifndef THIN_TISSUE
  ${maskGLSL}
  ${seahorseGLSL}
+ ${shieldGLSL}
  #endif
  // A continuous trumpet wall. Roll the edge by rounding the end of
  // the meridian. The inner surface closes above the stem, leaving a bowl.
@@ -122,6 +124,7 @@ export const seaSurfaceGLSL=/* glsl */`
   if(tag.w== -15.)return duskField(p,tag.y,pattern);
   return bellField(p,frame,tag.y,pattern);
   #else
+  if(tag.w== -25.)return shieldField(p);
   if(isSeahorse(tag.w))return seahorseField(p,tag,frame,aux,pattern);
   if(tag.w== -14.)return maskField(p,tag.xyz,frame,aux,pattern);
   if(tag.w== -16.)return fanField(p,pattern);
@@ -246,6 +249,11 @@ export const seaSurfaceGLSL=/* glsl */`
   // Do not exhaust the ray budget skimming one fold before the next.
   // Match the volumetric step and interpolate back to the entrance.
   float stride=tag.w== -20.?.004/length(dir):0.;
+  if(tag.w== -25.){
+   march=.69/length(dir);
+   stride=.0015/length(dir);
+   tol=min(tol,.00038);
+  }
   float last=depth,previous=0.;
   vec3 p,f;
   for(int i=0;i<72;i++){
@@ -268,7 +276,13 @@ export const seaSurfaceGLSL=/* glsl */`
         +e.xxx*seaRelief(p+e.xxx,tag,frame,aux);
 
   #ifdef THIN_TISSUE
-  if(tag.w== -20.){
+  if(tag.w== -21. && frame.z>0.){
+   // A faint band of pigment at each articulation. No second wall
+   // across the segment, so the optical path is counted only once.
+   float band=smoothstep(.45,.96,abs(p.x));
+   float fleck=seaCloud(vec3(p.x,p.y/tag.y,p.z)*6.)-.5;
+   color*=1.+frame.z*(fleck-band);
+  }else if(tag.w== -20.){
    color=harePigment(p,f,tag,frame,pixel,color,g);
   }else if(tag.w== -15.){
    float bloom=smoothstep(.12,1.01,f.x+.039*f.y);
@@ -300,7 +314,9 @@ export const seaSurfaceGLSL=/* glsl */`
 
   }
   #else
-  if(isSeahorse(tag.w)){
+  if(tag.w== -25. || (tag.w== -19. && frame.y>0.)){
+   color=chitinPigment(p,tag,frame,aux,color,pixel,finish);
+  }else if(isSeahorse(tag.w)){
    color*=seahorsePigment(p,tag,frame,aux,f,pixel);
   }else if(tag.w== -14.){
    vec3 relief=g;

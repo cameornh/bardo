@@ -1,3 +1,5 @@
+import {Quaternion,Vector3} from 'three';
+
 // Both sculpting and wind transport can move a stationary animal's foothold.
 function outside(b,x,z,r){
  return b&&(x<b.x0-r||x>b.x1+r||z<b.z0-r||z>b.z1+r);
@@ -45,10 +47,45 @@ export function displayBedOffset(floor,physicalHeight,gap,radius){
 // Map soft-bottom residents as whole bodies, leaving rock contacts alone. The pointer applies the inverse
 // translation for occlusion and the hand. Burial stays physical.
 export function shellBedOffset(a,physical,bed){
- if(a.pumping!=null&&!a.carried&&!a.falling&&bed&&physical)return bed.height(a.x,a.z)-a.bedY;
+ if((a.pumping!=null||a.browse)&&!a.carried&&!a.falling&&bed&&physical)return bed.height(a.x,a.z)-a.bedY;
  if(!(a.sandShell||a.byssus&&!a.hostShell||a.reefMobile&&!a.tile)||a.carried||!physical||!bed||physical===bed)return 0;
  const y=physical.height(a.x,a.z);
  return displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);
+}
+
+// The displayed sand and the support solver can agree at the centre
+// while differing by a whole shin at the edges. Measure both slopes at
+// stance scale and rotate the solved pose rigidly around the bed point.
+// This transform belongs to display and pointer space only.
+export function stanceProjection(a,physical,bed,shift){
+ const feet=a.stride?.feet;
+ if(!physical||!bed||physical===bed||a.carried||a.falling||a.stride?.onAxis||
+    !feet?.some(f=>f.plant)||feet.some(f=>f.anchor))return;
+ const {x,z}=a,d=a.len*a.sizeScale;
+ const normal=s=>new Vector3(s.height(x-d,z)-s.height(x+d,z),2*d,
+  s.height(x,z-d)-s.height(x,z+d)).normalize();
+ const from=normal(physical),to=normal(bed);
+ if(from.distanceToSquared(to)<1e-10)return;
+ const rotation=new Quaternion().setFromUnitVectors(from,to);
+ const inverse=rotation.clone().invert();
+ const pivot=new Vector3(x,a.bedY+shift,z);
+ const rotate=p=>p.sub(pivot).applyQuaternion(rotation).add(pivot);
+ const undo=p=>p.sub(pivot).applyQuaternion(inverse).add(pivot);
+ return {rotation,rotate,undo};
+}
+
+export function projectSegments(out,start,frame){
+ if(!frame)return;
+ const t=new Vector3();
+ for(let i=start;i<out.length;i++){
+  const e=out[i];
+  frame.rotate(t.set(e.cx,e.cy,e.cz));
+  e.cx=t.x;e.cy=t.y;e.cz=t.z;
+  t.set(e.ax,e.ay,e.az).applyQuaternion(frame.rotation);
+  e.ax=t.x;e.ay=t.y;e.az=t.z;
+  t.set(e.sx,e.sy,e.sz).applyQuaternion(frame.rotation);
+  e.sx=t.x;e.sy=t.y;e.sz=t.z;
+ }
 }
 
 export function seatPose(out,start,a,physical,bed,position=a,dimensions=a,incubating=false){

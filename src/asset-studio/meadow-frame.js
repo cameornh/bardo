@@ -16,7 +16,11 @@ export function grazerFrame(a){
     pole:.27*t-.08,outward:side*.21,side,pair:i%2?side:-side,rotate:true});
   }
  }
- return {walker:'grazer',feet,tailless:true,lateral:true,massFraction:0,root:0,tailSpan:0,
+ // A grazing leg can plant outside the default body-length cull.
+ // Bound the entire reachable arc from each hip, including a lifted tip.
+ let extent=0;
+ for(const f of feet)extent=max(extent,hypot(f.hip,f.hipZ,f.up)+f.l1+f.l2);
+ return {walker:'grazer',feet,extent,tailless:true,lateral:true,massFraction:0,root:0,tailSpan:0,
   length:L,span:.34*L,bodyRadius:.46*W,base:clasp?.135*L:.5*H,reach:clasp?.19*L:.41*L,
   inertia:(clasp?.115:.49)*L*L,stride:(clasp?.13:.36)*L,clearance:(clasp?.048:.125)*L,
   stepTime:clasp?.066:.12,maxTurn:5,turnResponse:15,variableCadence:true,

@@ -135,7 +135,7 @@ import {WaterExchange} from './animal-water.js';
 import {stepAxial} from './axial-motion.js';
 import {drawWorm} from './worm-skin.js';
 import {drawMicroLife} from './coastal-microlife.js';
-import {digging,seatPose} from './fauna-contact.js';
+import {digging,seatPose,stanceProjection,projectSegments} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
 import {rangeHistory,seedRaccoons,stepRaccoons,drawRaccoons} from './woodland-visitor.js';
@@ -3798,7 +3798,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if(pixels<.65)continue;
    const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
    const shape=a.browse?grazerShape:galleryShape;
-   shape(a,out,pushSegment,dy,pixels>=12,vis*fade);
+   shape(a,out,pushSegment,dy,pixels>=12,vis*fade,pixels);
+   if(a.browse)projectSegments(out,first,stanceProjection(a,sim.land,displayBed,dy));
   }else if(a.worm){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
    if(pixels<.65)continue;

@@ -1767,7 +1767,7 @@ const inventory=[
   "id": "longnose-spider-crab",
   "name": "Longnose spider crab",
   "latin": "Libinia dubia",
-  "note": "Look for a pear-shaped shell with a row of spines and a forked tip between the eyes. Eight long legs brace on the bottom while the pale pincers pick algae from low seagrass blades. It can back away while keeping its eyes on a blade. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+  "note": "Follow the six spines down the back to a forked point above the eyes. Fine hairs cover the mottled brown shell. Eight long legs brace on curved tips while a pair of pale-tipped pincers picks algae from seagrass. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -1776,7 +1776,7 @@ const inventory=[
   "id": "skeleton-shrimp",
   "name": "Skeleton shrimp",
   "latin": "Caprellidae",
-  "note": "Look along a blade for three pairs of hooked feet and a narrow green body with leaf-shaped gills. The front claws scrape the film on the grass. A cut blade can leave the shrimp drifting down through the meadow. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for a slender, translucent green body clinging to a blade by three pairs of hooks. Light passes through the leaf-shaped gills and fine antennae. The dark eyes stand out as the front claws scrape the film on the grass. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",

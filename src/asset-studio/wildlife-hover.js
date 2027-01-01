@@ -1,6 +1,8 @@
 import {Vector3} from 'three';
 import {singingInsects} from './coastal-insects.js';
 import {horseDepth,isHorseSurface} from './seahorse-surface.js';
+import {shieldDepth,shieldTag} from './longnose-surface.js';
+import {tissueDepth} from './tissue-ellipsoid.js';
 import {hareDepth,hareTag} from './sea-hare-form.js';
 import {wingDepth} from './buckeye-wing.js';
 import {beachBirdDepth} from './beach-bird-skin.js';
@@ -78,8 +80,11 @@ export class WildlifeHover {
    }
    p.set(e.cx,e.cy,e.cz).sub(origin);
    const t=p.dot(d);
-   const kind=e.seaForm?.tag[3],horse=isHorseSurface(kind),hare=kind===hareTag;
-   const field=e.bird||e.scaleWing||horse||hare;
+   const form=e.seaForm,kind=form?.tag[3],hare=kind===hareTag;
+   // The thin and opaque passes both have a -21 form.
+   const tissue=kind===-21&&form.optics,horse=!tissue&&isHorseSurface(kind);
+   const shield=kind===shieldTag||kind===-19&&form.frame[1]>0;
+   const field=e.bird||e.scaleWing||horse||hare||shield||tissue;
    const shaped=this.surfacePicking&&(field||e.soft<.42&&!carriesSurface(e));
    if(t<.03||!shaped&&t>=distance)continue;
    const x=p.dot(u),y=p.dot(v);
@@ -108,7 +113,9 @@ export class WildlifeHover {
     if(!area2)continue;
     front.normalize();
     o.copy(rowU).multiplyScalar((y*xy-x*vv)/area2).addScaledVector(rowV,(x*xy-y*uu)/area2);
-    const depth=horse?horseDepth(e.seaForm,o,front,a.length(),b.length(),c.length()):
+    const depth=tissue?tissueDepth(form,o,front):
+     shield?shieldDepth(form,o,front,a.length(),b.length(),c.length()):
+     horse?horseDepth(form,o,front,a.length(),b.length(),c.length()):
      hare?hareDepth(e.seaForm,o,front):e.scaleWing?wingDepth(e.scaleWing,o,front):
      e.bird?beachBirdDepth(e.bird,o,front):gaussianDepth(e,o.lengthSq());
     if(Number.isFinite(depth)){

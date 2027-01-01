@@ -3,7 +3,7 @@ import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
 import {urchinShape} from './urchin-form.js';
-import {grazerShape} from './meadow-forms.js';
+import {grazerContacts} from './meadow-forms.js';
 import {galleryShape} from './gallery-forms.js';
 import {amphipodShape} from './amphipod-form.js';
 import {springtailShape,carrionShape} from './strand-forms.js';
@@ -138,7 +138,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.browse||a.stride?.walker==='mud'||a.speciesId==='parchment-tube-worm'){
   const parts=[];
-  const shape=a.browse?grazerShape:galleryShape;
+  const shape=a.browse?grazerContacts:galleryShape;
   shape(a,parts,span);
   return parts;
  }

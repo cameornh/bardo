@@ -908,3 +908,9 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 ### Southern magnolia form
 
 - [NC State Extension, Magnolia grandiflora](https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/) · Chat · Evergreen habit, leaf size, glossy green upper faces and rusty undersides, broad white floral parts and red seeds on a cone-like fruit. See also [the Forest Service account](#maritime-woodland) for seasonal timing.
+
+### Blade grazer surfaces
+
+- Four user-supplied longnose spider crab photographs · Chat · Adult and small crab proportions, forked nose, short hairs on the shell, curved claws and pale foot tips. Compared with the [Texas A&M identification notes](#blade-grazers) above.
+- [Chesapeake Bay Program, Skeleton shrimp](https://www.chesapeakebay.net/discover/field-guide/entry/skeleton-shrimp) · Chat · Translucent green through pale body colors in caprellids. Optical coefficients in the model are estimates.
+- [Oregon State University, Key Aquatic Invasive Species Watch, page 4](https://newsrelease.adfg.alaska.gov/static/species/nonnative/invasive/pdfs/tsunami_debris_species_watch_osu.pdf#page=4) · Chat · Pale translucent appendages in a related caprellid. Used for appearance only.
