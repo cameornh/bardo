@@ -101,7 +101,7 @@ function moments(rows,lo,hi,animal,compact){
   out.nx=out.ny=out.nz=undefined;
   out.sx=q*B[0];out.sy=q*B[1];out.sz=q*B[2];out.thirdRatio=s/q;
   out.density=Math.min(1.3,mass/area)*gain;
-  out.trunk=out.bend=out.plumage=out.retro=out.mate=out.skin=out.etch=out.veil=undefined;
+  out.trunk=out.bend=out.shortDown=out.plumage=out.retro=out.mate=out.skin=out.etch=out.veil=undefined;
   if(out.skinParent!==undefined)out.skinParent=out.joinTint=undefined;
  }else{
   out.bx=q*B[0];out.by=q*B[1];out.bz=q*B[2];

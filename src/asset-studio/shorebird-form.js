@@ -12,6 +12,8 @@ export const shorebirdForms = {
  'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 export const liveBirdForms={...shorebirdForms,
+ redhead:{width:.164,keel:.146,head:.111,neck:.24,crown:.197,bill:.128,
+  tail:.41,chord:.174,wrist:.5,sweep:.2,toe:.125,freeTail:.208,immersedDensity:800},
  'lesser-scaup':{width:.164,keel:.146,head:.106,neck:.225,crown:.191,bill:.134,
   tail:.405,chord:.169,wrist:.5,sweep:.2,toe:.119,freeTail:.205,immersedDensity:800},
  'blue-winged-teal':{width:.156,keel:.139,head:.096,neck:.246,crown:.189,bill:.135,

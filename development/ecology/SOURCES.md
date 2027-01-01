@@ -788,3 +788,13 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Hyndes and colleagues, The role of inputs of marine wrack and carrion in sandy-beach ecosystems](https://pmc.ncbi.nlm.nih.gov/articles/PMC9804821/) · Chat · Beach wrack as a changing resource for flies, amphipods and their predators. The partition of emerging flies is a simulation assumption.
 - [Cornell Lab, Semipalmated Plover identification](https://www.allaboutbirds.org/guide/Semipalmated_Plover/id/) · Chat · Size, compact proportions, single breast band and short black-tipped bill.
 - [Cornell Lab, Semipalmated Plover life history](https://www.allaboutbirds.org/guide/Semipalmated_Plover/lifehistory) · Chat · Tidal flats, beaches, migration and small invertebrate prey. The simulation represents only the beach hopper part of that diet.
+
+### Scaled sardines and redheads
+
+- [Florida Forage Fish, The Fish](https://floridaforagefish.org/the-fish/) · Chat · Florida inshore occurrence, body size and forage role of scaled sardines.
+- [Smithsonian Tropical Research Institute, Harengula jaguana](https://biogeodb.stri.si.edu/caribbean/en/thefishes/species/2921) · Chat · Deep profile, fin placement, estuarine water column and reef edges.
+- [Western Atlantic Fish, Harengula jaguana](https://watlfish.com/species/clupeidae/archives/2013/02/20/harengula-jaguana/) · Chat · Eye, shoulder marking, forked tail and lagoon habitat.
+- [NOAA Technical Report NMFS 88, scaled sardine](https://spo.nmfs.noaa.gov/Technical%20Report/tr88.pdf#page=53) · Chat · Schooling and plankton predation. The species account informs the choice of brief strikes over continuous filtering.
+- [U.S. Fish and Wildlife Service, Redhead](https://www.fws.gov/species/redhead-aythya-americana) · Chat · Winter aggregation, diving and use of inland freshwater wetlands.
+- [Cornell Lab, Redhead identification](https://www.allaboutbirds.org/guide/Redhead/id) · Chat · Rounded head, bill pattern, size and winter plumage of both sexes.
+- [USGS, Foraging behavior of redheads wintering in Texas and Louisiana](https://www.usgs.gov/publications/foraging-behavior-redheads-aythya-americana-wintering-texas-and-louisiana) · Chat · Feeding depth, alternatives to diving and regional variation in foraging. The simulation resolves the diving behavior.

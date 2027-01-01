@@ -2225,6 +2225,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "scaled-sardine",
+  "name": "Scaled sardine",
+  "latin": "Harengula jaguana",
+  "note": "Look for a dark dot behind the gill, a blue-green back and a deeply forked tail. Schools weave through grass and over Gulf reefs. Watch for quick darts as they hunt plankton. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "redhead",
+  "name": "Redhead duck",
+  "latin": "Aythya americana",
+  "note": "Winter flocks dive for shoal grass roots. A drake has a round chestnut head, black breast and a blue-grey bill with a black tip. Hens are warm brown. Watch for flights inland to drink in fresh swales. Watch the wings open on release and the feet start paddling on landing. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "lesser-scaup",
   "name": "Lesser scaup",
   "latin": "Aythya affinis",
@@ -3347,28 +3365,6 @@ const inventory=[
   "latin": "",
   "note": "Couple cover, seasonal prey and fruit to foraging visits.",
   "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Scaled sardine",
-  "latin": "",
-  "note": "Check grass refuge, reef shelter and schooling across age classes.",
-  "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Redhead duck",
-  "latin": "",
-  "note": "Model winter rafts, diving for shoal grass rhizomes and trips to fresh water.",
-  "item": 21,
   "category": "Vertebrates"
  },
  {

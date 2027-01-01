@@ -82,6 +82,13 @@ export const menhadenProfile={
  lower:[.014,-.053,-.101,-.134,-.138,-.13,-.111,-.088,-.062,-.045,-.03,-.04,.001],
  back:[.051,.141,.107],flank:[.66,.708,.65],fin:[.45,.382,.145],tail:[.151,.894,.862,1]
 };
+// Scaled sardine. Full breast, short snout, narrow tail stock.
+export const sardineProfile={
+ id:15,ratio:.427,eye:[.092,.025,.029],gill:.234,jaw:[.084,-.018],
+ upper:[.012,.054,.088,.113,.124,.119,.102,.079,.052,.036,.026,.032,.001],
+ lower:[.012,-.059,-.097,-.122,-.122,-.111,-.089,-.068,-.047,-.035,-.026,-.033,.001],
+ back:[.032,.167,.162],flank:[.662,.726,.737],fin:[.376,.465,.364],tail:[.139,.892,.853,1]
+};
 // Spot. Deep shoulder above a short, downturned snout, single black
 // opercular mark, two unequal dorsals and a shallow fork.
 export const spotProfile={
@@ -105,8 +112,8 @@ export const bluefishProfile={
  lower:[.004,-.028,-.057,-.085,-.099,-.103,-.098,-.083,-.063,-.044,-.026,-.019,0],
  back:[.017,.113,.137],flank:[.414,.576,.608],fin:[.118,.187,.211],tail:[.139,.908,.882,1]
 };
-const drawingProfiles={...fishProfiles,bluefish:bluefishProfile,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
-export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile,gulfFlounderProfile,bluefishProfile];
+const drawingProfiles={...fishProfiles,bluefish:bluefishProfile,'gulf-flounder':gulfFlounderProfile,spot:spotProfile,'scaled-sardine':sardineProfile,'gulf-menhaden':menhadenProfile,'atlantic-croaker':croakerProfile,'striped-mullet':mulletProfile};
+export const sectionProfiles=[...Object.values(fishProfiles),filefishProfile,croakerProfile,mulletProfile,menhadenProfile,spotProfile,gulfFlounderProfile,bluefishProfile,sardineProfile];
 
 // Piecewise quadratics in squared radius allow exact ray intersections, including
 // head-on views. Match the slope at the midpoint of each pair of adjacent spans.
@@ -156,6 +163,10 @@ function finPlan(p){
     longitudinal(sign>0?'soft-dorsal':'anal-fin',sign>0?.456:.487,.792,
      [.08,.062,.033,.016].map(y=>sign*y),[.091,.196,.079,.031].map(y=>sign*y));
    }
+   break;
+  case 15:
+   longitudinal('dorsal-fin',.397,.584,[.081,.078,.052,.029],[.117,.252,.13,.059]);
+   longitudinal('anal-fin',.59,.775,[-.035,-.026,-.018,-.012],[-.061,-.116,-.073,-.036]);
    break;
   case 11:
    longitudinal('dorsal-fin',.399,.593,[.126,.107,.077,.049],[.136,.317,.147,.063]);
@@ -283,7 +294,7 @@ export function drawCoastalFish(out,a,L,density,dist,oval){
  const swing=Math.max(...bend.map(Math.abs));
  const height=p.height+(p.flat?swing:0),width=p.height*p.ratio+(p.flat?0:swing);
  make(plus(origin,scale(aft,.01*L)),scale(aft,-.45*L),
-  scale(up,L*height),L*width,p.flank,[p.id,L,p.ratio,-5],bend,[...p.back,p.id===11?(a.gape??0):(a.rank??.5)+(a.sex==='M'?2:0)],'body');
+  scale(up,L*height),L*width,p.flank,[p.id,L,p.ratio,-5],bend,[...p.back,p.id===11||p.id===15?(a.gape??0):(a.rank??.5)+(a.sex==='M'?2:0)],'body');
  if(dist>17)return;
  for(const f of p.fins){
   const tail=f.name.startsWith('tail-');

@@ -14,13 +14,13 @@ const sites={
 // Visitors carry a radius or half-length. These are equivalent body axes
 // per unit size, excluding thin fins, arms, tails and trailing filaments.
 const visitors={
- bluefish:[2,.244,.424],'gulf-menhaden':[2,.248,.576],'striped-mullet':[2,.28,.38],spot:[2,.267,.59],'gulf-flounder':[2,.893,.157],'atlantic-croaker':[2,.246,.49],'cownose-ray':[.91,1.94,.191],'spanish-mackerel':[2,.22,.34],'brief-squid':[1.64,.44,.40],
+ bluefish:[2,.244,.424],'gulf-menhaden':[2,.248,.576],'scaled-sardine':[2,.21,.492],'striped-mullet':[2,.28,.38],spot:[2,.267,.59],'gulf-flounder':[2,.893,.157],'atlantic-croaker':[2,.246,.49],'cownose-ray':[.91,1.94,.191],'spanish-mackerel':[2,.22,.34],'brief-squid':[1.64,.44,.40],
  'moon-jelly':[1.92,1.92,.34],'sea-nettle':[1.92,1.92,.64],'portuguese-man-o-war':[1.96,.63,.64]
 };
 
 export const insectScale=a=>(a.adult===false?.62:1)*(.96+.04*(a.voice??1));
 // Nominal locomotor length. Swimming strokes use span even for a flat disc.
-export const bodyLength=a=>a.len??(a.size==null?sites[a.kind]?.[0]??.023:a.kind?a.size:2*a.size);
+export const bodyLength=a=>a.len??(a.size==null?sites[a.kind]?.[0]??.023:a.kind&&!visitors[a.speciesId]?a.size:2*a.size);
 
 // A conservative search radius only. Actual contact still uses posed parts.
 export function contactReach(a){

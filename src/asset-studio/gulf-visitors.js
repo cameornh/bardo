@@ -299,7 +299,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
 // on the ray and use backlighting with depth writes to avoid underwater halos.
 export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record,fishPixels=null,outside=null){
  for(const v of visitors){
-  if(outside?.(v))continue;
+  if(v.present===false||v.alive===false||outside?.(v))continue;
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
   if(distance>=reach||v.visibility<=0)continue;
@@ -361,7 +361,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
     lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
    }
-  }else if(v.speciesId==='bluefish'||v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'){
+  }else if(v.speciesId==='bluefish'||v.speciesId==='gulf-flounder'||v.speciesId==='spot'||v.speciesId==='atlantic-croaker'||v.speciesId==='striped-mullet'||v.speciesId==='gulf-menhaden'||v.speciesId==='scaled-sardine'){
    drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
    if(close&&v.speciesId==='atlantic-croaker')for(const side of [-1,1])for(let j=0;j<4;j++){
     const f=.784-.036*j,b=side*(.028+.009*j),y=-.16-.008*j;

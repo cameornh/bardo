@@ -37,7 +37,7 @@ const visitors={
 function describe(a){
  const name=a.commonName??visitors[a.speciesId]??a.speciesId?.replaceAll('-',' ');
  const state=singingInsects.has(a)?'calling':a.stateLabel||a.state;
- return [a.scientific?name+' ('+a.scientific+')':name,a.adult===false?'nymph':a.stage,state,
+ return [a.scientific?name+' ('+a.scientific+')':name,a.adult===false?(a.lifeStage??'nymph'):a.stage,state,
   a.hinge?.capacityJ&&'closing energy '+Math.round(100*a.hinge.energyJ/a.hinge.capacityJ)+'%',
   a.gazeWeight>.35&&a.attention&&'attending to '+a.attention.kind,
   a.handMemory&&!a.carried&&!a.releaseAlarm&&'wary of handling',

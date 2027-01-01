@@ -119,11 +119,11 @@ export const fishGLSL=/* glsl */`
    color=mix(color,vec3(.107,.121,.103),.42*extent*bars);
    float d=length(uv-vec2(.266,.055))+.0017*grain;
    color=mix(vec3(.013,.018,.014),color,smoothstep(.021,.027,d));
-  }else if(id==11){
+  }else if(id==11||id==15){
    // Dark opercular shoulder mark and a line of diminishing flank spots.
    vec2 ink=uv+.005*vec2(grain,fishNoise(uv*83.)-.5);
-   float marks=length(ink-vec2(.291,.049))-.024;
-   for(int j=0;j<6;j++){
+   float marks=id==15?length(ink-vec2(.25,.046))-.016:length(ink-vec2(.291,.049))-.024;
+   if(id==11)for(int j=0;j<6;j++){
     float t=float(j);
     float x=.355+.053*t+.004*cos(2.2*t);
     marks=min(marks,length(ink-vec2(x,.048-.0045*t+.004*sin(t*2.1)))-(.011-.00115*t));

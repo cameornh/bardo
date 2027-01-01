@@ -10,10 +10,12 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 68 | 6 |
 | Invertebrates | 130–180 | 156 | 77 | 79 |
-| Vertebrates | 50–70 | 64 | 43 | 21 |
-| Total | 245–335 | 294 | 188 | 106 |
+| Vertebrates | 50–70 | 64 | 45 | 19 |
+| Total | 245–335 | 294 | 190 | 104 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Scaled sardines and redheads](FOOD-WEB-CHECKS.md#scaled-sardines-and-redheads) share the bay meadows. Schools hunt plankton in the grass and around Gulf reefs. Wintering ducks dive for shoal grass and visit fresh swales to drink.
 
 [Shore flies and semipalmated plovers](FOOD-WEB-CHECKS.md#shore-flies-and-semipalmated-plovers) use different parts of the open beach. Small flies graze damp debris above the wash. Winter plovers follow exposed hoppers near the water.
 
@@ -131,8 +133,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
-| 20 | Vertebrates | Seagrass & seabed | Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
-| 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
 | 21 | Vertebrates | Open beach | Least tern | Test passage, disturbance and nesting only where appropriate. |
 | 15 | Life stages | Water column | Marine invertebrate larvae | Move larval food and recruits between plankton and benthic stocks. |

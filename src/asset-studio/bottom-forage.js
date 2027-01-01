@@ -49,10 +49,65 @@ export function takeBottomPrey(eco,key,channel,day,hour){
  if(channel==='diving'&&!key.startsWith('bay:'))return 0;
  const ration=.1*intensity(day,hour)[channel]*bottomPrey(eco,key)/PATCH_COUNT;
  if(!(ration>0))return 0;
+ return graze(eco,source,key,channel,ration);
+}
+
+function graze(eco,source,key,channel,ration){
  const eaten=-changeFood(eco,source,key,-ration);
  if(!(eaten>0))return 0;
  const waste=changeFood(eco,sink,key,.3*eaten);
  creditMeal(eco,source,key,eaten,.25,channel);
  account(eco,channel,eaten,waste);
  return eaten;
+}
+
+// Open visitors draw on existing tissue. Rhizomes share the live grass
+// stock. Its rooted area and winter passage limit accessible biomass.
+// Integrate the same saturating intake in a survey and on an unseen coast.
+const grazers={
+ rooting:{food:'seagrassHealth',half:.23,rate:.00041,bay:true},
+ sieving:{food:'plankton',half:.19,rate:.00053,bay:false}
+};
+function availability(profile,stock){
+ const x=Math.max(0,stock-reserve(profile.food));
+ return x/(x+profile.half);
+}
+function pressure(profile,eco,day){
+ return profile.rate*(profile.bay?winterPassage(day)*eco.meadowCover:1);
+}
+export function meadowFood(eco,key,channel){
+ const profile=grazers[channel];
+ if(!key||profile.bay&&!key.startsWith('bay:'))return 0;
+ return availability(profile,localStock(eco,profile.food,key));
+}
+export function grazeMeadow(eco,key,channel,day,exposure){
+ const profile=grazers[channel];
+ if(!eco?.origins||!eco.barrierWildlife||!key||!(exposure>0))return 0;
+ const rate=pressure(profile,eco,day)*meadowFood(eco,key,channel);
+ if(!(rate>0))return 0;
+ // Many mouths can sample a single patch in one ecology interval.
+ const paid=eco.foodPatches[profile.food]?.cells[key]?.[channel]?.paid??0;
+ const remaining=.1*rate-paid;
+ if(!(remaining>0))return 0;
+ return graze(eco,profile.food,key,channel,Math.min(remaining,exposure*rate)/PATCH_COUNT);
+}
+export function advanceMeadowVisits(eco,h,day){
+ if(!eco.origins||!eco.barrierWildlife||!(h>0))return;
+ const roots=grazers.rooting,school=grazers.sieving;
+ const demand=[h*pressure(roots,eco,day),h*pressure(school,eco,day)];
+ let bay=.5;
+ advanceHabitat(eco,[roots.food,school.food,sink],(row,key,share)=>{
+  const sheltered=key?Number(key.startsWith('bay:')):bay/share;
+  bay-=sheltered*share;
+  for(let i=0;i<2;i++){
+   const channel=i?'sieving':'rooting',profile=grazers[channel];
+   const gross=demand[i]*availability(profile,row[i])*(profile.bay?sheltered:1);
+   const unpaid=gross-paidIntake(eco,profile.food,key,h,gross,channel);
+   const eaten=Math.min(row[i]-reserve(profile.food),unpaid);
+   if(!(eaten>0))continue;
+   const waste=Math.min(.3*eaten,Math.max(0,3.2-row[2]));
+   row[i]-=eaten;row[2]+=waste;
+   account(eco,channel,share*eaten,share*waste);
+  }
+ });
 }

@@ -1,3 +1,4 @@
+import {groups} from './wildlife-presence.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {wavePose} from './raft-motion.js';
 import {displayBedOffset,shellBedOffset} from './fauna-contact.js';
@@ -10,7 +11,7 @@ function resident(sim,a){
   if(a.alive===false||a.kind&&a.present===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
   if(sim.agents.includes(a))return a;
   for(const r of sim.sectorRecords?.values()??[])
-   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a)||r.menhaden?.includes(a)||r.spots?.includes(a)||r.bluefish?.includes(a)||r.gulfFlounders?.includes(a))return a;
+   if(r.shellBed?.includes(a)||r.raftAnimals?.includes(a)||r.encrusters?.includes(a)||groups.some(group=>r[group]?.includes(a)))return a;
  };
 }
 

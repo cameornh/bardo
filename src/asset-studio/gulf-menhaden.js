@@ -47,24 +47,34 @@ export function seedMenhaden(land,atShore,mid,rng,passage){
  return school;
 }
 
-// Ram filtration uses water crossing an immersed, forward-facing mouth.
-// Normalise by the volume a reference fish samples in one body length,
-// then by school size, since the stock represents an average school.
-export function sweptRation(a,ctx,dt){
- const {lip,radius}=fishHead(a);
+// Water (m³) crossing a forward-facing disk in the moving column.
+// The same relative motion drives visual encounters and ingestion.
+export function sweptWater(a,ctx,dt,{lip,radius},opening){
  const surface=ctx.sea?.height?.(lip.x,lip.z)??ctx.seaLevel;
  const bed=ctx.land.height(lip.x,lip.z);
  const wet=min(1,(surface-lip.y)/radius,(lip.y-bed)/radius);
- if(!(wet>0&&a.gape>0&&dt>0)||a.carried)return 0;
+ if(!(wet>0&&opening>0&&dt>0)||a.carried)return 0;
  const flow=ctx.sea?.flow?.(lip.x,lip.z);
  const water=ctx.exchange?.at(lip.x,lip.z,surface,bed,flow);
  const along=(a.vx-(water?.u??flow?.x??0))*cos(a.yaw)+(a.vz-(water?.w??flow?.z??0))*sin(a.yaw);
  const speed=along*cos(a.pitch)-((a.vy??0)-(water?.v??flow?.y??0))*sin(a.pitch);
  if(!(speed>0))return 0;
- const area=PI*radius*radius*a.gape*wet;
- const volume=area*speed*dt,reference=PI*(.095*.09)**2*.18;
- const exposure=volume/reference*ecologyHoursPerSecond/a.schoolSize;
- const key=gulfSector(lip),e=ctx.ecology;
+ const area=PI*radius*radius*opening*wet;
+ return area*speed*dt;
+}
+
+// Normalise by the volume a reference fish samples in one body length,
+// then by school size, since the stock represents an average school.
+export function sweptExposure(a,ctx,dt,head){
+ const volume=sweptWater(a,ctx,dt,head,a.gape),reference=PI*(.095*.09)**2*.18;
+ if(!volume)return 0;
+ return volume/reference*ecologyHoursPerSecond/a.schoolSize;
+}
+
+export function sweptRation(a,ctx,dt){
+ const head=fishHead(a),exposure=sweptExposure(a,ctx,dt,head);
+ if(!exposure)return 0;
+ const key=gulfSector(head.lip),e=ctx.ecology;
  if(!e?.migration?.[id]?.mass)return 0;
  const before=e.migration[id].meals;
  for(const food of [route.prey,route.suspension.prey])visitorStrike(e,id,food,1,key,null,exposure);

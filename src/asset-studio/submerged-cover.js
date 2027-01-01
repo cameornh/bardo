@@ -16,6 +16,12 @@ export function smooth2(wx, wz) {
   + uz * ((1 - ux) * hash2(ix, iz + 1) + ux * hash2(ix + 1, iz + 1));
 }
 
+// The footprint of suitable limestone country is independent of
+// which individual stones are resolved in the local prop survey.
+export function reefGround(wx,wz,d,depth){
+ return d>=-66&&d<=-5&&depth>=.44&&depth<=2.85&&smooth2(wx/9,wz/9)>.57;
+}
+
 export function bedPatch(wx, wz) {
  return 0.65 * smooth2(wx / 14 + 2.3, wz / 14 - 4.1) + 0.35 * smooth2(wx / 5.5 - 3.7, wz / 5.5 + 1.9);
 }

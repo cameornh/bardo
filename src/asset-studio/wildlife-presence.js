@@ -5,7 +5,8 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal','scaup','pinks','treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
+export const bottomGroups=['scaup','pinks','sardines','redheads'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal',...bottomGroups,'treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function shoreSector(land,a){
@@ -69,7 +70,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),...(forage?{forage}:{}),present:false};
 }
 
-export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal','scaup','pinks','treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
+export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal',...bottomGroups,'treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
 
 // Open surveys sample a staggered sequence of visits. Transfer the
 // individual, never the source of future arrivals, between sites.
@@ -79,6 +80,21 @@ export function visitDue(a,ctx){
  const visit=(ctx.bioHours??0)/a.interval+a.offset,cycle=Math.floor(visit);
  if(a.cycle!==cycle&&!a.releaseAlarm&&!a.handMemory&&!a.confined)
   return {cycle,age:(visit-cycle)*a.interval};
+}
+
+// A trip away from a feeding ground leaves a future sampling opportunity,
+// not another animal in that sector's census. Return the site to the
+// survey only when its next visit is due, including after an absence.
+export function reopenVisits(rec,ctx){
+ const pending=rec.pendingVisits;
+ if(!pending)return;
+ for(let i=pending.length-1;i>=0;i--){
+  const {group,slot}=pending[i];
+  if(!visitDue(slot,ctx))continue;
+  (rec[group]??=[]).push(slot);
+  pending.splice(i,1);
+ }
+ if(!pending.length)delete rec.pendingVisits;
 }
 
 // A carried visitor may reach another stretch before the next wildlife
@@ -96,6 +112,10 @@ export function transferVisitors(sim){
    const target=sim.sectorRecords.get(next);
    if(!target)continue;
    if(a.transferred)sites.splice(i,1);
+   else if(bottomGroups.includes(group)){
+    (source.pendingVisits??=[]).push({group,slot:{...surveySite(a),cycle:a.cycle}});
+    sites.splice(i,1);
+   }
    else sites[i]={...surveySite(a),cycle:a.cycle,id:a.site+'/vacant',
     x:a.homeX,z:a.homeZ,y:a.surface??sim.land.height(a.homeX,a.homeZ),bed:sim.land.height(a.homeX,a.homeZ),surface:a.surface};
    a.transferred=true;

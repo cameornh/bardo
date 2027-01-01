@@ -250,6 +250,8 @@ add('Beach','Animals','Marsh & swale','marsh-tree-crab','Marsh tree crab','Aratu
 add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
 add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
 add('Beach','Animals','Shallows','pink-shrimp','Pink shrimp','Farfantepenaeus duorarum','Look for a dark spot midway down the pink abdomen. Small shrimp shelter in bay grass. Larger ones rake the sandy Gulf bottom after dark.');
+add('Beach','Animals','Shallows','scaled-sardine','Scaled sardine','Harengula jaguana','Look for a dark dot behind the gill, a blue-green back and a deeply forked tail. Schools weave through grass and over Gulf reefs. Watch for quick darts as they hunt plankton.');
+add('Beach','Animals','Shallows','redhead','Redhead duck','Aythya americana','Winter flocks dive for shoal grass roots. A drake has a round chestnut head, black breast and a blue-grey bill with a black tip. Hens are warm brown. Watch for flights inland to drink in fresh swales.');
 add('Beach','Animals','Shallows','lesser-scaup','Lesser scaup','Aythya affinis','Check sheltered bays for small winter flocks. A peaked crown, yellow eye and blue-grey bill stand out on a drake. Females show white at the bill base. Watch the feet paddle down to the bottom for amphipods.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
 add('Beach','Animals','Open beach','shore-fly','Shore fly','Scatella spp.','Look closely at damp, softening strands on the Gulf beach. This tiny charcoal fly has rusty eyes and pale windows in its smoky wings. Watch it land to graze and lift off when the wash covers the strand.');
@@ -287,7 +289,7 @@ const handling=[
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','bay-hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
- [['blue-winged-teal','lesser-scaup'],'Watch the wings open on release and the feet start paddling on landing.'],
+ [['blue-winged-teal','lesser-scaup','redhead'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
  [['backswimmer'],'Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
@@ -300,7 +302,7 @@ const handling=[
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],
  [['bees','mice','spiders','snakes'],'Flees or seeks cover. After a close call it responds to a hand from farther away.'],
- [['spot','striped-mullet','gulf-menhaden','atlantic-croaker','spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
+ [['spot','striped-mullet','scaled-sardine','gulf-menhaden','atlantic-croaker','spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],

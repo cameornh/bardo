@@ -8,7 +8,7 @@ import {sitesNear} from './island-shore/mound-survey.js';
 import {drawHuts,pickHut} from './island-shore/mound-huts.js';
 import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
 import {CarvedBoundaries} from './island-shore/carved-boundary.js';
-import {smooth2,bedPatch,brackishShare,meadowSalt,fineRunners} from './submerged-cover.js';
+import {smooth2,reefGround,bedPatch,brackishShare,meadowSalt,fineRunners} from './submerged-cover.js';
 import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
@@ -903,7 +903,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    // two fine runners have the same number of leaves and spans here.
    if(liveShore&&land.barrierRunup)fineRunners(habitat,brackishShare(meadowSalt(land,px,pz,h,d),depth));
    // 1. Craggy Karstic Gulf limestone reef outcrops + attached sponges & sea-whip gorgonians
-   if (d >= -66 && d <= -5.0 && depth >= 0.44 && depth <= 2.85 && smooth2((px+originX)/9,(pz+originZ)/9)>.57 && rng()<.58) {
+   if (reefGround(px+originX,pz+originZ,d,depth) && rng()<.58) {
     const boulders = 6 + Math.floor(rng() * 3);
     const perches=[],ledgeStart=ellipsoids.length;
     for (let s = 0; s < boulders; s++) {

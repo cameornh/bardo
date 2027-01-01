@@ -161,7 +161,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const warbler=bayVisitors.sectorRecords.get('gulf:0').warblers.find(a=>a.present);
  assert.ok(warbler);
  forms.set(warbler.kind,{a:warbler,group:'warblers'});
- for(const group of ['scaup','pinks']){
+ for(const group of ['scaup','pinks','sardines','redheads']){
   const a=bayVisitors.sectorRecords.get('bay:1')[group].find(a=>a.present);
   assert.ok(a,group);
   forms.set(a.kind,{a,group});
@@ -399,8 +399,8 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(group==='mockingbirds'||group==='warblers'||group==='teal'||group==='scaup'){
-   const step=group==='teal'?stepTeal:group==='scaup'?stepBottomSites:stepMockingbirds;
+  if(group==='mockingbirds'||group==='warblers'||group==='teal'||group==='scaup'||group==='redheads'){
+   const step=group==='teal'?stepTeal:group==='scaup'||group==='redheads'?stepBottomSites:stepMockingbirds;
    assert.ok(a.releaseAlarm&&a.handMemory.until===35&&a.bipedRig.motion.feet.every(f=>!f.plant),id);
    const start=a.x;
    for(let i=1;i<=65;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,
@@ -408,7 +408,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(a.airborne&&a.bipedRig.motion.lift>0&&a.x<start-.1,id+' takes flight on release');
    continue;
   }
-  if(['anoles','darklings','grasshoppers','croakers','spots','gulfFlounders','bluefish','raccoons','sweatBees','buckeyes','mullet','menhaden'].includes(group)){
+  if(['anoles','darklings','grasshoppers','croakers','spots','gulfFlounders','bluefish','raccoons','sweatBees','buckeyes','mullet','menhaden','sardines'].includes(group)){
    const jumping=group==='grasshoppers',beetle=group==='darklings',start=a.x;
    assert.ok(a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35,id);
    if(group==='raccoons'||group==='anoles')assert.ok(animated&&a.stride.feet.every(f=>!f.plant));
@@ -423,6 +423,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
     else if(group==='sweatBees')stepSweatBees([a],1/60,ctx);
     else if(group==='anoles')stepAnoles([a],1/60,ctx);
     else if(group==='raccoons')stepRaccoons([a],1/60,ctx);
+    else if(group==='sardines')stepBottomSites([a],1/60,ctx);
     else stepGulfHunters([a],1/60,ctx);
    }
    assert.ok(a.x<start-.01,id+' escapes under its own power');

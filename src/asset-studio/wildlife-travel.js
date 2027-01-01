@@ -367,7 +367,7 @@ export function returnSites(sim,land,key,saved,group,level,seed,advanceRange){
   const {pocket,approach,...a}=stay?old:slot;
   if(visitorGroups.includes(group)){
    const resident=structuredClone(approach??slot);
-   if(resident.bipedRig||resident.arrow)resident.elapsedVisit=seconds;
+   if(resident.bipedRig||resident.arrow||resident.fishSpine)resident.elapsedVisit=seconds;
    if(resident.frog&&seconds)resident.elapsedHunt=seconds;
    if(resident.skate||resident.oars)resident.elapsedSurface=seconds;
    if(resident.buzz&&seconds)resident.elapsedFlight=seconds;
