@@ -825,3 +825,9 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [US Forest Service, Southern Magnolia](https://research.fs.usda.gov/silvics/southern-magnolia) · Chat · Seedling response to shade, competition, early seed production, flowering and fruit maturation.
 - [UF/IFAS, Southern Magnolia](https://ask.ifas.ufl.edu/publication/st371) · Chat · Tapering crown, broad leaves with brown undersides, white flowers and red seeds.
 - [NC Cooperative Extension, Yaupon holly](https://brunswick.ces.ncsu.edu/news/ilex-vomitoria-f-pendula-weeping-yaupon-holly/) · Chat · Both sexes bear spring flowers that provide nectar to insects.
+
+### Seabed green algae
+
+- [Naturalis, Acetabularia crenulata](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=7040) · Chat · Sheltered shallows, small clusters on submerged wood, shell or rock, and pale stalks bearing cupped discs with scalloped rims.
+- [Naturalis, Caulerpa racemosa](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=7045) · Chat · Upright shoots share a runner with repeated anchors in the sediment. Habitats range from muddy bays to reefs.
+- [Smithsonian Tropical Research Institute, Caulerpa racemosa, plate 58](https://striresearch.si.edu/taxonomy-training/wp-content/uploads/sites/31/2020/03/PASI_platessmall_2009.pdf#page=58) · Chat · Centimetre-scale fronds, rounded to club-shaped branchlets a few millimetres across, and rhizoids on sand-covered rubble.

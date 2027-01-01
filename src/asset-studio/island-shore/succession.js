@@ -1,4 +1,6 @@
 import {Vector3} from 'three';
+import {REED_TILE} from '../wetland.js';
+import {meadowSite,meadowSalt} from '../submerged-cover.js';
 import {CELL} from '../ground-tools.js';
 import {randomSequence} from '../family.js';
 import {gulfSector} from '../wildlife-presence.js';
@@ -77,6 +79,21 @@ const mineral=g=>g.hardbottom||g.outcrop||g.grain?.stone;
 // draw-tile eviction. A cut or a lift supersedes this original footprint.
 export function trackMinerals(shore,key,tile){
  const beds=shore.mineralBeds??=new Map();
+ // Sample gaps in the continuous meadow once per physical survey. Retain
+ // only positions, independent of prop counts, render tiles and draw LOD.
+ const {land}=shore;
+ if(land?.barrierRunup){
+  const [i,j]=key.split(',').map(Number),random=randomSequence(patchSeed(land.seed,'sand/'+key));
+  for(let k=0;k<4;k++){
+   const u=Math.floor((i+random())*REED_TILE*3),v=Math.floor((j+random())*REED_TILE*3);
+   const x=u/3,z=v/3,y=land.height(x,z);
+   if(y>=-.25||y<=-2.95||land.slope(x,z,y)>.28)continue;
+   const {cover,scour}=meadowSite(land,x,z,y);
+   if(random()>(1-cover)*(1-scour))continue;
+   const id='bed:'+u+':'+v,plots=shore.sedimentPlots??=new Map();
+   if(!plots.has(id))plots.set(id,{x,y,z,old:true});
+  }
+ }
  for(const g of tile.groups){
   if(g.openings){
    const ellipsoids=g.indices.map(i=>tile.ellipsoids[i]).filter(e=>e.sponge).map(e=>({...e,anchor:null}));
@@ -183,7 +200,7 @@ function propFaces(id,st,add,datum){
  }
 }
 
-function sedimentFaces(st,add){
+function sedimentFaces(st,add,plots){
  const seen=new Set();
  // Deposits can be loose packets or consolidated into the triangle bed.
  // Resample one node per root footprint, even on a large edited flat.
@@ -206,14 +223,35 @@ function sedimentFaces(st,add){
    seen.add(id);add(id,{x,y,z},normals[0],.16,true);
   }
  }
+ // A deposit supersedes its old footprint. Erosion exposes new sediment
+ // without restoring the original stand or repeating its opening history.
+ for(const [id,plot] of plots??[]){
+  const {x,y,z,old}=plot;
+  plot.old=false;
+  if(seen.has(id))continue;
+  const bed=st?.height?.(x,z)??y;
+  if(moundHeight(st,x,z,bed)>bed+.003)continue;
+  add(id,{x,y:bed,z},normals[0],.16,true,undefined,false,old&&Math.abs(bed-y)<.003);
+ }
 }
 
 // Competing settlers draw a single exponential threshold in accumulated
 // suitable hours. Light limits producers, particulate food limits filter
 // feeders, and only sediment permits a rhizome. Times are accelerated.
-export function colonists(p,depth,food){
+// Lateral anchorage needs several centimetres of continuous bed. These
+// relative establishment weights partition the existing producer supply.
+// Salt is the marine fraction of the water, speed in m/s.
+function runnerWeight(p,depth,speed){
+ const marine=clamp(((p.salt??0)-.49)/.35);
+ return marine*clamp((p.span-.028)/.058)*clamp(p.ny*1.4)*lightAt(depth)/(1+3*speed**2);
+}
+export function colonists(p,depth,food,speed=0){
  const sun=lightAt(depth)*clamp(.71+.43*p.ny),space=clamp((p.span-.055)*5);
- if(p.soft)return [['grass',depth>.25&&depth<2.95?sun:0]];
+ if(p.soft){
+  const rate=depth>.25&&depth<2.95?sun:0;
+  const share=.65*runnerWeight(p,depth,speed);
+  return [['alga',rate*share],['grass',rate*(1-share)]];
+ }
  const slope=p.ny>0?Math.sqrt(Math.max(0,1-p.ny*p.ny))/p.ny:Infinity;
  const crown=slope<=crownSlope&&crownHabitat(p.offshore,depth)?clamp((p.span-.15)/.15):0;
  return [
@@ -236,7 +274,7 @@ export function advancePatch(p,h,depth,flow,food,mean=depth){
  // opening exposure and the same sequence of short steps must agree.
  let exposure=h*quiet-Math.max(0,1-oldFilm);
  if(exposure<=0)return;
- const rates=colonists(p,Math.min(mean,depth),food);
+ const rates=colonists(p,Math.min(mean,depth),food,flow);
  if(!p.kind){
   const rand=randomSequence(p.seed);
   const total=rates.reduce((sum,[,rate])=>sum+rate,0);
@@ -247,9 +285,15 @@ export function advancePatch(p,h,depth,flow,food,mean=depth){
   p.dose=threshold;
   let u=rand()*total;
   p.kind=rates.find(([,rate])=>(u-=rate)<0)[0];
+  if(p.kind==='alga'){
+   p.form=p.soft?'upright':algalForm(p,mean,flow);
+   if(p.form==='upright')p.species=uprightAlga(p,mean,flow);
+  }
   p.growth=0;
  }
- const quality=rates.find(([kind])=>kind===p.kind)[1];
+ // Competition changes who gets the patch. Once rooted, the winner
+ // receives the whole available light budget of that patch.
+ const quality=p.soft?rates[0][1]+rates[1][1]:rates.find(([kind])=>kind===p.kind)[1];
  p.growth+=exposure*quality;
  return .08+.92*(1-Math.exp(-p.growth/3));
 }
@@ -269,6 +313,19 @@ export function algalForm(p,depth,speed){
  return (1+sheet)*u-sheet<turf?'turf':'upright';
 }
 
+// The upright guild ranges from a forked blade to a stalk bearing a
+// broad disc. Only a runner can get a purchase in unconsolidated sand.
+// The disc has a long lever and a much larger drag penalty in surge.
+export function uprightAlga(p,depth,speed){
+ if(p.soft)return 'green-sea-grapes';
+ const grapes=runnerWeight(p,depth,speed);
+ const cup=clamp(((p.salt??0)-.5)/.32)*clamp(.5+p.ny)*clamp((p.span-.012)/.025)*
+  2.3*lightAt(depth)**2/(1+12*speed**2);
+ const u=randomSequence(p.seed^0xd01c3)()*(1+grapes+cup);
+ if(u<cup)return 'mermaids-wineglass';
+ if(u<cup+grapes)return 'green-sea-grapes';
+}
+
 // Stable supports keep a wet history. Natural mineral faces start with
 // sampled exposure before the survey. A shifting or buried
 // support loses its attached residents, which enter normal loose physics.
@@ -282,6 +339,15 @@ export function observeSettlement(shore,dt){
  shore.sampleHour=now;
  const sites=eco.stableRoots??={},seen=new Set(),bases={},st=sim.sandTerrain;
  const level=sea.seaLevel,datum=land.climate?.seaLevelOffset??0;
+ // The ecology snapshot can cover more coastline than the initial
+ // survey after a restore. Recheck known gaps against the live bed,
+ // including erosion, without granting them a second opening history.
+ if(shore.surveyedSites!==sites){
+  shore.surveyedSites=sites;
+  const plots=shore.sedimentPlots??=new Map();
+  for(const p of Object.values(sites))if(p.soft&&p.surveyed&&!plots.has(p.id))
+   plots.set(p.id,{x:p.x,y:p.y,z:p.z,old:false});
+ }
  function add(id,{x,y,z},{x:nx,y:ny,z:nz},span,soft=false,owner,narrow=false,established=false){
   if(!Number.isFinite(x+y+z+nx+ny+nz)||y>datum+.4||ny<-.25)return;
   const bed=st?.height?.(x,z)??land.height(x,z);
@@ -300,7 +366,9 @@ export function observeSettlement(shore,dt){
    if(established&&!props.settledEdits?.has(owner))prior=-24*Math.log(1-randomSequence(seed^0x5d149af)());
    p=sites[id]={...face,id,seed,film:0,birth:now-prior,owner,narrow};
   }
+  if(soft?shore.sedimentPlots.has(id):shore.mineralBeds?.has(owner)&&!props.dynamicGroups.has(owner))p.surveyed=true;
   p.offshore??=-land.shoreDistance(x,z);
+  if(land.coastProfile)p.salt??=meadowSalt(land,x,z,y,-p.offshore);
   seen.add(id);
   const flow=sea.flow?.(x,z),speed=flow?Math.hypot(flow.x,flow.z):0;
   const food=clamp(eco.resources?.plankton??0);
@@ -313,7 +381,6 @@ export function observeSettlement(shore,dt){
    (bases[key]??=[]).push({...face,seed:p.seed,id:id+':'+p.birth,onSupport:true,diameter:.019});
   }
   if(size){
-   if(p.kind==='alga'&&!p.form)p.form=algalForm(p,datum-y,speed);
    props.setRecruit(land,st,p,size);
   }
  }
@@ -332,12 +399,15 @@ export function observeSettlement(shore,dt){
   if(mineral(state.g))stoneFaces(shore,id,state,add,datum);
   else propFaces(id,state,add,datum);
  }
- sedimentFaces(st,add);
+ sedimentFaces(st,add,shore.sedimentPlots);
  for(const id in sites)if(!seen.has(id)){
   // A render tile can be evicted while the stationary material still
   // has a measured pose. Keep testing the archived contact under water.
   const p=sites[id];
-  if(p.owner&&!props.dynamicGroups.has(p.owner)&&props.settledEdits.has(p.owner)){
+  // A previously surveyed mineral face remains valid until its solid
+  // is surveyed again or moves. Live geometry always takes precedence.
+  const archived=p.surveyed&&!shore.mineralBeds?.has(p.owner);
+  if(p.owner&&!props.dynamicGroups.has(p.owner)&&(archived||props.settledEdits.has(p.owner))){
    add(id,p,{x:p.nx,y:p.ny,z:p.nz},p.span,p.soft,p.owner,p.narrow);
    if(seen.has(id))continue;
   }

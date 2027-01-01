@@ -159,9 +159,15 @@ const ramp=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2
 const endpoint=new Vector3(),start=new Vector3(),probe=new Vector3(),fork=new Vector3(),delta=new Vector3();
 // CPU counterpart of poseBenthos for contact and picking. Unobstructed
 // leaves stay on the GPU. All segments of a blade use one growth and surge.
+// Branch indices use zero for the holdfast and 1..n for the tip of
+// each span. Scratch coordinates are local to this synchronous solve.
+const joints=[];
 export const forkedStroke=(e,i)=>i===2&&e.blade===5&&e.benthic[3]>=4;
 export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  const src=rows[first],root=src.grassRoot,[x,y,z]=root;
+ // A draw range can start partway through a shoot at the far clip
+ // plane. Never borrow a missing junction from the preceding plant.
+ if(src.junction>0)return false;
  const day=u.benthicDay.value;
  const alga=src.benthic[3]>=4;
  if(!alga)canopy(root,props.ecology,props.land,props.view.sea);
@@ -179,7 +185,9 @@ export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
  if(reach<1e-5)return false;
  const tint=alga?0:.43*ramp(.68,.97,age);
  for(let i=first;i<end;i++){
-  if(forkedStroke(rows[i],i-first))start.copy(fork);
+  if(rows[i].junction>i-first)return false;
+  if(rows[i].junction>0)start.copy(joints[rows[i].junction]);
+  else if(forkedStroke(rows[i],i-first))start.copy(fork);
   const e=rows[i],h=(e.cy+e.ay-y)*reach;
   endpoint.set(x+(e.cx+e.ax-x)*reach+dx*h,y+h,z+(e.cz+e.az-z)*reach+dz*h);
   const radius=scale*Math.hypot(e.bx,e.by,e.bz);
@@ -196,7 +204,8 @@ export function poseLeaf(props,rows,first,end,grid,write,u=props.uniforms){
     }
    }
   }
-  if(alga&&i===first)fork.copy(endpoint);
+  if(rows[i].junction!=null)(joints[i-first+1]??=new Vector3()).copy(endpoint);
+  else if(alga&&i===first)fork.copy(endpoint);
   write(i,e,start,endpoint,scale,dx,dz,tint);
   start.copy(endpoint);
  }
@@ -209,6 +218,8 @@ export function writeLeaf(row,e,a,b,k,dx,dz,tint){
  row.bx=k*(e.bx+dx*e.by);row.by=k*e.by;row.bz=k*(e.bz+dz*e.by);
  row.nx=k*(e.nx+dx*e.ny);row.ny=k*e.ny;row.nz=k*(e.nz+dz*e.ny);
  row.r=e.r+(.30-e.r)*tint;row.g=e.g+(.25-e.g)*tint;row.b=e.b+(.095-e.b)*tint;
+ if(e.junction!=null)row.junction=e.junction;
+ if(e.rim)row.rim=e.rim;
  row.blade=e.blade;row.maxRange=e.maxRange;row.rough=e.rough;row.ecoKind=0;
  row.boundR=Math.hypot(row.ax,row.ay,row.az)+Math.hypot(row.bx,row.by,row.bz)+Math.hypot(row.nx,row.ny,row.nz);
 }

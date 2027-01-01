@@ -108,7 +108,7 @@ export class ShoreCoupling{
    }
   }
   this.tiles=new Set();this.land=land;
-  this.mineralBeds=new Map();this.spongeBeds=new Map();
+  this.mineralBeds=new Map();this.spongeBeds=new Map();this.sedimentPlots=new Map();this.surveyedSites=null;
   this.trackShore(x,z,12);
   this.pools.basins=restingWater(land);
  }

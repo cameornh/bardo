@@ -240,7 +240,7 @@ export function pickLeaves(props,tile,g,ray){
  for(const {i,leaf,slots} of leaves(props,tile,g)){
   const root=(g.site?g.rows:tile.ellipsoids)[i].grassRoot;
   for(let j=0;j<leaf.length;j++){
-   leaf[j].cy+=root.bedOffset??0;
+   leaf[j].cy+=root.bedOffset??g.shift??0;
    posed.set(slots[j],leaf[j]);
   }
  }
@@ -256,11 +256,12 @@ export function gripLeaf(props,point,radius,target,append,labels,slot){
   if((g.x-point.x)**2+(g.z-point.z)**2>(g.r*1.6+radius+.35)**2)return;
   for(const {id,leaf,i,slots} of leaves(props,tile,g,props.view.activePhysics.shore)){
    if(slot!=null&&!slots.includes(slot))continue;
-   const shift=target?(g.site?g.rows:tile.ellipsoids)[i].grassRoot.bedOffset??0:0;
+   // Screen picks include the same displacement as the supporting bed.
+   // Leave the physical shoot in solver coordinates when it comes loose.
+   const shift=target?(g.site?g.rows:tile.ellipsoids)[i].grassRoot.bedOffset??g.shift??0:0;
    for(const e of leaf){
-    e.cy+=shift;
     span.set(e.ax,e.ay,e.az);
-    center.set(e.cx,e.cy,e.cz).sub(point);
+    center.set(e.cx,e.cy+shift,e.cz).sub(point);
     const t=Math.max(-1,Math.min(1,-center.dot(span)/Math.max(1e-14,span.lengthSq())));
     const dist=center.addScaledVector(span,t).length()-Math.hypot(e.bx,e.by,e.bz);
     if(dist<best&&dist<=radius){
@@ -286,19 +287,60 @@ export function gripLeaf(props,point,radius,target,append,labels,slot){
  const it=g.item??tile.items[g.itemIndices[0]];
  const first=leaf[0],x=first.cx-first.ax,y=first.cy-first.ay,z=first.cz-first.az;
  first.rootStroke=true;
- let length=0,volume=0;
+ let length=0,mass=0;
  for(const e of leaf){
   const l=2*Math.hypot(e.ax,e.ay,e.az);
-  length+=l;volume+=l*Math.PI*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
+  length+=l;mass+=leafMass(e);
   e.maxRange=24;
  }
  const blade={frond:id,leaf:true,alga:source.benthic[3]>=4,origin:source.grassRoot,materialId:it.materialId,x,z,baseH:y,r:length,
-  rows:leaf,indices:leaf.map((_,i)=>i),itemIndices:[0],mass:volume*leafDensity};
+  rows:leaf,indices:leaf.map((_,i)=>i),itemIndices:[0],mass};
  for(const e of leaf)e.anchor=blade;
  (tile.plucked??=new Set()).add(id);
  holdFrond(props,key,tile,blade,point,it.label??labels[it.materialId]);
  return true;
 }
+
+// A support can fail while its growth is partly harvested. Transfer the
+// surviving material once, in its current pose. Do not replay the original
+// complete shoot, or keep bending it about a point on the abandoned bed.
+export function liftGrowth(props,tile,g){
+ const {sea}=props.view,shore=props.view.activePhysics?.shore;
+ const pose=surgePose(props.land,sea,props.ecology,sea.time??0);
+ const present=new Map();
+ for(const {slots,leaf} of leaves(props,tile,g,shore,pose))
+  for(const [i,slot] of slots.entries())present.set(slot,leaf[i]);
+ const rows=g.indices.map(i=>{
+  const e=tile.ellipsoids[i];
+  if(!e.grassRoot)return null;
+  const id=leafKey(g,e.benthic[3]),w=tile.renewal?.get(id);
+  if(w)w.replaced=true;
+  for(const st of props.heldFronds??[])if(st.owner===tile&&st.g.frond===id){
+   st.torn=st.uprooted=true;st.holdfast=null;
+  }
+  return present.get(i)??{severed:true};
+ });
+ g.recruit.loose=rows;
+ applyLift(tile,g);
+}
+
+export function applyLift(tile,g){
+ g.mass=0;
+ for(const [j,i] of g.indices.entries()){
+  const e=tile.ellipsoids[i],saved=g.recruit.loose[j];
+  if(saved){
+   Object.assign(e,saved);
+   delete e.grassRoot;
+   delete e.benthic;
+  }
+  if(!e.severed)g.mass+=leafMass(e);
+ }
+ if(!g.mass)g.spent=true;
+}
+
+// Wet mass of the same elliptical sections used by the blade solver.
+const leafMass=e=>leafDensity*2*Math.PI*Math.hypot(e.ax,e.ay,e.az)*
+ Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
 
 // The two dominant orbital modes prescribe the standing canopy. Sample
 // them in simulation time, including when no viewer has visited the tile.

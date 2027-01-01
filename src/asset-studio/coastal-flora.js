@@ -137,6 +137,8 @@ export function installCoastalMaterials(library,live=false) {
    roughness:.92,moisture:.10,fiberLength:.4,youngModulus:4e7,tensileStrength:1.2e6,fuelEnergy:1.9e7,burnRate:.036}]);
   defs.push(['crown-coral','Salmon crown coral','#f96253',axis],
    ['white-coral','White antler coral','#e4eeeb',{...axis,fuelEnergy:0,burnRate:0,flameStrength:0}]);
+  defs.push(['mermaids-wineglass','Mermaid’s wineglass','#a2d677',algal[3]],
+   ['green-sea-grapes','Green sea grapes','#67a62b',algal[3]]);
  }
  for (const [id, name, color, opts] of defs) {
   const idx = library.materials.findIndex(m => m.id === id);

@@ -26,7 +26,7 @@ const grasses = {
  'manatee-grass': {length:.47, width:.0025, thickness:.0025, color:[.082,.24,.12]}
 };
 
-function strand(emit, from, to, width, thickness, color, root, trait, range, rough=.55, blade) {
+export function strand(emit, from, to, width, thickness, color, root, trait, range, rough=.55, blade, junction, rim) {
  const dx=to[0]-from[0],dy=to[1]-from[1],dz=to[2]-from[2];
  const length=Math.hypot(dx,dy,dz);
  if(length<.0001)return;
@@ -36,7 +36,7 @@ function strand(emit, from, to, width, thickness, color, root, trait, range, rou
  const cx=(to[0]+from[0])*.5,cy=(to[1]+from[1])*.5,cz=(to[2]+from[2])*.5;
  const overlap=blade?.5:trait>=1&&trait<2?.69:.58;
  emit(cx,cy,cz,[dx*overlap,dy*overlap,dz*overlap,bx*width,0,bz*width,-nx*thickness,-ny*thickness,-nz*thickness],
-  color,rough,range,root,trait,blade);
+  color,rough,range,root,trait,blade,junction,rim);
 }
 
 export function runnerForm(habitat,random){

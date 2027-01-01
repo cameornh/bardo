@@ -1737,6 +1737,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Plants & algae",
   "habitat": "Seagrass & seabed",
+  "id": "mermaids-wineglass",
+  "name": "Mermaid’s wineglass",
+  "latin": "Acetabularia crenulata",
+  "note": "Several pale stalks rise from a small holdfast on a submerged solid. Look down into a cup to see the rays joined along its scalloped rim. The broad disc fares best in gentle currents."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Seagrass & seabed",
+  "id": "green-sea-grapes",
+  "name": "Green sea grapes",
+  "latin": "Caulerpa racemosa",
+  "note": "Small green beads grow in tiers on upright fronds. Follow the creeping stem across a sunny patch of sand or rock. A torn frond can drift away while the other shoots stay anchored."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Seagrass & seabed",
   "id": "sea-lettuce",
   "name": "Sea lettuce",
   "latin": "Ulva spp.",
@@ -1894,7 +1912,7 @@ const inventory=[
   "id": "dwarf-sea-hare",
   "name": "Dwarf sea hare",
   "latin": "Aplysia parvula complex",
-  "note": "Look for two wavy folds on a rust-colored back flecked with cream. Light passes through the thin edges and the tips of the feelers. Two rolled feelers rise above a shorter pair beside the mouth. The hare slows to graze wet rock and draws its head in when the tide drops or a hand lifts it."
+  "note": "Look for two wavy folds on a rust-colored back flecked with cream. Light passes through the thin edges and the tips of the feelers. Two rolled feelers rise above a shorter pair beside the mouth. Look for different ages together where the tide has repeatedly covered algal turf. The hare slows to graze wet rock and draws its head in when the tide drops or a hand lifts it."
  },
  {
   "status": "Beach",
@@ -2364,28 +2382,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Mermaid’s wineglass",
-  "latin": "",
-  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Green sea grapes",
-  "latin": "",
-  "note": "Compare rooting in sand with drift and attachment to hard surfaces.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",

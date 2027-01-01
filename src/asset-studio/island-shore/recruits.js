@@ -1,6 +1,7 @@
 import {Quaternion,Vector3} from 'three';
 import {randomSequence} from '../family.js';
 import {benthicHabitat,meadow,seaWhip,reefSponge,macroalga,seaLettuce} from '../coastal-benthos.js';
+import {greenAlga} from './green-algae.js';
 import {hollowSponges} from '../refuge-interiors.js';
 import {growCrown,crownSite} from './crown-coral.js';
 import {brackishShare,fineRunners,understoryShare} from '../submerged-cover.js';
@@ -59,15 +60,18 @@ export function appendRecruit(tile,desc,append,segments,labels){
   const habitat=benthicHabitat(room,shore,0,.78);
   if(desc.salt!=null)fineRunners(habitat,brackishShare(desc.salt,room),
    desc.understory?understoryShare(desc.salt,room,habitat.scour):0);
-  function emit(cx,cy,cz,axes,color,rough,range,base,trait,blade){
+  function emit(cx,cy,cz,axes,color,rough,range,base,trait,blade,junction,rim){
    push(cx,cy,cz,axes,...color,rough,range,0);
    const e=rows.at(-1);
    if(blade)e.blade=blade;
+   if(junction!=null)e.junction=junction;
+   if(rim)e.rim=rim;
    if(!trait)return;
    e.benthic=[cx-base[0],cy-base[1],cz-base[2],trait];
    if(Math.floor(trait)===1||blade)e.grassRoot=base;
   }
   const it=kind==='sponge'?reefSponge(root,room,random,emit):
+    kind==='alga'&&p.species?greenAlga(p.species,root,p.span,random,emit):
     kind==='alga'&&p.form==='sheet'?seaLettuce(root,room,random,emit):
     kind==='alga'?macroalga(root,room,false,random,emit,p.form==='turf',true):
     kind==='whip'?seaWhip(root,room,habitat.scour,random,emit,true):
@@ -87,12 +91,17 @@ export function appendRecruit(tile,desc,append,segments,labels){
     if(point)v.add(o);
     return v.toArray();
    }
+   const roots=new Map();
    for(const i of g.indices){
     const e=rows[i];
     [e.cx,e.cy,e.cz]=rotate(e.cx,e.cy,e.cz,true);
     for(const k of ['a','b','n']){
      const a=k+'x',b=k+'y',c=k+'z';
      [e[a],e[b],e[c]]=rotate(e[a],e[b],e[c]);
+    }
+    if(e.grassRoot&&e.junction!=null){
+     if(!roots.has(e.grassRoot))roots.set(e.grassRoot,rotate(...e.grassRoot,true));
+     e.grassRoot=roots.get(e.grassRoot);
     }
     if(e.benthic)e.benthic=[...rotate(...e.benthic.slice(0,3)),e.benthic[3]];
    }

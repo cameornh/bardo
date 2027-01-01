@@ -137,8 +137,13 @@ export function seedHares(rec,land,eco,key){
  }
  if(!sites.length)return;
  const stock=algalStock(eco,key),residents=[],h=browseInterval;
- for(const [index,level] of shelfTides(land,residence).entries()){
-  const day=surveyDay(land,residence-h*(index+.5));
+ // Encounter thresholds reset at the solar day boundary. Include the
+ // whole first day even when the oldest possible survivor arrived at
+ // midday, so the earlier wet hours have already spent their exposure.
+ let history=residence;
+ while(surveyDay(land,history+h/2)===surveyDay(land,history-h/2))history+=h;
+ for(const [index,level] of shelfTides(land,history).entries()){
+  const day=surveyDay(land,history-h*(index+.5));
   for(const b of sites){
    const a=hareArrival(b,h,level,land,stock,null,day);
    if(a)residents.push(a);

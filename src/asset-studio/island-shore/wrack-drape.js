@@ -21,14 +21,15 @@ export function makeDrape(st){
   const center=new Vector3(e.cx+(wash?.dx??0),e.cy+(wash?.dy??0),e.cz+(wash?.dz??0));
   const area=Math.PI*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
   const part=[];
-  if(e.fork)joint=pieces.at(-2).part[4];
+  if(e.junction>0)joint=pieces[e.junction-1].part[4];
+  else if(e.fork)joint=pieces.at(-2).part[4];
   let best=Infinity,join;
   for(let j=0;j<=4;j++){
    // A stroke extends past the two material points for a continuous
    // silhouette. Adjacent strokes on a blade share their material node.
    if(!j&&blades&&joint&&!e.rootStroke){part.push(joint);continue;}
    const p=center.clone().addScaledVector(u,(j*.5-1)/(blades&&!e.blade?1.18:1));
-   const n={p,e,area,index:i,t:j*.5-1,last:p.clone(),r:Math.max(.004,Math.hypot(e.nx,e.ny,e.nz))};
+   const n={p,e,area,index:i,t:j*.5-1,last:p.clone(),r:Math.max(e.junction!=null?.0001:.004,Math.hypot(e.nx,e.ny,e.nz))};
    if(!blades||e.rootStroke&&j===0)for(const other of nodes){
     if(blades&&(!other.e.rootStroke||other.t!==-1))continue;
     const d=p.distanceToSquared(other.p);
@@ -45,6 +46,13 @@ export function makeDrape(st){
   if(joint&&part[0]===joint)nodes.push(...part.slice(1));else nodes.push(...part);
   joint=part[4];
   pieces.push({e,part,u:u.normalize(),b:new Vector3(e.bx,e.by,e.bz),n:new Vector3(e.nx,e.ny,e.nz)});
+  // Adjacent rays of a fused disc also share tissue along the margin.
+  // Keep those material distances under load, with no extra mass.
+  if(e.rim)for(let j=0;j<e.rim;j++){
+   const a=pieces.at(j-e.rim).part,b=pieces.at((j+1)%e.rim-e.rim).part;
+   addLink(a[4],b[4],.76);
+   addLink(a[2],b[2],.53);
+  }
  }
  return {nodes,links,pieces};
 }

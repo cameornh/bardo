@@ -134,7 +134,7 @@ export function releaseFrond(props,st,sector,drape){
  }
  const fringe={bank:g.carrier?.anchor.id,id:g.frond,leaf:g.leaf,materialId:g.materialId,label:st.tile.items[0].label,mass:g.mass,sector,
   rows:g.rows.map(({anchor,benthic,holdfastHeight,...e})=>({...e,maxRange:Math.max(8,e.maxRange)}))};
- if(g.leaf)fringe.wound=wound(owner,g,props.ecology);
+ if(g.leaf&&!st.uprooted)fringe.wound=wound(owner,g,props.ecology);
  const loose=appendFrond(owner,fringe);
  if(!loose)return;
  if(!props.cuts.has(key))props.cuts.set(key,[]);

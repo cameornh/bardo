@@ -77,7 +77,7 @@ import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
 import {advanceShoots} from './island-shore/leaf-renewal.js';
 import {canopy,contactLeaves,updateSponge} from './island-shore/leaf-contact.js';
-import {localCanopy,findShoot,gripLeaf,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
+import {localCanopy,findShoot,gripLeaf,liftGrowth,applyLift,missingLeaf,leafGroup,pickLeaves,drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -111,6 +111,8 @@ export const PROP_LABELS = Object.freeze({
  'sea-whip': 'Sea-whip gorgonian',
  'benthic-algae': 'Benthic macroalgae',
  'sea-lettuce': 'Sea lettuce',
+ 'mermaids-wineglass': 'Mermaid’s wineglass',
+ 'green-sea-grapes': 'Green sea grapes',
  'live-sand-dollar': 'Live sand dollar bed',
  'live-sea-star': 'Gray sea star',
  'pen-shell': 'Stiff pen shell (Atrina)',
@@ -3085,6 +3087,7 @@ export class CoastalPropsView {
  }
 
  releaseColony(key,tile,g){
+  if(g.recruit&&!g.recruit.detached&&leafGroup(tile,g))liftGrowth(this,tile,g);
   const st=this._activateGroup(key,tile,g);
   if(g.recruit){
    g.recruit.detached=true;
@@ -3139,7 +3142,10 @@ export class CoastalPropsView {
    tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key),
     sandTerrain?.base?.aeolian??this.view?.sand?.aeolian);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.recruit)appendRecruit(tile,cut.recruit,appendProp,segmentEmitter,PROP_LABELS);
+    if(cut.recruit){
+     const g=appendRecruit(tile,cut.recruit,appendProp,segmentEmitter,PROP_LABELS);
+     if(cut.recruit.loose)applyLift(tile,g);
+    }
     else if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.rhizome)appendRhizome(tile,cut.rhizome,land,appendProp,PROP_LABELS);
     else if(cut.fringe)appendFrond(tile,cut.fringe);
@@ -3666,7 +3672,10 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     const offBed=root.footing||manual?.falling||root.recruit||root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     // A settled root on the terrain uses the same visual height correction
+     // as the sediment. A loose pile or a raised support owns its own pose.
+     const inBed=root.fixed&&root.recruit?.root.soft&&Math.abs(reference-(sand?.height?.(wx,wz)??land.height(wx,wz)))<.003;
+     const offBed=root.footing||manual?.falling||root.recruit&&!inBed||root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      // A skipper and its load share the display bed, even during the lift.
