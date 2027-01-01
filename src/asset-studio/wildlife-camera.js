@@ -273,6 +273,14 @@ function seat(sim,land,key,subject,displayBed){
   const d=subject.len*subject.sizeScale*(subject.seahorse?1.55:1.28);
   return {sample:true,target:[x,y,z],position:[x-d*Math.sin(yaw),y+.22*d,z+d*Math.cos(yaw)]};
  }
+ if(subject.urchin){
+  const L=subject.len*subject.sizeScale,t=bedById.get(key).urchin;
+  const d=L*(1+2*t.spine),angle=yaw+.9;
+  const ex=x+d*Math.cos(angle),ez=z+d*Math.sin(angle);
+  const bed=cameraBed(land,displayBed,ex,ez);
+  const cy=subjectHeight(subject,subject,land,bed);
+  return {sample:true,target:[x,cy,z],position:[ex,Math.max(cy+d*(t.dig?1.58:1.06),bed.height(ex,ez)+.012),ez]};
+ }
  if(subject.browse){
   const L=subject.len*subject.sizeScale,hook=subject.browse.clasp;
   const angle=yaw+(hook?1.69:1.07),d=(hook?1.57:2.14)*L;

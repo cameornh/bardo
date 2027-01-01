@@ -1717,3 +1717,43 @@ Each row compares 96 survey opportunities with a 50-second control at the same p
 The first live step retained the same identities in both runs. The number of moths with planted feet differed by two after that step. In a separate crowding test all 96 opportunities shared one patch with no replenishment. The patch’s nectar fell from 0.03545 to 0.00499 normalized units. Only eight fritillaries remained at the comparison phase. This is a test of competition at unusually high density.
 
 The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) used 2,088 residents with 300 added fish at 200% detail and 85% resolution on the Radeon Pro 560X. With the same extended measurement window as [the clam run](#burrowing-clams), 7.1 simulated seconds took 89.21 seconds (0.080× real time and 0.258 FPS). The preceding run at `82f42a1` reached 0.081×. In both runs the wildlife decision worker timed out, all 63 updates ran locally and WebGL reported no errors. Performance under this load remains unresolved.
+
+## Heart and Arbacia urchins
+
+[Arbacia sea urchin](../../tests/results/shell-island-field-guide/arbacia-urchin.webp) · [Heart urchin](../../tests/results/shell-island-field-guide/heart-urchin.webp) · [Numerical checks](../../tests/studio-urchins.test.js) · [Sources](SOURCES.md#heart-and-arbacia-urchins)
+
+On Shell Island Beach, choose **Transect view → Natural origins → Arbacia sea urchin** or **Heart urchin**. Seed 2187 has both animals on the Gulf side in sector 0. Watch the gap between the mouth and the bottom. Lift an urchin and release it into moving water. It sinks and drifts until its feet regain purchase. The escape response persists through the descent. Arbacia can lead with any group of feet. A heart urchin turns its front groove towards its next feeding site.
+
+### Food and sediment
+
+- **Arbacia** scrapes exposed film with a central mouth. Covering hard ground by a quarter of the animal’s length blocks access. Removing the deposit reveals the feeding surface again. The survey uses the existing 9 m limestone field, local sediment and sand edits. It cannot distinguish every stone within a patch.
+- **Heart urchins** collect detritus through a groove at the front. The mouth must enter loose sediment. Stroke rate rises with available oxygen and falls with scour. Slumping and current refill the depression. The equilibrium depth is the smaller of body height and loose depth multiplied by the fraction of the total rate due to excavation. An overlapping shrimp or worm bank loses some of its bound fraction in proportion to the volume disturbed. The same grains remain at the bank.
+- Heart urchins and burrowing clams share the calculations for loose sediment depth and displaced volume. The displaced cap spreads over a local annulus and falls back on withdrawal. This approximation affects the load during travel. It leaves no persistent terrain hole. The CPU resolves ten paired-file contact groups at steps of at most 1/72 second. The bed and prescribed water take the reaction. Fine accessory spines add visual detail to the coarser collision shape.
+- Feeding uses the 48 m sector inventories. Arbacia draws on bed diatoms and the heart urchin draws on sediment food. Assimilation goes to existing grazer and deposit-feeder stocks, with residue returned to the sediment. The balance changed by less than 10⁻¹⁰ nutrient units per test meal. Removing oxygen or food stopped intake. A nearby vibration interrupted feeding and drew attention away from food. With no oxygen, a requested quarter turn produced no sustained spin or crawl. Over the nine seconds following release, Arbacia travelled up to 26.6 mm from its landing point and the heart urchin travelled up to 9.5 mm.
+- Both species enter as adults. A change from bare to covered ground or back can open a vacant site without another survey. This check assumes a regional supply of adults. Abundance, residence times and digging rates are provisional. The model omits larval settlement, local reproduction and the animal portion of Arbacia’s diet.
+
+### First survey and turnover
+
+The first occupied site samples residence times in proportion to their length, then samples elapsed time uniformly within the stay. New arrivals draw ordinary uniform stays within 20% of the mean, 730 days for Arbacia and 540 days for heart urchins. Vacant sites wait 18 ecological hours on average when stock, oxygen, food and habitat allow arrival.
+
+For each species, 2,048 first surveys were compared with 2,048 initially empty sites after 19–25 mean residence times. The controls advanced exchange in six-hour steps during vacancies and skipped directly to the end of each uninterrupted stay on a fixed, food-rich bottom. Age and total stay are fractions of the species mean. Occupancy describes a suitable survey point under those conditions.
+
+| Species | Survey | Occupied | Age, mean ± SD | Covariance of age and stay |
+| --- | --- | ---: | ---: | ---: |
+| Arbacia | First | 99.90% | 0.499 ± 0.301 | 0.00664 |
+| Arbacia | Control | 99.76% | 0.499 ± 0.300 | 0.00662 |
+| Heart | First | 99.95% | 0.505 ± 0.302 | 0.00622 |
+| Heart | Control | 99.95% | 0.508 ± 0.305 | 0.00639 |
+
+The first active pose starts at the steady depth for the bed under still water and runs 1–2.6 seconds of foot motion. A meal history covering the last 24–48 ecological hours, capped at the time since arrival, estimates reserves without a second debit to the opening stock. The comparison held food, oxygen and size fixed within each of 48 matched pairs per species. Controls started at the surface and dug for 16.5 seconds. The last five seconds of intake supplied a four-day reserve calculation beginning with an empty gut. Depth is a fraction of body height. The covariance between oxygen and heart urchin depth was 0.00458 initially and 0.00447 in the controls.
+
+| Species | Survey | Depth, mean ± SD | Gut fullness, mean ± SD | Mean loaded groups |
+| --- | --- | ---: | ---: | ---: |
+| Arbacia | First | 0 | 0.348 ± 0.330 | 7.40 |
+| Arbacia | Control | 0 | 0.336 ± 0.328 | 7.50 |
+| Heart | First | 0.563 ± 0.020 | 0.724 ± 0.218 | 7.27 |
+| Heart | Control | 0.569 ± 0.020 | 0.731 ± 0.214 | 7.17 |
+
+These comparisons cover local steady conditions. A rapidly changing current or recent disturbance can give a different history. The live simulation and the wildlife worker agreed through seven ticks, including planted feet and digging depth. Carrying an individual across a sector boundary, saving, travelling away and returning preserved its reserves alongside the original resident. Saved deaths remained empty on restore.
+
+The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) on the Radeon Pro 560X started with 2,099 residents including 300 added fish, at 200% detail and 85% resolution. It used the same extended measurement window as [the dune insects](#dune-butterflies-and-moths). The 7.1 simulated seconds took 89.39 seconds (0.079× real time, 0.257 FPS), compared with 89.21 seconds on the previous build. Both runs reported a wildlife decision worker timeout and zero graphics errors. The timing describes the fallback path. The separate numerical replay above checks worker agreement.

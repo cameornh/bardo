@@ -888,3 +888,12 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [UF/IFAS, Saltmarsh caterpillar](https://ask.ifas.ufl.edu/publication/IN375) · Chat · Florida occurrence, wing dimensions and differences between the sexes. Larval hosts include groundcherries and amaranths.
 - [Pacific Northwest Moths, Estigmene acrea](https://www.pnwmoths.biol.wwu.edu/browse/family-erebidae/subfamily-arctiinae/tribe-arctiini/estigmene/estigmene-acrea/) · Chat · Adults fly at night and do not feed. The regional calendar on that page is for the Northwest.
 - [Mississippi State University, Salt Marsh Moth](https://mothphotographersgroup.msstate.edu/species.php?hodges=8131&state=CAE) · Chat · The host list includes Helianthus. The island survey uses the local sunflower as a candidate. Egg laying on that species at this site remains unverified.
+
+### Heart and Arbacia urchins
+
+- [UT Austin DigiMorph, Moira atropos](https://digimorph.geo.utexas.edu/specimens/Moira_atropos/) · Chat · Gulf range, size, deeply recessed petals, anterior groove and detritus collection in fine sediment.
+- [Sea urchins point the way](https://www.nature.com/articles/laban.595) · Chat · Test size, the shorter spines underneath Arbacia and grazing on solid surfaces.
+- [Smithsonian, purple-spined sea urchin](https://qrius.si.edu/browse/object/10802753) · Chat · Rows of hydraulic tube feet attach and release as the animal moves.
+- [Arbacia, Sea Urchins](https://www.sciencedirect.com/science/article/pii/B9780123964915000198) · Chat · The two regular urchins often occupy different surfaces on the Florida Gulf coast, with some overlap.
+- [Florida Gulf shelf comparison of Lytechinus and Arbacia](https://acsess.onlinelibrary.wiley.com/doi/full/10.1046/j.1439-0485.2003.03775.x) · Chat · Inshore mixed shell and sand habitat and offshore populations of both urchins.
+- [Arbacia feeding preference for algal turf](https://www.sciencedirect.com/science/article/pii/S0022098123001089) · Chat · The feeding trial concerns a different coast. The account of Florida diets includes attached animals and detritus alongside algae.

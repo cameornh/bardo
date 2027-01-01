@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
-| Invertebrates | 130–180 | 156 | 91 | 65 |
+| Invertebrates | 130–180 | 156 | 93 | 63 |
 | Vertebrates | 50–70 | 64 | 47 | 17 |
-| Total | 245–335 | 294 | 212 | 82 |
+| Total | 245–335 | 294 | 214 | 80 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Arbacia sea urchins and heart urchins](FOOD-WEB-CHECKS.md#heart-and-arbacia-urchins) share a seabed survey. Arbacia scrapes exposed film. Heart urchins gather detritus and loosen small banks as they dig through sediment.
 
 [Gulf fritillaries and saltmarsh caterpillar moths](FOOD-WEB-CHECKS.md#dune-butterflies-and-moths) visit the foredune. Fritillaries take nectar from open flowers by day. Moths inspect attached leaves after dark. Both visit as adults.
 
@@ -133,7 +135,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
 | 16 | Invertebrates | Seagrass & seabed | Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
-| 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
+| 16 | Invertebrates | Seagrass & seabed | Royal sea star, Lined sea star, Long-spined brittle star | Check shellfish predation and the use of sandy and rocky refuges. |
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Sunray venus clam, Cross-barred venus, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |

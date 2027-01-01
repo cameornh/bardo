@@ -16,7 +16,7 @@ export function bedRevision(land,x,z,r=0){
 
 export function digging(a){
  if(a.carried)return false;
- return a.state==='burrowing'||a.state==='burrowed'||a.state==='buried-resting'||a.state==='excavating'||
+ return (a.stride&&a.burrowDepth>0)||a.state==='burrowing'||a.state==='burrowed'||a.state==='buried-resting'||a.state==='excavating'||
   (a.speciesId==='mole-crab'&&a.state==='filter-feeding')||
   (a.speciesId==='coquina-clam'&&a.state==='resting'&&a.burrowDepth>0);
 }

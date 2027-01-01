@@ -1,3 +1,5 @@
+import {walkUrchin,settleUrchin} from './urchins.js';
+import {urchinHabitat,urchinPlots} from './urchin-bed.js';
 import {browseMeadow,settleBrowser,grazerExposure} from './meadow-grazers.js';
 import {bedScour,suitableBottom,sustainable} from './bed-gallery.js';
 import {settleGallery,workGallery} from './gallery-residents.js';
@@ -9,7 +11,7 @@ import {withinStrike} from './shelter-traits.js';
 import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
 import {stepAxial} from './axial-motion.js';
-import {swaleLarva,pipefish,seahorse,tubeAmphipod,ventilators,meadowGrazers,bedAnimals,bedById,bedPrey,bedPlots,meadowPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
+import {swaleLarva,pipefish,seahorse,tubeAmphipod,ventilators,meadowGrazers,urchins,bedAnimals,bedById,bedPrey,bedPlots,meadowPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -21,7 +23,7 @@ const tau=2*Math.PI,stillWater={x:0,z:0};
 
 // Reuse the sector's surveyed bottom. Keep mobile settlers out of the
 // camera's microscopic sample grid, including when looking through a lens.
-export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false,firstPockets=fresh,gallerySurvey=false,firstGalleries=fresh,firstBrowsers=fresh,bladeCuts){
+export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false,firstPockets=fresh,gallerySurvey=false,firstGalleries=fresh,firstBrowsers=fresh,bladeCuts,firstUrchins=fresh){
  const level=land.climate?.seaLevelOffset??0;
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  let amphipod;
@@ -35,14 +37,19 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
    survey.push(seahorse,tubeAmphipod);
    rec.pockets=[];
    if(gallerySurvey){
-    survey.push(...ventilators,...meadowGrazers);
+    survey.push(...ventilators,...meadowGrazers,...urchins);
+    rec.urchinSurvey=true;
     rec.browserSurvey=true;
     rec.galleries=[];
    }
   }
  }
  for(const s of survey){
-  const plots=s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?meadowPlots(s,sand,level):bedPlots(s,sand,level);
+  const preferred=s.urchin?urchinPlots(s,land,sand):null;
+  // Keep a vacant survey point even if this whole sector is covered
+  // or bare. A later cut or deposit can make it habitable in place.
+  const plots=preferred?(preferred.length?preferred:sand):
+   s.swale?rec.swales.filter(p=>p.h<level-.055):s.meadow?meadowPlots(s,sand,level):bedPlots(s,sand,level);
   if(!plots.length)continue;
   const site=plots[Math.floor(random()*plots.length)];
   // Some patches have a hunter near an amphipod. Keep separate refuges
@@ -65,10 +72,12 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
   if(s.pool==='sandAmphipods')amphipod=spec;
   if(s.duct)spec.scour=bedScour(land,x,z);
   spec.vacant=!canSettle(s,ecology,key,s.duct?spec:site);
-  if(s.browse){
+  if(s.urchin)spec.vacant||=!urchinHabitat(s,land,x,z,bed);
+  const resident=s.browse??s.urchin;
+  if(resident){
    // A site waits 18 ecological hours for immigration after death.
    // Condition the founding lifetime on finding a living resident.
-   const life=24*s.browse.lifeDays;
+   const life=24*resident.lifeDays;
    spec.vacant=random()<18/(life+18)||spec.vacant;
    spec.maxAge=life*Math.sqrt(.64+.8*random());
    spec.age=spec.maxAge*random();
@@ -76,6 +85,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
   if(s.walker)surveyBrood(spec,plots,land,level,random,create,fresh?ecology:null,separateAdults);
   else{
    const animal=create(spec);
+   if(s.urchin&&animal&&firstUrchins)settleUrchin(animal,s,land,ecology,level);
    if(s.browse&&animal&&firstBrowsers)settleBrowser(animal,s,land,ecology,level,bladeCuts);
    if(s.duct&&animal&&firstGalleries)settleGallery(animal,s,rec,land,ecology,key,level);
    if(s.builder&&animal&&firstPockets){
@@ -92,7 +102,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
 export function canSettle(s,e,key,site){
  return (e?.foodAt?.(s.pool,key)??1)>.02001 &&
   (s.swale?(e?.cycles?.swaleDO??1):(e?.foodAt?.('marineOxygen',key)??1))>.075 &&
-  (!s.browse||e.foodAt(s.food,key)>.02) &&
+  (!(s.browse||s.urchin)||e.foodAt(s.food,key)>.02) &&
   (!s.duct||sustainable(s.duct,site.scour,e,key,site.bedY)) &&
   (!(s.builder||s.duct)||(e?.foodAt?.('sedimentFood',key)??0)>.02) &&
   (!s.meadow||(e?.canopyAt?.(key,site?.bed??site?.bedY,site?.a??site?.homeAlong)??1)>.15);
@@ -153,6 +163,7 @@ export function stepBedAnimal(a,dt,ctx){
   if(ration>0)feed(a,s,ctx,null,ration);
   return;
  }
+ const work=s.urchin?walkUrchin:s.browse?browseMeadow:s.duct?workGallery:s.builder?workAmphipod:null;
  const floor=floorBelow(land,a.x,a.z,a.y),clearance=.5*a.height*a.sizeScale;
  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  a.ashore=water<floor+clearance;
@@ -160,7 +171,7 @@ export function stepBedAnimal(a,dt,ctx){
  if(s.walker)a.walk??=createWalker(a);
  let alarm=a.releaseAlarm;
  if(!alarm)a.fear=max(0,a.fear-dt*.45);
- if(!a.worm&&!s.builder&&!s.duct&&!s.browse&&a.y>floor+clearance+.0003){
+ if(!a.worm&&!work&&a.y>floor+clearance+.0003){
   // A hand can release a bottom dweller metres above its substrate.
   const wet=a.y<water;
   a.vy=max(wet?-.13:-9,a.vy-dt*(wet?1.1:9.81));
@@ -171,13 +182,13 @@ export function stepBedAnimal(a,dt,ctx){
   return;
  }
  // Even a long descent leaves a short escape response on landing.
- if(!a.worm&&!s.builder&&!s.duct&&!s.browse){a.falling=false;a.vy=0;}
+ if(!a.worm&&!work){a.falling=false;a.vy=0;}
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel);
  if(ctx.habitatTravel&&sense?.threat>.24){
   respondToCue(a,a.attention,time,.24);
   alarm=a.releaseAlarm;
  }
- if(alarm&&(s.browse?a.stride.contacts:s.duct?(a.worm?a.contacts:a.stride.contacts):!s.builder||a.stride.contacts))advanceAlarm(a,dt);
+ if(alarm&&(!work||(a.worm?a.contacts:a.stride.contacts)))advanceAlarm(a,dt);
  const startled=alarm||(sense?.threat??0)>.24;
  let heading=a.yaw,prey;
  const sensory=a.worm?a.spine.body.nodes[0]:a;
@@ -187,8 +198,7 @@ export function stepBedAnimal(a,dt,ctx){
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
   a.fear=1;
  }else if(spawning)heading=spawning.heading;
- if(s.builder||s.duct||s.browse){
-  const work=s.browse?browseMeadow:s.duct?workGallery:workAmphipod;
+ if(work){
   const ration=work(a,dt,ctx,s,water,startled?heading:null);
   if(ration&&a.feedTimer<=0&&a.satiation<=.72)feed(a,s,ctx,null,ration);
   return;

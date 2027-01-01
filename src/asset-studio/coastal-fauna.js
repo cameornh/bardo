@@ -34,6 +34,7 @@ import {archiveSites,travelClock,returnSites,checkReturnStep,rememberConfined,tr
 import {amphipodShape} from './amphipod-form.js';
 import {startAmphipod} from './amphipod.js';
 import {startBrowser} from './meadow-grazers.js';
+import {urchinShape} from './urchin-form.js';
 import {grazerShape} from './meadow-forms.js';
 import {galleryShape,drawGalleries} from './gallery-forms.js';
 import {stepGalleries} from './bed-gallery.js';
@@ -51,6 +52,7 @@ import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {finishShields} from './shield-contact.js';
 import {recentTide,surveyFlats,tidalShore,visitTide} from './spawning-shore.js';
+import {startUrchin} from './urchins.js';
 import {bedById,bedPrey} from './coastal-bed-stocks.js';
 import {backshoreExtension} from './coastal-morphology.js';
 import {startPipefish,surveyPipefish} from './gulf-pipefish.js';
@@ -692,6 +694,7 @@ export class CoastalFaunaSim {
   const sp = agent.speciesId;
   if(sp===shoreFly.id)return startShoreFly(agent,edgeField(this,land),agent.age===0);
   if(sp===arrowShrimp.id)return startArrow(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0,false);
+  if(bedById.get(sp)?.urchin)return startUrchin(agent,land);
   if(bedById.get(sp)?.browse)return startBrowser(agent,land);
   if(sp==='burrowing-mud-shrimp')return startMudShrimp(agent,land);
   if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
@@ -1521,7 +1524,7 @@ export class CoastalFaunaSim {
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
     fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets,
     this.articulatedWorms&&this.habitatTravel,!this.archive.get(secKey)?.galleries,
-    !this.archive.get(secKey)?.browserSurvey,this._bladeCuts);
+    !this.archive.get(secKey)?.browserSurvey,this._bladeCuts,!this.archive.get(secKey)?.urchinSurvey);
    if(tidal&&fresh&&!knownFlat){
     const {at,low}=recentTide(land,this.ecology);
     const sites=surveyFlats(land,this.ecology,secKey,at(low).effectiveDatumM,worldAtShore,
@@ -1661,7 +1664,7 @@ export class CoastalFaunaSim {
    // unrelated residents on the flat. Later recruits use the saved cursor.
    if(!returning&&spec.bedAnimal&&this.habitatTravel){
     const habitatType=bedById.get(spec.speciesId);
-    if(habitatType?.meadow||habitatType?.swale||habitatType?.duct){
+    if(habitatType?.urchin||habitatType?.meadow||habitatType?.swale||habitatType?.duct){
      let site=salt+spec.slot;
      for(const c of spec.speciesId)site=Math.imul(site,31)+c.charCodeAt(0);
      return create(spec,false,makeRng(sectorHash(this.seed,land.seed,sectorIdx,site)));
@@ -3808,7 +3811,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else if(a.bedAnimal){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
    if(pixels<.65)continue;
-   if(a.stride?.walker==='amphipod'){
+   if(a.urchin){
+    const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
+    urchinShape(a,out,pushSegment,dy,pixels>=86?3:pixels>=27?2:pixels>=5?1:0,vis*fade);
+   }else if(a.stride?.walker==='amphipod'){
     const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
     amphipodShape(a,out,pushSegment,dy,pixels>=8,vis*fade);
    }else drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);

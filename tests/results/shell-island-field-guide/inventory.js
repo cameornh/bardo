@@ -1746,6 +1746,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "arbacia-urchin",
+  "name": "Arbacia sea urchin",
+  "latin": "Arbacia punctulata",
+  "note": "Look for long purple spines above patches of exposed limestone. Tube feet below the rim can lead in any direction while the mouth underneath scrapes up the algal film. A fresh layer of sand puts that film out of reach. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "heart-urchin",
+  "name": "Heart urchin",
+  "latin": "Moira atropos",
+  "note": "Look for a small ochre heart with a velvety coat of short spines. Follow the groove down the front to where it gathers organic particles. In loose sediment the lower half sinks out of sight. Watch the banks of nearby burrows loosen as it passes. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "longnose-spider-crab",
   "name": "Longnose spider crab",
   "latin": "Libinia dubia",
@@ -2549,31 +2567,9 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Arbacia sea urchin",
-  "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Heart urchin",
-  "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Royal sea star",
   "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
+  "note": "Check shellfish predation and the use of sandy and rocky refuges.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -2584,7 +2580,7 @@ const inventory=[
   "id": null,
   "name": "Lined sea star",
   "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
+  "note": "Check shellfish predation and the use of sandy and rocky refuges.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -2595,7 +2591,7 @@ const inventory=[
   "id": null,
   "name": "Long-spined brittle star",
   "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
+  "note": "Check shellfish predation and the use of sandy and rocky refuges.",
   "item": 16,
   "category": "Invertebrates"
  },

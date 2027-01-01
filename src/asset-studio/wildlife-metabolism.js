@@ -1,7 +1,7 @@
 // A resident's reserve update has no world side effects. Birth, death, nest
 // expenditure and feeding are committed in the original animal turn order.
 import {predators} from './coastal-predators.js';
-export const aquaticSpecies=new Set(['sargassum-crab','planehead-filefish','checker-curl','blue-veilfin',...Object.keys(predators),'spanish-mackerel','bluefish','atlantic-croaker','spot','gulf-flounder','gulf-menhaden','scaled-sardine','gulf-pipefish','lined-seahorse','naked-goby','striped-mullet','cownose-ray','baitfish','pompano','pinfish','killifish','blue-crab','speckled-crab','bay-scallop','atlantic-stingray','bonnethead-shark','grass-shrimp','arrow-shrimp','pink-shrimp']);
+export const aquaticSpecies=new Set(['sargassum-crab','planehead-filefish','checker-curl','blue-veilfin',...Object.keys(predators),'spanish-mackerel','bluefish','atlantic-croaker','spot','gulf-flounder','gulf-menhaden','scaled-sardine','gulf-pipefish','lined-seahorse','naked-goby','striped-mullet','cownose-ray','baitfish','pompano','pinfish','killifish','blue-crab','speckled-crab','bay-scallop','atlantic-stingray','bonnethead-shark','grass-shrimp','arrow-shrimp','pink-shrimp','arbacia-urchin','heart-urchin']);
 const resting=new Set(['ambushing','afloat','burrowed','buried-resting','resting','incubating','loafing','roosting','perched','alighted','hiding','burrow-watching','shell-retracted','basking']);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const reserveInputs=14,reserveOutputs=3;
@@ -27,7 +27,8 @@ export function packReserves(a,dt,ctx,exposure,row,i=0){
  row[i+6]=water?(ctx.ecology?.waterTempC??25):(ctx.land?.climate?.airTemperature??ctx.ecology?.airTempC??27);
  row[i+7]=bird?wind:0;
  row[i+8]=rest?.35:clamp(.65+((a.speed||0)/cruise)*.95+(a.alertStage===2?.65:0),.5,2.4);
- // Active suspension feeders do work against water even at rest on the bottom.
+ // A stationary animal can still be working against sand or water.
+ if(a.urchin&&!a.carried)row[i+8]=Math.min(2.4,row[i+8]+.35*a.urchin.effort);
  if(a.pumping&&!a.carried)row[i+8]=Math.min(2.4,row[i+8]+.35*a.pumping);
  row[i+9]=windCost?wind*exposure:0;
  row[i+10]=windCost?(ctx.windX||0)*exposure:0;

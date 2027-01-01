@@ -1,3 +1,4 @@
+import {displacedRim} from './sediment-column.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
 import {clearance} from './eastern-oyster.js';
 
@@ -64,9 +65,7 @@ export function ventGap(a,opening=a.openness){
 // Return them to the hole on withdrawal. The terrain grid cannot resolve
 // an individual hole. Only the local overburden sees this rim.
 export function sedimentRim(a){
- const t=clamp(a.burial/a.height);
- const volume=PI*a.len*a.infauna.span*a.width/6*t*t*(3-2*t);
- return volume/(PI*a.len*a.width);
+ return displacedRim(a.len,a.width,a.infauna.span,a.height,a.burial);
 }
 
 // A single vertical degree of freedom against saturated grains. Alternate

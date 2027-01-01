@@ -1,3 +1,4 @@
+import {yieldingDepth} from './sediment-column.js';
 import {fitValves,incomingFilter,pumpSand} from './burrowing-valves.js';
 import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
@@ -27,12 +28,6 @@ export function sandResident(site,seed,filter,x,z,bedY){
   rank,len,height,width,densityKgM3:filter?1590:1380,massStock,capacity:len,
   wet:1,alarm:0,age:0,life:-Math.log1p(-rng())*990,exit:residence*(.5+.5*rng()),
   burial:0,openness:0,extend:0,neck:0,contact:0,state:'settling',stateLabel:'settling on the bed'};
-}
-
-// A shell lag resists excavation. The supporting sand beneath an overwash
-// sheet is accessible only in the uncut portion of the bed.
-function yieldingDepth(f){
- return f?(f.sheet??0)+(1-(f.cut??0))*((f.shoal??0)+.32):.32;
 }
 
 function recruit(bed,list,land,water,surface,h,cuts,day,history){

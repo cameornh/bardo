@@ -1,3 +1,4 @@
+import {urchinPlots} from './urchin-bed.js';
 import {extendedProbe,followRoute,floorBelow,bodyClearance} from './wildlife-routes.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {sampleReachable,pitch,limit} from './wildlife-paths.js';
@@ -78,8 +79,8 @@ function openSite(land,plots,s,level,random){
  // Reuse the current habitat survey, with a sand fallback for a displaced
  // grazer whose former meadow has disappeared. Settlement remains separate.
  const sand=plots.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
- const blades=s.meadow?meadowPlots(s,sand,level):[];
- const preferred=blades.length?blades:bedPlots(s,sand,level);
+ const habitat=s.urchin?urchinPlots(s,land,sand):s.meadow?meadowPlots(s,sand,level):[];
+ const preferred=habitat.length?habitat:bedPlots(s,sand,level);
  const sites=preferred.length?preferred:sand;
  const start=Math.floor(random()*sites.length);
  for(let i=0;i<sites.length;i++){

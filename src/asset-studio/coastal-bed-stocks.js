@@ -55,6 +55,18 @@ export const meadowGrazers=[
   form:'Scraping a blade with hooked claws',span:.014,width:.094,height:.107,speed:.006,
   browse:{reach:.48,stance:.135,density:1050,lifeDays:120,strokeRate:6.4,clasp:true}}
 ];
+// Resolve rock scrapers and sediment collectors within the existing
+// grazer and deposit-feeder inventories. Length excludes spines.
+export const urchins=[
+ {id:'arbacia-urchin',name:'Arbacia sea urchin',scientific:'Arbacia punctulata',
+  form:'Scraping attached film',span:.044,width:.98,height:.61,speed:.0036,
+  bed:true,animal:true,pool:'variegatedUrchins',food:'bedDiatoms',yield:.35,flux:'rockScraping',
+  urchin:{spine:.49,oral:0,dig:0,half:.094,density:1220,lifeDays:730}},
+ {id:'heart-urchin',name:'Heart urchin',scientific:'Moira atropos',
+  form:'Gathering buried detritus',span:.029,width:.88,height:.60,speed:.0016,
+  bed:true,animal:true,pool:'seaCucumbers',food:'sedimentFood',yield:.29,flux:'depositGathering',
+  urchin:{spine:.087,oral:.29,dig:.78,half:.31,density:1150,lifeDays:540}}
+];
 export const bedAnimals=smallBed.filter(s=>s.animal);
 
 // Small crustaceans among the blades are a fraction of the bed's
@@ -109,7 +121,7 @@ export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,...ventilators,...meadowGrazers,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,...ventilators,...meadowGrazers,...urchins,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.

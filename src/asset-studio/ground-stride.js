@@ -1,3 +1,4 @@
+import {urchinFrame} from './urchin-frame.js';
 import {grazerFrame,graspStrip} from './meadow-frame.js';
 import {bankFrame} from './bank-form.js';
 import {reefFrame} from './reef-frame.js';
@@ -126,6 +127,7 @@ function carry(a,s){
   f.plant=false;f.anchor=null;f.swing=0;f.load=0;
  }
  if(s.onAxis)s.onAxis=false;
+ if(a.urchin){a.burrowDepth=a.urchin.effort=0;}
  if(a.browse){a.browse.blade=a.browse.support=null;a.browse.bite=0;}
  s.contacts=0;
  a.vx=a.vy=a.vz=s.rate=0;
@@ -275,7 +277,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.walker==='grazer'?grazerFrame(a):a.stride?.walker==='springtail'?springtailFrame(a):a.stride?.walker==='mud'?mudFrame(a):a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.urchin?urchinFrame(a):a.stride?.walker==='grazer'?grazerFrame(a):a.stride?.walker==='springtail'?springtailFrame(a):a.stride?.walker==='mud'?mudFrame(a):a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
