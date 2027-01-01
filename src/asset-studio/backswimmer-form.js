@@ -1,3 +1,4 @@
+import {hunterShape} from './pond-hunter-form.js';
 import {backswimmerPose} from './backswimmer-body.js';
 
 const belly=[.034,.032,.021],sidewall=[.102,.079,.037],wing=[.59,.471,.281],collar=[.77,.632,.386];
@@ -53,13 +54,18 @@ export function backswimmerShape(a,out,span,pixels=0){
  }
 }
 
-export function drawBackswimmers(sites,camera,limit,out,span,record,outside,focalPixels){
+export function rowerShape(a,out,span,pixels=0){
+ const shape=a.kind==='backswimmer'?backswimmerShape:hunterShape;
+ shape(a,out,span,pixels);
+}
+
+export function drawRowers(sites,camera,limit,out,span,record,outside,focalPixels){
  for(const a of sites){
   if(!a.present||!a.oars||a.alive===false||outside?.(a))continue;
   const d=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
   if(d>Math.min(limit,12))continue;
   const first=out.length;
-  backswimmerShape(a,out,span,(focalPixels||700)*a.size*(a.sizeScale??1)/Math.max(.0001,d));
+  rowerShape(a,out,span,(focalPixels||700)*a.size*(a.sizeScale??1)/Math.max(.0001,d));
   record?.(a,first,out.length);
  }
 }

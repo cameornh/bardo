@@ -15,7 +15,7 @@ test('the published guide covers the live rosters and keeps future forms separat
  for(const {id} of [...COASTAL_SPECIES,...marshPlants,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
  assert.deepEqual(inventory.filter(r=>r.group==='Salt marsh').map(r=>r.id).sort(),marshPlants.map(s=>s.id).sort());
  assert.ok(current.has('spionid')&&current.has('epiphytes'));
- for(const id of ['longnose-spider-crab','skeleton-shrimp','wrack-springtail','carrion-beetle','burrowing-mud-shrimp','parchment-tube-worm','mermaids-wineglass','green-sea-grapes','southern-live-oak','southern-magnolia','adams-needle','coastalplain-honeycombhead','coffee-bean-snail','saltmarsh-isopod','scaled-sardine','redhead','shore-fly','semipalmated-plover','sparkleberry','yellow-rumped-warbler','pink-shrimp','lesser-scaup','red-bay','marsh-tree-crab','frostweed','ruddy-turnstone','purple-marsh-crab','bluefish','woody-goldenrod','rove-beetle','chapman-oak','arrow-shrimp','sand-holly','bay-hermit-crab','sand-cordgrass','marsh-mud-crab','gulf-flounder','great-blue-heron','dune-sandspur','american-bird-grasshopper','southern-quahog','lightning-whelk','seabeach-amaranth','beach-earwig','maidencane','backswimmer','seaside-spurge','wrack-isopod','blue-winged-teal','gulf-marsh-fiddler','southern-cattail','green-treefrog','dune-blueberry','southeastern-blueberry-bee','crested-oyster','spot','blanketflower','american-sand-wasp','hooked-mussel','lined-seahorse','duck-potato','eastern-pondhawk','beach-croton','snowy-plover','northern-mockingbird','yaupon-holly','green-anole','gopher-apple','water-strider','gulf-coast-spikerush','needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
+ for(const id of ['longnose-spider-crab','skeleton-shrimp','wrack-springtail','carrion-beetle','burrowing-mud-shrimp','parchment-tube-worm','mermaids-wineglass','green-sea-grapes','southern-live-oak','southern-magnolia','adams-needle','coastalplain-honeycombhead','coffee-bean-snail','saltmarsh-isopod','scaled-sardine','redhead','shore-fly','semipalmated-plover','sparkleberry','yellow-rumped-warbler','pink-shrimp','lesser-scaup','red-bay','marsh-tree-crab','frostweed','ruddy-turnstone','purple-marsh-crab','bluefish','woody-goldenrod','rove-beetle','chapman-oak','arrow-shrimp','sand-holly','bay-hermit-crab','sand-cordgrass','marsh-mud-crab','gulf-flounder','great-blue-heron','dune-sandspur','american-bird-grasshopper','southern-quahog','lightning-whelk','seabeach-amaranth','beach-earwig','maidencane','backswimmer','diving-beetle','giant-water-bug','seaside-spurge','wrack-isopod','blue-winged-teal','gulf-marsh-fiddler','southern-cattail','green-treefrog','dune-blueberry','southeastern-blueberry-bee','crested-oyster','spot','blanketflower','american-sand-wasp','hooked-mussel','lined-seahorse','duck-potato','eastern-pondhawk','beach-croton','snowy-plover','northern-mockingbird','yaupon-holly','green-anole','gopher-apple','water-strider','gulf-coast-spikerush','needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
  assert.ok(!current.has('sea-star')&&!current.has('sargassum-wrack'));
  for(const row of inventory){
   if(row.status==='Shore finds'){
@@ -60,9 +60,9 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   names.add(name);
  }
  assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
- assert.deepEqual(living,{Plants:74,Invertebrates:85,Vertebrates:45});
- assert.deepEqual(planned,{Plants:0,Invertebrates:71,Vertebrates:19});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,92);
+ assert.deepEqual(living,{Plants:74,Invertebrates:87,Vertebrates:45});
+ assert.deepEqual(planned,{Plants:0,Invertebrates:69,Vertebrates:19});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,90);
  for(const name of ['Brown pelican','Least tern','Black skimmer']){
   assert.ok(inventory.some(r=>r.name===name&&r.kind==='Animals'&&r.status==='Planned'));
  }

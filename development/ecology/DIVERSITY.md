@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
-| Invertebrates | 130–180 | 156 | 85 | 71 |
+| Invertebrates | 130–180 | 156 | 87 | 69 |
 | Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 204 | 90 |
+| Total | 245–335 | 294 | 206 | 88 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Predaceous diving beetles and giant water bugs](FOOD-WEB-CHECKS.md#pond-hunters) share emerging midges with backswimmers and water striders. A swimming beetle sweeps the pond with its jaws. A water bug can intercept rising prey with folded forelegs close to the surface.
 
 [Longnose spider crabs and skeleton shrimp](FOOD-WEB-CHECKS.md#blade-grazers) browse algae on individual blades. A crab can reach across the bottom. A skeleton shrimp grips the blade with six feet and can lose its purchase when the blade is cut.
 
@@ -136,7 +138,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Invertebrates | Foredune | Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
 | 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
-| 19 | Invertebrates | Marsh & swale | Rambur’s forktail, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
+| 19 | Invertebrates | Marsh & swale | Rambur’s forktail, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
 | 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
 | 19 | Vertebrates | Marsh & swale | Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |

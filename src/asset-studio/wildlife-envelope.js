@@ -12,7 +12,7 @@ import {bankShape} from './bank-form.js';
 import {isopodShape} from './wrack-isopod-form.js';
 import {birdHopperPose} from './bird-hopper-form.js';
 import {darklingPose} from './beach-darkling.js';
-import {backswimmerShape} from './backswimmer-form.js';
+import {rowerShape} from './backswimmer-form.js';
 import {striderPose} from './surface-stride.js';
 import {pondhawkPose} from './pondhawk-body.js';
 import {wingChords} from './buckeye-wing.js';
@@ -158,7 +158,7 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.oars){
   const parts=[];
-  backswimmerShape(a,parts,span);
+  rowerShape(a,parts,span);
   return parts;
  }
  if(a.skate){

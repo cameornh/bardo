@@ -9,6 +9,7 @@ export function jointExtent(halfLength, radius) {
 const sites={
  mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'mining-bee':[.0107,.00375,.00355],'southeastern-blueberry-bee':[.0155,.0056,.0057],'american-sand-wasp':[.018,.0052,.0052],'sweat-bee':[.008,.0027,.0028],'eastern-pondhawk':[.041,.0049,.0058],'water-strider':[.011,.00165,.00143],backswimmer:[.014,.0045,.00386],'common-buckeye':[.021,.0038,.0044],
  'coffee-bean-snail':[.012,.00552,.00672],'saltmarsh-isopod':[.016,.00224,.00256],
+ 'diving-beetle':[.024,.012,.0072],'giant-water-bug':[.045,.0198,.0081],
  'wrack-springtail':[.0027,.00072,.00059],'carrion-beetle':[.016,.0095,.0049],
  'rove-beetle':[.0066,.00136,.001],'beach-earwig':[.021,.00378,.00256],'wrack-isopod':[.012,.0056,.0036],'beach-darkling-beetle':[.0064,.00342,.0024],'seaside-grasshopper':[.035,.008,.010],'american-bird-grasshopper':[.048,.010,.012],'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]
 };

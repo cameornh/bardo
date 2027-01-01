@@ -6,19 +6,20 @@ const {cos,sin,hypot,max,min,abs,exp,PI}=Math;
 const sat=x=>min(1,max(0,x));
 const sides=[-1,1];
 
-// Inverted animal, local y points up along the air-bearing belly.
+// Local y points up, including on an inverted swimmer.
 // Fold the hairs on the recovery stroke. The legs sweep about the hip
 // in a plane inclined by the animal, with a shorter inside stroke.
 function paddle(s,side){
- const swing=.83*s.drive*(1-side*s.turn*.52);
+ const swing=(s.arc??.83)*s.drive*(1-side*s.turn*.52);
  const sweep=swing*cos(s.phase)-.13;
  const f=sin(sweep),r=cos(sweep),up=sin(s.incline),fore=cos(s.incline);
- const point=(along,out)=>[-.114+along*fore,.032+along*up,side*(.104+out)];
+ const scale=s.reach??1;
+ const point=(along,out)=>[-.114+along*fore*scale,(s.hipY??.032)+along*up*scale,side*((s.hipZ??.104)+out*scale)];
  const joint=(l,bend)=>point(f*l-r*bend,r*l+f*bend);
  return {root:point(0,0),knee:joint(.32,-.064),foot:joint(.665,.006),
   tip:joint(.955,.085),spread:sat(.5+2.4*sin(s.phase))};
 }
-function frame(a,L){
+export function frame(a,L){
  const c=cos(a.yaw),b=sin(a.yaw),u=cos(a.oars.pitch),v=sin(a.oars.pitch);
  const point=(f,y=0,r=0)=>[a.x+L*((f*u-y*v)*c-r*b),a.y+L*(y*u+f*v),a.z+L*((f*u-y*v)*b+r*c)];
  const turn=(a.gazeYaw??0)*(a.gazeWeight??0)*.56;
@@ -28,6 +29,10 @@ function frame(a,L){
   return point(.32+x*cos(turn)-r*sin(turn),f*sin(nod)+y*cos(nod),x*sin(turn)+r*cos(turn));
  };
  return {point,head};
+}
+export function hindLeg(s,side,point){
+ const o=paddle(s,side);
+ return {root:point(...o.root),knee:point(...o.knee),foot:point(...o.foot),tip:point(...o.tip),spread:o.spread};
 }
 export function backswimmerPose(a){
  const {point,head}=frame(a,a.size*(a.sizeScale??1)),s=a.oars,legs=[];
@@ -39,8 +44,7 @@ export function backswimmerPose(a){
    foot:point(.49,.194,side*(.045+.091*open)),tip:point(.462,.106,side*(.017+.071*open))},
    {root:point(.086,.065,.099*side),knee:point(.125,.147,.32*side),
     foot:point(.339,.177,side*(.24+.12*open)),tip:point(.412,.15,side*(.153+.18*open))});
-  const o=paddle(s,side);
-  legs.push({root:point(...o.root),knee:point(...o.knee),foot:point(...o.foot),tip:point(...o.tip),spread:o.spread});
+  legs.push(hindLeg(s,side,point));
  }
  return {point,head,legs};
 }
@@ -49,14 +53,14 @@ function stroke(s,h,drive,turn,incline){
  s.turn+=(turn-s.turn)*gain;
  s.drive+=(drive-s.drive)*gain;
  s.incline+=(incline-s.incline)*gain;
- s.phase=(s.phase+2*PI*h*9.4*s.drive)%(2*PI);
+ s.phase=(s.phase+2*PI*h*(s.hz??9.4)*s.drive)%(2*PI);
  s.grip+=(+(s.hold>0)-s.grip)*gain;
  s.hold=max(0,s.hold-h);
 }
 // Exchange with the atmosphere only through the tip of the abdomen.
 // Residual gas remains after usable oxygen declines.
 function breathe(s,y,L,h,water){
- const tail=y+L*(.086*cos(s.pitch)-.47*sin(s.pitch));
+ const tail=y+L*((s.ventY??.086)*cos(s.pitch)-(s.ventX??.47)*sin(s.pitch));
  const vent=sat(.5+(tail-water)/(.035*L));
  s.air=sat(s.air+(1-s.air)*(1-exp(-h*8*vent))-h*(1-vent)*(.045+.14*s.drive*s.drive));
 }
@@ -81,7 +85,7 @@ function bladeDrag(a,m,h,L,c,b,cell,water,side,prev){
  const u=a.vx-cell.u+c*f-b*r,v=a.vy-cell.v+L*(p.y-prev.y)/h,w=a.vz-cell.w+b*f+c*r;
  // Implicit quadratic drag on the blade. Include its moment arm in
  // the effective inverse mass so a free animal can yaw and coast.
- const area=L*L*(.0015+.043*p.spread)*wet;
+ const area=L*L*(.0015+(s.bladeArea??.043)*p.spread)*wet;
  const k=h*.5*1000*1.36*area*hypot(u,v,w)/m;
  const arm=p.x*(c*w-b*u)-p.z*(c*u+b*w);
  const response=k/(1+k*(2+arm*arm/(.165*(u*u+v*v+w*w+1e-12))));

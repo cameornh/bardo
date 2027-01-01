@@ -156,6 +156,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const swimmer=coastal.sectorRecords.get('gulf:0').backswimmers.find(a=>a.present);
  assert.ok(swimmer);
  forms.set(swimmer.kind,{a:swimmer,group:'backswimmers'});
+ for(const a of coastal.sectorRecords.get('gulf:0').pondHunters)if(a.present)forms.set(a.kind,{a,group:'pondHunters'});
  early.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  early.ecology.reset(spring.seed,spring.climate);
  early.spawnSector(0,spring,'gulf');
@@ -326,7 +327,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(Math.hypot(a.x-x,a.y-y,a.z-z)>.04*a.len,id);
    continue;
   }
-  if(group==='backswimmers'){
+  if(group==='backswimmers'||group==='pondHunters'){
    assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
    const y=a.y;
    stepBackswimmers([a],1/60,{land:world.land,ecology:coastal.ecology,time:1/60,seaLevel:.1});

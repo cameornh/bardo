@@ -7,7 +7,8 @@ import {gulfSector} from './wildlife-presence.js';
 import {advanceAlarm,exert,power} from './wildlife-defence.js';
 import {checkReturnStep} from './wildlife-travel.js';
 import {advanceGaze,notice} from './animal-attention.js';
-import {backswimmerPose,row} from './backswimmer-body.js';
+import {row} from './backswimmer-body.js';
+import {rowers} from './pond-hunters.js';
 
 const {cos,sin,hypot,atan2,PI,min,max}=Math;
 const sat=x=>max(0,min(1,x));
@@ -21,13 +22,13 @@ function arrival(site,ctx,cycle,age){
  const rng=randomSequence(seed^Math.imul(cycle,0x9e3779b1)),rank=rng(),foodSector=gulfSector({x,z});
  const a={...site,cycle,rank,x,z,bed,surface,foodSector,id:site.site+'/'+cycle};
  const salt=ctx.land.environment(x,z,bed).salinity;
- const size=.011+.004*rng();
- const habitat=surfaceHabitat(bed,surface,salt)*sat((surface-bed-1.5*size)/(3*size));
+ const plan=rowers[site.kind],size=plan.length+plan.spread*rng();
+ const habitat=surfaceHabitat(bed,surface,salt)*sat((surface-bed-plan.clearance*size)/(plan.room*size));
  if(rank>=habitat*surfaceSupply(ctx.ecology,foodSector))return a;
  Object.assign(a,{present:true,adult:true,size,densityKgM3:1016,pace:.1,y:surface-.13*size,
   vx:0,vy:0,vz:0,yaw:rng()*2*PI,bearing:rng()*2*PI,cadence:1.1+1.1*rng(),state:'breathing',
   encounterSeed:rng()*4294967296>>>0,hazard:-Math.log(1-rng()),
-  oars:{air:1,capacity:.055+.016*rng(),phase:2*PI*rng(),spin:0,pitch:-.28,nod:0,
+  oars:{...plan.stroke,air:1,capacity:plan.capacity+.016*rng(),phase:2*PI*rng(),spin:0,pitch:-.28,nod:0,
    incline:0,turn:0,drive:0,hold:0,grip:0}});
  replay(a,age/ecologyHoursPerSecond,ctx);
  if(!ctx.sea?.height&&a.y>bed+size)a.initialY=a.y;
@@ -54,15 +55,15 @@ function replay(a,seconds,ctx){
 }
 
 // Expected intersections with ascending midges in the upper water
-// column. Each grasping tip sweeps a disc through the relative flow.
+// column. Each jaw or grasping tip sweeps a disc through the relative flow.
 // The substrate and air both cut off access to this prey.
 function intercept(a,dt,ctx,history,food){
- const {legs}=backswimmerPose(a),L=a.size*(a.sizeScale??1);
+ const plan=rowers[a.kind],L=a.size*(a.sizeScale??1);
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z);
  const travel=dt*hypot(a.vx-(flow?.x??0),a.vy-(flow?.y??0)-.014,a.vz-(flow?.z??0));
- const volume=PI*(L*.112)**2*travel;
- for(const j of [0,1,3,4]){
-  const [x,y,z]=legs[j].tip,depth=a.surface-y;
+ const volume=PI*(L*plan.reach)**2*travel;
+ for(const [x,y,z] of plan.contacts(plan.pose(a))){
+  const depth=a.surface-y;
   if(depth<0||depth>.095||y<=a.bed)continue;
   // Effective encounters per cubic metre in a fully supplied patch.
   a.hazard-=volume*food*310000*sat((.095-depth)/.04);
@@ -80,7 +81,7 @@ function intercept(a,dt,ctx,history,food){
 }
 
 function move(a,dt,ctx,history){
- const {time}=ctx,s=a.oars;
+ const {time}=ctx,s=a.oars,plan=rowers[a.kind];
  if(!history)watchBank(a,ctx);
  a.foodSector=gulfSector(a);
  const food=surfaceSupply(ctx.ecology,a.foodSector),alarm=a.releaseAlarm;
@@ -93,7 +94,7 @@ function move(a,dt,ctx,history){
  const oxygen=sat((s.air-.2)/.43),bottom=max(0,a.surface-a.bed-1.1*L);
  // Hunt a band below the film. Low reserves reduce the downward
  // stroke until the air pocket lifts the tail to the atmosphere.
- const search=min(bottom,alarm?.235:.106+.054*sin(angle));
+ const search=min(bottom,alarm?.235:plan.depth+plan.range*sin(angle));
  const target=oxygen*search;
  if(!alarm)notice(a,'pond','movement',x,a.surface-target,z,.44,time,.31);
  advanceGaze(a,dt,time);
@@ -102,7 +103,10 @@ function move(a,dt,ctx,history){
  const turn=max(-1,min(1,1.45*atan2(sin(d),cos(d))));
  const dive=max(-1,min(1,(target-depth)/(1.5*L)));
  const wet=sat(.5+depth/(.275*L))*sat((a.surface-a.bed)/(.5*L));
- const effort=wet*(alarm?1:sat(food+.36)*(.56+.38*sat(hypot(dx,dz)/.075)))*oxygen*(1-.68*s.grip);
+ // Station keeping starts outside a resting radius. A cruising
+ // hunter also rows through the search patch when it is undisturbed.
+ const range=hypot(dx,dz),thrust=plan.cruise+plan.pursuit*sat((range-plan.wait*L)/.075);
+ const effort=wet*(alarm?1:sat(food+.36)*thrust)*oxygen*(1-.68*s.grip);
  row(a,dt,ctx,effort*power(a),turn,-.12-.91*dive);
  if(alarm)advanceAlarm(a,dt,effort);
  else exert(a,effort*.35,dt);
@@ -111,6 +115,7 @@ function move(a,dt,ctx,history){
  if(!alarm&&wet&&food&&!s.hold&&ctx.elapsedHours!==0)intercept(a,dt,ctx,history,food);
 }
 
-export function stepBackswimmers(sites,dt,ctx){
+export function stepRowers(sites,dt,ctx){
  stepPondVisitors(sites,dt,ctx,arrival,replay,move);
 }
+export {stepRowers as stepBackswimmers};

@@ -135,6 +135,8 @@ group('Beach','Animals','Foredune',[
 ]);
 group('Beach','Animals','Marsh & swale',[
  ['eastern-pondhawk','Eastern pondhawk','Erythemis simplicicollis','Look low over a sunny pond edge for four clear wings held out to the sides. A mature male has a powder-blue body and green face. A female is green with dark bands. Watch the head turn before a short flight to intercept a gnat.'],
+ ['diving-beetle','Predaceous diving beetle','Dytiscidae','Watch for a dark green oval with an amber rim in the freshwater dune ponds. The two fringed hind feet sweep back together. It hunts rising midges with paired jaws, then lets its air pocket lift it tail first to the surface.'],
+ ['giant-water-bug','Giant water bug','Belostomatidae','A flat brown hunter with folded wings and two short breathing straps at its tail. Look just under the surface of a fresh dune pond. It can wait nearly still with the forelegs open and fold them around a rising midge.'],
  ['backswimmer','Backswimmer','Notonectidae','Look just below the surface of fresh dune ponds with room to dive. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply.'],
  ['water-strider','Water strider','Gerridae','A slender dark insect with pale stripes along its sides. Look across quiet dune ponds for the long middle legs sweeping back in pairs. The short front legs catch emerging insects at the surface.'],
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
@@ -302,6 +304,7 @@ const handling=[
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
  [['blue-winged-teal','lesser-scaup','redhead'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
+ [['diving-beetle','giant-water-bug'],'Watch the hind legs sweep in your grip. Drop it over water to see it swim away. On dry sand the same stroke gets no purchase.'],
  [['backswimmer'],'Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
@@ -361,7 +364,7 @@ const ecologyNotes={
 for(const r of records){
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
- if(r.id==='blue-winged-teal'||r.id==='green-treefrog'||r.id==='water-strider'||r.id==='backswimmer'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
+ if(r.id==='blue-winged-teal'||r.id==='green-treefrog'||r.id==='water-strider'||r.id==='backswimmer'||r.id==='diving-beetle'||r.id==='giant-water-bug'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';
  if(fishProfiles[r.id]||r.id==='planehead-filefish'||r.id==='gulf-pipefish'||r.id==='lined-seahorse'||r.id==='naked-goby')r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

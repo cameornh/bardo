@@ -171,8 +171,9 @@ import {drawFlowerBees} from './blueberry-bee-form.js';
 import {drawSandWasps} from './sand-wasp-form.js';
 import {drawPondhawks} from './pondhawk-form.js';
 import {surfaceSites,stepStriders} from './water-strider.js';
-import {backswimmerSites,stepBackswimmers} from './backswimmer.js';
-import {drawBackswimmers} from './backswimmer-form.js';
+import {backswimmerSites,stepRowers} from './backswimmer.js';
+import {pondHunterSites} from './pond-hunters.js';
+import {drawRowers} from './backswimmer-form.js';
 import {drawStriders} from './strider-form.js';
 import {seedBuckeyes,stepBuckeyes} from './buckeye.js';
 import {drawBuckeyes} from './buckeye-form.js';
@@ -1738,9 +1739,9 @@ export class CoastalFaunaSim {
     rec.striders=returnSites(this,land,secKey,saved,'striders',swaleWater(this));
     stepStriders(rec.striders,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
    }
-   if(saved?.backswimmers){
-    rec.backswimmers=returnSites(this,land,secKey,saved,'backswimmers',swaleWater(this));
-    stepBackswimmers(rec.backswimmers,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
+   for(const group of ['backswimmers','pondHunters'])if(saved?.[group]){
+    rec[group]=returnSites(this,land,secKey,saved,group,swaleWater(this));
+    stepRowers(rec[group],0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
    }
    this._rebuildGlobalAux();
 
@@ -2474,10 +2475,11 @@ export class CoastalFaunaSim {
       surfaceSites(swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1193)),secKey);
      stepStriders(sector.striders,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
     }
-    if(!saved||saved.backswimmers||saved.awaySince!=null){
-     sector.backswimmers=returnSites(this,land,secKey,saved,'backswimmers',swaleWater(this))??
-      backswimmerSites(swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1697)),secKey);
-     stepBackswimmers(sector.backswimmers,0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
+    for(const [group,sites,salt] of [['backswimmers',backswimmerSites,1697],['pondHunters',pondHunterSites,2089]]){
+     if(saved&&!saved[group]&&saved.awaySince==null)continue;
+     sector[group]=returnSites(this,land,secKey,saved,group,swaleWater(this))??
+      sites(swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)),secKey);
+     stepRowers(sector[group],0,{land,ecology:this.ecology,time:this.time,bioHours:this.bioHours,seaLevel:swaleWater(this)});
     }
     sector.raccoons=saved?.raccoons?returnSites(this,land,secKey,saved,'raccoons',swaleWater(this),null,rangeHistory):
      seedRaccoons(land,worldAtShore,aMid,secKey,this.ecology.seed);
@@ -2976,7 +2978,7 @@ export class CoastalFaunaSim {
     if(sector.pondhawks?.length)stepPondhawks(sector.pondhawks,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
     if(sector.striders)stepStriders(sector.striders,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
-    if(sector.backswimmers)stepBackswimmers(sector.backswimmers,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
+    for(const sites of [sector.backswimmers,sector.pondHunters])if(sites?.length)stepRowers(sites,dt,{...insectCtx,sea,seaLevel:swaleWater(this),elapsedHours,exchange:water.exchange});
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
     insectCtx.runners=ecology?.origins?this._buckets.dunePredators.get(key):null;
@@ -3657,7 +3659,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.treefrogs)drawTreefrogs(rec.treefrogs,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels);
   if(rec.pondhawks)drawPondhawks(rec.pondhawks,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
   if(rec.striders)drawStriders(rec.striders,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
-  if(rec.backswimmers)drawBackswimmers(rec.backswimmers,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
+  for(const sites of [rec.backswimmers,rec.pondHunters])if(sites?.length)drawRowers(sites,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.isopods)drawIsopods(rec.isopods,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
@@ -5877,7 +5879,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.coffeeSnails,sector.marshIsopods,sector.isopods,sector.earwigs,sector.roveBeetles,sector.springtails,sector.carrionBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.coffeeSnails,sector.marshIsopods,sector.isopods,sector.earwigs,sector.roveBeetles,sector.springtails,sector.carrionBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.pondHunters,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

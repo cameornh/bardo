@@ -854,3 +854,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Stachowicz and Hay, Geographic variation in camouflage specialization by a decorator crab](https://repository.gatech.edu/bitstreams/848df855-8683-47e7-a9a8-916ba8b4ea4e/download#page=8) · Chat · Feeding choices among algae. Using the available leaf film as food is a simplification.
 - [Caprellids from the Gulf of Mexico](https://personal.us.es/jmguerra/pdfs/nuevos%20pdf%20141-149/pdf145.pdf#page=3) · Chat · Range of the family and its use of seagrass as a substrate.
 - [Monterey Bay Aquarium, Skeleton shrimp](https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/skeleton-shrimp) · Chat · Three pairs of gripping legs, front claws and diatoms as food. Used for the family’s body plan and feeding habits only.
+
+### Pond hunters
+
+- [Epler, Identification Manual for the Water Beetles of Florida, Dytiscidae 3.38](https://johnepler.com/FLWB96.pdf#page=66) · Chat · Florida records of Cybister and deeper pond habitat. The beetle in the guide represents the family.
+- [Missouri Department of Conservation, Predaceous diving beetles](https://mdc.mo.gov/discover-nature/field-guide/predaceous-diving-beetles-water-tigers) · Chat · Paired swimming strokes, streamlined body, jaw feeding and surface breathing.
+- [University of Virginia, Mountain Lake Biological Station, Predaceous diving beetles](https://mlbs.virginia.edu/organism/predaceous-diving-beetle-larvae) · Chat · Fringed hind legs and the buoyancy of the air stored under adult wing covers.
+- [University of Florida IFAS, Giant water bugs](https://ask.ifas.ufl.edu/publication/IN578) · Chat · Florida members of Belostomatidae and their aquatic prey.
+- [National Park Service, Giant water bug](https://www.nps.gov/articles/giant-water-bug.htm) · Chat · Flattened body, ambush posture, grasping forelegs and the rear breathing appendage.
