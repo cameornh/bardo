@@ -2383,7 +2383,7 @@ const inventory=[
   "id": "saltmarsh-isopod",
   "name": "Saltmarsh isopod",
   "latin": "Cyathura polita",
-  "note": "Look for a slender, jointed crustacean with two pairs of feelers. It ventures out to feed in quiet shallow water and retreats between low banks of sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
+  "note": "Look for seven mottled plates between the short feelers and the rounded tail fan. The first pair of legs has curved grasping tips. This slender isopod feeds in quiet shallows and retreats into the sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",

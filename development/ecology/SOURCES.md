@@ -805,9 +805,9 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Carnegie Museum, Melampus bidentatus](https://carnegiemnh.org/mollusks/melampus-bidentatus/) · Chat · Shell profile, air breathing and salt marsh habitat. The coffee bean name here refers to the marsh species.
 - [Brennessel, Diamonds in the Marsh](https://digitalrepository.wheatoncollege.edu/bitstream/11040/24803/74/Brennessel_DitM2006_LoResFullTextOfUPNEed.pdf#page=58) · Chat · Snails climb Spartina during flooding and descend on the ebb.
 - [Water relations and physiological ecology of Melampus bidentatus](https://www.sciencedirect.com/science/article/pii/0022098180900696) · Chat · Adults tolerate temporary submergence.
-- [Northern Gulf tidal marsh guide, Cyathura polita](https://repository.library.noaa.gov/view/noaa/13648/noaa_13648_DS1.pdf#page=36) · Chat · Northwestern Florida records, slender form, short antennae, grasping front legs and brackish sediment habitat.
+- [Northern Gulf tidal marsh guide, Cyathura polita](https://repository.library.noaa.gov/view/noaa/13648/noaa_13648_DS1.pdf#page=36) · Chat · Figure 34 and the species key describe the narrow body, gray blotches, unequal feelers, grasping front legs and fused abdomen. Includes northwestern Florida marsh habitat.
 - [Natural History Museum isopod library, Cyathura](https://isopods.nhm.org/pdfs/2161/2161-001.pdf#page=117) · Chat · Unlined burrows in mud and muddy sand.
-- [Bain, Meixler and Eckerlin, Cyathura polita](https://hudsonriverpark.org/app/uploads/2021/01/Bain-M.B.-Meixler-M.S.-and-Eckerlin-G.E.-2006.pdf#page=148) · Chat · Detritus and algae in the diet. The simulation resolves the litter pathway.
+- [Bain, Meixler and Eckerlin, Cyathura polita](https://hudsonriverpark.org/app/uploads/2021/01/Bain-M.B.-Meixler-M.S.-and-Eckerlin-G.E.-2006.pdf#page=148) · Chat · Specimen photographs, six pairs of similar walking legs, the rounded central tail and paired paddles. The simulation resolves litter feeding from the reported diet of detritus and algae.
 
 ### Dune scrub flowers
 

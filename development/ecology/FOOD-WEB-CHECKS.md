@@ -1529,10 +1529,18 @@ The [fly](../../src/asset-studio/shore-fly.js) searches two points on one shrink
 [CPU checks](../../tests/studio-bank-visitors.test.js) cover both animals and their food supply.
 
 - On day 21 at 1 am, seed 2187, the same four bay sectors (−1 through 2) held 13 snails and 13 isopods. At a −0.12 m water level all 13 snails fed and four isopods sheltered. At +0.28 m ten snails gripped stems, two fed and two isopods sheltered. The first live step kept each occupied identity.
-- Across 21 joint encounters after four full visits on a level flooded bed, fresh and continuous snail heights averaged 15.652 and 15.654 mm with standard deviations of 5.650 and 5.648 mm. Isopod excursions averaged 10.960 mm in both runs with 6.112 mm spread. Mean bound sediment fractions were 0.795 and 0.809 with spreads of 0.034 and 0.027. Excursion and bound fraction covaried negatively in both runs (−0.065 and −0.043 mm). This comparison tests a steady boundary and a finite history.
+- Across 21 joint encounters after four full visits on a level flooded bed, fresh and continuous snail heights averaged 15.652 and 15.654 mm with standard deviations of 5.650 and 5.648 mm. Isopod excursions averaged 10.961 and 10.962 mm with spreads of 6.110 and 6.109 mm. Mean bound sediment fractions were 0.795 and 0.809 with spreads of 0.034 and 0.027. Excursion and bound fraction covaried negatively in both runs (−0.065 and −0.042 mm). This comparison tests a steady boundary and a finite history.
 - Tenfold load or a distant stem prevented ascent. Cutting the support released a climbing snail. Faster current eroded an abandoned rim. Travel across a vacant visit preserved erosion and a bed change removed the old rim. Loss of marsh cover or edible litter stopped new visits. Saved feeding allowances reconciled with the regional control to within 10⁻⁹.
 - Both bodies take momentum from a crossing stone. Picking, carrying, release, nearby and distant drawing, travel between shores and save recovery use the same identity and articulated pose. The original site can accept another visitor when the next visit is due.
 - Four regional weather sequences ran for 15 years before the sample year. At day offset 30 the litter stock ranged from 2.585 to 3.179 and marsh growth from 0.606 to 0.615. At offset 180 those ranges were 2.321–3.153 and 0.532–0.933. All 96 consecutive 15-day intervals replayed within 3.53 × 10⁻¹⁰ of the continuous state.
+
+### Saltmarsh isopod form
+
+The [field guide portrait](../../tests/results/shell-island-field-guide/saltmarsh-isopod.webp) shows *Cyathura polita*. The [Gulf key and specimen photographs](SOURCES.md#tidal-bank-invertebrates) informed the short unequal feelers, enlarged grasping legs, six walking pairs, fused abdomen and rounded tail fan. The 12–20 mm size range is unchanged. Plate profiles, joint dimensions and colors are approximations.
+
+The [body](../../src/asset-studio/marsh-isopod.js) uses the same seven pairs of sockets for the segmented shell and the two-link leg solver. Each compound eye follows the head. The jaw still defines feeding reach. Each front hook folds back to its foot contact. The fine feelers, claw tips and tail paddles move with their supporting parts. They have no separate grasp, sensing or swimming forces. The renderer samples gray pigment in the moving coordinates of each plate. Marks contribute no extra surface to the hand or to impacts.
+
+[CPU checks](../../tests/studio-saltmarsh-isopod.test.js) cover both ends of the size range, bank pitch, head turns, joint support and the full set of contact shapes. Both front feet lift and carry load during a turn on level ground. All 14 feet settle after stopping. A change of pigment, drawing height or detail leaves the interaction shapes unchanged.
 
 ## Dune scrub flowers
 

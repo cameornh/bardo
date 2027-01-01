@@ -4464,11 +4464,11 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  }
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.barnacle)core.set(e.barnacle,i4);
- if(e.bandPigment){
-  core.set([...e.bandPigment,-.625],i4);
+ if(e.bandPigment||e.spotPigment){
+  core.set([...(e.spotPigment??e.bandPigment),e.spotPigment?-.6875:-.625],i4);
   const u=1/(e.ax**2+e.ay**2+e.az**2),v=1/(e.sx**2+e.sy**2+e.sz**2);
   axis.set([e.ax*u,e.ay*u,e.az*u,e.bandSpacing??0],i4);
-  buffers.mate.set([e.sx*v,e.sy*v,e.sz*v,0],i4);
+  buffers.mate.set([e.sx*v,e.sy*v,e.sz*v,e.spotSeed??0],i4);
  }
  if(e.reefPigment){
   const [u,v,k,f,seed,bars]=e.reefPigment;
@@ -5111,6 +5111,15 @@ export class CoastalFaunaView {
       }
       float aa=clamp(fwidth(edge),.016,.48);
       pigment=mix(pigment,vCore.xyz,1.-smoothstep(-aa,aa,edge));
+     }
+     if(vCore.w == -.6875){
+      // Irregular patches in the local cuticle. Vary their placement
+      // between plates without adding raised geometry to the grab shape.
+      vec3 q=vRimWorld+vFrontW*(thick*dome);
+      vec2 p=vec2(dot(q,vFrame.xyz),dot(q,vMate.xyz));
+      vec2 uv=p*.32+vMate.w*vec2(.83,.47);
+      float blotch=.68*coastalMark(uv)+.32*coastalMark(uv*4.1);
+      pigment=mix(pigment,vCore.xyz,.89*smoothstep(.035,.49,blotch));
      }
      if(vCore.w == -.625 && vFrame.w>0.){
       vec3 q=vRimWorld+vFrontW*(thick*dome);

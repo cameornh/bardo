@@ -1199,7 +1199,7 @@ export async function openField(){
   if(id==='rove-beetle')dir.set(.34,2.56,-1);
   if(id==='beach-earwig')dir.set(.52,1.28,-1);
   if(id==='coffee-bean-snail')dir.set(.48,.33,-1);
-  if(id==='saltmarsh-isopod')dir.set(.42,1.19,-1);
+  if(id==='saltmarsh-isopod')dir.set(-.34,2.05,1);
   if(id==='wrack-isopod')dir.set(.79,.92,-1);
   if(id==='beach-darkling-beetle')dir.set(.96,3.75,-1);
   if(id==='american-bird-grasshopper')dir.set(.32,.855,-1);
@@ -1287,7 +1287,7 @@ export async function openField(){
    center.copy(posture(wildlife.agents[0]).face(.047,-.021));
    dir.set(1,.218,.247);
   }
-  const height=subject?.urchin?(subject.burrowDepth?1.28:2.18)*subject.len*subject.sizeScale:subject?.infauna?1.14*subject.len-.45*subject.burial:fisher?(id==='black-skimmer'?1.68:1.71)*subject.len*subject.sizeScale:browsers.has(id)?(subject.browse.clasp?1.28:2.68)*subject.len*subject.sizeScale:burrowers.has(id)?1.64*subject.len*subject.sizeScale:id==='scaled-sardine'?1.91*subject.size:id==='shore-fly'?1.44*subject.len*subject.sizeScale:id==='pink-shrimp'?1.28*subject.len:id==='arrow-shrimp'?1.065*subject.len*subject.sizeScale:mask?.631*subject.height:nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(subject?.oars?1.09:subject?.skate?1.18:id==='gulf-coast-spikerush'?.938:id==='seaside-goldenrod'?.873:id==='saltmarsh-moth'||id==='gulf-fritillary'?1.05:id==='common-buckeye'?1.085:id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'||id==='wrack-springtail'||id==='carrion-beetle'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='saltmarsh-isopod'||id==='wrack-isopod'||id==='beach-darkling-beetle'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const height=subject?.urchin?(subject.burrowDepth?1.28:2.18)*subject.len*subject.sizeScale:subject?.infauna?1.14*subject.len-.45*subject.burial:fisher?(id==='black-skimmer'?1.68:1.71)*subject.len*subject.sizeScale:browsers.has(id)?(subject.browse.clasp?1.28:2.68)*subject.len*subject.sizeScale:burrowers.has(id)?1.64*subject.len*subject.sizeScale:id==='scaled-sardine'?1.91*subject.size:id==='shore-fly'?1.44*subject.len*subject.sizeScale:id==='pink-shrimp'?1.28*subject.len:id==='arrow-shrimp'?1.065*subject.len*subject.sizeScale:mask?.631*subject.height:nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(subject?.oars?1.09:subject?.skate?1.18:id==='gulf-coast-spikerush'?.938:id==='seaside-goldenrod'?.873:id==='saltmarsh-moth'||id==='gulf-fritillary'?1.05:id==='common-buckeye'?1.085:id==='snakes'?.87:id==='saltmarsh-isopod'?.855:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'||id==='wrack-springtail'||id==='carrion-beetle'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='wrack-isopod'||id==='beach-darkling-beetle'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max((allowProps||subject?.infauna)&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='prickly-pear'){
