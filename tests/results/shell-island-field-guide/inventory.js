@@ -2127,7 +2127,7 @@ const inventory=[
   "id": "northern-mockingbird",
   "name": "Northern mockingbird",
   "latin": "Mimus polyglottos",
-  "note": "Look for two white bars formed by pale feather tips on each folded wing. When the bird takes off, watch for white patches on the open wings and white outer feathers on its long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter."
+  "note": "Look for two white bars on each folded wing. In flight, white wing patches and the white edges of a long dark tail stand out. Watch a bird scan from a branch or pause between short runs after crickets and grasshoppers. In winter, mockingbirds and yellow-rumped warblers share fallen holly and sparkleberry fruit."
  },
  {
   "status": "Beach",
