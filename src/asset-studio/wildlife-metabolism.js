@@ -8,7 +8,7 @@ export const reserveInputs=14,reserveOutputs=3;
 const gutRate=.055;
 export function packReserves(a,dt,ctx,exposure,row,i=0){
  const sp=a.speciesId,bird=sp==='sanderling'||sp==='royal-tern'||sp==='laughing-gull';
- const fly=sp==='kelp-fly'||sp==='sand-gnat';
+ const fly=sp==='kelp-fly'||sp==='shore-fly'||sp==='sand-gnat';
  const rest=resting.has(a.state)||a.alertStage===1||(fly&&a.state==='sheltering');
  const airborne=a.airborne||(!rest&&(fly||sp==='dragonlet'));
  const wind=ctx.windSpd||0,windCost=airborne&&wind*exposure>.5;

@@ -55,6 +55,7 @@ const habitats={
  'Dune scrub':['racerunner']
 };
 const fieldNotes={
+ 'kelp-fly':'Look for the larger brown flies above washed-up seaweed. They land to feed on exposed wrack and sometimes visit stranded remains. A breaking wave sends them up again.',
  racerunner:'Watch for this lizard hunting on warm sand in daylight. A short dash into cover can put it beyond a coachwhip’s reach. In the open, a nearby lizard can draw a strike even when the snake spots a larger meal farther off. It hides when the sand gets too hot.',
  'laughing-gull':'Look for a red bill and two pale arcs around each eye. Pairs favor gaps among low plants on raised ground. Where stems screen one pair from another, they can nest closer together. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders while the other stays with the eggs. A gull can also see over low grass and raid an exposed nest to feed its brood.',
  'royal-tern':'Look for a bright orange bill, a narrow dark crest and black webbed feet. Pairs search level, open sand above the wash, often settling within a few steps of another tern nest. Both parents incubate a single egg and defend it against gulls and crabs. A sand ridge can hide the egg from an approaching crab. Chicks gather with nearby broods. Each pair brings fish to its own young, even after first flight. Watch for a plunge after a small tide nautilus near the surface.',
@@ -251,6 +252,8 @@ add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A 
 add('Beach','Animals','Shallows','pink-shrimp','Pink shrimp','Farfantepenaeus duorarum','Look for a dark spot midway down the pink abdomen. Small shrimp shelter in bay grass. Larger ones rake the sandy Gulf bottom after dark.');
 add('Beach','Animals','Shallows','lesser-scaup','Lesser scaup','Aythya affinis','Check sheltered bays for small winter flocks. A peaked crown, yellow eye and blue-grey bill stand out on a drake. Females show white at the bill base. Watch the feet paddle down to the bottom for amphipods.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
+add('Beach','Animals','Open beach','shore-fly','Shore fly','Scatella spp.','Look closely at damp, softening strands on the Gulf beach. This tiny charcoal fly has rusty eyes and pale windows in its smoky wings. Watch it land to graze and lift off when the wash covers the strand.');
+add('Beach','Animals','Shallows','semipalmated-plover','Semipalmated plover','Charadrius semipalmatus','In the cooler months, scan the wet edge on either side of the island for quick runs between pauses. One dark band crosses the white breast. Look for orange legs and a short, black-tipped bill. It picks up exposed beach hoppers and retreats to higher ground as the flat floods.');
 add('Beach','Animals','Shallows','ruddy-turnstone','Ruddy turnstone','Arenaria interpres','Look along the Gulf wash and stranded wrack, especially in the cooler months. Orange legs and a short, stout bill distinguish this visitor. The dark bib and brown back give way to bolder black, white and chestnut markings in spring. Watch it step toward a beach hopper and dip its bill before the hopper jumps or burrows.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
 add('Beach','Animals','Open beach','snowy-plover','Snowy plover','Anarhynchus nivosus','Two dark patches leave a gap across the white breast. Look for a fine black bill and gray legs. Winter visitors join birds that stay through summer. They pick beach hoppers from damp Gulf sand. A pair can rest on a crowded bank but needs open ground above the wash to nest. Both parents tend the scrape and the chicks feed themselves.');
@@ -274,7 +277,7 @@ const handling=[
  [['great-blue-heron'],'A startled bird can push off, fold its neck and fly to another stretch of shore.'],
  [['bluefish'],'Release it in open water and watch the tail drive it away from your hand.'],
  [['gulf-flounder'],'Follow the tail as it twists free. After a short escape it settles back onto the sand.'],
- [['ruddy-turnstone','willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
+ [['ruddy-turnstone','semipalmated-plover','willet'],'A released bird can fly off. Look for it on higher ground when the flat floods.'],
  [['snowy-egret'],'A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot.'],
  [['sargassum-crab'],'After release it swims away from the hand before seeking cover again.'],
  [['planehead-filefish'],'The tail flexes in your grip. On release the fish dives away before resuming its search for food.'],
@@ -305,6 +308,7 @@ const handling=[
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
  [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],
+ [['shore-fly'],'A startled fly lifts off on beating wings. Watch it settle again on nearby wrack.'],
  [['sand-gnat','kelp-fly','dragonlet'],'Flies away from a grab and becomes quicker to dodge subsequent reaches.'],
  [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],
  [['diamondback-terrapin'],'Scrambles for cover on land or strokes away in water. A recent scare increases the distance at which it retreats.']

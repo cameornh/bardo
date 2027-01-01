@@ -89,13 +89,17 @@ export function insectFooting(a,q,land,dt,frame,stepFoot,count){
   b[key]=(b[key]??slope)*(1-relax)+relax*slope;
  }
  const p=frame(a).point;
+ // A suspended surface can be passed underneath. For a grounded
+ // fragment gravity may carry a small thorax below its top in one
+ // step, but there is no clearance between the fragment and the bed.
+ const grounded=q?.halfHeight>0&&q.y<=land.height(q.x,q.z)+q.halfHeight;
  let n=0,height=-Infinity;
  for(let i=0;i<count;i++){
   const tip=stepFoot(p,i,0),old=feet[i];
   const dist=q?hypot(tip[0]-q.x,tip[2]-q.z):Infinity;
-  const petal=q&&dist<=q.r+.25*L&&a.y>q.y;
-  const top=petal?q.y:a.bed+(tip[0]-a.x)*b.slopeX+(tip[2]-a.z)*b.slopeZ;
-  if(petal&&dist>q.r){
+  const onSupport=q&&dist<=q.r+.25*L&&(grounded||a.y>q.y);
+  const top=onSupport?q.y:a.bed+(tip[0]-a.x)*b.slopeX+(tip[2]-a.z)*b.slopeZ;
+  if(onSupport&&dist>q.r){
    tip[0]=q.x+(tip[0]-q.x)*q.r/dist;
    tip[2]=q.z+(tip[2]-q.z)*q.r/dist;
   }

@@ -592,8 +592,8 @@ const inventory=[
   "habitat": "Open beach",
   "id": "kelp-fly",
   "name": "Wrack Kelp Fly",
-  "latin": "Coelopa / Ephydridae",
-  "note": "Wrack Shore Fly. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
+  "latin": "Coelopa spp.",
+  "note": "Look for the larger brown flies above washed-up seaweed. They land to feed on exposed wrack and sometimes visit stranded remains. A breaking wave sends them up again. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -2242,6 +2242,24 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "shore-fly",
+  "name": "Shore fly",
+  "latin": "Scatella spp.",
+  "note": "Look closely at damp, softening strands on the Gulf beach. This tiny charcoal fly has rusty eyes and pale windows in its smoky wings. Watch it land to graze and lift off when the wash covers the strand. A startled fly lifts off on beating wings. Watch it settle again on nearby wrack. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "semipalmated-plover",
+  "name": "Semipalmated plover",
+  "latin": "Charadrius semipalmatus",
+  "note": "In the cooler months, scan the wet edge on either side of the island for quick runs between pauses. One dark band crosses the white breast. Look for orange legs and a short, black-tipped bill. It picks up exposed beach hoppers and retreats to higher ground as the flat floods. A released bird can fly off. Look for it on higher ground when the flat floods. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Shallows",
   "id": "ruddy-turnstone",
   "name": "Ruddy turnstone",
@@ -2918,17 +2936,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Open beach",
   "id": null,
-  "name": "Shore fly",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
   "name": "Wrack springtail",
   "latin": "",
   "note": "Let wrack moisture and decay sort scavengers and their predators.",
@@ -3351,17 +3358,6 @@ const inventory=[
   "latin": "",
   "note": "Check grass refuge, reef shelter and schooling across age classes.",
   "item": 20,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Semipalmated plover",
-  "latin": "",
-  "note": "Match hunting depths and seasonal stopovers to exposed prey.",
-  "item": 21,
   "category": "Vertebrates"
  },
  {

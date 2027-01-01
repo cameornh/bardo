@@ -10,6 +10,10 @@ export const turnstone={id:'ruddy-turnstone',guild:'ruddyTurnstones',commonName:
  scientific:'Arenaria interpres',group:'Wash-line shorebird',scaleRangeCm:[21,25],
  bodyHeight:.305,width:.302,span:2.21,legs:.17,color:[.199,.129,.083],accent:[.91,.187,.026],
  surveySalt:77387,wrack:true,searchLengths:11,stride:.82,bucket:'hoppers',food:'wrack crustacean',submerged:false,watch:'searching the wash line'};
+export const semipalmated={id:'semipalmated-plover',guild:'semipalmatedPlovers',commonName:'Semipalmated plover',
+ scientific:'Charadrius semipalmatus',group:'Tidal flat shorebird',scaleRangeCm:[16,19],
+ bodyHeight:.306,width:.296,span:2.18,legs:.18,color:[.183,.138,.098],accent:[.83,.27,.041],
+ surveySalt:79757,searchLengths:10,stride:1.04,bucket:'hoppers',food:'beach hopper',submerged:false,watch:'watching the wet margin'};
 export const willet={id:'willet',guild:'willets',commonName:'Willet',
  scientific:'Tringa semipalmata',group:'Tidal flat shorebird',scaleRangeCm:[33,39],
  bodyHeight:.28,width:.292,span:1.99,legs:.23,color:[.42,.373,.304],accent:[.155,.181,.189],
@@ -18,7 +22,7 @@ export const heron={id:'great-blue-heron',guild:'greatBlueHerons',commonName:'Gr
  scientific:'Ardea herodias',group:'Shallow-water wader',scaleRangeCm:[103,129],
  bodyHeight:.233,width:.22,span:1.64,legs:.38,upperLeg:.47,lowerLeg:.58,color:[.222,.292,.366],accent:[.91,.476,.049],
  surveySalt:71909,searchLengths:4.6,stride:.23,bucket:'forageFish',food:'fish',submerged:true,watch:'waiting for fish'};
-export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet,[turnstone.guild]:turnstone};
+export const tidalHunters={[heron.guild]:heron,[egret.guild]:egret,[willet.guild]:willet,[turnstone.guild]:turnstone,[semipalmated.guild]:semipalmated};
 export const wadingBirds=Object.fromEntries(Object.values(tidalHunters).map(b=>[b.id,b]));
 const water=(ctx,x,z)=>ctx.waterHeightAtFn?.(ctx.sea,ctx.land,x,z)??ctx.seaLevel;
 const reach=a=>waders[a.guild].wade*a.len*(a.sizeScale??1);

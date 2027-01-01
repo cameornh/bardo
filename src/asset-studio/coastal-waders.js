@@ -22,7 +22,10 @@ export const waders={
  wilsonsPlovers:{diet:{fiddlerCrabs:.65,beachHoppers:.35},length:.18,flat:.07,
   winter:0,summer:1,spring:50,autumn:234,search:.12,maintenance:.0018,crowding:.016},
  oystercatchers:{diet:{coquinaClams:.70,bayScallops:.30},length:.42,flat:-.035,
-  winter:1,summer:.55,spring:44,autumn:248,search:.16,maintenance:.0008,crowding:.006}
+  winter:1,summer:.55,spring:44,autumn:248,search:.16,maintenance:.0008,crowding:.006},
+ // Migrants run the wet lower margin on either side of the island.
+ semipalmatedPlovers:{diet:{beachHoppers:1},length:.176,flat:.05,minDepth:-.155,wade:.18,
+  winter:1,summer:0,spring:102,autumn:199,search:.143,maintenance:.00063,crowding:.023}
 };
 export const waderGuilds=Object.keys(waders);
 export const waderOccupancy=stock=>Math.max(0,(stock-.02)/.49);

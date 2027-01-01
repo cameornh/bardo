@@ -4,6 +4,7 @@ import {billBed,birdAnatomy,faceFrame,featherGrowth,liveBirdForms,tailHalfSpan,t
 import {updateCurveSize} from './curve-stroke.js';
 
 export const beachBirds={
+ 'semipalmated-plover':{head:[.224,.221],radius:.118,bill:.088,depth:.016,tail:.455,wing:.422,shortBill:true},
  'ruddy-turnstone':{head:[.249,.183],radius:.097,bill:.119,depth:.021,tail:.492,wing:.428,turnstone:true},
  willet:{head:[.246,.210],radius:.097,bill:.188,depth:.017,tail:.45,wing:.405},
  sanderling:{head:[.249,.157],radius:.097,bill:.174,depth:.014,tail:.463,wing:.436},
@@ -19,7 +20,7 @@ const dark=[.013,.012,.013],pale=[.774,.766,.725],quill=[.048,.043,.041];
 const forward=[1,0,0],up=[0,1,0],across=[0,0,1];
 
 export function beachBirdPose(a,day=15,probeDepth){
- const p=beachBirds[a.speciesId],plover=p.brokenBand||a.speciesId==='wilsons-plover';
+ const p=beachBirds[a.speciesId],plover=p.brokenBand||p.shortBill||a.speciesId==='wilsons-plover';
  const growth=Number.isFinite(a.plumageAge)?featherGrowth(a.plumageAge,a.natalSite?.plan?.young):null;
  const adult=growth?.face??1,wing=growth?.wing??1;
  const seed=(a.len*727.3)%1;
@@ -100,8 +101,8 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
  };
  const frame=[head[0],head[1],adult,seed],pose=[Math.cos(az),Math.sin(az),Math.cos(tilt+pitch),Math.sin(tilt+pitch)];
  const willet=a.speciesId==='willet';
- const back=p.turnstone?a.color:p.brokenBand?[.481,.414,.337]:willet?[.265,.244,.211]:plover?[.205,.156,.114]:[.365,.383,.395];
- const legColor=p.turnstone?a.accent:p.brokenBand?[.087,.084,.083]:willet?[.114,.148,.166]:plover?[.407,.255,.188]:dark;
+ const back=p.turnstone||p.shortBill?a.color:p.brokenBand?[.481,.414,.337]:willet?[.265,.244,.211]:plover?[.205,.156,.114]:[.365,.383,.395];
+ const legColor=p.turnstone||p.shortBill?a.accent:p.brokenBand?[.087,.084,.083]:willet?[.114,.148,.166]:plover?[.407,.255,.188]:dark;
  function shape(name,type,at,d,u,l,h,w,col,rough=.56){
   const [x,y,z]=world(at,L);
   const row=oval(out,a.x+x,a.y+y-L*lower,a.z+z,...world(d,L*l),...world(u,L*h),w/h,...col,density,.057,0,rough);
@@ -114,7 +115,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
     // The same rounded primitive is used for the eyes, ankles and toes.
     row.materialId=name==='eye'?materials.eye:name==='bill'?materials.bill:materials.leg;
    }
-   row.bird={name,tag:[type,p.turnstone?4:p.brokenBand?3:willet?2:+plover,plumage,-9],frame,pose};
+   row.bird={name,tag:[type,p.shortBill?5:p.turnstone?4:p.brokenBand?3:willet?2:+plover,plumage,-9],frame,pose};
   }
  }
  function link(name,type,start,end,h,w,col,normal=up,lap=.5){
@@ -237,7 +238,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0,mate
 // The editor works in stamps and mounted strokes. Sculpt at a finer scale
 // for the eye and bill, then cancel it in the placement transform.
 export function sculptBeachBird(id,body,stamp,mark,upHint){
- const p=beachBirds[id],plover=p.brokenBand||id==='wilsons-plover';
+ const p=beachBirds[id],plover=p.brokenBand||p.shortBill||id==='wilsons-plover';
  const [x,y]=p.head,r=p.radius,zoom=3.4,L=.29*zoom;
  const white='bird-plumage',back=p.brokenBand?'bird-slate':plover?'mole-crab-shell':'bird-slate',black='gull-hood-black';
  body.transform.scale=body.transform.scale.map(v=>v/zoom);

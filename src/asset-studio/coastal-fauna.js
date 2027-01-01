@@ -155,6 +155,8 @@ import {tealSites,stepTeal} from './blue-winged-teal.js';
 import {woodlandSites,warblerSites,stepSongbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
 import {pondhawkSites,stepPondhawks} from './pondhawk.js';
+import {drawShoreFly} from './shore-fly-form.js';
+import {flySurvey,shoreFly,startShoreFly} from './shore-fly.js';
 import {sandWaspSites,stepSandWasps} from './sand-wasp.js';
 import {blueberryBeeSites,miningBeeSites,stepFlowerBees} from './blueberry-bee.js';
 import {drawFlowerBees} from './blueberry-bee-form.js';
@@ -246,7 +248,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},
  {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: bedMouths.bayScallops, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
  {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: gnatsPerSector, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
- {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: fliesPerSector, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
+ {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa spp.', group: 'Kelp fly', perSector: fliesPerSector, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: dragonletsPerSector, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
  {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: strandMouths.shorebirds, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
  {id: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
@@ -274,7 +276,7 @@ export const SP_PER_SECTOR_MAP = new Map([...REGIONAL_FAUNA,snowyPlover].map(s =
 // the extra local food estimate used by stepCyberneticLoop. Other species
 // sample it before their turn, including before a fiddler takes its first bite.
 const fixedDigit=[.92,.81,.57],hingedDigit=[.94,.91,.84];
-const directForagers=new Set(['mole-crab','beach-hopper','sand-gnat','baitfish',
+const directForagers=new Set(['mole-crab','beach-hopper','sand-gnat','shore-fly','baitfish',
  'red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
  'coquina-clam','tiger-beetle','grass-shrimp','marsh-periwinkle']);
 
@@ -669,6 +671,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land, seat=false) {
   const sp = agent.speciesId;
+  if(sp===shoreFly.id)return startShoreFly(agent,edgeField(this,land),agent.age===0);
   if(sp===arrowShrimp.id)return startArrow(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0,false);
   if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
   if(bedById.get(sp)?.swimmer){
@@ -1990,8 +1993,13 @@ export class CoastalFaunaSim {
    });
   }
 
-  // 8. Kelp / Wrack Flies (Coelopa / Ephydridae)
+  // 8. One census of adults from the wrack fly nursery.
   const nFly = nOf('kelp-fly', 0.2);
+  const activeFlies=this.habitatTravel&&this.ecology?.origins&&this.ecology.barrierWildlife;
+  const flyOffset=alongWorld(land,0,0),flyRecord=this.archive.get(secKey);
+  const flyAt=activeFlies&&flySurvey({...edgeField(this,land),seaLevel},aStart+flyOffset,aEnd+flyOffset,
+   wrackCenter,secKey,nFly,makeRng(sectorHash(this.seed,land.seed,sectorIdx,2017)),
+   this.flyColonies.get(secKey)?.sites??(flyRecord&&(flyRecord.flyRoster??[])));
   for (let i = 0; i < nFly; i++) {
    const along = lerp(aStart + 1.5, aEnd - 1.5, (i + rng() * 0.85) / Math.max(1, nFly));
    const wrackD = wrackDAt(land, along, seaLevel) + lerp(-0.8, 0.9, rng());
@@ -1999,11 +2007,11 @@ export class CoastalFaunaSim {
    const ground = groundSupportHeight(land, x, z, 0.03);
    const len = lerp(0.0065, 0.010, rng());
    pushAgent({
-    speciesId: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae',
+    speciesId: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: activeFlies?'Coelopa spp.':'Coelopa / Ephydridae',
     rank: (i + 0.3) / Math.max(1, nFly), len, width: len * 0.46, height: len * 0.44, wingSpan: len * 2.0,
     color: [0.032, 0.028, 0.020], accent: [0.56, 0.48, 0.30],
     x, y: ground + 0.12, z, bedY: ground, homeAlong: along, homeD: wrackD, hoverAlt: lerp(0.03, 0.28, rng()),
-    state: 'hovering', stateLabel: 'feeding on wrack',
+    state: 'hovering', stateLabel: 'feeding on wrack',...(flyAt&&flyAt(i)),
    });
   }
 
@@ -2650,7 +2658,8 @@ export class CoastalFaunaSim {
       // Let the physical refuges account for concealment. Activity must
       // never freeze a crab on a support that can break under it.
       const housed=this.smallBedWildlife&&guild==='hermitCrabs';
-      const bank=this.smallBedWildlife&&this.habitatTravel&&ecology.origins&&ecology.barrierWildlife&&guild==='fiddlerCrabs';
+      const bank=this.habitatTravel&&ecology.origins&&ecology.barrierWildlife&&
+       (guild==='kelpFlies'||this.smallBedWildlife&&guild==='fiddlerCrabs');
       const act=housed?hermitActivity(climate):activities?.[guild]??ecology.activity(guild,climate,wind,weather,activityForcing);
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather,housed||bank?1:act);
       guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
@@ -2723,7 +2732,7 @@ export class CoastalFaunaSim {
     else if (!!predators[sp] || sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', pKey, pl);
     else if (sp === 'beach-hopper') { pushBucket('hoppers', pKey, pl); pushBucket('dunePrey', pKey, pl); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', pKey, pl);
-    else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') pushBucket('dunePrey', pKey, pl);
+    else if (sp === 'kelp-fly' || sp === shoreFly.id || sp === 'sand-gnat' || sp === 'tiger-beetle') pushBucket('dunePrey', pKey, pl);
     else if (sp === 'racerunner') pushBucket('dunePredators', pKey, pl);
     else if (sp === 'hermit-crab' || sp === 'marsh-periwinkle' || sp === 'coquina-clam') pushBucket('snails', pKey, pl);
     else if (sp === 'grass-shrimp'||sp===arrowShrimp.id) pushBucket('shrimp', pKey, pl);
@@ -2792,7 +2801,8 @@ export class CoastalFaunaSim {
     const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
     if(a.carried&&this.handSectors)continue;
     a.emerged = rank <= frac;
-    if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||
+       a.guild==='kelpFlies'&&this.habitatTravel&&ecology?.origins&&ecology.barrierWildlife||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && openingStock(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
     if(a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
@@ -2836,7 +2846,7 @@ export class CoastalFaunaSim {
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'coquina-clam' || a.guild === 'hermitCrabs' || sp === 'marsh-periwinkle') {
      pushBucket('snails', sk, a);
-    } else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') {
+    } else if (sp === 'kelp-fly' || sp === shoreFly.id || sp === 'sand-gnat' || sp === 'tiger-beetle') {
      pushBucket('dunePrey', sk, a);
     } else if (sp === 'racerunner') {
      pushBucket('dunePredators', ecology?.origins?a.foodSector:sk, a);
@@ -3302,7 +3312,7 @@ export class CoastalFaunaSim {
      const a = this.agents[i];
      if(this.habitatTravel?!occupied(a,ecology)||a.carried:!a.emerged||a.alive===false||(a.visibility??0)<=.15)continue;
      const sp = a.speciesId;
-     if (sp === 'beach-hopper' || sp === 'ghost-crab' || a.guild === 'fiddlerCrabs' || sp === 'kelp-fly' || a.guild === 'hermitCrabs') bioCount++;
+     if (sp === 'beach-hopper' || sp === 'ghost-crab' || a.guild === 'fiddlerCrabs' || a.guild === 'kelpFlies' || a.guild === 'hermitCrabs') bioCount++;
     }
     const sectors = Math.max(1, this.loadedSectors.size || 5);
     ecology.setFaunaFeedback({
@@ -4003,6 +4013,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    return;
   }
 
+  if(a.speciesId===shoreFly.id){
+   drawShoreFly(a,out,pushEllipsoid,pushSegment,dens,dist);
+   return;
+  }
   if (a.speciesId === 'kelp-fly') {
    const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const ws = dimensions.wingSpan * 0.5;

@@ -73,11 +73,13 @@ const colonies={
 // The generated sites describe habitat area, not a minimum resident count.
 // Species sharing a nursery draw from one inventory. Settlement, pairing
 // and migration use species-local slots even when two species share a guild.
-const sharedColony=guild=>guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='seagrassShrimp';
+const sharedColony=guild=>guild==='kelpFlies'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='seagrassShrimp';
 function colonySites(habitat,id,guild){
  if(!sharedColony(guild))return habitat?.get(id);
  const sites=[];
  for(const rows of habitat?.values()??[])if(rows[0]?.guild===guild)sites.push(...rows);
+ // Fly ranks are interleaved across families in the original survey.
+ if(guild==='kelpFlies')sites.sort((a,b)=>a.flyIndex-b.flyIndex);
  return sites.length?sites:null;
 }
 function bySpecies(sites){
@@ -183,9 +185,11 @@ export function rememberSector(sim, key, away=false) {
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
  const pelagic=rec.raftAnimals&&rememberSwimmers(rec,sim.land,sim.ecology,away);
  return {...pelagic,bases,encrusters,biodeposits,sandBed:rec.sandBed,marshBed:rec.marshBed,shellBed:rec.shellBed,hermitSpecies,
+  flyRoster:!away&&rec.habitat?.has('shore-fly')?colonySites(rec.habitat,'kelp-fly','kelpFlies').map(({speciesId})=>({speciesId})):undefined,
   snowyPloverSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyPlovers||undefined,
   heronSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.greatBlueHerons||undefined,
   turnstoneSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.ruddyTurnstones||undefined,
+  semipalmatedSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.semipalmatedPlovers||undefined,
   willetSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.willets||undefined,
   marshSlots:rec.marshSlots,teal:rec.teal,scaup:rec.scaup,pinks:rec.pinks,isopods:rec.isopods,earwigs:rec.earwigs,roveBeetles:rec.roveBeetles,
   arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, warblers:rec.warblers, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, bluefish:rec.bluefish, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
@@ -320,7 +324,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // Site generation and archive replay must also respect local extinction.
  const saved=sim.archive.get(key),replace=new Set(),returning=[];
  for(const [guild,{id,ledger,patrol,emergence}] of Object.entries(colonies)){
-  if(emergence && habitat.has(id))rec[emergence]=sim[ledger]?.get(key)?.[emergence]??saved?.[emergence]??
+  if(emergence && (habitat.has(id)||guild==='kelpFlies'&&habitat.has('shore-fly')))rec[emergence]=sim[ledger]?.get(key)?.[emergence]??saved?.[emergence]??
    {seen:localEmergence(sim.ecology,key,guild),credit:0};
   if(patrol && habitat.has(id))rec[patrol]=sim[ledger]?.get(key)?.[patrol]??saved?.[patrol]??(guild==='shorebirds'?newFlock(sim.ecology):newPatrol(sim.ecology,guild));
  }
@@ -416,6 +420,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   (newPlovers&&a.guild==='snowyPlovers')||
   (!saved.heronSurvey&&a.guild==='greatBlueHerons'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.turnstoneSurvey&&a.guild==='ruddyTurnstones'&&!saved.rows.some(row=>row[0]===a.speciesId))||
+  (!saved.semipalmatedSurvey&&a.guild==='semipalmatedPlovers'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.willetSurvey&&a.guild==='willets'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.egretSurvey&&a.guild==='snowyEgrets'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.tidalSurvey&&bedById.get(a.speciesId)?.intertidal)||
@@ -466,7 +471,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=root?rootSite(id,root,sim.land,height,swaleWater(sim)):sites[(slot??0)%sites.length];
-  const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
+  const traits=id==='shore-fly'&&!elapsed?row[17]:id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
    :id==='bonnethead-shark'?{shortageHours:row[17]??0,skipNursery:cycle!=null||growth<1}
    :colonies[spec.guild]?.patrol||id==='pompano'?{shortageHours:row[17]??0}
@@ -499,7 +504,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   }
   if(id==='tiger-beetle')restoreBeetle(a,row[19],elapsed);
   if(id==='dragonlet' && !elapsed && row[17])Object.assign(a,row[17]);
-  if((id==='kelp-fly'||id==='sand-gnat') && !elapsed)restoreFly(a,row[17]);
+  if((a.guild==='kelpFlies'||a.guild==='sandGnats') && !elapsed)restoreFly(a,row[17]);
   if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(a.guild==='hermitCrabs' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
   if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
@@ -581,7 +586,10 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(a.guild==='tigerBeetles' && site.x!=null)Object.assign(a,{y:site.y,airborne:false,flightTimer:0,attention:null,_cExpValid:false});
  if(a.guild==='dragonlets' && site.x!=null)Object.assign(a,{perch:null,perchX:site.perchX,perchY:site.perchY,
   perchZ:site.perchZ,airborne:false,digestUntil:0,y:site.perchY,cloudX:site.cloudX,cloudZ:site.cloudZ,attention:null,state:'perched',stateLabel:'perched lookout'});
- if(a.guild==='kelpFlies' && site.x!=null)Object.assign(a,{y:site.y,hoverAlt:site.hoverAlt,mealMemory:null,_cExpValid:false});
+ if(a.guild==='kelpFlies' && site.x!=null){
+  Object.assign(a,{y:site.y,hoverAlt:site.hoverAlt,mealMemory:null,_cExpValid:false});
+  if(a.buzz){a.forage=site.forage;a.bed=site.bedY;a.buzz.feet=[];a.attention=null;}
+ }
  if(a.guild==='sandGnats' && site.x!=null)Object.assign(a,{cloudX:site.cloudX,cloudZ:site.cloudZ,
   y:site.y,zipTargetX:undefined,zipTargetZ:undefined,zipTimer:0,_cExpValid:false});
  if(a.guild==='marshPeriwinkles')Object.assign(a,{stem:site.stem,climb:0,state:'grazing',stateLabel:'settling along marsh edge'});
@@ -647,12 +655,17 @@ function dragonletFlight(a){
 
 function flyLanding(a){
  if(a.landing)return a.landing;
+ if(a.speciesId==='shore-fly'&&a.buzz){
+  const {x,y,z,bed,bedY,homeX,homeZ,phase,yaw,yawRate,vx,vy,vz,airborne,state,stateLabel,buzz,attention,gazeYaw,gazePitch,gazeWeight,forage,offset,releaseAlarm}=a;
+  return structuredClone({x,y,z,bed,bedY,homeX,homeZ,phase,yaw,yawRate,vx,vy,vz,airborne,state,stateLabel,buzz,attention,gazeYaw,gazePitch,gazeWeight,forage,offset,releaseAlarm});
+ }
  if(a.state!=='alighted' && a.state!=='sheltering')return null;
  return {x:a.x,z:a.z,y:a.y,bedY:a.bedY,state:a.state,stateLabel:a.stateLabel};
 }
 
 function restoreFly(a,landing){
- if(landing)Object.assign(a,landing,{speed:0,vx:0,vz:0,airborne:false,_cExpValid:false});
+ if(landing?.buzz)Object.assign(a,structuredClone(landing));
+ else if(landing)Object.assign(a,landing,{speed:0,vx:0,vz:0,airborne:false,_cExpValid:false});
 }
 
 // Store only the short vulnerable transition between ground and flight.
@@ -772,6 +785,7 @@ function materialize(rec,a){
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
  if(a.guild==='sandGnats'&&a.age===0)traits.y=site.bedY+.035;
  if(a.guild==='dragonlets')traits.wingSpan=a.len*1.56;
+ if(a.speciesId==='shore-fly')traits.wingSpan=a.len*1.66;
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);

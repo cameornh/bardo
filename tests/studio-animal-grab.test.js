@@ -38,6 +38,7 @@ import {findVault,REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEl
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
 import {groups} from '../src/asset-studio/island-shore/animal-contact.js';
 import {stepEscape,startEscape,advanceSculpts,watchLanding} from '../src/asset-studio/island-shore/release-response.js';
+import {stepShoreFly} from '../src/asset-studio/shore-fly.js';
 import {struggle} from '../src/asset-studio/island-shore/struggle.js';
 import {growCoastalFaunaAsset,installCoastalFaunaMaterials} from '../src/asset-studio/coastal-fauna-assets.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
@@ -199,6 +200,8 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  forms.set(wader.speciesId,{a:wader});
  forms.set('great-blue-heron',{a:coastal.agents.find(a=>a.speciesId==='great-blue-heron')});
  forms.set('willet',{a:coastal.agents.find(a=>a.speciesId==='willet')});
+ forms.set('semipalmated-plover',{a:coastal.agents.find(a=>a.speciesId==='semipalmated-plover')});
+ forms.set('shore-fly',{a:nightShore.agents.find(a=>a.speciesId==='shore-fly')});
  forms.set('ruddy-turnstone',{a:coastal.agents.find(a=>a.speciesId==='ruddy-turnstone')});
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
@@ -320,6 +323,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    const y=a.y;
    stepBackswimmers([a],1/60,{land:world.land,ecology:coastal.ecology,time:1/60,seaLevel:.1});
    assert.ok(a.y<y);
+   continue;
+  }
+  if(id==='shore-fly'){
+   const start=a.x;
+   assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
+   const sand={...world.land,environment:()=>({moisture:0})};
+   for(let i=1;i<=18;i++)stepShoreFly(a,1/60,{land:sand,ecology:coastal.ecology,time:i/60,seaLevel:-1});
+   assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }
   if(group==='pondhawks'||group==='sandWasps'||group==='blueberryBees'||group==='miningBees'){

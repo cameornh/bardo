@@ -177,7 +177,7 @@ export class CoastalEcologySim {
    coastalSharks: 1.0
   };
   if(this.sketchWildlife)for(const s of shoreSketches)this.guilds[s.guild]=.51;
-  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{greatBlueHerons:.13,snowyEgrets:.18,willets:.21,snowyPlovers:.154,ruddyTurnstones:.14});
+  if(this.barrierWildlife&&'origins' in this)Object.assign(this.guilds,{greatBlueHerons:.13,snowyEgrets:.18,willets:.21,snowyPlovers:.154,ruddyTurnstones:.14,semipalmatedPlovers:.14});
   if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,
@@ -1545,7 +1545,7 @@ export class CoastalEcologySim {
   let regional;
   const prior=()=>regional??=this.priorHistory?.(this.seed,this.season.day);
   const live=this.barrierWildlife&&this.origins;
-  for(const k of ['greatBlueHerons','ruddyTurnstones']){
+  for(const k of ['greatBlueHerons','ruddyTurnstones','semipalmatedPlovers']){
    if(live&&snapshot.guilds?.[k]==null)this.guilds[k]=prior()?.guilds[k]??guilds[k];
   }
   for(const id of ['gulf-flounder','bluefish'])if(live&&!snapshot.migration?.[id]&&prior()?.migration[id]){
@@ -1644,7 +1644,7 @@ export class CoastalEcologySim {
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
-  if(live)this.hopperBudget.audit.opening.ruddyTurnstones??={observed:0,background:0};
+  if(live)for(const k of ['ruddyTurnstones','semipalmatedPlovers'])this.hopperBudget.audit.opening[k]??={observed:0,background:0};
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   // On a legacy beach only the missing cohort receives a seasonal prior.
   if(live)for(const id of [seaside,darkling,birdHopper]){

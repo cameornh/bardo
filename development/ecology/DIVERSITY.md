@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 68 | 6 |
-| Invertebrates | 130–180 | 156 | 76 | 80 |
-| Vertebrates | 50–70 | 64 | 42 | 22 |
-| Total | 245–335 | 294 | 186 | 108 |
+| Invertebrates | 130–180 | 156 | 77 | 79 |
+| Vertebrates | 50–70 | 64 | 43 | 21 |
+| Total | 245–335 | 294 | 188 | 106 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Shore flies and semipalmated plovers](FOOD-WEB-CHECKS.md#shore-flies-and-semipalmated-plovers) use different parts of the open beach. Small flies graze damp debris above the wash. Winter plovers follow exposed hoppers near the water.
 
 [Sparkleberry and yellow-rumped warblers](FOOD-WEB-CHECKS.md#sparkleberry-and-yellow-rumped-warblers) share the sheltered woodland edge. Autumn fruit can last into the winter visit. Mockingbirds and warblers compete for windfalls and small insects.
 
@@ -119,7 +121,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
-| 19 | Invertebrates | Open beach | Shore fly, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
+| 19 | Invertebrates | Open beach | Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
@@ -130,7 +132,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 19 | Vertebrates | Dune scrub | Eastern glass lizard, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
 | 19 | Vertebrates | Woodland | Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
 | 20 | Vertebrates | Seagrass & seabed | Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
-| 21 | Vertebrates | Shallows | Semipalmated plover | Match hunting depths and seasonal stopovers to exposed prey. |
 | 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
 | 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
 | 21 | Vertebrates | Open beach | Least tern | Test passage, disturbance and nesting only where appropriate. |

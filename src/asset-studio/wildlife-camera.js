@@ -213,7 +213,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrier||sketch||key==='arrow-shrimp'||key==='bay-hermit-crab'||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch||key==='shore-fly'||key==='arrow-shrimp'||key==='bay-hermit-crab'||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
@@ -243,7 +243,7 @@ function cameraBed(land,surface,x,z){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const shot=seat(sim,land,key,subject,displayBed);
  shot.subject=subject;
- shot.grounded=!!(subject.bedAnimal&&!dorsalRig(subject)||key==='coquina-clam'||key==='bay-hermit-crab'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
+ shot.grounded=!!(subject.bedAnimal&&!dorsalRig(subject)||key==='coquina-clam'||key==='bay-hermit-crab'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='shore-fly'||key==='racerunner');
  return shot;
 }
 
@@ -251,6 +251,13 @@ function seat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const sketch=imaginedById.get(key);
+ if(key==='shore-fly'){
+  const d=Math.max(.012,size*3.4),az=yaw-1.09;
+  const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
+  const bed=cameraBed(land,displayBed,ex,ez);
+  const cy=subjectHeight(subject,subject,sim.land??land,bed);
+  return {sample:true,target:[x,cy,z],position:[ex,Math.max(cy+.84*d,bed.height(ex,ez)+.006),ez]};
+ }
  if(subject.vault){
   const angle=yaw+.49,d=subject.len*2.1;
   return {target:[x,y,z],position:[x+d*Math.cos(angle),y+.22*d,z+d*Math.sin(angle)]};

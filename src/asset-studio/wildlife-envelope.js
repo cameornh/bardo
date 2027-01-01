@@ -353,8 +353,14 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
    const {point,head,tail,wing,legs}=pondhawkPose(a);
    link(point(-.11,0),point(.1,0),.121);
    link(head(.037,0,-.073),head(.037,0,.073),.092);
-   link(tail(.086),tail(.38),.115);link(tail(.38),tail(.55),.07);
+   const single=a.speciesId==='shore-fly';
+   link(tail(.086),tail(.38),.115);
+   if(!single)link(tail(.38),tail(.55),.07);
    for(const side of [-1,1])for(const hind of [false,true]){
+    if(single){
+     if(!hind)link(wing(side,false,0,0,.063),wing(side,false,.037,.736,.063),.094);
+     continue;
+    }
     const r=hind?.49:.68;
     link(wing(side,hind,0,0),wing(side,hind,0,r),.069);
    }

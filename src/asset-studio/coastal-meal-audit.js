@@ -52,7 +52,7 @@ function consumers(e,prey){
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='beachHoppers')return {ghostCrabs:e.ghostCrabBudget,...e.duneHunterBudgets,
   shorebirds:e.seabirdBudgets.shorebirds,laughingGulls:e.seabirdBudgets.laughingGulls,
-  ...birdConsumer(e,'wilsonsPlovers'),...birdConsumer(e,'snowyPlovers'),...birdConsumer(e,'ruddyTurnstones')};
+  ...birdConsumer(e,'wilsonsPlovers'),...birdConsumer(e,'snowyPlovers'),...birdConsumer(e,'ruddyTurnstones'),...birdConsumer(e,'semipalmatedPlovers')};
  if(prey==='swimmingCrabs')return e.hunterBudgets;
  if(prey==='hermitCrabs')return {swimmingCrabs:e.swimmingCrabBudget,surfFish:e.hunterBudgets.surfFish,laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget,...birdConsumer(e,'wilsonsPlovers'),...birdConsumer(e,'willets')};

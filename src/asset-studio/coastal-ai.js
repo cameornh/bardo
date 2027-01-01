@@ -13,6 +13,7 @@ import {feedingContact} from './sketch-fauna/posture.js';
 import {observeDanger,respondToCue,advanceAlarm,power} from './wildlife-defence.js';
 import {immersion,swimColumn,verticalRadius} from './island-shore/surface-swimming.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
+import {stepShoreFly} from './shore-fly.js';
 import {tidalHunters,huntShallows,inWadingRange} from './snowy-egret.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
@@ -44,7 +45,7 @@ import {intercept} from './raft-predation.js';
 import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet,ambushAccess} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
- 'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
+ 'sand-gnat': 22, 'kelp-fly': 32, 'shore-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
  'grass-shrimp': 390, 'fiddler-crab': 780, 'gulf-marsh-fiddler': 780, [climber]: 960, [purple]: 960, 'hermit-crab': 1400, 'bead-hermit': 230, 'bay-hermit-crab': 490, 'ghost-crab': 920,
  'blue-crab': 960, 'speckled-crab': 920, 'bay-scallop': 640, baitfish: 640,
@@ -385,7 +386,7 @@ export class StimulusField {
   out.sourceId=null;let strongest=0;
 
   const isAquatic = AQUATIC_SPECIES.has(agent.speciesId);
-  const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
+  const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'shore-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
   const R = 0.22; // nominal threat visual half-radius for Hemmi (2005) retinal rate
 
   // Keep same-step alarms and player interactions synchronous.
@@ -594,7 +595,7 @@ export function initAgentDrives(agent, rng = null, minGrowth = .20) {
   const calm = rB < 0.80;
   agent.energy = calm ? lerp(0.72, 0.94, r0) : lerp(0.30, 0.58, r0);
   initialDrive = calm ? 'rest' : 'forage';
- } else if (sp === 'kelp-fly') {
+ } else if (sp === 'kelp-fly' || sp === 'shore-fly') {
   const calm = rB < 0.70;
   agent.energy = calm ? lerp(0.70, 0.94, r0) : lerp(0.35, 0.62, r0);
   initialDrive = calm ? 'rest' : 'forage';
@@ -2158,7 +2159,7 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
    for (let i = 0; i < localDunePrey.length; i++) {
     const p = localDunePrey[i];
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2 + (p.y - a.y) ** 2;
-    if (d2 >= bestPreyD2 || (p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
+    if (d2 >= bestPreyD2 || (p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly' && p.speciesId !== 'shore-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
     if(p.airborne===false || p.y<=flightFloor(ctx,p.x,p.z))continue;
     if (d2 < bestPreyD2) { bestPreyD2 = d2; prey = p; }
    }
@@ -2194,7 +2195,7 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
     tx = prey.x; tz = prey.z; ty = Math.max(flightFloor(ctx,tx,tz)+.05,prey.y);
     a.stateLabel = `sallying on ${prey.commonName || 'midge'}`;
     if (bestPreyD2 < 0.16 * 0.16 && consumePrey(a, prey, 0.26, ctx, 'aerial insect hawked')) {
-     a.stateLabel = prey.guild==='kelpFlies'?'snared airborne kelp fly':'snared airborne gnat';
+     a.stateLabel = prey.speciesId==='shore-fly'?'snared airborne shore fly':prey.guild==='kelpFlies'?'snared airborne kelp fly':'snared airborne gnat';
     }
    } else {
     const lee = localW.spd > 3.5 && !isPlaced ? leewardShelterGradient(land, px0, pz0, 4.0, a) : {gx: 0, gz: 0};
@@ -4194,7 +4195,7 @@ const SPECIES_HANDLERS = {
  'blue-crab': aiSwimmingCrab,
  'speckled-crab': aiSwimmingCrab,
  'sand-gnat': aiSandGnat,
- 'kelp-fly': aiKelpFly,
+ 'kelp-fly': aiKelpFly, 'shore-fly': stepShoreFly,
  'dragonlet': aiDragonlet,
  'baitfish': aiBaitfish,
  ...Object.fromEntries(Object.keys(hunterProfiles).map(id=>[id,aiInshoreHunter])),
@@ -4237,7 +4238,7 @@ export function updateAgentAI(a,dt,ctx,isPlaced=false){
   respondToCue(a,a.attention,ctx.time);
  }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(!escaping&&!a.worm&&!a.clubbed&&!a.stride?.reptile&&!a.stride?.biped&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&!a.buzz&&!a.worm&&!a.clubbed&&!a.stride?.reptile&&!a.stride?.biped&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
  if(!a.worm&&!a.clubbed&&!a.stride?.reptile&&!a.stride?.biped)advanceGaze(a,dt,ctx.time);
@@ -4273,6 +4274,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   if(!a.coverRun)a.fear=Math.max(0,(a.fear??0)-dt*.45);
   return;
  }
+ if(sp==='shore-fly'){stepShoreFly(a,dt,ctx,isPlaced);return;}
  if(a.arrow){swimArrow(a,dt,ctx,grazeDiet);return;}
  if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
  if(a.releaseAlarm){

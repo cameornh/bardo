@@ -780,3 +780,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [NC State Extension, Vaccinium arboreum](https://plants.ces.ncsu.edu/plants/vaccinium-arboreum/) · Chat · Leaf form, flowers and persistence of dark berries into winter.
 - [Cornell Lab, Yellow-rumped Warbler identification](https://www.allaboutbirds.org/guide/Yellow-rumped_warbler/id) · Chat · Size, white throat of the eastern form, subdued winter plumage and yellow rump and flanks.
 - [Cornell Lab, Yellow-rumped Warbler life history](https://www.allaboutbirds.org/guide/Yellow-rumped_Warbler/lifehistory) · Chat · Insects, seasonal use of fruit and open woodland edges. Sharing local sparkleberry windfalls is a simulation hypothesis.
+
+### Shore flies and semipalmated plovers
+
+- [NC State, Family Ephydridae](https://genent.cals.ncsu.edu/insect-identification/order-diptera/family-ephydridae/) · Chat · Shore fly habitat and use of algae in wet margins.
+- [UC IPM, Shore Fly](https://ipm.ucanr.edu/agriculture/floriculture-and-ornamental-nurseries/shore-fly/) · Chat · Compact build, patterned wings, adult feeding and algal habitat of Scatella. Used for the fly’s traits, without assuming greenhouse densities on the beach.
+- [Hyndes and colleagues, The role of inputs of marine wrack and carrion in sandy-beach ecosystems](https://pmc.ncbi.nlm.nih.gov/articles/PMC9804821/) · Chat · Beach wrack as a changing resource for flies, amphipods and their predators. The partition of emerging flies is a simulation assumption.
+- [Cornell Lab, Semipalmated Plover identification](https://www.allaboutbirds.org/guide/Semipalmated_Plover/id/) · Chat · Size, compact proportions, single breast band and short black-tipped bill.
+- [Cornell Lab, Semipalmated Plover life history](https://www.allaboutbirds.org/guide/Semipalmated_Plover/lifehistory) · Chat · Tidal flats, beaches, migration and small invertebrate prey. The simulation represents only the beach hopper part of that diet.

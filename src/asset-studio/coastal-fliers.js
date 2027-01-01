@@ -148,10 +148,10 @@ export function emergeFliers(sim,key,c,guild,field){
  state.credit+=Math.max(0,current-state.seen)*density;
  state.seen=current;
  while(state.credit>=1 && c.residents.length<capacity){
-  const site=c.sites.find(s=>!c.residents.some(a=>a.slot===s.slot));
+  const site=c.sites.find(s=>!c.residents.some(a=>a.slot===s.slot&&(!fly||a.speciesId===s.speciesId)));
   if(!site)break;
   const {slot,homeAlong,len,width,height,sex}=site;
-  const rank=(slot+.25)/c.sites.length;
+  const rank=((fly?c.sites.indexOf(site):slot)+.25)/c.sites.length;
   c.residents.push({speciesId:site.speciesId,guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
    slot,homeAlong,len,width,height,sex,rank,age:0,
    ...(dragon?{color:site.color,accent:site.accent}:{}),maxAge:(dragon?105:fly?32:22)*24*(.8+.4*rank),lifeStage:'adult',
