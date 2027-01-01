@@ -65,18 +65,31 @@ async function capture(base,port,micro,requested){
     assert.ok(spring.data.startsWith('data:image/webp;base64,'));
     await writeFile(new URL('../../../development/ecology/dune-blueberry-spring.webp',dir),Buffer.from(spring.data.split(',')[1],'base64'));
    }
+   // On a cold capture the first two exposures can precede the
+   // canopy shadow map. Reuse the still specimen while it fills.
+   if(id==='southern-magnolia'){
+    await evaluate('field.take("southern-magnolia").log');
+    await evaluate('field.take("southern-magnolia").log');
+   }
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
-   if(id==='southern-live-oak'){
-    const views={
+   if(id==='southern-live-oak'||id==='southern-magnolia'){
+    const nameRoot=id.slice('southern-'.length);
+    const views=id==='southern-magnolia'?{
+     bud:{direction:[0.41,0.48,0.88],range:1.26,span:0.84,terminal:1,solarHour:10.7,dayOfYear:120,offset:[0,-0.34,0]},
+     flower:{direction:[0.41,0.48,0.88],range:1.06,span:0.69,terminal:1,solarHour:10.7,dayOfYear:135,offset:[0,-0.32,0]},
+     fruit:{direction:[0.41,0.48,0.88],range:1.01,span:0.59,terminal:1,solarHour:10.7,dayOfYear:282,offset:[0,-0.371,0]},
+     seeds:{direction:[-0.27,0.47,-0.93],range:1.05,span:0.64,terminal:2,solarHour:14.4,dayOfYear:280,offset:[0,-0.43,0]},
+     underside:{direction:[0.62,-0.42,-0.9],range:1.26,span:0.84,terminal:1,solarHour:12.5,dayOfYear:131,offset:[-0.1,-0.39,0]}
+    }:{
      understory:{understory:true,direction:[.27,-.15,-.93],solarHour:13.7},
      sapling:{young:true,direction:[.23,-.08,-1],solarHour:13.7}
     };
     for(const [name,exposure] of Object.entries(views)){
-     const shot=await evaluate('field.take("southern-live-oak",null,'+JSON.stringify(exposure)+')');
+     const shot=await evaluate('field.take('+JSON.stringify(id)+',null,'+JSON.stringify(exposure)+')');
      assert.ok(shot.data.startsWith('data:image/webp;base64,'));
-     await writeFile(new URL('../../../development/ecology/live-oak-'+name+'.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+     await writeFile(new URL('../../../development/ecology/'+nameRoot+'-'+name+'.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
     }
    }
    // Hold pose and camera fixed to compare the structural colour as the

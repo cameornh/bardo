@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {airPathGLSL} from './coastal-clouds.js';
 import {foliageFinishGLSL} from './coastal-foliage-finish.js';
+import {bladeMarginGLSL} from './leaf-faces.js';
 import {PlantProjection} from './plant-projection.js';
 
 const reedCoverage = `
@@ -28,7 +29,7 @@ const reedCoverage = `
   float r2=dot(gaussian,gaussian);
   #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    reedMark=texture2D(grainMap,vBrush.xy).a*2.-1.;
-   r2/=1.+.48*reedMark*vBrush.z;
+   ${bladeMarginGLSL}
   #endif
   #ifdef CRISP_FOLIAGE
    float soft=clamp(vSoft,0.,1.);

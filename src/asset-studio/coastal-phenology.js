@@ -84,6 +84,19 @@ export function plantWindow(species,id){
   if(organ==='fruit')return (end-10)*512+finish-end+10;
  }
  const ripe=ripening[species];
+ // Overlapping cohorts share the same local seasonal clock. A terminal
+ // bud develops into a cup and then a cluster of ripening follicles.
+ const flush=ripe&&id.match(/-flush-([0-3])-/);
+ if(flush){
+  const group=Number(flush[1]);
+  const first=start+Math.round(group*(end-start-39)/3);
+  const open=first+12,set=first+39,colour=ripe+4*group;
+  const interval=(a,b)=>a*512+(b-a);
+  if(id.startsWith('bloom-bud-'))return interval(first,open+10);
+  if(id.startsWith('bloom-cup-'))return interval(open,set);
+  if(id.startsWith('fruit-green-'))return interval(set-6,colour+10);
+  if(id.startsWith('fruit-ripe-'))return interval(colour,finish);
+ }
  if(ripe&&id.startsWith('fruit-green-'))return end*512+ripe+10-end;
  if(ripe&&id.startsWith('fruit-ripe-'))return ripe*512+finish-ripe;
  return organ==='flower'?start*512+end-start+(species==='beach-evening-primrose'?night:0):end*512+finish-end;
@@ -140,6 +153,20 @@ fn organGrowth(window:f32,xz:vec2f,day:f32,hour:f32)->f32{
 export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
+ // The same hinge carries a shoot and its terminal organs. Seasonal
+ // geometry never adds mass or four coincident springs to the wind model.
+ if(marks.some(m=>m.terminalCohort!=null)){
+  const out=marks.slice();
+  for(const [i,m] of marks.entries())if(m.terminalCohort!=null){
+   const atTip=(phase,materialId,color)=>out.push({...m,
+    id:phase+'-flush-'+m.terminalCohort+'-'+i,materialId,color,seasonHinge:i});
+   atTip('bloom-bud','waxy-tepal','#e9ddb1');
+   atTip('bloom-cup','waxy-tepal','#fff8df');
+   atTip('fruit-green','berry-pulp','#a2a05b');
+   atTip('fruit-ripe','berry-pulp','#c37d62');
+  }
+  return out;
+ }
  // Explicit fruit geometry can share the terminal flower attachment.
  if(ripening[species]||species==='adams-needle'||species==='coastalplain-honeycombhead'||species==='sand-cordgrass'||species==='dune-sandspur'||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
  const form=plan[3],grass=form==='grain';

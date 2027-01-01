@@ -127,6 +127,10 @@ export function installCoastalMaterials(library,live=false) {
 
  if(live){
   const algal=defs.find(([id])=>id==='benthic-algae');
+  defs.push(['waxy-leaf','Leathery evergreen leaf','#33552a',{...baseHerb,density:540,
+   youngModulus:3.1e8,roughness:.29,backColor:'#a66c34',backRoughness:.86,moisture:.29,waterAffinity:.16}],
+   ['waxy-tepal','Waxy tepal','#fff8df',{...baseHerb,density:355,roughness:.46,
+    moisture:.62,waterAffinity:.29,youngModulus:4.1e7}]);
   // Bulk properties of porous, tangled strands, including air between shoots.
   defs.push(['spanish-moss','Spanish moss','#a3a789',{...baseHerb,density:62,porosity:.88,
    fiberLength:.24,roughness:.85,moisture:.33,youngModulus:4e6,tensileStrength:8e5}]);

@@ -1,3 +1,5 @@
+import {faceFinish,budOffset,distalBit,leafFacesGLSL,cuticleGLSL,bladeFrameGLSL,veinGLSL} from './leaf-faces.js';
+import {terminalSpray,taperedWood} from './terminal-sprays.js';
 import {flutedWood,branchingSpray} from './woodland-form.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {leafCohort,leafLifeGLSL,packLeafTraits} from './coastal-leaf-life.js';
@@ -98,6 +100,8 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
  const coarse=lod===2;
  const positions=[],axes=[],sides=[],quadLods=[],colors=[],optics=[],roots=[],hingeAxes=[],skins=[],indices=[],secondaryIndices=[];
  const matMap=new Map(materials.map(m=>[m.id,m]));
+ const terminal=asset.ecology?.terminalSprays;
+ const finish=terminal?faceFinish(matMap.get(asset.ecology.sprayMaterial)):0;
  const color=id=>new T.Color(matMap.get(id)?.color??'#778349');
 
  // Estimate crown vertical span for subtle basal self-occlusion gradient without altering
@@ -117,7 +121,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
   const children=asset.parts.filter(part=>part.joint?.parentId===p.id);
   const child=children.length===1?asset.parts.indexOf(children[0]):-1;
   const parent=asset.parts.findIndex(part=>part.id===p.joint?.parentId);
-  function lobe(start,end,width,side,tint,hinge=null,translucency=0,thick=0.56,fadeAt=0,growTo=1){
+  function lobe(start,end,width,side,tint,hinge=null,translucency=0,thick=0.56,fadeAt=0,growTo=1,blade=0){
    const y=hinge?.mount??(start.y+end.y)*.5;
    const atBase=parent>=0&&(child<0||y<length*.5),neighbor=atBase?parent:child;
    const distance=atBase?y:length-y;
@@ -130,9 +134,12 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
    const distanceAlong=cohort&&hinge?start.distanceTo(hinge.origin)+end.distanceTo(hinge.origin):0;
    const age=cohort?cohort(hinge?.mark,hinge?Math.min(1,distanceAlong/(2*hinge.mark.length)):T.MathUtils.clamp(.5*(start.y+end.y)/length,0,1)):0;
    const ao=coastalCrown?(.72+.24*Math.min(1,Math.max(0,center.y/crownTop))):1.0;
+   const extra=hinge?.emergence?budOffset(center,hinge.emergence)
+    :blade&&finish?finish-(blade===2?distalBit:0):0;
    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
     positions.push(...center.toArray());axes.push(...axis.toArray());sides.push(...across.toArray());
     roots.push(...(hinge?.root??[0,0,0]),hinge?.index??-1);hingeAxes.push(...(hinge?.side??[0,0,0]));
+    if(terminal)hingeAxes.push(extra);
     skins.push(Math.max(0,neighbor),blend,atBase?index:Math.max(0,child),index);
     quadLods.push(x,y,fadeAt,growTo);colors.push(...tint.toArray());if(live)colors.push(age);optics.push(translucency,ao,thick,hinge?.season??0);
    }
@@ -169,14 +176,15 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
   const stemGrow=coastalCrown?(lod===0?(isWoody?1.06:1.18):lod===1?1.12:1.0):1.0;
   const pad=p.id.startsWith('pad-')&&p.marks.find(mark=>mark.id.startsWith('cladode-face-'));
   const branching=asset.ecology?.branchingSprays;
-  if(branching)flutedWood(p,length,stem.size[0],lod,lobe);
+  if(terminal)taperedWood(p,length,stem.size[0],lod,lobe);
+  else if(branching)flutedWood(p,length,stem.size[0],lod,lobe);
   else if(pad)padSurface(pad,p.marks.find(mark=>mark.id.startsWith('areole-field-')),lod,lobe);
   else if(!study?.stem({length,right,up,radius:stem.size[0],emit:surface(cane,null,0,0)}))for(let k=0;k<sections;k++){
    const t=(k+.5)/sections;
    lobe(up.clone().multiplyScalar(length*k/sections),up.clone().multiplyScalar(length*(k+1)/sections),
     stem.size[0]*(isWoody?(.64-.05*t):(.57-.13*t))*stemBaseW,right,cane.clone().lerp(basalTone,(1-t)*.55),null,0,.56,0,stemGrow);
   }
-  if(!lod&&!branching)for(const mark of p.marks){
+  if(!lod&&!branching&&!terminal)for(const mark of p.marks){
    if(!mark.id.startsWith('leaf-'))continue;
    const y=mark.root[1],r=stem.size[0];
    lobe(up.clone().multiplyScalar(Math.max(0,y-.42*r)),up.clone().multiplyScalar(y+.42*r),
@@ -187,7 +195,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
    const isDab=mark.kind==='dab';
    const spike=mark.id.startsWith('spikelet')||mark.id.startsWith('oat-')||mark.id.startsWith('panicle-');
    const isWoodyLeaf=mark.materialId==='oak-leaf'||mark.materialId==='pine-needle'||mark.materialId==='myrtle-leaf'||mark.materialId==='rosemary-needle';
-   const primary=branching||mark.seasonHinge!==undefined||isPrimaryCoastalMark(mark,j);
+   const primary=branching||terminal||mark.seasonHinge!==undefined||isPrimaryCoastalMark(mark,j);
    if(coastalCrown){
     if(lod===1&&!primary)continue;
    }else{
@@ -199,6 +207,10 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
    const markMat=matMap.get(mark.materialId);
    const rough=markMat?.roughness??0.7;
    const hinge={origin:root,mark,season:plantWindow(species,mark.id),index:mark.seasonHinge??j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
+   if(terminal&&(mark.materialId===asset.ecology.sprayMaterial||mark.seasonHinge!=null)){
+    terminalSpray(hinge,axis,normal,side,tint,asset.ecology.sprayLeafLength,lod,lobe,m);
+    continue;
+   }
    if(branching&&branchingSpray(hinge,axis,normal,side,tint,asset.ecology.sprayLeafLength,lod,lobe))continue;
    if(isDab){
     const tangent=axis.clone().addScaledVector(normal,.48*mark.curl).normalize();
@@ -303,7 +315,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
  const primaryCount=indices.length;
  const allIndices=secondaryIndices.length?indices.concat(secondaryIndices):indices;
  const g=new T.InstancedBufferGeometry();g.setIndex(allIndices);
- for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,live?4:3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
+ for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,live?4:3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,terminal?4:3]])
   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.userData.primaryIndexCount=coastalCrown&&lod===0?primaryCount:0;
  g.userData.fullIndexCount=allIndices.length;
@@ -378,7 +390,7 @@ const poseSectionGLSL=`
   float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
   if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
   float co=cos(angle),si=sin(angle);
-  world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
+  world=leafRoot.xyz+rotateLeaf(world-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
  }
  world=frame*world+shift;axis=frame*axis;width=frame*width;
 `;
@@ -399,7 +411,9 @@ const poseSectionGLSL=`
  uniform highp sampler2D projectedCenter,projectedAxis,projectedWidth,projectedShape;
  #endif
  uniform vec4 marineAir;
- attribute vec3 along,sideways,leafAxis;attribute vec4 tint;attribute vec4 foliageOptics,growthPose;
+ attribute vec3 along,sideways;attribute vec4 leafAxis;
+ ${leafFacesGLSL}
+ attribute vec4 tint;attribute vec4 foliageOptics,growthPose;
  #ifndef REED_RANGE_ONLY
   uniform vec3 rootSandColor;
   varying vec4 vRootSand;varying float vDustSpan;
@@ -432,9 +446,12 @@ const poseSectionGLSL=`
  #endif
  #ifdef REED_LIGHT_VERT
  varying vec3 vLit;
+ #if REED_LOD < 2
+  varying vec4 vCuticle;
+ #endif
  #endif
  vec3 turn(vec3 v,float c,float s){return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
- vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis,v)*s+leafAxis*dot(leafAxis,v)*(1.-c);}
+ vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis.xyz,v)*s+leafAxis.xyz*dot(leafAxis.xyz,v)*(1.-c);}
  mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
  float perceptualFade(float t){return t<=0.?0.:-log(max(.045,1.-.95*clamp(t,0.,1.)))/2.9957323;}
 ${ecoFloraGLSL}
@@ -553,6 +570,9 @@ ${leafLifeGLSL}
    }
    float growth=organGrowth(foliageOptics.w,site.xz);
    if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+   #if defined(ISLAND_GRID) && REED_LOD < 2
+    if(leafAxis.w>1.)world-=(1.-growth)*budVector(leafAxis.w);
+   #endif
    axis*=growth;width*=growth;
    float c=cos(site.w),s=sin(site.w);
    #if REED_LOD < 2
@@ -639,7 +659,11 @@ ${leafLifeGLSL}
     vec3 vitShift=mix(vec3(1.06,1.00,.84),vec3(.96,1.03,.97),clamp((vit-.7)/.45,0.,1.))*clamp(vit,.80,1.14);
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
     dCol=applyEcoFlora(tint.rgb*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
+    optics=vec3(foliageOptics.xy,0.);
     #ifdef ISLAND_GRID
+     #if REED_LOD < 2
+      if(leafAxis.w<0.)exposedFace(leafAxis.w,dot(nW,cameraPosition-world)>0.,dCol,optics);
+     #endif
      dCol=ageLeaf(dCol,tint.w,site.xz);
     #endif
     #ifdef LIVE_FIRE
@@ -660,7 +684,6 @@ ${leafLifeGLSL}
      }
     }
     #endif
-    optics=foliageOptics.xyz;
    #endif
   #endif
   vec4 v=viewMatrix*vec4(world,1.);float z=-v.z;
@@ -740,7 +763,10 @@ ${leafLifeGLSL}
   #endif
   #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec2 fibreUV=position.xy*.71+position.z*.4+site.xz*.147+local.xy*vec2(length(along)*2.1,length(sideways)*6.5);
-   vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
+   float grain=mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.));
+   if(leafAxis.w>1.)grain*=.32;
+   vBrush=vec3(fibreUV,grain);
+   ${bladeFrameGLSL}
   #endif
   vec4 anchor=rasterClip(projectionMatrix*v),clip=anchor;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
   reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=swept?anchor:clip;
@@ -782,7 +808,9 @@ ${leafLifeGLSL}
     float sunOcc=mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
    #endif
     sunOcc*=cloudBeam(worldPoint);
-   vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+   vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc);
+    float finish=optics.z;
+    ${cuticleGLSL}
    #ifdef STUDIO_RETRO
     #ifdef LIVE_FIRE
     if(studioHeadlamp.w>0.||studioLampCount>0){
@@ -865,7 +893,10 @@ export class WetlandReeds{
   const fastDefine=(view.stormElectricity?'#define LIVE_FIRE 1\n':'')+(hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'');
   this.transparency=new ReedTransparency(this.group,this.uniforms,projectionGLSL(this.uniforms)+(this.liveShore?'#define ISLAND_GRID 1\n':'')+(this.curves?'#define CURVE_STUDY 1\n':'')+reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
-   vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
+   vec3 botanicalDye(vec3 color){
+    ${veinGLSL}
+    return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));
+   }
    #else
    vec3 botanicalDye(vec3 color){return color;}
    #endif
@@ -891,8 +922,17 @@ export class WetlandReeds{
    }
    #ifdef REED_LIGHT_VERT
    varying vec3 vLit;
+   #if REED_LOD < 2
+    varying vec4 vCuticle;
+   #endif
    vec3 reedLight(){
     vec3 lit=botanicalDye(vLit);
+    #if REED_LOD < 2
+     if(vCuticle.z>0.){
+      float nh=max(0.,1.-.5*dot(vCuticle.xy,vCuticle.xy));
+      lit+=sunColor*(vCuticle.z*pow(nh,vCuticle.w));
+     }
+    #endif
     lit=mix(lit,botanicalDye(vRootSand.rgb),rootPigment());
     return waterToEye(lit);
    }
@@ -919,7 +959,9 @@ export class WetlandReeds{
      float sunOcc=mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
     #endif
     sunOcc*=cloudBeam(worldPoint);
-    vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+    vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc);
+    float finish=vOptics.z;
+    ${cuticleGLSL}
    #ifdef STUDIO_RETRO
     #ifdef LIVE_FIRE
     if(studioHeadlamp.w>0.||studioLampCount>0){
@@ -1802,14 +1844,15 @@ export class WetlandReeds{
      uniforms:this.uniforms,
      colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
      vertexShader:(this.liveShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL+`
-      attribute vec3 along,sideways,leafAxis,growthPose;attribute vec4 foliageOptics;
+      attribute vec3 along,sideways,growthPose;attribute vec4 leafAxis,foliageOptics;
+      ${leafFacesGLSL}
       ${seasonVertex}
       attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
       uniform float reedWindTime,reedWindAmp;
       uniform sampler2D poses,angles;
       varying vec2 vG;
       vec3 turn(vec3 v,float c,float s){return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
-      vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis,v)*s+leafAxis*dot(leafAxis,v)*(1.-c);}
+      vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis.xyz,v)*s+leafAxis.xyz*dot(leafAxis.xyz,v)*(1.-c);}
       mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
       void main(){
        float size=growthPose.x;
@@ -1828,6 +1871,9 @@ export class WetlandReeds{
        ${withSkin?'':'if(skin.w<-.5)world=leafRoot.xyz;'}
        float growth=organGrowth(foliageOptics.w,site.xz);
        if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+       #ifdef ISLAND_GRID
+        if(leafAxis.w>1.)world-=(1.-growth)*budVector(leafAxis.w);
+       #endif
        axis*=growth;width*=growth;
        float c=cos(site.w),s=sin(site.w);
        ${withSkin?`if(growthPose.y>=0.){

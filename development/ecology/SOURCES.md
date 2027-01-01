@@ -902,3 +902,7 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 
 - [UF/IFAS, Southern Live Oak](https://ask.ifas.ufl.edu/publication/ST564) · Chat · Curving trunks and limbs, furrowed bark, spreading crown and leaf size. The coastal form in the simulation is smaller than the large inland examples.
 - [UF/IFAS, Spanish Moss](https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/bromeliads/spanish-moss/) · Chat · Humidity, vegetative dispersal and the role of exposed branches as supports for an epiphyte.
+
+### Southern magnolia form
+
+- [NC State Extension, Magnolia grandiflora](https://plants.ces.ncsu.edu/plants/magnolia-grandiflora/) · Chat · Evergreen habit, leaf size, glossy green upper faces and rusty undersides, broad white floral parts and red seeds on a cone-like fruit. See also [the Forest Service account](#maritime-woodland) for seasonal timing.

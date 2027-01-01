@@ -338,7 +338,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
   if(pid.startsWith('stolon-'))unit.isStolon=true;
 
   // Contribute slender stem structure for herbaceous shoots, stolons, petioles, and shrub stems (without dwarfing foliage)
-  const includeStem=(!isWoody&&rStem>0)||part.marks.some(mk=>mk.materialId==='myrtle-leaf'||mk.materialId==='rosemary-needle');
+  const includeStem=(!isWoody&&rStem>0)||part.marks.some(mk=>mk.materialId==='myrtle-leaf'||mk.materialId==='waxy-leaf'||mk.materialId==='rosemary-needle');
   if(!stalk&&includeStem&&L>0.08&&!pid.startsWith('pad-')&&pid!=='crown'){
    const sc=colorOf(stem.materialId);
    for(const t of [0.25,0.55,0.85]){

@@ -29,8 +29,8 @@ export const liveOak={
 };
 export const magnolia={
  id:'southern-magnolia',name:'Southern magnolia',scientificName:'Magnolia grandiflora',
- note:'Search sheltered woodland on fresh, well-drained sand. Large leathery leaves crowd the tips of branches on a tapering evergreen crown. Creamy white cups open in spring and early summer. Red seeds emerge from upright cones in autumn.',
- limbs:13,height:8,radius:3.15,leafLength:.196,leafMaterial:'myrtle-leaf'
+ note:'Look in sheltered woodland behind the dunes. Glossy leaves cluster around the shoot tips. From below, look for their rusty brown backs. In spring and early summer, pointed buds open into creamy white bowls. In fall, red seeds hang from the scales of the pinkish brown fruit.',
+ limbs:13,height:8,radius:3.15,leafLength:.196,leafMaterial:'waxy-leaf'
 };
 export const hammockTrees=[liveOak,magnolia];
 
