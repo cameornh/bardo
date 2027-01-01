@@ -16,6 +16,7 @@ import {rowerShape} from './backswimmer-form.js';
 import {striderPose} from './surface-stride.js';
 import {pondhawkPose} from './pondhawk-body.js';
 import {wingChords} from './buckeye-wing.js';
+import {duneWingPose} from './dune-wings.js';
 import {buckeyePose} from './buckeye.js';
 import {beePose} from './sweat-bee.js';
 import {sandShellParts} from './sand-shell-form.js';
@@ -367,6 +368,25 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
  }
  if(a.buzz){
   const link=(p,q,r)=>segment(out,new V(...p),new V(...q),l*r);
+  if(a.kind==='common-buckeye'||a.buzz.scaleWings){
+   const {point,head,wing,base,tip,legs,tail}=a.buzz.scaleWings?duneWingPose(a):buckeyePose(a);
+   if(a.buzz.scaleWings){
+    link(tail(.54),tail(0),a.buzz.brushFeet?.056:.091);
+    link(point(-.107,0),head(.11,0),.106);
+   }else link(point(-.54,0),head(.11,0),.09);
+   if(tip)link(base,tip,.009);
+   for(const side of [-1,1]){
+    const span=new V(...wing(side,0,1)).sub(new V(...wing(side,0,0)));
+    const reach=a.buzz.scaleWings?span.length():l;
+    span.normalize();
+    for(const {w,rear,front,width,level} of wingChords){
+     const start=new V(...wing(side,rear,w,level)),end=new V(...wing(side,front,w,level));
+     segment(out,start,end,l*.009,reach*width,span);
+    }
+   }
+   for(const {root,knee,foot} of legs){link(root,knee,.012);link(knee,foot,.01);}
+   return out;
+  }
   if(a.buzz.coupled){
    const {point,head,tail,wing,legs}=pondhawkPose(a);
    link(point(-.11,0),point(.1,0),.121);
@@ -402,20 +422,6 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
     link(wing(side,hind,edge,.45),wing(side,hind,edge+.035,.802),.051);
    }
    for(const {root,knee,foot} of legs){link(root,knee,.011);link(knee,foot,.008);}
-   return out;
-  }
-  if(a.kind==='common-buckeye'){
-   const {point,head,wing,base,tip,legs}=buckeyePose(a);
-   link(point(-.54,0),head(.11,0),.09);
-   link(base,tip,.009);
-   for(const side of [-1,1]){
-    const span=new V(...wing(side,0,1)).sub(new V(...wing(side,0,0))).normalize();
-    for(const {w,rear,front,width,level} of wingChords){
-     const start=new V(...wing(side,rear,w,level)),end=new V(...wing(side,front,w,level));
-     segment(out,start,end,l*.009,l*width,span);
-    }
-   }
-   for(const {root,knee,foot} of legs){link(root,knee,.012);link(knee,foot,.01);}
    return out;
   }
   const {point,head,tip,legs}=beePose(a);

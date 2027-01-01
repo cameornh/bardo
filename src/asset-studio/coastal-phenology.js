@@ -4,6 +4,9 @@ export const nectarGuilds={
  'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub',frostweed:'scrub',
  'coastalplain-honeycombhead':'scrub','yaupon-holly':'woodland'
 };
+// Candidate leaf hosts from recorded larval host genera. The worker
+// needs their leaves even where there is no nectar to collect.
+export const mothHosts=new Set(['coastal-groundcherry','seabeach-amaranth','dune-sunflower']);
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
 // Approximate Gulf Coast windows. Start dates describe visible reproductive

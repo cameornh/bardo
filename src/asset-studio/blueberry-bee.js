@@ -9,7 +9,7 @@ import {animalMass} from './wildlife-anatomy.js';
 import {gulfSector} from './wildlife-presence.js';
 import {levelAt} from './swale-surface.js';
 import {flowerPoint} from './plant-sight.js';
-import {flowerPatch,drainedSand} from './dune-flight.js';
+import {flowerPatch,drainedSand,mixPollen} from './dune-flight.js';
 import {hawkFrame,bodySize} from './pondhawk-body.js';
 import {approach,stepHuntingVisits} from './flight-hunter.js';
 
@@ -161,10 +161,7 @@ function gather(a,q,ctx,day,t,dt,history){
  a.drain??={};
  a.drain[q.id]={at:t,share:sat(1-q.reward+2.6*pollen/dose)};
  if(!(pollen>0))return;
- const coat=sat(4*pollen/dose);
- if(!prior||prior.id===q.id||prior.cover<=coat){
-  a.dust={id:q.id,species:q.species,cover:sat((prior?.id===q.id?prior.cover:0)+coat)};
- }else prior.cover-=coat;
+ mixPollen(a,q,sat(4*pollen/dose));
  // Relative food units have no universal kg conversion. Calibrate a
  // full pair of brushes to 18% of unloaded mass at this size.
  const mass=animalMass(a)-(a.provision?.mass??0);

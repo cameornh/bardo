@@ -22,6 +22,7 @@ export function hawkFrame(a){
  // Coupled wing pairs share a downstroke and sweep back over the
  // abdomen as wing effort subsides.
  point.coupled=coupled;
+ point.brushFeet=b.brushFeet;
  const wing=(side,hind,chord,r,y=0)=>{
   if(coupled){
    const stroke=.1+b.amplitude*.96*sin(b.phase);
@@ -39,6 +40,10 @@ export function hawkFrame(a){
 
 export function footTarget(p,i,tuck=0){
  const j=i%3,side=i<3?-1:1;
+ if(p.brushFeet){
+  if(j===0)return p(.187,-.12,side*.063);
+  return p((j===1?.18:-.22)*(1-.64*tuck),-.222+.04*tuck,side*(.212+.031*j-.17*tuck));
+ }
  if(p.coupled)return p((.245-.247*j)*(1-.64*tuck),-.222+.04*tuck,side*(.212+.031*j-.17*tuck));
  // Hind legs sweep forward to form the rear of the catching basket.
  return p(.179-.18*j+tuck*(.026+.108*j),-.139+.034*tuck,side*(.139+.014*j-.092*tuck));

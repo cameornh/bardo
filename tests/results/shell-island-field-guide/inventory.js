@@ -1415,6 +1415,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Foredune",
+  "id": "gulf-fritillary",
+  "name": "Gulf fritillary",
+  "latin": "Agraulis vanillae",
+  "note": "Look for orange wings with three pale spots ringed in black on each forewing. The folded hindwings show long pale marks. On warm days adults share dune nectar with bees and carry pollen between flowers of the same species. Watch for more visitors in autumn. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the four walking legs take hold before the long mouthpart reaches into the flower."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
+  "id": "saltmarsh-moth",
+  "name": "Saltmarsh caterpillar moth",
+  "latin": "Estigmene acrea",
+  "note": "After dusk, look for a white moth with scattered black spots landing on sunflower, groundcherry or amaranth leaves. Males have amber hindwings and feathery antennae. Females have pale hindwings. The adults visit without feeding. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold like a roof over the abdomen when the feet settle."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Foredune",
   "id": "common-buckeye",
   "name": "Common buckeye",
   "latin": "Junonia coenia",
@@ -3007,28 +3025,6 @@ const inventory=[
   "name": "Carpenter bee",
   "latin": "",
   "note": "Track flowering windows, nesting substrate and prey provisioning.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Saltmarsh caterpillar moth",
-  "latin": "",
-  "note": "Check host plants, nectar access and seasonal peaks.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Foredune",
-  "id": null,
-  "name": "Gulf fritillary",
-  "latin": "",
-  "note": "Check host plants, nectar access and seasonal peaks.",
   "item": 19,
   "category": "Invertebrates"
  },

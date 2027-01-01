@@ -8,7 +8,7 @@ import {Pools} from './island-shore/pools.js';
 // same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
 import {Wetland,plantedCrowns} from './wetland.js';
 import {plantScreen} from './plant-sight.js';
-import {nectarGuilds} from './coastal-phenology.js';
+import {nectarGuilds,mothHosts} from './coastal-phenology.js';
 import {WindSea,SpectralBand} from './ocean.js';
 import {ShoreBreak} from './shore-break.js';
 import {ShoreDeposits} from './shore-deposits.js';
@@ -47,7 +47,7 @@ export function habitatPlanting(garden){
   formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
    // Pollinators need flower positions even when bird nesting is disabled.
-   screen:nestCare||(habitatTravel&&nectarGuilds[a.speciesId])||['scrub','woodland','wetland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
+   screen:nestCare||(habitatTravel&&(nectarGuilds[a.speciesId]||mothHosts.has(a.speciesId)))||['scrub','woodland','wetland'].includes(a.ecology?.guild)?plantScreen(a):undefined,
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0'||p.id==='tussock-0').map(p=>({id:p.id,radius:p.stamps?.[0]?.size?.[0],transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };

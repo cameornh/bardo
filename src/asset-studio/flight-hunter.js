@@ -57,7 +57,7 @@ export function quarry(a,ctx,taken,accept,origin,nearest=3.1){
 // turn and lift limits. The last body length uses the actual mouth.
 export function approach(a,ctx,t,dt,flight,prey,q,history,elapsed,aim,home,water,mouth){
  const L=bodySize(a),b=a.buzz,alarm=a.releaseAlarm;
- if(!alarm)notice(a,aim.id??(home?'nest':'strand'),home?'shelter':'food',aim.x,aim.y,aim.z,prey?.85:.5,t,.28);
+ if(!alarm)notice(a,aim.id??(home?'nest':'strand'),home||aim.shelter?'shelter':'food',aim.x,aim.y,aim.z,prey?.85:.5,t,.28);
  advanceGaze(a,dt,t);
  // Match the fly's velocity even at short range. The position servo
  // applies approachRate * error, so a lead of 1/approachRate gives

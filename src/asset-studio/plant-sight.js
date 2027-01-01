@@ -20,9 +20,9 @@ export function plantScreen(asset){
   const stamp=part.stamps?.[0];
   if(stamp?.shape!=='capsule')continue;
   const m=reedPartMatrix(part),segments=[];
-  function add(a,b,r,season=0){
+  function add(a,b,r,season=0,leaf=false){
    screen.radius=Math.max(screen.radius,Math.max(Math.hypot(a.x,a.z),Math.hypot(b.x,b.z))+r);
-   segments.push({a,b,r,season});
+   segments.push(leaf?{a,b,r,season,leaf}:{a,b,r,season});
   }
   add(new Vector3().applyMatrix4(m),new Vector3(0,2*stamp.size[1],0).applyMatrix4(m),stamp.size[0]);
   for(const mark of part.marks??[]){
@@ -33,7 +33,8 @@ export function plantScreen(asset){
    for(let i=1;i<=n;i++){
     const t=i/n;
     const end=root.clone().addScaledVector(axis,mark.length*t).addScaledVector(up,mark.length*.48*mark.curl*t*t).applyMatrix4(m);
-    add(last,end,mark.length*mark.width*(n===1?.7:ribbonWidth(t-.125,...profile)),season);
+    add(last,end,mark.length*mark.width*(n===1?.7:ribbonWidth(t-.125,...profile)),season,
+     i===Math.ceil(n/2)&&mark.id?.startsWith('leaf-'));
     last=end;
    }
   }
@@ -118,10 +119,20 @@ export function nearestRoot(ctx,a,radius,species,eligible){
 // the location between scans, but recheck the flower on contact.
 export function flowerPoint(ctx,p,day,along=0){
  if(!nectarGuilds[p.speciesId])return null;
- const asset=ctx.plantAssets?.[p.variant];
- if(!asset)return null;
  const season=plantWindow(p.speciesId,'bloom-');
  if(!season||growthOnDay(season,day,p.x,p.z,ctx.land.climate?.solarHour??12)<.25)return null;
+ return crownPoint(ctx,p,along,ray=>ray.season===season);
+}
+
+// Use a chord at mid-leaf so a bare stem, unopened bud or detached
+// shoot cannot support a visitor searching for foliage.
+export function leafPoint(ctx,p,day){
+ return crownPoint(ctx,p,.5,ray=>ray.leaf&&growthOnDay(ray.season,day,p.x,p.z)>.25);
+}
+
+function crownPoint(ctx,p,along,accept){
+ const asset=ctx.plantAssets?.[p.variant];
+ if(!asset)return null;
  const shape=plantScreen(asset);
  const placed=ctx.placedPlants?.some(q=>q.id===p.id);
  const size=p.size*(placed?1:crownScale(ctx.ecology?.succession,shape.guild,p.x,p.z));
@@ -135,7 +146,7 @@ export function flowerPoint(ctx,p,day,along=0){
   return !parent||attached(parent);
  }
  for(const part of shape.parts){
-  const ray=part.segments.find(q=>q.season===season);
+  const ray=part.segments.find(accept);
   if(!ray||!attached(part))continue;
   const q=new Vector3().copy(ray.a);
   if(along&&ray.b)q.lerp(ray.b,along);

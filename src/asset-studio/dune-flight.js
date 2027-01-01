@@ -14,7 +14,7 @@ export function drainedSand(e,water){
  return sat((e.elevation-water-.07)/.26)*sat((.5-e.moisture)/.24)*
   sat((.42-e.slope)/.29)*sat((1.76-e.sandMobility)/.73);
 }
-export function* duneFlowers(land,atShore,mid,rng,plantSites,terraceFraction=1){
+export function* duneFlowers(land,atShore,mid,rng,plantSites,terraceFraction=1,eligible=id=>nectarGuilds[id]){
  const seen=new Set();
  const origin=ALONG_DIR_X*land.x+ALONG_DIR_Z*land.z;
  for(const offset of [-15,0,15]){
@@ -23,7 +23,7 @@ export function* duneFlowers(land,atShore,mid,rng,plantSites,terraceFraction=1){
   const i=Math.floor(u/REED_TILE),j=Math.floor(v/REED_TILE);
   if(seen.has(i+','+j))continue;
   seen.add(i+','+j);
-  const flowers=(plantSites?.(i,j,land)??land.crowns?.(i,j)??[]).filter(p=>nectarGuilds[p.speciesId]);
+  const flowers=(plantSites?.(i,j,land)??land.crowns?.(i,j)??[]).filter(p=>eligible(p.speciesId));
   if(flowers.length)yield flowers;
  }
 }
@@ -46,6 +46,16 @@ export function beatWings(a,dt,drive,b=a.buzz??={phase:a.phase,amplitude:0,tilt:
  b.phase=(b.phase+tau*frequency*dt*b.amplitude*Math.sqrt(reference/(a.size*(a.sizeScale??1))))%tau;
  if(a.carried&&b.feet)b.feet=[];
  return wingAcceleration*b.amplitude**2*power(a);
+}
+
+// Each visit exchanges a fraction of the surface pollen. Keep the
+// dominant donor until the new pollen displaces its remaining cover.
+export function mixPollen(a,q,coat){
+ if(!(coat>0))return;
+ const old=a.dust;
+ if(!old||old.id===q.id||old.cover<=coat){
+  a.dust={id:q.id,species:q.species,cover:min(1,(old?.id===q.id?old.cover:0)+coat)};
+ }else old.cover-=coat;
 }
 
 export const approachRate=12;
@@ -95,6 +105,7 @@ export function insectFooting(a,q,land,dt,frame,stepFoot,count){
  const grounded=q?.halfHeight>0&&q.y<=land.height(q.x,q.z)+q.halfHeight;
  let n=0,height=-Infinity;
  for(let i=0;i<count;i++){
+  if(b.brushFeet&&i%3===0){feet[i]=null;continue;}
   const tip=stepFoot(p,i,0),old=feet[i];
   const dist=q?hypot(tip[0]-q.x,tip[2]-q.z):Infinity;
   const onSupport=q&&dist<=q.r+.25*L&&(grounded||a.y>q.y);

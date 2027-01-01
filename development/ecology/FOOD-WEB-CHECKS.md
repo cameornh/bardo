@@ -1689,3 +1689,31 @@ At relative salinity 0.69, 128 paired plots averaged 0.555 surfclams and 0.492 j
 In seed 2187 both species could be picked by a siphon in Gulf sector 3. Each closed and sank after release over sector 2, survived a checkpoint during descent, reopened and dug in. Leaving the area and returning preserved both residents. The guide shows each animal partway through reburial with the nearby grass hidden for visibility.
 
 The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) used the same extended measurement window as [the preceding runs](#fishing-in-flight) on the Radeon Pro 560X with 2,088 residents and 300 added fish. At 200% detail and 85% resolution, 7.1 simulated seconds took 87.85 seconds (0.081× real time and 0.262 FPS). The wildlife decision worker again timed out and all 63 updates ran locally. The previous two runs at `3d72fc1` reached 0.082× and 0.079×. The new run had no WebGL errors. This leaves the existing performance issue open.
+
+## Dune butterflies and moths
+
+[Gulf fritillary](../../tests/results/shell-island-field-guide/gulf-fritillary.webp) · [Saltmarsh caterpillar moth](../../tests/results/shell-island-field-guide/saltmarsh-moth.webp) · [Checks](../../tests/studio-dune-wings.test.js) · [Sources](SOURCES.md#dune-butterflies-and-moths)
+
+The [foredune survey](../../src/asset-studio/dune-wings.js) samples regional adult passage at up to three stands per 48 m stretch of Gulf shore. Each stand can admit one adult of each kind per visit. Individual clocks span 1.3–1.95 ecological hours. The butterfly has spring and stronger autumn passage. The moth has a broad summer peak. The rates, visit lengths, activity thresholds and local densities are assumptions. Both species depart. The simulation has no local egg or larval stages for these visitors. Gulf fritillary larvae would need a passionflower host.
+
+- The search covers up to 18 nearby plants within 6 m. The insect rechecks the target every flight step, compares alternatives about five times a second and remembers recent visits. Wind, temperature and daylight affect flight. A moth seeks an attached leaf on a local member of a recorded host genus after dark. Finding one consumes no leaf or nectar. The model does not imply confirmed egg laying on the island.
+- A fritillary needs foot support and contact between the end of the unrolled mouthpart and an open flower. Visits draw nectar and pollen from the same finite sector pools as the bees. The visitor exports both amounts. Only pollen from another plant of the same species helps the recipient set seed. The inventory resolves a sector’s crop. The amount left at an individual flower is the insect’s estimate.
+- The CPU integrates flight and foot contact at up to 1/60 second per step. The head follows attention and the abdomen lags during turns. The wings supply average thrust against prescribed air. Water takes the opposite drag impulse and carries the buoyant load. Sand and attached leaves and flowers provide fixed support. The model uses contact disks on the plant’s rest shape, without branch bending from the insect’s weight. Energy is a relative flight reserve. The small pollen load has no resolved inertia.
+- In seed 2187, three Gulf sectors held four fritillaries and two moths. Grabbing a wing, moving the animal into an adjacent sector and saving during its escape preserved one identity. Leaving and returning advanced the same visitor. The local simulation and the wildlife worker agreed on the moving bodies, targets and nectar total. A detached stem removed support in both the live and saved plant tests. Both wings use the same folded or extended contours for drawing and picking. Contact uses 14 chords per side.
+
+### First arrival and ongoing flight
+
+The first survey replays the current visit under the local light, wind, temperature, vegetation and food supply. Earlier feeding estimates the arriving adult’s reserves and pollen load without debiting the opening inventory a second time. The histories cover at most one visit. Rapid changes of weather and plant condition before first arrival remain unresolved.
+
+Each row compares 96 survey opportunities with a 50-second control at the same phase, long enough for at least two complete renewal intervals. Sunflower stands receive exactly the nectar taken at each step to hold the boundary constant. The butterfly runs use day 208 at noon. The moth runs use day 194 at 22:00. Height is relative to the bed. The last column is the covariance of height with wing amplitude.
+
+| Species and run | Adults | Height in mm, mean ± SD | Feet supported | Covariance in mm |
+| --- | ---: | ---: | ---: | ---: |
+| Fritillary, first survey | 24 | 326.36 ± 1.85 | 91.7% | −0.279 |
+| Fritillary, control | 24 | 326.37 ± 1.85 | 91.7% | −0.238 |
+| Moth, first survey | 68 | 186.92 ± 25.86 | 54.4% | −2.944 |
+| Moth, control | 68 | 187.54 ± 25.81 | 54.4% | −2.762 |
+
+The first live step retained the same identities in both runs. The number of moths with planted feet differed by two after that step. In a separate crowding test all 96 opportunities shared one patch with no replenishment. The patch’s nectar fell from 0.03545 to 0.00499 normalized units. Only eight fritillaries remained at the comparison phase. This is a test of competition at unusually high density.
+
+The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) used 2,088 residents with 300 added fish at 200% detail and 85% resolution on the Radeon Pro 560X. With the same extended measurement window as [the clam run](#burrowing-clams), 7.1 simulated seconds took 89.21 seconds (0.080× real time and 0.258 FPS). The preceding run at `82f42a1` reached 0.081×. In both runs the wildlife decision worker timed out, all 63 updates ran locally and WebGL reported no errors. Performance under this load remains unresolved.

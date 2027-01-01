@@ -127,6 +127,8 @@ add('Beach','Animals','Dune scrub','southeastern-blueberry-bee','Southeastern bl
 group('Beach','Animals','Foredune',[
  ['mining-bee','Mining bee','Andrena spp.','On warm spring mornings, watch the open sand for a small bee with a rusty back and bands of fine pale hairs. Females brush pollen onto the hind legs and carry it underground. Look for them on different kinds of flowers, including evening primroses still open after sunrise.'],
  ['american-sand-wasp','American sand wasp','Bembix americana','Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close while the flower is open.'],
+ ['gulf-fritillary','Gulf fritillary','Agraulis vanillae','Look for orange wings with three pale spots ringed in black on each forewing. The folded hindwings show long pale marks. On warm days adults share dune nectar with bees and carry pollen between flowers of the same species. Watch for more visitors in autumn.'],
+ ['saltmarsh-moth','Saltmarsh caterpillar moth','Estigmene acrea','After dusk, look for a white moth with scattered black spots landing on sunflower, groundcherry or amaranth leaves. Males have amber hindwings and feathery antennae. Females have pale hindwings. The adults visit without feeding.'],
  ['common-buckeye','Common buckeye','Junonia coenia','Watch for low flights between patches of bare sand and dune flowers, especially in the fall. A cream band curves around the large eyespot on each forewing. Look for violet crescents and an orange border on the hindwings. The pattern fades to muted browns underneath. Adults share nectar with bees. A flower open in the morning can disappear from the search by midday. Visits help the dunes set seed.'],
  ['sweat-bee','Sweat bee','Agapostemon sp.','Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and spring mining bees. They nest in sand. Floods and deep burial can destroy the brood.'],
  ['bees','Leafcutter bee','Megachile sp.','Carries nectar and pollen from open dune flowers to nest cells in standing stems. Young can spend the short days of winter inside. Burial and flooding can destroy occupied cells.'],
@@ -314,7 +316,7 @@ const handling=[
  [['diving-beetle','giant-water-bug'],'Watch the hind legs sweep in your grip. Drop it over water to see it swim away. On dry sand the same stroke gets no purchase.'],
  [['backswimmer'],'Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
- [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
+ [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye','gulf-fritillary','saltmarsh-moth'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
  [['wrack-springtail','carrion-beetle'],'Lift one off the wrack and put it down on exposed sand. Watch its feet find support and its feelers turn as it retreats.'],
  [['rove-beetle','beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
@@ -396,6 +398,8 @@ for(const r of records){
    r.id==='mining-bee'||r.id==='southeastern-blueberry-bee'?'Watch the wings fold as the feet take hold of a blossom.':
    r.id==='american-sand-wasp'?'A heavy fly makes the wings work harder on the return trip.':
    r.id==='eastern-pondhawk'?'The legs fold forward into a basket in flight. A fly has to pass between them to be caught.':
+   r.id==='saltmarsh-moth'?'Watch the wings fold like a roof over the abdomen when the feet settle.':
+   r.id==='gulf-fritillary'?'Watch the four walking legs take hold before the long mouthpart reaches into the flower.':
    r.id==='common-buckeye'?'Watch the four long legs settle and the mouth reach the flowers.':
    r.id==='sweat-bee'?'Follow a short flight from the sand to a blossom on a warm day.':
    r.id==='lined-seahorse'?'Watch the tail flex as the fish turns or drifts in a current.':

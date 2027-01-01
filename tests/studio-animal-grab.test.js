@@ -9,6 +9,7 @@ import {Vector3} from 'three';
 import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
+import {stepDuneWings} from '../src/asset-studio/dune-wings.js';
 import {stepBuckeyes} from '../src/asset-studio/buckeye.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
 import {stepBackswimmers} from '../src/asset-studio/backswimmer.js';
@@ -197,6 +198,13 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  summer.marshAssets=early.marshAssets;
  summer.ecology=coastal.ecology;
  summer.spawnSector(0,land,'gulf');
+ for(let i=0;i<4;i++){
+  if(i)summer.spawnSector(i,land,'gulf');
+  for(const a of summer.sectorRecords.get('gulf:'+i).duneWings){
+   if(a.present&&!forms.has(a.kind))forms.set(a.kind,{a,group:'duneWings'});
+  }
+  if(forms.has('gulf-fritillary')&&forms.has('saltmarsh-moth'))break;
+ }
  const frog=summer.sectorRecords.get('gulf:0').treefrogs.find(a=>a.present);
  assert.ok(frog);
  forms.set(frog.kind,{a:frog,group:'treefrogs'});
@@ -343,8 +351,8 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }
-  if(group==='pondhawks'||group==='sandWasps'||group==='blueberryBees'||group==='miningBees'){
-   const step=group==='pondhawks'?stepPondhawks:group==='sandWasps'?stepSandWasps:stepBlueberryBees;
+  if(group==='duneWings'||group==='pondhawks'||group==='sandWasps'||group==='blueberryBees'||group==='miningBees'){
+   const step=group==='duneWings'?stepDuneWings:group==='pondhawks'?stepPondhawks:group==='sandWasps'?stepSandWasps:stepBlueberryBees;
    const start=a.x;
    assert.ok(animated&&a.releaseAlarm&&a.alertStage===2&&a.handMemory.until===35);
    for(let i=1;i<=18;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,seaLevel:-1});

@@ -8,6 +8,7 @@ export function jointExtent(halfLength, radius) {
 // For a long flexible body the last entry is the span of a folded torso.
 const sites={
  mice:[.09,.035,.041],spiders:[.027,.017,.009],snakes:[1.1,.026,.028,.29],bees:[.013,.005,.0055],'mining-bee':[.0107,.00375,.00355],'southeastern-blueberry-bee':[.0155,.0056,.0057],'american-sand-wasp':[.018,.0052,.0052],'sweat-bee':[.008,.0027,.0028],'eastern-pondhawk':[.041,.0049,.0058],'water-strider':[.011,.00165,.00143],backswimmer:[.014,.0045,.00386],'common-buckeye':[.021,.0038,.0044],
+ 'gulf-fritillary':[.025,.0036,.004],'saltmarsh-moth':[.019,.0047,.005],
  'coffee-bean-snail':[.012,.00552,.00672],'saltmarsh-isopod':[.016,.00224,.00256],
  'diving-beetle':[.024,.012,.0072],'giant-water-bug':[.045,.0198,.0081],
  'wrack-springtail':[.0027,.00072,.00059],'carrion-beetle':[.016,.0095,.0049],

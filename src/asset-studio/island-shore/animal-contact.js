@@ -134,6 +134,9 @@ export function collectHand(sim,point,radius,hand,sample,physics,sea,displayBed)
    offset.set(x-point.x,y-point.y,z-point.z);
   }
   a.carried=true;
+  // Planted tips are world-space contacts. A quick lift can finish
+  // before the first resisted wingbeat has had a chance to free them.
+  if(a.buzz?.feet)a.buzz.feet=[];
   if(a.pumping)a.pumping=0;
   delete a.recoil; // The hand now integrates the entire incoming velocity.
   if(a.motor)holdSwimmer(a,0);

@@ -879,3 +879,12 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [SeaLifeBase, Ensis leei](https://sealifebase.org/summary/Ensis-leei) · Chat · Atlantic jackknife clam records extending to Florida and the Gulf.
 - [Jacksonville Shell Club, Atlantic jackknife clam foot](https://www.jaxshells.org/ensislive1.htm) · Chat · Live animal from packed Florida beach sand and the projecting foot.
 - [Winter, Deits and Hosoi, Localized fluidization burrowing mechanics of Ensis directus](https://pubmed.ncbi.nlm.nih.gov/22623195/) · Chat · Valve contraction and local reduction in sediment drag. Applying the same mechanism to the broader shell is a model assumption.
+
+### Dune butterflies and moths
+
+- [Florida Museum, Gulf fritillary](https://www.floridamuseum.ufl.edu/wildflowers/butterfly/gulf-fritillary/) · Chat · Florida flower visits, pale markings under the wings and larval dependence on passionflowers.
+- [UF/IFAS, Gulf fritillary](https://ask.ifas.ufl.edu/publication/IN804) · Chat · Spring movement north and strong southward passage in late summer and autumn.
+- [Butterflies and Moths of North America, Gulf fritillary](https://www.butterfliesandmoths.org/species/agraulis-vanillae) · Chat · Wingspan and the three pale forewing spots surrounded by black scales.
+- [UF/IFAS, Saltmarsh caterpillar](https://ask.ifas.ufl.edu/publication/IN375) · Chat · Florida occurrence, wing dimensions and differences between the sexes. Larval hosts include groundcherries and amaranths.
+- [Pacific Northwest Moths, Estigmene acrea](https://www.pnwmoths.biol.wwu.edu/browse/family-erebidae/subfamily-arctiinae/tribe-arctiini/estigmene/estigmene-acrea/) · Chat · Adults fly at night and do not feed. The regional calendar on that page is for the Northwest.
+- [Mississippi State University, Salt Marsh Moth](https://mothphotographersgroup.msstate.edu/species.php?hodges=8131&state=CAE) · Chat · The host list includes Helianthus. The island survey uses the local sunflower as a candidate. Egg laying on that species at this site remains unverified.
