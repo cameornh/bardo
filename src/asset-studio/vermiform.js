@@ -9,6 +9,8 @@ import {advanceGaze} from './animal-attention.js';
 export const wormPlans={
  'pink-thread':{span:.83,links:12,hz:3.2,bend:.13,wave:-8,strain:.26,bristles:1,stress:44,gravity:.13},
  'ribbon-worm':{span:.94,links:12,hz:1.2,bend:.24,wave:-8,cilia:.39,stress:165,gravity:.095},
+ 'parchment-tube-worm':{span:.96,links:20,hz:1.55,bend:.125,wave:-8,strain:.19,bristles:1,stress:83,gravity:.085,
+  section:t=>.032+.014*Math.sin(Math.PI*t)+.011*Math.exp(-((t-.25)**2)/.011)-.016*t**4},
  'clam-worm':{span:.97,links:16,hz:2.75,bend:.55,wave:9,stroke:.072,lead:2.34,stress:224,gravity:.072},
  'swale-larvae':{span:.92,links:12,hz:3.8,bend:1.04,wave:-5.3,prolegs:true,bias:1,hook:4,stress:125,lead:-1.6,gravity:.034}
 };
@@ -28,7 +30,7 @@ export function startWorm(a,land){
    const theta=a.yaw+plan.bend*sin(phase+plan.wave*(i-.5)/N);
    x-=length*cos(theta);z-=length*sin(theta);
   }
-  const r=plan.bristles?L*(.059+.026*sin(PI*t)+.039*(1-t)**9):
+  const r=plan.section?L*plan.section(t):plan.bristles?L*(.059+.026*sin(PI*t)+.039*(1-t)**9):
    .5*a.height*a.sizeScale*(1-.32*t**4-.12*sin(PI*t*2));
   const m=r*r*(i===0||i===N?.5:1);
   nodes.push({x,y:0,z,m,r,rest:r,vx:0,vy:0,vz:0});

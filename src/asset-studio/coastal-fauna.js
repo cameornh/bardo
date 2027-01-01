@@ -33,6 +33,9 @@ import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,travelClock,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {amphipodShape} from './amphipod-form.js';
 import {startAmphipod} from './amphipod.js';
+import {galleryShape,drawGalleries} from './gallery-forms.js';
+import {stepGalleries} from './bed-gallery.js';
+import {startMudShrimp} from './gallery-residents.js';
 import {stepPockets,drawPockets} from './sediment-pocket.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
@@ -675,6 +678,7 @@ export class CoastalFaunaSim {
   const sp = agent.speciesId;
   if(sp===shoreFly.id)return startShoreFly(agent,edgeField(this,land),agent.age===0);
   if(sp===arrowShrimp.id)return startArrow(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0,false);
+  if(sp==='burrowing-mud-shrimp')return startMudShrimp(agent,land);
   if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
   if(bedById.get(sp)?.swimmer){
    startPipefish(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0);
@@ -1495,7 +1499,8 @@ export class CoastalFaunaSim {
    const tidal=tidalShore(this),knownFlat=this.tidalFlats.has(secKey);
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
-    fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets);
+    fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets,
+    this.articulatedWorms&&this.habitatTravel,!this.archive.get(secKey)?.galleries);
    if(tidal&&fresh&&!knownFlat){
     const {at,low}=recentTide(land,this.ecology);
     const sites=surveyFlats(land,this.ecology,secKey,at(low).effectiveDatumM,worldAtShore,
@@ -1635,7 +1640,7 @@ export class CoastalFaunaSim {
    // unrelated residents on the flat. Later recruits use the saved cursor.
    if(!returning&&spec.bedAnimal&&this.habitatTravel){
     const habitatType=bedById.get(spec.speciesId);
-    if(habitatType?.meadow||habitatType?.swale){
+    if(habitatType?.meadow||habitatType?.swale||habitatType?.duct){
      let site=salt+spec.slot;
      for(const c of spec.speciesId)site=Math.imul(site,31)+c.charCodeAt(0);
      return create(spec,false,makeRng(sectorHash(this.seed,land.seed,sectorIdx,site)));
@@ -3367,7 +3372,10 @@ export class CoastalFaunaSim {
    if(recoils)advanceRecoil(recoils,ctx,dt);
    if(settleHunts(ctx))this.hasRecoil=true;
    if(dt>0&&ecology?.origins){rehomeSwimmers(this);transferVisitors(this);}
-   if(dt>0&&ecology?.barrierWildlife&&this.smallBedWildlife)stepPockets(this.sectorRecords,this._flat.bedPrey,ctx,dt);
+   if(dt>0&&ecology?.barrierWildlife&&this.smallBedWildlife){
+    stepPockets(this.sectorRecords,this._flat.bedPrey,ctx,dt);
+    for(const [key,rec] of this.sectorRecords)stepGalleries(rec,key,ctx,dt);
+   }
    ctx.exchange?.finish();
 
    fishNeighborhood.prepared=null;
@@ -3618,6 +3626,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.bankPockets?.length)drawPockets(rec.bankPockets,cameraPos,displayBed,out,pushSegment);
   for(const group of bankGroups)if(rec[group]?.length)
    drawBank(rec[group],cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
+  if(rec.galleries?.length)drawGalleries(rec.galleries,cameraPos,displayBed,sim.land,out,pushSegment);
   if(rec.pockets?.length)drawPockets(rec.pockets,cameraPos,displayBed,out,pushSegment);
   if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
@@ -3757,7 +3766,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  if(a.worm){
+  if(bedById.get(a.speciesId)?.duct){
+   const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
+   if(pixels<.65)continue;
+   const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
+   galleryShape(a,out,pushSegment,dy,pixels>=12,vis*fade);
+  }else if(a.worm){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
    if(pixels<.65)continue;
    drawWorm(a,out,pushEllipsoid,pixels,vis*fade,sim.land,displayBed);

@@ -27,6 +27,8 @@ export function packReserves(a,dt,ctx,exposure,row,i=0){
  row[i+6]=water?(ctx.ecology?.waterTempC??25):(ctx.land?.climate?.airTemperature??ctx.ecology?.airTempC??27);
  row[i+7]=bird?wind:0;
  row[i+8]=rest?.35:clamp(.65+((a.speed||0)/cruise)*.95+(a.alertStage===2?.65:0),.5,2.4);
+ // Active suspension feeders do work against water even at rest on the bottom.
+ if(a.pumping&&!a.carried)row[i+8]=Math.min(2.4,row[i+8]+.35*a.pumping);
  row[i+9]=windCost?wind*exposure:0;
  row[i+10]=windCost?(ctx.windX||0)*exposure:0;
  row[i+11]=windCost?(ctx.windZ||0)*exposure:0;

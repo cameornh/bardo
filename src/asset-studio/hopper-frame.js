@@ -86,6 +86,24 @@ export function isopodFrame(a){
   contactTolerance:.136*L,turnResponse:19,variableCadence:true};
 }
 
+// Four walking pairs behind the filtering claws. The abdomen widens
+// towards its fourth segment, with a narrower joint at the tail fan.
+export function mudFrame(a){
+ const L=a.len*a.sizeScale,feet=[];
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+  const x=.116-i*.075;
+  feet.push({hip:x*L,up:-.048*L,hipZ:side*.074*L,
+   f:(x+.06*(1.5-i))*L,z:side*(.19+.018*Math.sin(i))*L,
+   l1:.12*L,l2:.138*L,pole:i<2?.55:-.72,outward:side*.31,pair:i%2?side:-side,side});
+ }
+ return {walker:'mud',feet,length:L,span:.283*L,root:-.127*L,lift:-.005*L,tailSpan:.434*L,
+  massFraction:.34,links:6,tailRadius:.074*L,tailProfile:t=>L*(.063+.024*Math.sin(t*2.85)-.023*t**5),
+  bend:.51,stiffness:52,drag:18,friction:13,base:.129*L,reach:.185*L,bodyRadius:.095*L,
+  inertia:.097*L*L,contactTolerance:.095*L,stride:.145*L,clearance:.05*L,stepTime:.068,
+  solverHz:180,maxTurn:5.3,sole:.009*L,turnResponse:16,variableCadence:true,wade:true,
+  depth:.213*L,frontalArea:.036*L*L,planArea:.143*L*L};
+}
+
 // Five walking pairs behind two pairs of feeding appendages. The curved
 // rear abdomen carries a small part of the mass and trails in the flow.
 export function amphipodFrame(a){

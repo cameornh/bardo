@@ -1654,6 +1654,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "burrowing-mud-shrimp",
+  "name": "Burrowing mud shrimp",
+  "latin": "Upogebia affinis",
+  "note": "Look between two low rims on a sheltered bottom. Under the broad tail, four pairs of paddles drive water past the fringed front claws. Lift the shrimp and the mud banks stay behind. Currents gradually wear them down. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "parchment-tube-worm",
+  "name": "Parchment tube worm",
+  "latin": "Chaetopterus spp.",
+  "note": "Two flared parchment rims mark one passage. Behind the broad collar, three fans pump water through a plankton trap. Sand covering either end cuts the flow. The lining holds together in stronger currents than a loose mud bank. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "tube-amphipod",
   "name": "Tube-building amphipod",
   "latin": "Ampelisca abdita",
@@ -2382,28 +2400,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Burrowing mud shrimp",
-  "latin": "",
-  "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Parchment tube worm",
-  "latin": "",
-  "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
  },
  {
   "status": "Planned",

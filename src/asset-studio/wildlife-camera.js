@@ -269,7 +269,7 @@ function seat(sim,land,key,subject,displayBed){
  }
  if(subject.bedAnimal){
   const L=subject.len*subject.sizeScale;
-  const side=key==='tube-amphipod'?.85:key==='grass-cerith'?.77:key==='sand-amphipod'?.52:.34;
+  const side=bedById.get(key)?.duct?.76:key==='tube-amphipod'?.85:key==='grass-cerith'?.77:key==='sand-amphipod'?.52:.34;
   const d=Math.max(.067,L*1.32);
   const ex=x+d*side*Math.sin(yaw),ez=z-d*side*Math.cos(yaw);
   const grid=new CoastalGroundContact();

@@ -40,9 +40,8 @@ test('active checkpoints are exact, away censuses discard poses and regenerate e
  for(const [along,day] of [[12],[492],[-468],[685,12]]){
   // The live reef, like the fauna survey, includes imagined residents.
   const {sim,land,eco,load:visit}=beach(day,true);
-  // Include the live bird rig and the reef census in this round trip.
-  // Older travel snapshots predate the reef survey.
-  sim.articulatedBirds=true;
+  // Include the live bird and worm rigs along with the reef census.
+  sim.articulatedBirds=sim.articulatedWorms=true;
   const load=at=>visit(at).concat([...sim.sectorRecords.values()].flatMap(s=>[...s.encrusters??[],...s.shellBed??[]]));
   const before=load(along);
   sim.restorePopulation(snapshot(sim),land,eco);
@@ -56,7 +55,12 @@ test('active checkpoints are exact, away censuses discard poses and regenerate e
     for(const p of ['x','y','z','vx','vz','yaw','bed'])assert.ok(!(p in site),id(site)+' '+p);
    }
    for(const row of entry.rows)if(row[24]){
-    if(row[0]==='tube-amphipod'){
+    if(bedById.get(row[0])?.duct&&row[24].x!=null){
+     const {x,y,z,stride,spine}=row[24];
+     assert.ok(!spine);
+     if(stride)assert.equal(stride.walker,'mud');
+     assert.ok(entry.galleries.some(p=>Math.hypot(x-p.x,y-p.bed,z-p.z)<.38*p.length));
+    }else if(row[0]==='tube-amphipod'){
      // The builder stays with its physical sediment pocket across travel.
      assert.equal(row[24].stride.walker,'amphipod');
      assert.ok(Number.isFinite(row[24].x+row[24].y+row[24].z)&&entry.pockets?.length);

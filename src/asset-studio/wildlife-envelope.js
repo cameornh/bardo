@@ -2,6 +2,7 @@ import {arrowLimbs,shrimpSpine} from './arrow-shrimp.js';
 import {frogShape} from './treefrog-form.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
+import {galleryShape} from './gallery-forms.js';
 import {amphipodShape} from './amphipod-form.js';
 import {roveShape} from './rove-form.js';
 import {earwigShape} from './earwig-form.js';
@@ -123,6 +124,11 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   return parts;
  }
  if(a.kind==='raccoon')return raccoonParts(a);
+ if(a.stride?.walker==='mud'||a.speciesId==='parchment-tube-worm'){
+  const parts=[];
+  galleryShape(a,parts,span);
+  return parts;
+ }
  if(a.stride?.walker==='amphipod'){
   const parts=[];
   amphipodShape(a,parts,span);

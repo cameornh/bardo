@@ -134,6 +134,7 @@ export function collectHand(sim,point,radius,hand,sample,physics,sea,displayBed)
    offset.set(x-point.x,y-point.y,z-point.z);
   }
   a.carried=true;
+  if(a.pumping)a.pumping=0;
   delete a.recoil; // The hand now integrates the entire incoming velocity.
   if(a.motor)holdSwimmer(a,0);
   if(a.baseId!=null||a.hinge)a.alarm=1;

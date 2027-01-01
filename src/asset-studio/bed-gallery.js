@@ -1,0 +1,156 @@
+// Two exposed ends of a shallow feeding gallery. Below the height-field
+// resolution the water path is a single circuit, with no net water source.
+// Binding and scour exchange loose and consolidated fractions of one bed.
+import {consolidate,pocketRates} from './sediment-pocket.js';
+import {meadowSite,meadowSalt} from './submerged-cover.js';
+import {changeFood} from './coastal-food.js';
+import {bedById} from './coastal-bed-stocks.js';
+const {min,max,hypot,sin,cos,abs,PI}=Math;
+const clamp=v=>max(0,min(1,v));
+const still={x:0,z:0};
+export function gallery(a,land){
+ const {duct}=bedById.get(a.speciesId);
+ const {x,z,yaw}=a,length=a.len*a.sizeScale,r=duct.opening*length;
+ const ports=[-1,1].map(sign=>{
+  const u=sign*.777*length,bx=x+cos(yaw)*u,bz=z+sin(yaw)*u;
+  return {x:bx,z:bz,bed:land.height(bx,bz)};
+ });
+ return {x,z,bed:land.height(x,z),yaw,length,r,ports,lining:duct.lining,bound:0,
+  scour:bedScour(land,x,z)};
+}
+
+// Mean depth and estuarine salinity govern establishment. Momentary
+// flooding at each opening governs exchange once a gallery exists.
+export function suitableBottom(s,land,x,z,bed){
+ const depth=(land.climate?.seaLevelOffset??0)-bed;
+ if(depth>s.maxDepth||depth<.09||land.slope?.(x,z,bed)>.29)return false;
+ return !land.coastProfile||meadowSalt(land,x,z,bed,land.shoreDistance(x,z))>=s.minSalt;
+}
+
+export function bedScour(land,x,z){
+ if(!land.coastProfile)return 0;
+ const bed=meadowSite(land,x,z);
+ return max(bed.scour??1,land.sedimentAt?.(x,z)?.cut??0);
+}
+
+export function sustainable(duct,scour,eco,key,bed){
+ // Can the banks stand above the working radius of the paddles?
+ const {limit}=galleryRates({bed,scour,lining:duct.lining},eco,key,still,activity(eco.foodAt('marineOxygen',key)));
+ return limit*(.75+.66*duct.lining)*duct.opening>duct.radius;
+}
+
+export function galleryRates(p,eco,key,flow=still,effort=0){
+ const fines=max(0,eco.foodAt('sedimentFood',key)-.02);
+ const cover=eco.canopyAt(key,p.bed);
+ // A cemented lining resists shear better than a loose bank. Express
+ // that as a lower effective velocity in the shared erosion law.
+ const cohesion=1+p.lining;
+ // The habitat's exposure estimates unresolved wave stirring. Add its
+ // variance to the resolved current, without changing the mean flow.
+ return pocketRates(cover,{x:hypot(flow.x,.45*p.scour)/cohesion,z:flow.z/cohesion},effort*fines/(.19+fines));
+}
+
+// Smoothly varying shallow banks between the two round lips. The
+// animal and renderer sample the same cross-section in body lengths.
+export function bankProfile(p,u,side){
+ const t=u/p.length;
+ return {
+  offset:side*p.r*(1.28+.145*sin(p.x+11*t+side)+.085*cos(25*t+p.z)),
+  rise:p.r*p.bound*(.26+.19*p.lining)*(.91+.38*cos(15*t+p.z+side)+.21*sin(31*t+p.x)),
+ };
+}
+
+export function galleryHeight(p,x,z){
+ const dx=x-p.x,dz=z-p.z;
+ const u=dx*cos(p.yaw)+dz*sin(p.yaw),v=dz*cos(p.yaw)-dx*sin(p.yaw);
+ const R=p.r,{offset,rise}=bankProfile(p,u,v<0?-1:1);
+ const side=clamp(1-((v-offset)/(.51*R))**2)*clamp((.76*p.length-abs(u))/R);
+ const ring=clamp(1-((hypot(abs(u)-.777*p.length,v)-R)/(.31*R))**2);
+ return max(rise*side,p.bound*R*(.75+.66*p.lining)*ring);
+}
+
+// A bridge needs two submerged mouths. Deposits narrow the radius of
+// each opening independently. Series resistance scales as length / r^4.
+// The pump's slip resistance sets free discharge at the measured stroke.
+// This is a cycle average. The solid bed takes the pressure reaction.
+export function vent(p,land,water,pump,ambient,demand){
+ const R=p.r,V=PI*R*R*p.length*1.6;
+ let resistance=1;
+ for(const b of p.ports){
+  const floor=land.height(b.x,b.z),top=b.bed+R*p.bound*(.75+.66*p.lining);
+  const aperture=clamp((min(water,top)-max(b.bed,floor))/R);
+  if(aperture<=0)return {flow:0,oxygen:0};
+  resistance+=.15/aperture**4;
+ }
+ const flow=pump/resistance;
+ // Quasi-steady mixing against first-order wall respiration. Oxygen
+ // here is a concentration, never an extra stock added to the water.
+ return {flow,oxygen:flow?ambient*flow/(flow+demand*V):0};
+}
+
+export function findGallery(list,a){
+ const L=a.len*a.sizeScale;
+ let best=2.8*L,target;
+ for(const p of list??[]){
+  if(p.r<.5*a.width*a.sizeScale||p.length>1.68*L||p.length<.75*L)continue;
+  const d=hypot(p.x-a.x,p.z-a.z,p.bed-a.bedY);
+  if(d<best){best=d;target=p;}
+ }
+ return target;
+}
+
+export function engagement(p,a){
+ if(!p||a.carried||a.falling||a.ashore||a.alive===false)return 0;
+ const dx=a.x-p.x,dz=a.z-p.z;
+ const along=dx*cos(p.yaw)+dz*sin(p.yaw),side=dz*cos(p.yaw)-dx*sin(p.yaw);
+ const swept=abs(side)+abs(sin(a.yaw-p.yaw))*.28*a.len*a.sizeScale;
+ return clamp(1-(swept/p.r)**2)*clamp(1-(along/(.34*p.length))**2)*
+  clamp(1-abs(a.bedY-p.bed)/p.r);
+}
+
+export const activity=oxygen=>max(0,oxygen-.075)/(max(0,oxygen-.075)+.17);
+export function throughput(a,p,ctx,water,effort){
+ const {ecology:e,land}=ctx,key=a.foodSector??a.sectorKey;
+ const {duct:d}=bedById.get(a.speciesId),L=a.len*a.sizeScale;
+ // Phase-staggered fans sweep a cross-section with each power stroke.
+ const stroke=PI*(L*d.radius)**2*L*d.stroke*d.fans*d.hz;
+ const ambient=max(0,e.foodAt('marineOxygen',key)-.02);
+ const microbes=max(0,e.foodAt('microbes',key)-.02),fines=max(0,e.foodAt('sedimentFood',key)-.02);
+ const demand=.12*microbes/(microbes+.34)*fines/(fines+.5);
+ const {flow,oxygen}=vent(p,land,water,stroke*effort,ambient,demand);
+ // Only newly ventilated water contributes to the incremental oxidation.
+ const used=flow*(ambient-oxygen);
+ const food=max(0,e.foodAt('phytoplankton',key)-.02);
+ return {flow,oxygen,used,ration:flow/stroke*food/(food+.16)};
+}
+
+// Keep the same decomposition products and oxygen cost as the regional
+// plankton solver. Return unused substrate if a receiving pool is full.
+export function respire(e,key,used,dt){
+ const oxygenPerUnit=.42*.68;
+ const required=-changeFood(e,'marineOxygen',key,-used*dt*.11);
+ if(!required)return;
+ const amount=-changeFood(e,'sedimentFood',key,-required/oxygenPerUnit);
+ const n=changeFood(e,'marineNutrients',key,.68*amount);
+ const cells=changeFood(e,'microbes',key,.32*amount);
+ if(n+cells<amount)changeFood(e,'sedimentFood',key,amount-n-cells);
+ const cost=.42*n;
+ if(cost<required)changeFood(e,'marineOxygen',key,required-cost);
+ e.marineBudget.oxygenUse+=cost;
+ e.marineBudget.decomposition+=n+cells;
+ e.marineBudget.recycling+=n;
+}
+
+export function stepGalleries(rec,key,ctx,dt){
+ const list=rec.galleries;
+ if(!list)return;
+ for(let j=list.length-1;j>=0;j--){
+  const p=list[j],flow=ctx.sea?.flow?.(p.x,p.z)??still;
+  const rate=galleryRates(p,ctx.ecology,key,flow,p.work);
+  consolidate(p,rate,dt);
+  p.work=0;
+  // A drop of the supporting bed below the bore removes the wall.
+  if(p.bound<.001&&!rate.limit||p.ports.some(b=>ctx.land.height(b.x,b.z)<b.bed-p.r)||
+    abs(ctx.land.height(p.x,p.z)-p.bed)>2*p.r)list.splice(j,1);
+ }
+}

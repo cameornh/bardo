@@ -1,7 +1,7 @@
 import {bankFrame} from './bank-form.js';
 import {reefFrame} from './reef-frame.js';
 import {raccoonFrame} from './raccoon-form.js';
-import {beetleFrame,hopperFrame,isopodFrame,earwigFrame,roveFrame,amphipodFrame} from './hopper-frame.js';
+import {beetleFrame,hopperFrame,isopodFrame,earwigFrame,roveFrame,amphipodFrame,mudFrame} from './hopper-frame.js';
 import {clubFrame} from './sketch-fauna/eyed-crab.js';
 import {lanternFrame} from './lantern-form.js';
 import {nightFrame,stanceHeight} from './night-life/anatomy.js';
@@ -272,7 +272,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.stride?.walker==='mud'?mudFrame(a):a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);

@@ -39,7 +39,13 @@ export function recordBedAbsence(saved,land,level,now){
  for(const row of saved.rows){
   if(!row[24]||!bedById.get(row[0])?.bed)continue;
   const {x,z,y}=row[24];
-  // A resident maintaining a fixed structure retains its local stance.
+  // Keep the position and bearing inside a maintained passage. Free
+  // the soft links here and rebuild them on the returning substrate.
+  if(bedById.get(row[0]).duct&&saved.galleries?.some(p=>
+    Math.hypot(x-p.x,z-p.z,y-p.bed)<.38*p.length)){
+   delete row[24].spine;
+   continue;
+  }
   if(row[24].stride?.walker==='amphipod'&&saved.pockets?.some(p=>
     Math.hypot(x-p.x,z-p.z,y-p.bed)<.38*p.length))continue;
   const half=.5*row[10]*(row[14]??1);

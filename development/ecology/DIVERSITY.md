@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
-| Invertebrates | 130–180 | 156 | 79 | 77 |
+| Invertebrates | 130–180 | 156 | 81 | 75 |
 | Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 198 | 96 |
+| Total | 245–335 | 294 | 200 | 94 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Burrowing mud shrimp and parchment tube worms](FOOD-WEB-CHECKS.md#burrow-ventilation) pump water between two openings in the sediment. Cover either opening to interrupt feeding and oxygen delivery. The shrimp’s loose banks need more shelter than the worm’s lined tube.
 
 [Mermaid’s wineglass and green sea grapes](FOOD-WEB-CHECKS.md#seabed-green-algae) complete the 74 planned plant and algal forms. Shallow submerged solids support both. A creeping runner also lets sea grapes establish in gaps on sand. A torn shoot drifts while its neighbours stay anchored.
 
@@ -118,7 +120,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
+| 16 | Invertebrates | Seagrass & seabed | Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
 | 16 | Invertebrates | Seagrass & seabed | Longnose spider crab, Skeleton shrimp | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |

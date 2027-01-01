@@ -831,3 +831,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Naturalis, Acetabularia crenulata](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=7040) · Chat · Sheltered shallows, small clusters on submerged wood, shell or rock, and pale stalks bearing cupped discs with scalloped rims.
 - [Naturalis, Caulerpa racemosa](https://caribbean-diving.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=7045) · Chat · Upright shoots share a runner with repeated anchors in the sediment. Habitats range from muddy bays to reefs.
 - [Smithsonian Tropical Research Institute, Caulerpa racemosa, plate 58](https://striresearch.si.edu/taxonomy-training/wp-content/uploads/sites/31/2020/03/PASI_platessmall_2009.pdf#page=58) · Chat · Centimetre-scale fronds, rounded to club-shaped branchlets a few millimetres across, and rhizoids on sand-covered rubble.
+
+### Burrow ventilation
+
+- [Smithsonian Environmental Research Center, Upogebia affinis](https://invasions.si.edu/nemesis/species_summary/98209) · Chat · Estuarine range, body shape, broad tail and fringed front claws.
+- [Dworschak, feeding in burrowing shrimp](https://decapoda.nhm.org/pdfs/15618/15618.pdf#page=6) · Chat · A related Upogebia species uses a filtering basket in a ventilated passage. The simulation borrows this mechanism without assuming identical rates.
+- [UF/IFAS Extension, parchment tube worm](https://blogs.ifas.ufl.edu/escambiaco/2024/02/28/weekly-what-is-it-parchment-tube-worm/) · Chat · Panhandle observations and tube construction.
+- [National Park Service, Fort Matanzas parchment tube worms](https://www.nps.gov/foma/learn/nature/tube-worms.htm) · Chat · Two exposed openings and plankton capture from flowing water.
+- [Florida Museum, segmented worm](https://www.floridamuseum.ufl.edu/100-years/object/segmented-worm/) · Chat · Three pumping fans and the mucus filter of Chaetopterus.

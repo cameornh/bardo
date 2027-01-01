@@ -32,6 +32,18 @@ export const seahorse={...pipefish,id:'lined-seahorse',name:'Lined seahorse',sci
 export const tubeAmphipod={...smallBed.find(s=>s.pool==='sandAmphipods'),id:'tube-amphipod',
  name:'Tube-building amphipod',scientific:'Ampelisca abdita',form:'Filtering above a sediment pocket',
  span:.0076,width:.216,height:.382,speed:.011,reverse:false,meadow:true,builder:true,minCover:.29};
+// Burrowing decapods and worms draw their settlers from the existing
+// regional stocks. Their individual intakes sample suspended food.
+export const ventilators=[
+ {id:'burrowing-mud-shrimp',name:'Burrowing mud shrimp',scientific:'Upogebia affinis',
+  form:'Fanning water through a mud burrow',span:.064,width:.213,height:.172,speed:.021,
+  pool:'ghostShrimp',bed:true,animal:true,food:'phytoplankton',yield:.36,flux:'burrowFiltering',
+  duct:{fans:4,hz:3.8,radius:.067,stroke:.091,lining:0,opening:.13},minSalt:.22,maxDepth:1.94},
+ {id:'parchment-tube-worm',name:'Parchment tube worm',scientific:'Chaetopterus spp.',
+  form:'Straining plankton through a mucus net',span:.114,width:.197,height:.095,speed:.035,
+  pool:'bedWorms',bed:true,animal:true,food:'phytoplankton',yield:.36,flux:'tubeFiltering',
+  duct:{fans:3,hz:1.65,radius:.081,stroke:.102,lining:1,opening:.115},minSalt:.55,maxDepth:2.85}
+];
 export const bedAnimals=smallBed.filter(s=>s.animal);
 
 // Small crustaceans among the blades are a fraction of the bed's
@@ -86,7 +98,7 @@ export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,...ventilators,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.

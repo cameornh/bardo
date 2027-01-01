@@ -229,6 +229,7 @@ export function stepAxial(a,dt,ctx,drive){
  const plan=a.worm&&wormPlans[a.speciesId],water=plan?wormSense(a,dt,ctx):-Infinity;
  const n=muscleNodes(body),length=body.length,s=a.spine,last=n.length-1,L=last*length;
  const space=contactSpace(ctx,a,L+.08),head=n[0],tail=n[last];
+ if(ctx.footingSurface)space.perch=ctx.footingSurface;
  if(plan&&ctx.shelters&&water>head.y-L)space.collars=nearCollars(ctx,a,L);
  let wallContact=false;
  const floors=n.map(q=>support(space,q,dt));

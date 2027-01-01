@@ -228,10 +228,12 @@ export async function openField(){
  foragers.spawnSector(1,dunes,'gulf');
  const miner=foragers.sectorRecords.get('gulf:1').miningBees.find(a=>a.present);
  if(miner)animals.set(miner.kind,{a:miner,key:'miningBees'});
+ const burrowers=new Set(['burrowing-mud-shrimp','parchment-tube-worm']);
+ coastal.articulatedWorms=true;
  coastal.spawnSector(0,land,'bay');
- for(const id of ['great-blue-heron','snowy-egret','willet','ruddy-turnstone','semipalmated-plover','gulf-pipefish','lined-seahorse','tube-amphipod','snowy-plover']){
+ for(const id of ['great-blue-heron','snowy-egret','willet','ruddy-turnstone','semipalmated-plover','gulf-pipefish','lined-seahorse','tube-amphipod',...burrowers,'snowy-plover']){
   const a=coastal.agents.find(a=>a.speciesId===id&&(id!=='lined-seahorse'||a.sectorKey==='bay:0'));
-  if(a)animals.set(id,{a,pockets:coastal.sectorRecords.get(a.sectorKey)?.pockets});
+  if(a)animals.set(id,{a,pockets:coastal.sectorRecords.get(a.sectorKey)?.pockets,galleries:coastal.sectorRecords.get(a.sectorKey)?.galleries});
  }
  const arrow=coastal.agents.filter(a=>a.arrow&&a.arrow.grip>0)
   .sort((a,b)=>b.len*b.sizeScale-a.len*a.sizeScale)[0];
@@ -502,7 +504,7 @@ export async function openField(){
   // The first draw installs this world's terrain and clears any old
   // settlement journal. Do that before selecting a submerged recruit.
   if(sites.get(id)?.p&&props.lastSeed!==land.seed)draw.call(view);
-  setAntialias(view,(greenAlgae.has(id)||id==='shore-fly'||id==='kelp-fly'||id==='semipalmated-plover'||id==='adams-needle'||id==='coastalplain-honeycombhead'||id==='frostweed'||id==='ruddy-turnstone'||id==='marsh-tree-crab'||id==='purple-marsh-crab'||id==='bluefish'||id==='scaled-sardine'||id==='redhead'||id==='lesser-scaup'||id==='pink-shrimp'||id==='arrow-shrimp'||id==='bay-hermit-crab'||id==='woody-goldenrod'||id==='chapman-oak'||id==='sparkleberry'||id==='red-bay'||id==='sand-holly'||id==='marsh-mud-crab'||id==='sand-cordgrass'||id==='tube-amphipod'||id==='star-grass'||id==='double-crab'||id==='lined-seahorse'||id==='common-buckeye'||id==='seaside-spurge'||id==='seabeach-amaranth'||id==='dune-sandspur'||id==='american-bird-grasshopper'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='saltmarsh-isopod'||id==='wrack-isopod'||id==='sea-lettuce'||id==='dwarf-sea-hare'||id==='southern-quahog'||id==='lightning-whelk'||id==='gulf-coast-spikerush'||id==='water-strider'||id==='backswimmer'||id==='maidencane'||id==='duck-potato'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='yellow-rumped-warbler'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
+  setAntialias(view,(burrowers.has(id)||greenAlgae.has(id)||id==='shore-fly'||id==='kelp-fly'||id==='semipalmated-plover'||id==='adams-needle'||id==='coastalplain-honeycombhead'||id==='frostweed'||id==='ruddy-turnstone'||id==='marsh-tree-crab'||id==='purple-marsh-crab'||id==='bluefish'||id==='scaled-sardine'||id==='redhead'||id==='lesser-scaup'||id==='pink-shrimp'||id==='arrow-shrimp'||id==='bay-hermit-crab'||id==='woody-goldenrod'||id==='chapman-oak'||id==='sparkleberry'||id==='red-bay'||id==='sand-holly'||id==='marsh-mud-crab'||id==='sand-cordgrass'||id==='tube-amphipod'||id==='star-grass'||id==='double-crab'||id==='lined-seahorse'||id==='common-buckeye'||id==='seaside-spurge'||id==='seabeach-amaranth'||id==='dune-sandspur'||id==='american-bird-grasshopper'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='saltmarsh-isopod'||id==='wrack-isopod'||id==='sea-lettuce'||id==='dwarf-sea-hare'||id==='southern-quahog'||id==='lightning-whelk'||id==='gulf-coast-spikerush'||id==='water-strider'||id==='backswimmer'||id==='maidencane'||id==='duck-potato'||id==='southern-cattail'||id==='green-treefrog'||id==='mining-bee'||id==='beach-evening-primrose'||id==='southeastern-blueberry-bee'||id==='dune-blueberry'||id==='american-sand-wasp'||id==='blanketflower'||id==='eastern-pondhawk'||id==='yellow-rumped-warbler'||id==='northern-mockingbird'||id==='yaupon-holly'||id==='green-anole'||id==='gopher-apple')?'ssaa':aa);
   wildlife.land=land;
   allowProps=sites.has(id)&&id!=='spionid';
   const wader=id==='semipalmated-plover'||id==='ruddy-turnstone'||id==='great-blue-heron'||id==='willet'||id==='snowy-egret'||id==='sanderling'||id==='wilsons-plover'||id==='snowy-plover'||id==='american-oystercatcher';
@@ -692,7 +694,7 @@ export async function openField(){
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
    const wet=a.arrow||id==='bay-hermit-crab'||dorsalRig(a)||nocturnal?.subtidal||shoreSketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid','croakers','spots','gulfFlounders','bluefish','mullet','menhaden','sardines'].includes(key);
    const diver=key==='scaup'||key==='redheads';
-   const [x,z]=diver||key==='pinks'||key==='sardines'?worldAtShore(land,-32,5):a.skate||a.oars||a.arrow||id==='bay-hermit-crab'||id==='tube-amphipod'||dorsalRig(a)||(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
+   const [x,z]=diver||key==='pinks'||key==='sardines'?worldAtShore(land,-32,5):a.skate||a.oars||a.arrow||id==='bay-hermit-crab'||id==='tube-amphipod'||burrowers.has(id)||dorsalRig(a)||(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,nocturnal?.form==='mask'?-44:-115,4):[sx,sz];
    // Settle the staged walkers on the sand at the survey point, including
    // wind drift under each foot and the far ends of the club arms.
    if(a.clubbed||key==='roveBeetles'||key==='earwigs'||key==='isopods'||key==='coffeeSnails'||key==='marshIsopods'||key==='teal'||diver||id==='marsh-tree-crab'||id==='purple-marsh-crab'||id==='gulf-marsh-fiddler'||key==='miningBees'||key==='blueberryBees'||key==='treefrogs'||key==='sandWasps'||key==='pondhawks'||key==='buckeyes'||key==='warblers'||key==='mockingbirds'||key==='anoles'){
@@ -725,9 +727,9 @@ export async function openField(){
     y=a.y=bed+.18;a.yaw=subject.yaw;
    }else if(a.arrow){y=a.y=subject.y;a.yaw=subject.yaw;}
    if(dorsalRig(a)){a.y=subject.y;allowProps=true;}
-   if(id==='tube-amphipod'){
+   if(burrowers.has(id)||id==='tube-amphipod'){
     a=structuredClone(subject);
-    wildlife.sectorRecords.set(a.sectorKey,{pockets:record.pockets});
+    wildlife.sectorRecords.set(a.sectorKey,{pockets:record.pockets,galleries:record.galleries});
     dir.set(.19,.65,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
    }
    if(key==='teal'||diver||key==='warblers'||key==='mockingbirds'){
@@ -849,14 +851,15 @@ export async function openField(){
     if((a.hermit||young.has(id))&&a.crabRig)a.y=bed+(a.hermit?.58*a.sizeScale:.92)*a.height;
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
-    wildlife._initAgentRig(a,wildlife.land);wildlife.agents=[a];
+    if(!burrowers.has(id))wildlife._initAgentRig(a,wildlife.land);
+    wildlife.agents=[a];
     if(a.clubbed)watchVisitor(a);
     if(id==='violet-lookout'){
      notice(a,'shore','prey',x-.11,y+.018,z+.062,.82,0,1);
      a.restYaw=a.yaw;
      for(let i=1;i<=12;i++)stepSketch(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},true);
     }
-    if(a.worm)for(let i=1;i<=12;i++)stepAxial(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},{heading:a.yaw,speed:.016});
+    if(a.worm&&!burrowers.has(id))for(let i=1;i<=12;i++)stepAxial(a,1/60,{land,time:i/60,seaLevel:sea.seaLevel},{heading:a.yaw,speed:.016});
     if(id===lantern.id){
      const player={x:x+5.7,y:bed+1.62,z:z+.8};
      for(let i=1;i<=33;i++)stepLantern(a,1/30,{land,stimuli:{player},seaLevel:sea.seaLevel,time:i/30},wildlife);
@@ -1020,6 +1023,7 @@ export async function openField(){
    if(id.includes('crab'))dir.x=1;
    if(flat||id.includes('crab')||['cownose-ray','snakes','tiger-beetle','spiders','racerunner'].includes(id))dir.y=1.23;
    else if(wet)dir.y=.18;
+   if(burrowers.has(id))dir.set(.34,a.worm?1.79:1.21,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
    if(['moon-jelly','sea-nettle'].includes(id)){
     // Keep the bell and feeding arms visible against a shallow sandy bottom.
     const lift=bed+1.35-a.y;
@@ -1200,7 +1204,7 @@ export async function openField(){
    center.copy(posture(wildlife.agents[0]).face(.047,-.021));
    dir.set(1,.218,.247);
   }
-  const height=id==='scaled-sardine'?1.91*subject.size:id==='shore-fly'?1.44*subject.len*subject.sizeScale:id==='pink-shrimp'?1.28*subject.len:id==='arrow-shrimp'?1.065*subject.len*subject.sizeScale:mask?.631*subject.height:nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(subject?.oars?1.09:subject?.skate?1.18:id==='gulf-coast-spikerush'?.938:id==='seaside-goldenrod'?.873:id==='common-buckeye'?1.085:id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='saltmarsh-isopod'||id==='wrack-isopod'||id==='beach-darkling-beetle'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const height=burrowers.has(id)?1.64*subject.len*subject.sizeScale:id==='scaled-sardine'?1.91*subject.size:id==='shore-fly'?1.44*subject.len*subject.sizeScale:id==='pink-shrimp'?1.28*subject.len:id==='arrow-shrimp'?1.065*subject.len*subject.sizeScale:mask?.631*subject.height:nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(subject?.oars?1.09:subject?.skate?1.18:id==='gulf-coast-spikerush'?.938:id==='seaside-goldenrod'?.873:id==='common-buckeye'?1.085:id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'||id==='rove-beetle'||id==='beach-earwig'||id==='coffee-bean-snail'||id==='saltmarsh-isopod'||id==='wrack-isopod'||id==='beach-darkling-beetle'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='prickly-pear'){
@@ -1217,7 +1221,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=woodlandTree?1.24*height:id==='scaled-sardine'?4.1*subject.size:id==='shore-fly'?.114:id==='pink-shrimp'?2.25*subject.len:id==='arrow-shrimp'?.215:id==='bay-hermit-crab'?Math.max(.062,5*subject.len*subject.sizeScale):id==='marsh-mud-crab'?3.45*subject.len:id==='mining-bee'?.054:id==='beach-evening-primrose'?.70:id==='tube-amphipod'?.066:id==='dune-sandspur'?.673:id==='seabeach-amaranth'?.57:id==='seaside-spurge'?.51:id==='blue-winged-teal'?1.75*subject.len:id==='marsh-tree-crab'?4.15*subject.width:id==='purple-marsh-crab'?3.48*subject.width:id==='bluefish'?1.4*subject.size:id==='gulf-marsh-fiddler'?3.82*subject.width:id==='crested-oyster'?2.52*subject.len:id==='lined-seahorse'?1.86*subject.len:id==='hooked-mussel'?2.44*subject.len:id==='dwarf-sea-hare'?1.66*subject.len:id==='sea-lettuce'?1.36*height:id==='yellow-rumped-warbler'?1.66*subject.len:id==='northern-mockingbird'?.417:id==='green-anole'?.29:id==='dune-blueberry'?1.05:id==='southeastern-blueberry-bee'?3.04*subject.size:id==='gopher-apple'?.71:id==='blanketflower'?1.42:id==='american-sand-wasp'?1.96*subject.size:id==='eastern-pondhawk'?.158:id==='green-treefrog'?Math.max(.108,3.88*subject.len):id==='southern-cattail'?2.22:id==='duck-potato'?2.18:id==='gulf-coast-spikerush'?1.04:subject?.oars?.059:id==='maidencane'?2.6:subject?.skate?.066:subject?.reefMobile?.092:record?.shellBed?height*.90:id==='rove-beetle'?.051:id==='beach-earwig'?.075:id==='coffee-bean-snail'?.059:id==='saltmarsh-isopod'?.071:id==='wrack-isopod'?.06:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=burrowers.has(id)?2.68*subject.len*subject.sizeScale:woodlandTree?1.24*height:id==='scaled-sardine'?4.1*subject.size:id==='shore-fly'?.114:id==='pink-shrimp'?2.25*subject.len:id==='arrow-shrimp'?.215:id==='bay-hermit-crab'?Math.max(.062,5*subject.len*subject.sizeScale):id==='marsh-mud-crab'?3.45*subject.len:id==='mining-bee'?.054:id==='beach-evening-primrose'?.70:id==='tube-amphipod'?.066:id==='dune-sandspur'?.673:id==='seabeach-amaranth'?.57:id==='seaside-spurge'?.51:id==='blue-winged-teal'?1.75*subject.len:id==='marsh-tree-crab'?4.15*subject.width:id==='purple-marsh-crab'?3.48*subject.width:id==='bluefish'?1.4*subject.size:id==='gulf-marsh-fiddler'?3.82*subject.width:id==='crested-oyster'?2.52*subject.len:id==='lined-seahorse'?1.86*subject.len:id==='hooked-mussel'?2.44*subject.len:id==='dwarf-sea-hare'?1.66*subject.len:id==='sea-lettuce'?1.36*height:id==='yellow-rumped-warbler'?1.66*subject.len:id==='northern-mockingbird'?.417:id==='green-anole'?.29:id==='dune-blueberry'?1.05:id==='southeastern-blueberry-bee'?3.04*subject.size:id==='gopher-apple'?.71:id==='blanketflower'?1.42:id==='american-sand-wasp'?1.96*subject.size:id==='eastern-pondhawk'?.158:id==='green-treefrog'?Math.max(.108,3.88*subject.len):id==='southern-cattail'?2.22:id==='duck-potato'?2.18:id==='gulf-coast-spikerush'?1.04:subject?.oars?.059:id==='maidencane'?2.6:subject?.skate?.066:subject?.reefMobile?.092:record?.shellBed?height*.90:id==='rove-beetle'?.051:id==='beach-earwig'?.075:id==='coffee-bean-snail'?.059:id==='saltmarsh-isopod'?.071:id==='wrack-isopod'?.06:id==='beach-darkling-beetle'?.048:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    greenAlgae.has(id)?.142:id==='star-grass'?.084:id==='widgeon-grass'?.223:id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   if(exposure.direction)dir.fromArray(exposure.direction);
@@ -1248,6 +1252,10 @@ export async function openField(){
   }
   if(exposure.lamp!=null)view.headlampIntensity=exposure.lamp;
   if(id==='star-grass'||grasses.has(id))view.headlampIntensity=id==='widgeon-grass'?.68:.42;
+  if(burrowers.has(id)){
+   view.applyClimate({...land.climate,solarHour:11.3,cloudCover:.17},view.groundSurface);
+   view.headlampIntensity=.43;
+  }
   if(id==='tube-amphipod'||id==='gulf-pipefish'||id==='lined-seahorse')view.headlampIntensity=.52;
   if(subject?.sandShell||subject?.reefMobile||id==='dwarf-sea-hare'||id==='sea-lettuce'){view.headlamp=true;view.headlampIntensity=.72;}
   if(id==='marsh-mud-crab')view.headlampIntensity=.47;
