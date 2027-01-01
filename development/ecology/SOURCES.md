@@ -847,3 +847,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [LSU AgCenter, American carrion beetle](https://www.lsuagcenter.com/profiles/bneely/articles/page1608077223759) · Chat · Wooded habitat in eastern North America, body proportions, clubbed antennae and adult visits to carcasses.
 - [Missouri Department of Conservation, American carrion beetle](https://mdc.mo.gov/discover-nature/field-guide/american-carrion-beetle) · Chat · Yellow collar with central dark marking, consumption of fly larvae and carrion.
 - [Project Noah, carrion beetles in Lakeland](https://projectnoah.org/spottings/american-carrion-beetle-2) · Chat · Florida field observation on carrion. Visits from the wooded backshore to Shell Island wrack are an inference.
+
+### Blade grazers
+
+- [Texas A&M at Galveston, Longnose spider crab](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Libinia+dubia) · Chat · Gulf bay habitat, seagrass, the forked rostrum and the spines of *Libinia dubia*.
+- [Stachowicz and Hay, Geographic variation in camouflage specialization by a decorator crab](https://repository.gatech.edu/bitstreams/848df855-8683-47e7-a9a8-916ba8b4ea4e/download#page=8) · Chat · Feeding choices among algae. Using the available leaf film as food is a simplification.
+- [Caprellids from the Gulf of Mexico](https://personal.us.es/jmguerra/pdfs/nuevos%20pdf%20141-149/pdf145.pdf#page=3) · Chat · Range of the family and its use of seagrass as a substrate.
+- [Monterey Bay Aquarium, Skeleton shrimp](https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/skeleton-shrimp) · Chat · Three pairs of gripping legs, front claws and diatoms as food. Used for the family’s body plan and feeding habits only.

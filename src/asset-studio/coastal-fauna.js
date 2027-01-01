@@ -33,6 +33,8 @@ import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,travelClock,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {amphipodShape} from './amphipod-form.js';
 import {startAmphipod} from './amphipod.js';
+import {startBrowser} from './meadow-grazers.js';
+import {grazerShape} from './meadow-forms.js';
 import {galleryShape,drawGalleries} from './gallery-forms.js';
 import {stepGalleries} from './bed-gallery.js';
 import {startMudShrimp} from './gallery-residents.js';
@@ -687,6 +689,7 @@ export class CoastalFaunaSim {
   const sp = agent.speciesId;
   if(sp===shoreFly.id)return startShoreFly(agent,edgeField(this,land),agent.age===0);
   if(sp===arrowShrimp.id)return startArrow(agent,land,land.climate?.seaLevelOffset??0,this.ecology,this.time??0,false);
+  if(bedById.get(sp)?.browse)return startBrowser(agent,land);
   if(sp==='burrowing-mud-shrimp')return startMudShrimp(agent,land);
   if(bedById.get(sp)?.builder)return startAmphipod(agent,land);
   if(bedById.get(sp)?.swimmer){
@@ -1225,8 +1228,11 @@ export class CoastalFaunaSim {
   return `${along}:${d<175?1:0}:${d>140?1:0}:${land.seed||7}`;
  }
 
- ensureSectorsAround(x, z, land = this.land) {
+ ensureSectorsAround(x, z, land = this.land, physics) {
   if (!land) return false;
+  // The first survey can precede the first decision tick, even while paused.
+  if(physics&&this.habitatTravel&&this.articulatedWorms)
+   this._bladeCuts=(physics.shelfCuts??shelfCuts(physics.shore?.props))?.blades;
   if (!this.loadedSectors.size && !this.archive.size && !this.carcasses.length) {
    this.spawn(land);
    if(!this.sketchWildlife)return true;
@@ -1509,7 +1515,8 @@ export class CoastalFaunaSim {
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
     fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets,
-    this.articulatedWorms&&this.habitatTravel,!this.archive.get(secKey)?.galleries);
+    this.articulatedWorms&&this.habitatTravel,!this.archive.get(secKey)?.galleries,
+    !this.archive.get(secKey)?.browserSurvey,this._bladeCuts);
    if(tidal&&fresh&&!knownFlat){
     const {at,low}=recentTide(land,this.ecology);
     const sites=surveyFlats(land,this.ecology,secKey,at(low).effectiveDatumM,worldAtShore,
@@ -3217,7 +3224,7 @@ export class CoastalFaunaSim {
    ctx.exchange=water.exchange;
    if(this.smallBedWildlife&&this.habitatTravel)ctx.shieldSteps=[];
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
-   ctx.bladeCuts=cuts?.blades;
+   this._bladeCuts=ctx.bladeCuts=cuts?.blades;
    if(ecology?.origins){
     ctx.filefish=[];
     ctx.raftCrabs=[];
@@ -3768,11 +3775,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  if(bedById.get(a.speciesId)?.duct){
+  if(a.browse||bedById.get(a.speciesId)?.duct){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
    if(pixels<.65)continue;
    const dy=displayBed&&!a.carried&&!a.falling?displayBed.height(a.x,a.z)-a.bedY:0;
-   galleryShape(a,out,pushSegment,dy,pixels>=12,vis*fade);
+   const shape=a.browse?grazerShape:galleryShape;
+   shape(a,out,pushSegment,dy,pixels>=12,vis*fade);
   }else if(a.worm){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
    if(pixels<.65)continue;
@@ -5596,7 +5604,7 @@ export class CoastalFaunaView {
   this._activeLand = activeLand;
   const pos = camera?.position ?? camera;
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
-   this.sim.ensureSectorsAround(pos.x, pos.z, activeLand);
+   this.sim.ensureSectorsAround(pos.x, pos.z, activeLand, physics);
   }
   this.sim.step(dt, activeLand, wind, sea, ecology, physics, weather);
  }
@@ -5614,7 +5622,7 @@ export class CoastalFaunaView {
    if((paused||clock?.surveyPaused)&&pos&&this.sim.streamKey(pos.x,pos.z,land)!==this.sim._lastStreamKey){
     this.sim.beforeWorldEdit?.('survey');
     if(this.sim.habitatTravel&&physics)bindBarriers(land,physics);
-    this.sim.ensureSectorsAround(pos.x,pos.z,this.sim.land??land);
+    this.sim.ensureSectorsAround(pos.x,pos.z,this.sim.land??land,physics);
    }
    if(!sea.stones){
     if(sea.previewShingle?.land!==land){

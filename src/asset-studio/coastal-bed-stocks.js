@@ -44,6 +44,17 @@ export const ventilators=[
   pool:'bedWorms',bed:true,animal:true,food:'phytoplankton',yield:.36,flux:'tubeFiltering',
   duct:{fans:3,hz:1.65,radius:.081,stroke:.102,lining:1,opening:.115},minSalt:.55,maxDepth:2.85}
 ];
+// The existing grassIsopods column accounts for crustaceans browsing
+// epiphytes. Resolve two more consumers against that finite inventory.
+const browser=smallBed.find(s=>s.pool==='grassIsopods');
+export const meadowGrazers=[
+ {...browser,id:'longnose-spider-crab',name:'Longnose spider crab',scientific:'Libinia dubia',
+  form:'Picking algae from lower blades',span:.067,width:.85,height:.54,speed:.032,
+  browse:{reach:.89,stance:.74,density:1160,lifeDays:730,strokeRate:3.5}},
+ {...browser,id:'skeleton-shrimp',name:'Skeleton shrimp',scientific:'Caprellidae',
+  form:'Scraping a blade with hooked claws',span:.014,width:.094,height:.107,speed:.006,
+  browse:{reach:.48,stance:.135,density:1050,lifeDays:120,strokeRate:6.4,clasp:true}}
+];
 export const bedAnimals=smallBed.filter(s=>s.animal);
 
 // Small crustaceans among the blades are a fraction of the bed's
@@ -98,7 +109,7 @@ export const easternOyster={id:'eastern-oyster',name:'Eastern oyster',scientific
  zone:'Shallows',animal:true,sessile:true};
 export const hookedMussel={id:'hooked-mussel',name:'Hooked mussel',scientific:'Ischadium recurvum',
  zone:'Shallows',animal:true,sessile:true};
-export const bedById=new Map([...bedAnimals,...ventilators,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
+export const bedById=new Map([...bedAnimals,...ventilators,...meadowGrazers,swaleLarva,pipefish,seahorse,tubeAmphipod,hookedMussel,doubleCrab,marshMudCrab,crownCoral,antlerCoral,easternOyster,crestedOyster,...intertidalGrazers].map(s=>[s.id,s]));
 
 // A preferred stand for new arrivals and returning residents. A displaced
 // animal can still swim outside it when no suitable plot remains.

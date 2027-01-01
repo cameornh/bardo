@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
-| Invertebrates | 130–180 | 156 | 83 | 73 |
+| Invertebrates | 130–180 | 156 | 85 | 71 |
 | Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 202 | 92 |
+| Total | 245–335 | 294 | 204 | 90 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Longnose spider crabs and skeleton shrimp](FOOD-WEB-CHECKS.md#blade-grazers) browse algae on individual blades. A crab can reach across the bottom. A skeleton shrimp grips the blade with six feet and can lose its purchase when the blade is cut.
 
 [Wrack springtails and carrion beetles](FOOD-WEB-CHECKS.md#strand-scavengers) forage on exposed animal remains. Damp, softened weed favours the springtails. Beetles visit drier edges and also hunt exposed fly larvae.
 
@@ -124,7 +126,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | --- | --- | --- | --- | --- |
 | 16 | Invertebrates | Seagrass & seabed | Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
-| 16 | Invertebrates | Seagrass & seabed | Longnose spider crab, Skeleton shrimp | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |

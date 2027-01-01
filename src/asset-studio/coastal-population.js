@@ -12,6 +12,7 @@ import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreRes
 import {lightResponse} from './night-life/forage.js';
 import {nightCommunity,nightCohort,marineCohort,waterCohort,nightId,restingRoot,rootSite} from './night-life/residents.js';
 import {consolidate,pocketRates,conditions} from './sediment-pocket.js';
+import {settleBrowser} from './meadow-grazers.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {galleryRates,engagement,activity} from './bed-gallery.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
@@ -157,7 +158,8 @@ export function rememberSector(sim, key, away=false) {
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
    row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
-   if(a.stride?.walker==='amphipod'||bedById.get(a.speciesId)?.duct){
+   if(a.browse||a.stride?.walker==='amphipod'||bedById.get(a.speciesId)?.duct){
+    if(a.browse)row[24].browse=structuredClone(a.browse);
     const {stride,bed,vx,vz,attention,gazeYaw,gazePitch,gazeWeight,speed,state,stateLabel,fear,stamina,ashore}=a;
     Object.assign(row[24],structuredClone({stride,bed,vx,vz,attention,gazeYaw,gazePitch,gazeWeight,speed,state,stateLabel,fear,stamina,ashore}));
     if(a.pumping!=null)row[24].pumping=a.pumping;
@@ -200,7 +202,7 @@ export function rememberSector(sim, key, away=false) {
   coffeeSnails:rec.coffeeSnails,marshIsopods:rec.marshIsopods,bankPockets:rec.bankPockets,
   marshSlots:rec.marshSlots,pendingVisits:rec.pendingVisits,teal:rec.teal,scaup:rec.scaup,pinks:rec.pinks,sardines:rec.sardines,redheads:rec.redheads,isopods:rec.isopods,earwigs:rec.earwigs,roveBeetles:rec.roveBeetles,
   springtails:rec.springtails,carrionBeetles:rec.carrionBeetles,
-  arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,galleries:rec.galleries?.map(p=>({...p})),pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, warblers:rec.warblers, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, bluefish:rec.bluefish, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+  arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,browserSurvey:rec.browserSurvey,galleries:rec.galleries?.map(p=>({...p})),pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, warblers:rec.warblers, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, bluefish:rec.bluefish, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -291,6 +293,8 @@ function restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,migration){
   skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
   ...(s.walker?{sex,...row[17]}:{}),...pose},true);
  Object.assign(a,{energy,satiation,sizeScale,...pose});
+ if(s.browse&&!local&&!row[24]?.pocket)
+  settleBrowser(a,s,sim.land,sim.ecology,swaleWater(sim),sim._bladeCuts,false);
  // Retire old clasp poses without carrying a partial encounter across versions.
  if(a.walk){
   delete a.dig;
@@ -447,7 +451,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   (!saved.egretSurvey&&a.guild==='snowyEgrets'&&!saved.rows.some(row=>row[0]===a.speciesId))||
   (!saved.tidalSurvey&&bedById.get(a.speciesId)?.intertidal)||
   (a.decomposer&&(nightCommunity.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
-  (a.bedAnimal&&(bedById.get(a.speciesId)?.duct?!saved.galleries:a.stride?.walker==='amphipod'?!saved.pockets:a.seahorse?!saved.horseSurvey:a.pipe?!saved.pipeSurvey:(bedById.get(a.speciesId)?.cohort??1)>cohort)&&
+  (a.bedAnimal&&(a.browse?!saved.browserSurvey:bedById.get(a.speciesId)?.duct?!saved.galleries:a.stride?.walker==='amphipod'?!saved.pockets:a.seahorse?!saved.horseSurvey:a.pipe?!saved.pipeSurvey:(bedById.get(a.speciesId)?.cohort??1)>cohort)&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
  // A new breeding territory keeps the pair and their single shared scrape.
  rec.nurseries=newPlovers?(rec.nurseries??[]).filter(s=>s.parent.guild==='snowyPlovers'):[];
@@ -1177,7 +1181,12 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    // Only fill vacancies from an extant local stock. Never retire a moved
    // or handled individual just because this patch has fewer food cells.
    if(!groups.get(id)?.length&&rec.create&&canSettle(bedById.get(id),sim.ecology,key,sites[0])
-      &&rec.random()<-Math.expm1(-hours/18))rec.create({...sites[0],vacant:false,age:0},true);
+      &&rec.random()<-Math.expm1(-hours/18)){
+    const site=sites[0],t=bedById.get(id).browse;
+    const recruit={...site,vacant:false,age:0};
+    if(t)recruit.maxAge=24*t.lifeDays*(.8+.4*rec.random());
+    rec.create(recruit,true);
+   }
    continue;
   }
   if(skipColonies && finiteColony(guild))continue;

@@ -30,6 +30,7 @@ export function subjectHeight(a,p,physical,bed){
  if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
  const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;
  if(a.hermit?.home)return floor+.5*a.hermit.home.len;
+ if(a.browse)return p.y+floor-a.bedY;
  if(a.bedAnimal&&!a.worm)return floor+.5*a.height*scale;
  if(a.decomposer&&a.sessile)return floor+.5*a.height*a.nightGrowth;
  if(a.speciesId==='coquina-clam')return floor+.22*a.len*scale-(a.burrowDepth??0);

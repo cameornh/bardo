@@ -60,7 +60,7 @@ export function advanceDecisionTick({sim,eco},habitat,input,loads=[]){
   if(input.stream){
    const localLand=sim._proxyBase===land&&sim._proxySand===physics?.sandTerrain
     ?sim._proxyLand:resolveEffectiveLand(land,physics);
-   sim.ensureSectorsAround(input.stream.x,input.stream.z,localLand);
+   sim.ensureSectorsAround(input.stream.x,input.stream.z,localLand,physics);
   }
   const ripples=[];
   if(sea){

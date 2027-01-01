@@ -5,10 +5,10 @@ import {mealInterval,mealGain} from './coastal-bed-stocks.js';
 const {min,max}=Math;
 // Condition the individual on recent meals at the local feeding rate.
 // The regional history has already paid for those bites.
-export function surveyMeals(a,ctx,ration,gaitRate=0){
+export function surveyMeals(a,ctx,ration,gaitRate=0,historyHours=24){
  if(!(a.age>0))return;
  const row=[],rates=[],state=[];
- const seconds=min(24,a.age)/ecologyHoursPerSecond,n=Math.ceil(seconds/.05),dt=seconds/n;
+ const seconds=min(historyHours,a.age)/ecologyHoursPerSecond,n=Math.ceil(seconds/.05),dt=seconds/n;
  packReserves(a,dt,ctx,0,row);
  reserveRates(row,0,rates,0);
  let timer=0,portion=0,slot;

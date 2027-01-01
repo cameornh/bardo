@@ -1,3 +1,4 @@
+import {browseMeadow,settleBrowser,grazerExposure} from './meadow-grazers.js';
 import {bedScour,suitableBottom,sustainable} from './bed-gallery.js';
 import {settleGallery,workGallery} from './gallery-residents.js';
 import {workAmphipod,settleAmphipod} from './amphipod.js';
@@ -8,7 +9,7 @@ import {withinStrike} from './shelter-traits.js';
 import {notice,obscured} from './animal-attention.js';
 import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
 import {stepAxial} from './axial-motion.js';
-import {swaleLarva,pipefish,seahorse,tubeAmphipod,ventilators,bedAnimals,bedById,bedPrey,bedPlots,meadowPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
+import {swaleLarva,pipefish,seahorse,tubeAmphipod,ventilators,meadowGrazers,bedAnimals,bedById,bedPrey,bedPlots,meadowPlots,aerobicScope,handlingTime,mealInterval,mealGain} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {bedExposure} from './coastal-bed-life.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -20,7 +21,7 @@ const tau=2*Math.PI,stillWater={x:0,z:0};
 
 // Reuse the sector's surveyed bottom. Keep mobile settlers out of the
 // camera's microscopic sample grid, including when looking through a lens.
-export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false,firstPockets=fresh,gallerySurvey=false,firstGalleries=fresh){
+export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwales=false,separateAdults=false,firstPockets=fresh,gallerySurvey=false,firstGalleries=fresh,firstBrowsers=fresh,bladeCuts){
  const level=land.climate?.seaLevelOffset??0;
  const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  let amphipod;
@@ -34,7 +35,8 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
    survey.push(seahorse,tubeAmphipod);
    rec.pockets=[];
    if(gallerySurvey){
-    survey.push(...ventilators);
+    survey.push(...ventilators,...meadowGrazers);
+    rec.browserSurvey=true;
     rec.galleries=[];
    }
   }
@@ -63,9 +65,18 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
   if(s.pool==='sandAmphipods')amphipod=spec;
   if(s.duct)spec.scour=bedScour(land,x,z);
   spec.vacant=!canSettle(s,ecology,key,s.duct?spec:site);
+  if(s.browse){
+   // A site waits 18 ecological hours for immigration after death.
+   // Condition the founding lifetime on finding a living resident.
+   const life=24*s.browse.lifeDays;
+   spec.vacant=random()<18/(life+18)||spec.vacant;
+   spec.maxAge=life*Math.sqrt(.64+.8*random());
+   spec.age=spec.maxAge*random();
+  }
   if(s.walker)surveyBrood(spec,plots,land,level,random,create,fresh?ecology:null,separateAdults);
   else{
    const animal=create(spec);
+   if(s.browse&&animal&&firstBrowsers)settleBrowser(animal,s,land,ecology,level,bladeCuts);
    if(s.duct&&animal&&firstGalleries)settleGallery(animal,s,rec,land,ecology,key,level);
    if(s.builder&&animal&&firstPockets){
     const p=occupiedPocket(animal,ecology,key);
@@ -81,6 +92,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
 export function canSettle(s,e,key,site){
  return (e?.foodAt?.(s.pool,key)??1)>.02001 &&
   (s.swale?(e?.cycles?.swaleDO??1):(e?.foodAt?.('marineOxygen',key)??1))>.075 &&
+  (!s.browse||e.foodAt(s.food,key)>.02) &&
   (!s.duct||sustainable(s.duct,site.scour,e,key,site.bedY)) &&
   (!(s.builder||s.duct)||(e?.foodAt?.('sedimentFood',key)??0)>.02) &&
   (!s.meadow||(e?.canopyAt?.(key,site?.bed??site?.bedY,site?.a??site?.homeAlong)??1)>.15);
@@ -148,7 +160,7 @@ export function stepBedAnimal(a,dt,ctx){
  if(s.walker)a.walk??=createWalker(a);
  let alarm=a.releaseAlarm;
  if(!alarm)a.fear=max(0,a.fear-dt*.45);
- if(!a.worm&&!s.builder&&!s.duct&&a.y>floor+clearance+.0003){
+ if(!a.worm&&!s.builder&&!s.duct&&!s.browse&&a.y>floor+clearance+.0003){
   // A hand can release a bottom dweller metres above its substrate.
   const wet=a.y<water;
   a.vy=max(wet?-.13:-9,a.vy-dt*(wet?1.1:9.81));
@@ -159,13 +171,13 @@ export function stepBedAnimal(a,dt,ctx){
   return;
  }
  // Even a long descent leaves a short escape response on landing.
- if(!a.worm&&!s.builder&&!s.duct){a.falling=false;a.vy=0;}
+ if(!a.worm&&!s.builder&&!s.duct&&!s.browse){a.falling=false;a.vy=0;}
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel);
  if(ctx.habitatTravel&&sense?.threat>.24){
   respondToCue(a,a.attention,time,.24);
   alarm=a.releaseAlarm;
  }
- if(alarm&&(s.duct?(a.worm?a.contacts:a.stride.contacts):!s.builder||a.stride.contacts))advanceAlarm(a,dt);
+ if(alarm&&(s.browse?a.stride.contacts:s.duct?(a.worm?a.contacts:a.stride.contacts):!s.builder||a.stride.contacts))advanceAlarm(a,dt);
  const startled=alarm||(sense?.threat??0)>.24;
  let heading=a.yaw,prey;
  const sensory=a.worm?a.spine.body.nodes[0]:a;
@@ -175,8 +187,8 @@ export function stepBedAnimal(a,dt,ctx){
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
   a.fear=1;
  }else if(spawning)heading=spawning.heading;
- if(s.builder||s.duct){
-  const work=s.duct?workGallery:workAmphipod;
+ if(s.builder||s.duct||s.browse){
+  const work=s.browse?browseMeadow:s.duct?workGallery:workAmphipod;
   const ration=work(a,dt,ctx,s,water,startled?heading:null);
   if(ration&&a.feedTimer<=0&&a.satiation<=.72)feed(a,s,ctx,null,ration);
   return;
@@ -195,7 +207,7 @@ export function stepBedAnimal(a,dt,ctx){
    // Only an animal small enough for the leg bases to manipulate will fit.
    if(s.walker&&max(p.width,p.height)*(p.sizeScale??1)>.132*a.len*a.sizeScale)continue;
    if(spawning&&!underShield(a,eye,p))continue;
-   const exposure=bedById.get(p.speciesId)?.meadow?bedExposure(ecology?.canopyAt?.(p.foodSector,p.bedY)??0):1;
+   const exposure=p.browse?grazerExposure(p,ctx):bedById.get(p.speciesId)?.meadow?bedExposure(ecology?.canopyAt?.(p.foodSector,p.bedY)??0):1;
    const hidden=pocketCover(nearestPocket(ctx.sectors?.get(p.sectorKey)?.pockets,p),p);
    const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/(preference*exposure*(1-hidden));
    if(d<range&&(!a.worm||!obscured(land,eye,p.x,p.y,p.z))){prey=p;range=d;}

@@ -1,5 +1,6 @@
 import {solveTwoLinkIK} from './coastal-kinematics.js';
 import {footing,anchor,follow} from './animal-support.js';
+import {segmentPoint} from './meadow-frame.js';
 import {axisPoint} from './reptile-anatomy.js';
 
 const {abs,min,max,sin,cos,hypot,atan2,exp}=Math;
@@ -9,7 +10,7 @@ const at=(a,f,y,z)=>({x:a.x+f*cos(a.yaw)-z*sin(a.yaw),y:a.y+y,z:a.z+f*sin(a.yaw)
 
 export function solveLimb(a,s,f,b,ik){
  if(b.l1==null)return; // Distributed sole contacts have no articulated leg.
- const hip=axisPoint(a,b.hip,b.up,b.hipZ??b.z*.86);
+ const hip=b.rotate?segmentPoint(a,b.hip,b.up,b.hipZ):axisPoint(a,b.hip,b.up,b.hipZ??b.z*.86);
  const side=b.outward??0,c=cos(a.yaw),sn=sin(a.yaw);
  solveTwoLinkIK(hip.x,hip.y,hip.z,f.x,f.y,f.z,b.l1,b.l2,b.pole*c-side*sn,.18,b.pole*sn+side*c,ik);
  f.hx=hip.x;f.hy=hip.y;f.hz=hip.z;

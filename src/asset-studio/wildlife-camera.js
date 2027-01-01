@@ -8,6 +8,7 @@ import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {visitorPresent} from './wildlife-presence.js';
+import {segmentPoint} from './meadow-frame.js';
 import {subjectHeight} from './wildlife-follow.js';
 import {visitTubeWorms} from './coastal-bed-life.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
@@ -266,6 +267,15 @@ function seat(sim,land,key,subject,displayBed){
  if(subject.arrow||dorsalRig(subject)){
   const d=subject.len*subject.sizeScale*(subject.seahorse?1.55:1.28);
   return {sample:true,target:[x,y,z],position:[x-d*Math.sin(yaw),y+.22*d,z+d*Math.cos(yaw)]};
+ }
+ if(subject.browse){
+  const L=subject.len*subject.sizeScale,hook=subject.browse.clasp;
+  const angle=yaw+(hook?1.69:1.07),d=(hook?1.57:2.14)*L;
+  const p=hook?segmentPoint(subject,.34*L,.073*L):subject;
+  const ex=p.x+d*Math.cos(angle),ez=p.z+d*Math.sin(angle);
+  const bed=cameraBed(land,displayBed,ex,ez);
+  const cy=subjectHeight(subject,subject,land,bed)+p.y-y;
+  return {sample:true,target:[p.x,cy,p.z],position:[ex,Math.max(cy+d*(hook?.23:.78),bed.height(ex,ez)+.44*L),ez]};
  }
  if(subject.bedAnimal){
   const L=subject.len*subject.sizeScale;

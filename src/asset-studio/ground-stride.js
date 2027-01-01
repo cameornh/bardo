@@ -1,3 +1,4 @@
+import {grazerFrame,graspStrip} from './meadow-frame.js';
 import {bankFrame} from './bank-form.js';
 import {reefFrame} from './reef-frame.js';
 import {raccoonFrame} from './raccoon-form.js';
@@ -125,6 +126,7 @@ function carry(a,s){
   f.plant=false;f.anchor=null;f.swing=0;f.load=0;
  }
  if(s.onAxis)s.onAxis=false;
+ if(a.browse){a.browse.blade=a.browse.support=null;a.browse.bite=0;}
  s.contacts=0;
  a.vx=a.vy=a.vz=s.rate=0;
  s.previous=null;
@@ -213,6 +215,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
  const base=frame.base??0;
  if(frame.webArea)s.dive=order.depthGoal==null?0:clamp((a.y-order.depthGoal)/(order.brakingDistance??frame.length),1);
  const lift=frame.webArea||frame.wade?immerse(a,s,frame,space.water,h,walk,yaw):0;
+ if(order.strip&&!hand&&graspStrip(a,s,frame,order.strip,h,lift))return;
  if(order.climb&&frame.adhesion&&!hand&&climbAxis(a,s,frame,order.climb,h,lift))return;
  const contacts=[];
  if(frame.pedal)pedalContacts(a,s,frame,space,walk,yaw,h,contacts);
@@ -272,7 +275,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.walker==='springtail'?springtailFrame(a):a.stride?.walker==='mud'?mudFrame(a):a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.stride?.walker==='grazer'?grazerFrame(a):a.stride?.walker==='springtail'?springtailFrame(a):a.stride?.walker==='mud'?mudFrame(a):a.stride?.walker==='bank'?bankFrame(a):a.stride?.walker==='rove'?roveFrame(a):a.stride?.walker==='earwig'?earwigFrame(a):a.stride?.walker==='amphipod'?amphipodFrame(a):a.stride?.walker==='isopod'?isopodFrame(a):a.stride?.walker==='beetle'?beetleFrame(a):a.stride?.walker==='reef'?reefFrame(a):a.kind==='raccoon'?raccoonFrame(a):a.stride?.hopper?hopperFrame(a):a.stride?.biped?pairFrame(a):a.clubbed?clubFrame(a):a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -293,6 +296,7 @@ export function initPair(a,land){
 }
 
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
+ if(a.stride?.walker==='grazer')return stepStride(a,dt,ctx,order,grazerFrame(a));
  if(a.stride?.walker==='bank')return stepStride(a,dt,ctx,order,bankFrame(a));
  if(a.stride?.walker==='springtail')return stepStride(a,dt,ctx,order,springtailFrame(a));
  if(a.stride?.walker==='rove')return stepStride(a,dt,ctx,order,roveFrame(a));
@@ -447,7 +451,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
  const span=frame.span??.023;
  const fore=at(a,span,0,0),rear=at(a,-span,0,0);
  const top=p=>footing(space,p.x,p.z,a.y-base+frame.reach).y;
- const pitch=s.onAxis?Math.PI*.5:a.carried||s.paddling>.14?0:atan2(clamp(top(fore)-top(rear),1.5*span),2*span);
+ const pitch=s.onAxis?(order.strip?-order.strip.pitch:Math.PI*.5):a.carried||s.paddling>.14?0:atan2(clamp(top(fore)-top(rear),1.5*span),2*span);
  s.pitch+=(1-exp(-dt*23))*(pitch-s.pitch);
  s.x=a.x;s.y=a.y;s.z=a.z;
  space.finish();

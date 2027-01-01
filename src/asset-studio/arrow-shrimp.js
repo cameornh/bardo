@@ -23,7 +23,7 @@ const clearance=.094;
 // Seek real spans of the same rooted runners available to the hand.
 // Store their undeformed coordinates so a pose can follow seasonal
 // shortening, progressive regrowth and oscillatory shear between surveys.
-export function seekBlade(land,x,y,z,ctx){
+export function seekBlade(land,x,y,z,ctx,minRise=.055){
  const i=floor(x/STEP),j=floor(z/STEP);
  let best,cost=Infinity;
  for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
@@ -33,7 +33,7 @@ export function seekBlade(land,x,y,z,ctx){
   const id=tx+','+tz+'/cell/'+cell+'/';
   meadow(land,site.x,site.z,0,site.habitat,randomSequence(site.seed),
    (cx,cy,cz,axes,color,rough,range,root,trait,blade)=>{
-    if(!blade||trait<1||trait>=2||cy-root[1]<.055)return;
+    if(!blade||trait<1||trait>=2||cy-root[1]<minRise)return;
     const w=hypot(axes[3],axes[4],axes[5]);
     if(w<.0014)return;
     const score=(cx-x)**2+(cy-y)**2+(cz-z)**2-.0012*w/.005;

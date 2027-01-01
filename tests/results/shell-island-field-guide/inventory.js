@@ -1690,6 +1690,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
+  "id": "longnose-spider-crab",
+  "name": "Longnose spider crab",
+  "latin": "Libinia dubia",
+  "note": "Look for a pear-shaped shell with a row of spines and a forked tip between the eyes. Eight long legs brace on the bottom while the pale pincers pick algae from low seagrass blades. It can back away while keeping its eyes on a blade. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "skeleton-shrimp",
+  "name": "Skeleton shrimp",
+  "latin": "Caprellidae",
+  "note": "Look along a blade for three pairs of hooked feet and a narrow green body with leaf-shaped gills. The front claws scrape the film on the grass. A cut blade can leave the shrimp drifting down through the meadow. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
   "id": "tube-amphipod",
   "name": "Tube-building amphipod",
   "latin": "Ampelisca abdita",
@@ -2504,28 +2522,6 @@ const inventory=[
   "name": "Long-spined brittle star",
   "latin": "",
   "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Longnose spider crab",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Skeleton shrimp",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,
   "category": "Invertebrates"
  },
