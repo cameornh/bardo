@@ -113,6 +113,8 @@ for(const s of nightCommunity.values()){
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
+add('Beach','Animals','Open beach','wrack-springtail','Wrack springtail','Anurida maritima','Look for a tiny slate-blue crawler under damp folds of seaweed as the water recedes. Six pale feet pull a flexible, bristled abdomen toward scraps of dead animals. This shore springtail has no jumping fork.');
+add('Beach','Animals','Open beach','carrion-beetle','Carrion beetle','Necrophila americana','Look for the broad yellow collar with a dark central patch on the drier side of the wrack. A visitor from the backshore, it searches for remains and for fly larvae when they surface.');
 add('Beach','Animals','Open beach','rove-beetle','Rove beetle','Cafius bistriatus','Look in damp washed-up seagrass after dark. A pair of short chestnut wing cases leaves most of the dark, flexible abdomen exposed. The beetles search the folds for young flies.');
 add('Beach','Animals','Open beach','beach-earwig','Beach earwig','Anisolabis maritima','Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae.');
 add('Beach','Animals','Open beach','wrack-isopod','Wrack isopod','Tylos sp.','Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze.');
@@ -302,6 +304,7 @@ const handling=[
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
  [['southeastern-blueberry-bee','mining-bee','american-sand-wasp','common-buckeye'],'Beats its wings when held and flies away from a nearby hand after release.'],
  [['sweat-bee'],'Beats its wings in the hand and flies away on release.'],
+ [['wrack-springtail','carrion-beetle'],'Lift one off the wrack and put it down on exposed sand. Watch its feet find support and its feelers turn as it retreats.'],
  [['rove-beetle','beach-earwig'],'Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns.'],
  [['coffee-bean-snail'],'Lifting the foot breaks its grip. Once it lands, watch it creep away from your hand.'],
  [['saltmarsh-isopod'],'Its seven pairs of legs reach for the bottom after release. The shelter stays behind.'],
@@ -407,8 +410,8 @@ for(const r of records){
    profile({speciesId:r.id})?'A covering rock can be lifted without taking the animal underneath.':
    bedById.has(r.id)||gait.dig?'Only exposed parts can be reached from above the sand.':
    gait.water?'The flank is a broad target from the side and a narrow one from above.':
-   'The body occupies only a small part of the space between the wings.';
-  if(!gait.fixed)r.note+=' '+reach;
+   gait.flight?'The body occupies only a small part of the space between the wings.':'';
+  if(!gait.fixed&&reach)r.note+=' '+reach;
  }
  const cover=profile({speciesId:r.id});
  if(cover){

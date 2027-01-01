@@ -9,11 +9,13 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 74 | 74 | 0 |
-| Invertebrates | 130–180 | 156 | 81 | 75 |
+| Invertebrates | 130–180 | 156 | 83 | 73 |
 | Vertebrates | 50–70 | 64 | 45 | 19 |
-| Total | 245–335 | 294 | 200 | 94 |
+| Total | 245–335 | 294 | 202 | 92 |
 
 Count a shared model once, even when it represents a guild. Exclude the 27 imagined visible forms, eight finds, microscopic effects and life stages. Track fungi separately. The [night decomposers](BACKLOG.md#night-decomposers) use litter and carrion across the island. Item 18 still calls for fungi on woodland leaves. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+
+[Wrack springtails and carrion beetles](FOOD-WEB-CHECKS.md#strand-scavengers) forage on exposed animal remains. Damp, softened weed favours the springtails. Beetles visit drier edges and also hunt exposed fly larvae.
 
 [Burrowing mud shrimp and parchment tube worms](FOOD-WEB-CHECKS.md#burrow-ventilation) pump water between two openings in the sediment. Cover either opening to interrupt feeding and oxygen delivery. The shrimp’s loose banks need more shelter than the worm’s lined tube.
 
@@ -129,7 +131,6 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
-| 19 | Invertebrates | Open beach | Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
 | 19 | Invertebrates | Foredune | Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
 | 19 | Invertebrates | Foredune | Saltmarsh caterpillar moth, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
 | 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |

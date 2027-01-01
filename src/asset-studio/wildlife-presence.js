@@ -7,7 +7,7 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 // roster. Archived censuses have no position and are not contact candidates.
 export const bankGroups=['coffeeSnails','marshIsopods'];
 export const bottomGroups=['scaup','pinks','sardines','redheads'];
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','springtails','carrionBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds','warblers'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
 
 export function shoreSector(land,a){
@@ -71,7 +71,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),...(forage?{forage}:{}),present:false};
 }
 
-export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
+export const visitorGroups=['isopods','earwigs','roveBeetles','springtails','carrionBeetles','striders','backswimmers','anoles','mockingbirds','warblers','teal',...bottomGroups,...bankGroups,'treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
 
 // Open surveys sample a staggered sequence of visits. Transfer the
 // individual, never the source of future arrivals, between sites.

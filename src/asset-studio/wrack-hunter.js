@@ -14,10 +14,16 @@ import {stepStride} from './ground-stride.js';
 const {sin,cos,PI,hypot,atan2,min,max}=Math;
 const sat=x=>min(1,max(0,x));
 
-// Visitors can differ in size, exposure and anatomy, but all draw from
-// one census of immature flies on the same exposed wrack.
+function catchFly(a,ctx,edge,hour,dt,history){
+ if(!history)takeWrackPrey(ctx.ecology,a.foodSector,hour);
+ return 'kelpFlies.young';
+}
+
+// A strand visitor searches with the same head and planted legs whether
+// it is picking larvae out of weed or scavenging a stranded animal.
 export function wrackHunter({kind,commonName,scientific,prefix,group,fit,limit,
- minSize,variation,pace,reach,traits,body,pose,shape}){
+ minSize,variation,pace,reach,traits,body,pose,shape,activity=nightActivity,
+ supply=wrackPrey,findFood,consume=catchFly}){
  function sites(land,start,end,center,key,rng){
   return sampleWrackEdges(land,start,end,center,rng,fit,limit).map(({x,z,edge,origin,age})=>{
    const forage=assignWrackSlot({x,z,edge,origin,age},x,z,false,land.seed);
@@ -32,7 +38,8 @@ export function wrackHunter({kind,commonName,scientific,prefix,group,fit,limit,
   const rng=randomSequence(site.seed^Math.imul(cycle,0x9e3779b1));
   const a={...site,cycle,id:site.site+'/'+cycle,x,y:bed,z,bed,rank:rng()};
   const edge=exposedEdge(forage,ctx,fit);
-  if(!edge||a.rank>=edge.quality*nightActivity(ctx.land.climate?.solarHour??12)*wrackPrey(ctx.ecology,key))return a;
+  const hour=ctx.land.climate?.solarHour??12;
+  if(!edge||a.rank>=edge.quality*activity(hour)*supply(ctx.ecology,key,hour))return a;
   const size=minSize+variation*rng(),angle=2*PI*rng(),d=edge.r+size*(.55+2.33*rng());
   a.x=edge.x-d*cos(angle);a.z=edge.z-d*sin(angle);
   a.bed=ctx.land.height(a.x,a.z);
@@ -52,13 +59,13 @@ export function wrackHunter({kind,commonName,scientific,prefix,group,fit,limit,
   // replaying live feeding or applying reactions to the world again.
   const ctx=history?{...field,stimuli:null,physics:null}:field;
   const frame=body(a),L=frame.length;
-  const hour=ctx.land.climate?.solarHour??12,dark=nightActivity(hour);
+  const hour=ctx.land.climate?.solarHour??12,active=activity(hour);
   for(let i=Math.ceil(seconds*30)-1;i>=0;i--){
    const dt=min(1/30,seconds-i/30);
    if(history)ctx.time=field.time-i/30;
    const alarm=a.releaseAlarm;
-   const prey=dark&&wrackPrey(ctx.ecology,a.foodSector);
-   const edge=!alarm&&prey&&closestEdge(a,ctx,L,group,fit);
+   const edge=!alarm&&active&&(findFood?.(a,ctx,L)??
+    (supply(ctx.ecology,a.foodSector,hour)&&closestEdge(a,ctx,L,group,fit)));
    let heading=a.yaw,speed=0,contact=false;
    if(alarm){
     heading=atan2(alarm.z,alarm.x);
@@ -66,19 +73,21 @@ export function wrackHunter({kind,commonName,scientific,prefix,group,fit,limit,
    }else if(edge){
     notice(a,edge.id,'food',edge.x,edge.y,edge.z,.72,ctx.time,.35);
     const [x,y,z]=pose(a,L).jaw;
-    contact=hypot(x-edge.x,z-edge.z)<edge.r+.045*L&&Math.abs(y-edge.y)<.09*L+edge.halfHeight;
+    const clearance=edge.gap?.(x,y,z);
+    contact=clearance!=null?clearance<=0:hypot(x-edge.x,z-edge.z)<edge.r+.045*L&&Math.abs(y-edge.y)<.09*L+edge.halfHeight;
     heading=atan2(edge.z-a.z,edge.x-a.x);
-    const gap=hypot(edge.x-a.x,edge.z-a.z)-edge.r-reach*L;
+    // Aim a jaw width into the food so slowing down still brings
+    // the tip into contact. Once it meets tissue the drive stops.
+    const gap=clearance!=null?clearance+.025*L:hypot(edge.x-a.x,edge.z-a.z)-edge.r-reach*L;
     if(!contact)speed=min(pace*L,max(-L,10*gap));
    }else{
     heading+=.52*sin(a.phase+1.3*ctx.time);
-    speed=L*dark;
+    speed=L*active;
    }
-   // Several motor steps can share a feeding interval. Only the first
-   // contact during a live interval advances the nursery ledger.
-   if(contact&&!history&&ctx.elapsedHours!==0)takeWrackPrey(ctx.ecology,a.foodSector,hour);
-   a.feeding=contact?'kelpFlies.young':null;
-   a.state=alarm?'evading':contact?'feeding':dark?'searching':'resting';
+   // Feeding during reconstruction and between ecological ticks is
+   // pose only. Live mouths share each patch's advance on consumption.
+   a.feeding=contact?consume(a,ctx,edge,hour,dt,history||ctx.elapsedHours===0):null;
+   a.state=alarm?'evading':a.feeding?'feeding':active?'searching':'resting';
    const {x,y,z}=a;
    stepStride(a,dt,ctx,{heading,speed:speed*power(a),escaping:!!alarm},frame);
    if(history||a.confined)checkReturnStep(a,x,y,z,ctx.land,ctx.seaLevel,ctx.time);

@@ -17,7 +17,7 @@ const pace={
  'grass-shrimp':.1,'arrow-shrimp':.09,'pink-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
  'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
  'coffee-bean-snail':.004,'saltmarsh-isopod':.024,
- 'rove-beetle':.021,'beach-earwig':.054,'wrack-isopod':.031,'beach-darkling-beetle':.022,'seaside-grasshopper':.075,'american-bird-grasshopper':.102,'marsh-conehead':.04,
+ 'wrack-springtail':.006,'carrion-beetle':.046,'rove-beetle':.021,'beach-earwig':.054,'wrack-isopod':.031,'beach-darkling-beetle':.022,'seaside-grasshopper':.075,'american-bird-grasshopper':.102,'marsh-conehead':.04,
  mice:.35,spiders:.055,snakes:.22
 };
 export const idOf=a=>a.kind??a.speciesId;

@@ -1316,10 +1316,28 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
+  "id": "wrack-springtail",
+  "name": "Wrack springtail",
+  "latin": "Anurida maritima",
+  "note": "Look for a tiny slate-blue crawler under damp folds of seaweed as the water recedes. Six pale feet pull a flexible, bristled abdomen toward scraps of dead animals. This shore springtail has no jumping fork. Lift one off the wrack and put it down on exposed sand. Watch its feet find support and its feelers turn as it retreats. It can push harder with a foothold. Struggling tires it and slows its retreat."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "carrion-beetle",
+  "name": "Carrion beetle",
+  "latin": "Necrophila americana",
+  "note": "Look for the broad yellow collar with a dark central patch on the drier side of the wrack. A visitor from the backshore, it searches for remains and for fly larvae when they surface. Lift one off the wrack and put it down on exposed sand. Watch its feet find support and its feelers turn as it retreats. It can push harder with a foothold. Struggling tires it and slows its retreat."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
   "id": "rove-beetle",
   "name": "Rove beetle",
   "latin": "Cafius bistriatus",
-  "note": "Look in damp washed-up seagrass after dark. A pair of short chestnut wing cases leaves most of the dark, flexible abdomen exposed. The beetles search the folds for young flies. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Look in damp washed-up seagrass after dark. A pair of short chestnut wing cases leaves most of the dark, flexible abdomen exposed. The beetles search the folds for young flies. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -1328,7 +1346,7 @@ const inventory=[
   "id": "beach-earwig",
   "name": "Beach earwig",
   "latin": "Anisolabis maritima",
-  "note": "Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Look along the damp ends of washed-up seaweed after dark. Six yellow legs carry a dark, wingless body. The rear pincers can be curved and uneven or nearly straight. Watch the feelers turn toward the strand as it probes for fly eggs and larvae. Lift it by the abdomen and release it on firm sand. Watch the feet regain traction and the abdomen bend as it turns. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -1337,7 +1355,7 @@ const inventory=[
   "id": "wrack-isopod",
   "name": "Wrack isopod",
   "latin": "Tylos sp.",
-  "note": "Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze. After release, seven pairs of legs find purchase and push away from the hand. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Look for a low, oval crustacean with overlapping sandy plates and two prominent feelers. More come out after dark. Watch the head turn toward the damp edge of a softening strand and the mouth reach down to graze. After release, seven pairs of legs find purchase and push away from the hand. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -1346,7 +1364,7 @@ const inventory=[
   "id": "beach-darkling-beetle",
   "name": "Beach darkling beetle",
   "latin": "Phaleria testacea",
-  "note": "Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line. Walks on alternating sets of three feet and runs from a disturbance. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Watch the edge of damp seaweed for a small amber beetle with a dark head and clubbed antennae. Adults are most active after dusk. Stranded seaweed and grass feed the larvae and adults. A bare patch can lose its beetles to a neighboring wrack line. Walks on alternating sets of three feet and runs from a disturbance. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -1473,7 +1491,7 @@ const inventory=[
   "id": "backswimmer",
   "name": "Backswimmer",
   "latin": "Notonectidae",
-  "note": "Look just below the surface of fresh dune ponds with room to dive. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply. Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings.",
+  "note": "Look just below the surface of fresh dune ponds with room to dive. This insect swims upside down, with a pale back, reddish eyes and two long, fringed oars. The shorter legs catch midges on their way up. The tip of the abdomen breaks the surface to renew its air supply. Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air. It can push harder with a foothold. Struggling tires it and slows its retreat.",
   "group": "Freshwater swale"
  },
  {
@@ -1483,7 +1501,7 @@ const inventory=[
   "id": "water-strider",
   "name": "Water strider",
   "latin": "Gerridae",
-  "note": "A slender dark insect with pale stripes along its sides. Look across quiet dune ponds for the long middle legs sweeping back in pairs. The short front legs catch emerging insects at the surface. You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings.",
+  "note": "A slender dark insect with pale stripes along its sides. Look across quiet dune ponds for the long middle legs sweeping back in pairs. The short front legs catch emerging insects at the surface. You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release. It can push harder with a foothold. Struggling tires it and slows its retreat.",
   "group": "Freshwater swale"
  },
  {
@@ -2264,7 +2282,7 @@ const inventory=[
   "id": "coffee-bean-snail",
   "name": "Coffee bean snail",
   "latin": "Melampus bidentatus",
-  "note": "Look for a chestnut shell with a low spire and pale spiral bands on the damp bank. At night the snail rasps fallen plant material. Watch it turn up a rooted cordgrass stem when the flat floods. Lifting the foot breaks its grip. Once it lands, watch it creep away from your hand. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Look for a chestnut shell with a low spire and pale spiral bands on the damp bank. At night the snail rasps fallen plant material. Watch it turn up a rooted cordgrass stem when the flat floods. Lifting the foot breaks its grip. Once it lands, watch it creep away from your hand. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -2273,7 +2291,7 @@ const inventory=[
   "id": "saltmarsh-isopod",
   "name": "Saltmarsh isopod",
   "latin": "Cyathura polita",
-  "note": "Look for a slender, jointed crustacean with two pairs of feelers. It ventures out to feed in quiet shallow water and retreats between low banks of sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat. The body occupies only a small part of the space between the wings."
+  "note": "Look for a slender, jointed crustacean with two pairs of feelers. It ventures out to feed in quiet shallow water and retreats between low banks of sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -2927,28 +2945,6 @@ const inventory=[
   "latin": "",
   "note": "Distinguish active swimming, wind-driven arrivals and rafting.",
   "item": 21,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Wrack springtail",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Open beach",
-  "id": null,
-  "name": "Carrion beetle",
-  "latin": "",
-  "note": "Let wrack moisture and decay sort scavengers and their predators.",
-  "item": 19,
   "category": "Invertebrates"
  },
  {

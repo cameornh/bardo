@@ -37,6 +37,22 @@ export function beetleFrame(a){
   contactTolerance:.26*L,turnResponse:22,variableCadence:true};
 }
 
+// The front half bears three closely spaced pairs of feet. The
+// six broad abdominal segments follow as a flexible load.
+export function springtailFrame(a){
+ const L=a.size*(a.sizeScale??1),feet=[];
+ for(const side of [-1,1])for(let i=-1;i<=1;i++){
+  feet.push({hip:(.151+.099*i)*L,up:-.057*L,hipZ:.086*L*side,
+   f:(.154+.174*i)*L,z:(.226-.024*i*i)*L*side,
+   l1:.125*L,l2:.149*L,pole:.7*i-.08,outward:side*.48,pair:i?side:-side,side});
+ }
+ return {walker:'springtail',feet,length:L,span:.3*L,root:0,lift:0,tailSpan:.452*L,
+  links:6,massFraction:.47,tailRadius:.098*L,tailProfile:t=>L*(.097+.016*Math.sin(Math.PI*t)-.034*t**5),
+  bend:.32,stiffness:76,drag:19,friction:10,base:.131*L,reach:.165*L,bodyRadius:.113*L,inertia:.083*L*L,
+  stride:.138*L,clearance:.046*L,stepTime:.035,solverHz:240,maxTurn:11,sole:.009*L,
+  contactTolerance:.139*L,turnResponse:22,variableCadence:true};
+}
+
 // Three short thoracic segments carry the legs. The heavier abdomen
 // trails behind them and transfers drag and contact back to the thorax.
 export function earwigFrame(a){

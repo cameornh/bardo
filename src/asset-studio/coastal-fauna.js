@@ -102,7 +102,7 @@ import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {drawHermit,firstHermit} from './hermit-form.js';
 import {hermitActivity,houseHermit,releaseShell,seedHermits,seedBayHermits,bayHermit,settlementAge} from './coastal-hermits.js';
-import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
+import {strandAxes,terrainBasis,exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
@@ -141,6 +141,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
+import {springtails,carrionBeetles} from './strand-scavengers.js';
 import {roveSites,stepRoves,drawRoves} from './rove-beetle.js';
 import {earwigSites,stepEarwigs,drawEarwigs} from './beach-earwig.js';
 import {bankSites,stepBank,drawBank} from './bank-visitors.js';
@@ -321,6 +322,14 @@ function mixRGB(a, b, t) {
 
 function rotate2(vx, vz, cosA, sinA) {
  return [vx * cosA - vz * sinA, vx * sinA + vz * cosA];
+}
+
+const strandVisitors=[
+ ['springtails',springtails,1823],
+ ['carrionBeetles',carrionBeetles,1931],
+];
+function strandField(sim,field){
+ return {...field,sectors:sim.sectorRecords,carcasses:sim.carcasses,hiddenRemains:sim.hiddenRemains};
 }
 
 function edgeField(sim,land){
@@ -1689,6 +1698,10 @@ export class CoastalFaunaSim {
     rec.earwigs=returnSites(this,land,secKey,saved,'earwigs',seaLevel);
     stepEarwigs(rec.earwigs,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
    }
+   for(const [group,visitor] of strandVisitors)if(saved?.[group]){
+    rec[group]=returnSites(this,land,secKey,saved,group,seaLevel);
+    visitor.step(rec[group],0,strandField(this,{...edgeField(this,land),seaLevel}));
+   }
    if(saved?.roveBeetles){
     rec.roveBeetles=returnSites(this,land,secKey,saved,'roveBeetles',seaLevel);
     stepRoves(rec.roveBeetles,0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
@@ -2424,6 +2437,12 @@ export class CoastalFaunaSim {
       survey(land,aStart+along,aEnd+along,wrackCenter,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)));
      step(sector[group],0,{...edgeField(this,land),seaLevel,sectors:this.sectorRecords});
     }
+    for(const [group,visitor,salt] of strandVisitors){
+     if(saved&&!saved[group]&&saved.awaySince==null)continue;
+     sector[group]=returnSites(this,land,secKey,saved,group,seaLevel)??
+      visitor.sites(land,aStart+along,aEnd+along,wrackCenter,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt)));
+     visitor.step(sector[group],0,strandField(this,{...edgeField(this,land),seaLevel}));
+    }
     if(!saved||saved.sandWasps||saved.awaySince!=null){
      const field={...edgeField(this,land),prey:this.agents};
      sector.sandWasps=returnSites(this,land,secKey,saved,'sandWasps',field.seaLevel)??
@@ -2920,6 +2939,8 @@ export class CoastalFaunaSim {
     }
     if(sector.earwigs?.length)stepEarwigs(sector.earwigs,dt,{...insectCtx,elapsedHours});
     if(sector.roveBeetles?.length)stepRoves(sector.roveBeetles,dt,{...insectCtx,elapsedHours});
+    for(const [group,visitor] of strandVisitors)if(sector[group]?.length)
+     visitor.step(sector[group],dt,strandField(this,{...insectCtx,elapsedHours}));
     if(sector.isopods?.length){
      stepIsopods(sector.isopods,dt,insectCtx);
      for(const a of sector.isopods)if(a.present&&a.alive!==false&&!a.carried&&a.y-a.bed<a.size){
@@ -3542,25 +3563,6 @@ function drawInshoreFish(out,a,density,detail,dimensions){
  }
 }
 
-function terrainBasis(land, x, z, dx = 1, dz = 0) {
- if (!land?.height) return {h: 0, nx: 0, ny: 1, nz: 0, t1x: dx, t1y: 0, t1z: dz, t2x: -dz, t2y: 0, t2z: dx};
- const e = 0.16;
- const h = land.height(x, z);
- const dhx = (land.height(x + e, z) - land.height(x - e, z)) / (2 * e);
- const dhz = (land.height(x, z + e) - land.height(x, z - e)) / (2 * e);
- const invN = 1 / Math.hypot(-dhx, 1, -dhz);
- const nx = -dhx * invN, ny = invN, nz = -dhz * invN;
- const dot = dx * nx + dz * nz;
- let t1x = dx - nx * dot, t1y = -ny * dot, t1z = dz - nz * dot;
- let t1L = Math.hypot(t1x, t1y, t1z);
- if (t1L < 1e-5) { t1x = 1 - nx * nx; t1y = -ny * nx; t1z = -nz * nx; t1L = Math.hypot(t1x, t1y, t1z) || 1; }
- t1x /= t1L; t1y /= t1L; t1z /= t1L;
- const t2x = ny * t1z - nz * t1y;
- const t2y = nz * t1x - nx * t1z;
- const t2z = nx * t1y - ny * t1x;
- return {h, nx, ny, nz, t1x, t1y, t1z, t2x, t2y, t2z};
-}
-
 // The feather mantle and fleshy fin roots share the same lighting normal where
 // they grow out of the trunk. Hard details and the free tips keep their own normal.
 function joinBodySkin(out, start, animal, nearby, plumage = false, dimensions=animal) {
@@ -3652,6 +3654,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.buckeyes)drawBuckeyes(rec.buckeyes,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels,groundContact?.land?groundContact:null);
   if(rec.sweatBees)drawSweatBees(rec.sweatBees,cameraPos,maxDist,out,pushSegment,record,outside,focalPixels);
   if(rec.isopods)drawIsopods(rec.isopods,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
+  for(const [group,visitor] of strandVisitors)if(rec[group])
+   visitor.draw(rec[group],cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.earwigs)drawEarwigs(rec.earwigs,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.roveBeetles)drawRoves(rec.roveBeetles,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.darklings)drawDarklings(rec.darklings,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
@@ -3694,9 +3698,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     if(car.film>.03)drawFilm(car,car.y,l,w,r,yaw,out,pushEllipsoid,fade,dist/(l+w)*.24);
     continue;
    }
-   const hl = Math.max(0.018, (car.len || 0.10) * 0.42 * (0.55 + 0.45 * nut));
-   const hw = Math.max(0.014, (car.width || 0.07) * 0.42 * (0.55 + 0.45 * nut));
-   const ht = Math.max(0.008, (car.height || 0.04) * 0.34 * (0.5 + 0.5 * nut));
+   const {hl,hw,ht}=strandAxes(car);
    const col = car.color || [0.56, 0.52, 0.48];
    const yaw = car.yaw || 0;
    const cY = Math.cos(yaw), sY = Math.sin(yaw);
@@ -5867,7 +5869,7 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.coffeeSnails,sector.marshIsopods,sector.isopods,sector.earwigs,sector.roveBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.coffeeSnails,sector.marshIsopods,sector.isopods,sector.earwigs,sector.roveBeetles,sector.springtails,sector.carrionBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.redheads,sector.sardines,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.warblers,sector.duneSites])for(const a of residents??[]){
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;

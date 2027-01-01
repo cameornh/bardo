@@ -4,6 +4,7 @@ import {dorsalRig} from './lined-seahorse.js';
 import {shellContacts} from './clam-form.js';
 import {galleryShape} from './gallery-forms.js';
 import {amphipodShape} from './amphipod-form.js';
+import {springtailShape,carrionShape} from './strand-forms.js';
 import {roveShape} from './rove-form.js';
 import {earwigShape} from './earwig-form.js';
 import {bankShape} from './bank-form.js';
@@ -117,6 +118,9 @@ function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat=1){
  out.at(-1).l=half*jointExtent(half,r);
 }
 
+const strandShapes={'wrack-isopod':isopodShape,'beach-earwig':earwigShape,'rove-beetle':roveShape,
+ 'wrack-springtail':springtailShape,'carrion-beetle':carrionShape};
+
 export function envelope(a,{l,w,h},land,mouth,surface=false){
  if(a.shellBody){
   const parts=[];
@@ -139,9 +143,9 @@ export function envelope(a,{l,w,h},land,mouth,surface=false){
   bankShape(a,parts,span);
   return parts;
  }
- if(a.kind==='wrack-isopod'||a.kind==='beach-earwig'||a.kind==='rove-beetle'){
+ if(strandShapes[a.kind]){
   const parts=[];
-  const shape=a.kind==='rove-beetle'?roveShape:a.kind==='beach-earwig'?earwigShape:isopodShape;
+  const shape=strandShapes[a.kind];
   shape(a,parts,span);
   return parts;
  }

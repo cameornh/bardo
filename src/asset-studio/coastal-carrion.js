@@ -1,7 +1,7 @@
 import {driftCarrion} from './immersed-body.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
-import {FAUNA_SECTOR_M,advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
+import {FAUNA_SECTOR_M,advanceHabitat,habitatExposure,trackHabitat,carrionBins,routeFood,localStock,changeFood,paidIntake,creditMeal,PATCH_COUNT,reserve} from './coastal-food.js';
 import {guanoShare} from './coastal-seabirds.js';
 import {crabFeedingCost} from './coastal-ghost-crabs.js';
 import {feedingCost} from './coastal-hoppers.js';
@@ -37,6 +37,36 @@ function portions(car,eco){
  for(const guild of scavengers)shares[guild]*=scale;
  car.portions=shares;
  return shares;
+}
+
+export function terrainBasis(land, x, z, dx = 1, dz = 0) {
+ if (!land?.height) return {h: 0, nx: 0, ny: 1, nz: 0, t1x: dx, t1y: 0, t1z: dz, t2x: -dz, t2y: 0, t2z: dx};
+ const e = 0.16;
+ const h = land.height(x, z);
+ const dhx = (land.height(x + e, z) - land.height(x - e, z)) / (2 * e);
+ const dhz = (land.height(x, z + e) - land.height(x, z - e)) / (2 * e);
+ const invN = 1 / Math.hypot(-dhx, 1, -dhz);
+ const nx = -dhx * invN, ny = invN, nz = -dhz * invN;
+ const dot = dx * nx + dz * nz;
+ let t1x = dx - nx * dot, t1y = -ny * dot, t1z = dz - nz * dot;
+ let t1L = Math.hypot(t1x, t1y, t1z);
+ if (t1L < 1e-5) { t1x = 1 - nx * nx; t1y = -ny * nx; t1z = -nz * nx; t1L = Math.hypot(t1x, t1y, t1z) || 1; }
+ t1x /= t1L; t1y /= t1L; t1z /= t1L;
+ const t2x = ny * t1z - nz * t1y;
+ const t2y = nz * t1x - nx * t1z;
+ const t2z = nx * t1y - ny * t1x;
+ return {h, nx, ny, nz, t1x, t1y, t1z, t2x, t2y, t2z};
+}
+
+// Exposed remains shrink as scavengers and microbes remove tissue.
+// These are the same semi-axes used to draw the strand carcass.
+export function strandAxes(car){
+ const n=Math.min(1,Math.max(.08,car.nutrition??.5));
+ return {
+  hl:Math.max(.018,(car.len||.10)*.42*(.55+.45*n)),
+  hw:Math.max(.014,(car.width||.07)*.42*(.55+.45*n)),
+  ht:Math.max(.008,(car.height||.04)*.34*(.5+.5*n))
+ };
 }
 
 export function takeBite(eco,car,guild,request){
@@ -189,7 +219,7 @@ export function startCarrion(old){
  return b;
 }
 export function carrionBalance(b){
- return stock(b)-(b.opening+b.input-b.eaten-b.decayed-b.expired-(b.washed??0));
+ return stock(b)-(b.opening+b.input-b.eaten-(b.visitorExport??0)-b.decayed-b.expired-(b.washed??0));
 }
 
 // Approximate the distribution of bed elevations under each guild in metres.
@@ -263,6 +293,56 @@ export function reserveCarrion(eco,h,flux,tide=eco.tide){
  return diverted;
 }
 
+// Flecks of stranded animal tissue caught among the weed. Softening
+// exposes more of an older cohort. The same fraction controls encounters
+// and loss to open visitors on both loaded and unvisited stretches.
+function accessibility(b,i){
+ const age=((b.cursor-i+carrionBins.length)%carrionBins.length)*interval+b.elapsed;
+ return .18+.82*(1-Math.exp(-age/2.4));
+}
+const trapped=available=>Math.min(1,Math.max(0,available)/.31);
+const localCover=(e,key)=>trapped(localStock(e,'wrack',key)-reserve('wrack'));
+export function edibleScraps(e,key){
+ if(!e?.origins||!e.barrierWildlife)return 0;
+ const cover=localCover(e,key);
+ let supply=0;
+ for(let i=0;i<carrionBins.length;i++)
+  supply+=accessibility(e.carrionBudget,i)*localStock(e,carrionBins[i],key);
+ return cover*supply;
+}
+
+const visitorRate=.0024; // fraction of exposed scraps per ecological hour
+function exportScraps(e,amount){
+ if(!(amount>0))return;
+ const b=e.carrionBudget;
+ b.visitorExport=(b.visitorExport??0)+amount;
+ e.energyFlow.stageExported+=amount;
+}
+
+// Observed mouth contact can bring up to six minutes of local loss
+// forward. The elevation histogram describes the same mass as the bins.
+export function takeScraps(e,key,h){
+ if(!e?.origins||!e.barrierWildlife||!key||!(h>0))return 0;
+ const b=e.carrionBudget,rate=visitorRate*localCover(e,key);
+ let meal=0;
+ for(let i=0;i<carrionBins.length;i++){
+  const name=carrionBins[i],before=b[name];
+  if(!before)continue;
+  const hourly=rate*accessibility(b,i)*localStock(e,name,key);
+  const paid=e.foodPatches[name]?.cells[key]?.meal?.paid??0;
+  const debit=Math.min(h*hourly,.1*hourly-paid);
+  if(!(debit>0))continue;
+  const amount=-changeFood(e,name,key,-debit/PATCH_COUNT);
+  if(!(amount>0))continue;
+  creditMeal(e,name,key,amount);
+  const bins=b.elevations[i];
+  for(let j=0;j<bins.length;j++)bins[j]*=b[name]/before;
+  meal+=amount;
+ }
+ exportScraps(e,meal);
+ return meal;
+}
+
 const fields=[...carrionBins,...scavengers,'detritusPool','duneNutrients'];
 const first=carrionBins.length,litter=fields.indexOf('detritusPool'),nutrients=fields.indexOf('duneNutrients');
 const costs={ghostCrabs:crabFeedingCost,beachHoppers:feedingCost,hermitCrabs:shoreCost,kelpFlies:flightCost,laughingGulls:0};
@@ -290,7 +370,11 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide,activity=1){
   remaining[i]=Math.max(0,mass-washed);
   wet ||= flood[i]>0;
  }
- advanceHabitat(eco,wet?floodedFields:fields,(row,key,share)=>{
+ const sources=wet?floodedFields:fields;
+ const supply=eco.resources.wrack-reserve('wrack');
+ const cover=eco.origins&&eco.barrierWildlife&&habitatExposure(eco,sources,'wrack',weight=>trapped(supply*weight));
+ const exposed=cover&&carrionBins.map((_,i)=>accessibility(b,i));
+ advanceHabitat(eco,sources,(row,key,share)=>{
   // Competing hazards against a representative .6-portion carcass. All
   // mouths see the same initial stock and none can draw past exhaustion.
   const microbial=microbialLoss*activity;
@@ -298,10 +382,17 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide,activity=1){
   for(let i=0;i<scavengers.length;i++)rate+=(requests[i]=demand(scavengers[i],row[first+i]));
   const fraction=-Math.expm1(-h*rate/(.08*.6));
   let loss=0,washed=0;
+  const contact=cover?h*visitorRate*(cover.values.get(key)??cover.rest):0;
   for(let i=0;i<first;i++){
    const transfer=row[i]*flood[i];
    washed+=transfer;
    row[i]-=transfer;
+   if(cover){
+    const lossToVisitors=row[i]*contact*exposed[i];
+    const exported=Math.min(row[i],lossToVisitors-paidIntake(eco,carrionBins[i],key,h,lossToVisitors));
+    row[i]-=exported;
+    exportScraps(eco,exported*share);
+   }
    const removed=row[i]*fraction;
    row[i]-=removed;
    loss+=removed;
@@ -352,7 +443,7 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide,activity=1){
      share*meal,share*gain,share*respiration,0,share*kept,0,share*(waste-kept));
    }
   }
- });
+ },null,cover?['wrack']:undefined);
  // Apply the actual aggregate survival after local feeding and decay.
  for(let i=0;i<first;i++){
   const bins=b.elevations[i],mass=b[carrionBins[i]];

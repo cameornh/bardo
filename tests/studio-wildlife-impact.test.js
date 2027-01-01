@@ -111,6 +111,8 @@ test('the shared collision shape receives an impulse across the resident, site a
  forEachAnimal(sim,add);
  const live=new CoastalFaunaSim(2187);
  live.smallBedWildlife=live.sketchWildlife=live.habitatTravel=live.articulatedBirds=true;
+ // Use the full live roster, including the two residents of sediment burrows.
+ live.articulatedWorms=true;
  live.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true,sketchWildlife:true});
  live.ecology.reset(land.seed,land.climate);
  for(let i=0;i<6;i++)for(const band of ['gulf','bay'])live.spawnSector(i,land,band);

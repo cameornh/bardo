@@ -13,6 +13,7 @@ import {stepBuckeyes} from '../src/asset-studio/buckeye.js';
 import {beatWings,stepSweatBees} from '../src/asset-studio/sweat-bee.js';
 import {stepBackswimmers} from '../src/asset-studio/backswimmer.js';
 import {swimArrow} from '../src/asset-studio/arrow-shrimp.js';
+import {springtails,carrionBeetles} from '../src/asset-studio/strand-scavengers.js';
 import {stepRoves} from '../src/asset-studio/rove-beetle.js';
 import {stepEarwigs} from '../src/asset-studio/beach-earwig.js';
 import {stepBank} from '../src/asset-studio/bank-visitors.js';
@@ -116,6 +117,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  const wasp=coastal.sectorRecords.get('gulf:0').sandWasps.find(a=>a.present);
  assert.ok(wasp);
  forms.set(wasp.kind,{a:wasp,group:'sandWasps'});
+ coastal.spawnSector(4,land,'gulf');
+ for(const group of ['springtails','carrionBeetles']){
+  const a=coastal.sectorRecords.get('gulf:4')[group].find(a=>a.present);
+  assert.ok(a,group);
+  forms.set(a.kind,{a,group});
+ }
  const strand=new Wetland(2187,{...land.climate,dayOfYear:200,solarHour:0},null,1,initialRunup);
  const nightShore=Object.assign(new CoastalFaunaSim(2187),{habitatTravel:true,ecology:coastal.ecology});
  nightShore.spawnSector(0,strand,'gulf');
@@ -342,17 +349,18 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(a.airborne&&a.x<start-.01&&a.buzz.amplitude>0);
    continue;
   }
-  if(group==='earwigs'||group==='roveBeetles'){
-   const walk=group==='earwigs'?stepEarwigs:stepRoves;
+  const walk={earwigs:stepEarwigs,roveBeetles:stepRoves,springtails:springtails.step,carrionBeetles:carrionBeetles.step}[group];
+  if(walk){
    assert.ok(animated&&a.releaseAlarm&&a.handMemory.until===35);
    assert.ok(a.stride.feet.length===6&&a.stride.feet.every(f=>!f.plant));
    const {y}=a;
-   // The articulated abdomen drags during the four metre fall.
-   for(let i=1;i<=210&&!a.stride.contacts;i++){
+   // Air drag on the flexible abdomen slows the four metre fall.
+   const ticks=group==='springtails'?300:210;
+   for(let i=1;i<=ticks&&!a.stride.contacts;i++){
     walk([a],1/60,{land:world.land,ecology:coastal.ecology,time:i/60,bioHours:0,seaLevel:-1});
     if(i===1)assert.ok(a.y<y&&a.stride.contacts===0&&a.state==='evading');
    }
-   assert.ok(a.stride.contacts>0&&a.y<a.size);
+   assert.ok(a.stride.contacts>0&&a.y<a.size,id);
    continue;
   }
   if(group==='coffeeSnails'||group==='marshIsopods'){

@@ -839,3 +839,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [UF/IFAS Extension, parchment tube worm](https://blogs.ifas.ufl.edu/escambiaco/2024/02/28/weekly-what-is-it-parchment-tube-worm/) · Chat · Panhandle observations and tube construction.
 - [National Park Service, Fort Matanzas parchment tube worms](https://www.nps.gov/foma/learn/nature/tube-worms.htm) · Chat · Two exposed openings and plankton capture from flowing water.
 - [Florida Museum, segmented worm](https://www.floridamuseum.ufl.edu/100-years/object/segmented-worm/) · Chat · Three pumping fans and the mucus filter of Chaetopterus.
+
+### Strand scavengers
+
+- [Marine Life Information Network, Anurida maritima](https://www.marlin.ac.uk/species/detail/2110) · Chat · Intertidal shelter, size, short hairs, crawling and scavenging on dead marine animals.
+- [BugGuide, Pinellas County springtail](https://bugguide.net/node/view/254378) · Chat · A Florida observation under rocks. This supports a Gulf shore occurrence but leaves the local density and exact species in the complex uncertain.
+- [LSU AgCenter, American carrion beetle](https://www.lsuagcenter.com/profiles/bneely/articles/page1608077223759) · Chat · Wooded habitat in eastern North America, body proportions, clubbed antennae and adult visits to carcasses.
+- [Missouri Department of Conservation, American carrion beetle](https://mdc.mo.gov/discover-nature/field-guide/american-carrion-beetle) · Chat · Yellow collar with central dark marking, consumption of fly larvae and carrion.
+- [Project Noah, carrion beetles in Lakeland](https://projectnoah.org/spottings/american-carrion-beetle-2) · Chat · Florida field observation on carrion. Visits from the wooded backshore to Shell Island wrack are an inference.
