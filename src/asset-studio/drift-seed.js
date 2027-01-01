@@ -159,16 +159,22 @@ export function recruitDrift(land,tx,tz,tile,out,variant,rand){
 // Sample one generation of underground lateral growth in the same survey.
 // A bud has to reach the new site before it can lose its own shoot. Draw
 // the potential buds in a fixed order even when a neighbour blocks one.
-export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherry){
+export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherry,lightAt){
  const {rates=perennialRates,gap:radius=.32,scale=[.25,.12],survey='perennial'}=spec;
  const mid=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
  if(mid<0||mid>(spec.reach??105))return;
  const datum=land.climate.seaLevelOffset??0;
  const gap=(x,z)=>!out.some(p=>(p.x-x)**2+(p.z-z)**2<radius**2&&
   (!spec.understorey||p.speciesId===spec.id));
+ function localRates(e,x,z){
+  const light=lightAt?.({x,z,size:scale[0]+scale[1]})??1;
+  return rates(e,datum,light);
+ }
  function shoot(id,x,z,e,years,fit,yaw,parent){
-  const size=(scale[0]+scale[1]*fit)*(.23-.77*Math.expm1(-3*years));
-  out.push({id,speciesId:spec.id,variant,x,z,y:e.elevation,terrainY:e.elevation,
+  const stage=Array.isArray(variant)?variant[years<spec.maturity?1:0]:variant;
+  if(stage==null)return;
+  const size=(scale[0]+scale[1]*fit)*(.23-.77*Math.expm1(-(spec.growthRate??3)*years));
+  out.push({id,speciesId:spec.id,variant:stage,x,z,y:e.elevation,terrainY:e.elevation,
    slopeX:e.slopeX,slopeZ:e.slopeZ,years,yaw,size,vitality:fit,leanX:0,leanZ:0,
    origin:parent?(spec.origin??'stolon'):'seed rain',parent,subVariant:0,hueShift:(fit-.5)*.12});
  }
@@ -176,20 +182,52 @@ export function recruitStolons(land,tx,tz,tile,out,variant,rand,spec=groundcherr
   const x=(tx+rand())*tile,z=(tz+rand())*tile,u=rand(),life=rand(),yaw=rand()*6.283185;
   const e=land.environment(x,z);
   if(!gap(x,z))continue;
-  const {arrival,loss,fit}=rates(e,datum);
+  const {arrival,loss,fit}=localRates(e,x,z);
   if(u>=arrival/(arrival+loss))continue;
   const years=ageAtSurvey(life,loss),id='stand/'+tx+'/'+tz+'/'+survey+'-'+i;
   shoot(id,x,z,e,years,fit,yaw);
   for(let j=0;j<(spec.buds??4);j++){
    const a=yaw+j*2.4+.34*rand(),d=.35+.48*rand(),survival=rand();
-   const age=years-d/(.42+.86*fit);
+   const age=years-(spec.budAge??0)-d/((spec.runnerSpeed??1)*(.42+.86*fit));
    const px=x+d*Math.cos(a),pz=z+d*Math.sin(a);
    if(age<=0||Math.floor(px/tile)!==tx||Math.floor(pz/tile)!==tz||!gap(px,pz))continue;
-   const bed=land.environment(px,pz),q=rates(bed,datum);
+   const bed=land.environment(px,pz),q=localRates(bed,px,pz);
    if(!q.arrival||survival>=Math.sqrt(q.fit)*Math.exp(-q.loss*age))continue;
    shoot(id+'-'+j,px,pz,bed,age,q.fit,a,id);
   }
  }
+}
+
+// Two strategies on the same well drained ridge. The light estimate
+// includes neighbouring red bays on either side of a tile boundary.
+export const adamsNeedle={
+ id:'adams-needle',name:'Adam’s needle',scientificName:'Yucca filamentosa',
+ note:'Look for evergreen rosettes of pointed, blue-green leaves with pale threads curling from the edges. A tall stalk bears nodding ivory bells in early summer. Smaller rosettes can grow from an older plant’s underground stem.',
+ rates:yuccaRates,gap:.5,scale:[.29,.145],survey:'yucca',understorey:true,reach:215,
+ origin:'rhizome',buds:3,budAge:1.6,runnerSpeed:.22,maturity:3.2,growthRate:.48
+};
+export const honeycombhead={
+ id:'coastalplain-honeycombhead',name:'Coastalplain honeycombhead',scientificName:'Balduina angustifolia',
+ note:'Look in sunny gaps on dry sand. Narrow leaves climb branching stems tipped with golden flower heads. Bees and butterflies visit in late summer and fall. After the rays drop, the round heads dry into a honeycomb of little cups.',
+ rates:honeycombRates,gap:.29,scale:[.185,.11],survey:'balduina',understorey:true,reach:210,buds:0
+};
+function scrubOpening(e,datum,light,tolerance){
+ const site=ridgeSite(e,datum);
+ const sun=ramp((light-tolerance)/(1-tolerance));
+ const cover=ramp((.62-e.saltSpray)/.41)*sun;
+ return {fit:site.fit*cover,stress:site.stress+(1-cover)};
+}
+export function yuccaRates(e,datum,light=1){
+ const {fit,stress}=scrubOpening(e,datum,light,.08);
+ return {arrival:.097*fit,loss:.073+.62*stress,fit};
+}
+// Age here belongs to a patch occupied by successive annual or biennial
+// shoots. Newly buried seed and the first flowering season are vulnerable.
+export function honeycombRates(e,datum,light=1){
+ const site=scrubOpening(e,datum,light,.48);
+ const exposed=ramp((.074-e.burial)/.065);
+ const fit=site.fit*exposed;
+ return {arrival:1.14*fit,loss:.71+1.8*site.stress+1-exposed,fit};
 }
 
 export const frostweed={
@@ -246,11 +284,15 @@ export const gopherApple={
 };
 // Rootstock survives salt spray better than salt in the root zone. Open
 // stable sand above the water table favours persistence between seasons.
-export function gopherRates(e,datum){
+function ridgeSite(e,datum,baseline=0){
  const dry=ramp((e.elevation-Math.max(datum,e.waterTable)-.32)/.62)*ramp((.56-e.moisture)/.26);
  const stable=ramp((.7-e.sandMobility)/.42)*ramp((.14-e.burial)/.11)*ramp((.55-e.slope)/.35);
  const light=ramp((.61-e.organicMatter)/.38)*(1-e.rosemaryInhibition);
  const salt=ramp((.42-e.salinity)/.27)*ramp((1.18-e.saltSpray)/.54);
  const fit=dry*stable*salt*light*e.duneCover;
- return {arrival:.48*fit,loss:.21+1.5*(1-dry*salt)+1-stable,fit};
+ return {fit,stress:baseline+1.5*(1-dry*salt)+1-stable};
+}
+export function gopherRates(e,datum){
+ const {fit,stress}=ridgeSite(e,datum,.21);
+ return {arrival:.48*fit,loss:stress,fit};
 }

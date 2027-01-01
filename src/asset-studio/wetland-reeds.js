@@ -219,6 +219,19 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false,live=
     const w=mark.length*mark.width*(.045+.955*ribbonWidth(t,...profile));
     return curve(t).addScaledVector(side,lane*.56*w).addScaledVector(normal,Math.abs(lane)*.14*w);
    };
+   // A peeling marginal fibre moves and tears with its blade.
+   if(mark.edgeFibres&&!lod){
+    const sign=j%2?1:-1,t=.3+.51*((j*.618+.13)%1);
+    let start=ribbon(t,sign*1.32);
+    const anchor=start.clone(),coils=5.4+2.7*((j*.414+.55)%1);
+    for(let i=1;i<=9;i++){
+     const u=i/9,a=u*coils,L=mark.length;
+     const end=anchor.clone().addScaledVector(side,sign*L*(.036*u+.017*Math.sin(a)))
+      .addScaledVector(normal,L*.021*(1-Math.cos(a))).addScaledVector(axis,L*(.112*u+.018*Math.sin(a)));
+     lobe(start,end,L*.0019,side,new T.Color('#e1d4ae'),hinge,.13,.88,.45,1);
+     start=end;
+    }
+   }
    const trans=coastalCrown?(spike?0.52:(rough<0.60?0.36:0.46)):0.0;
    if(study&&!spike){
     const fade=primary?0:secondaryFade;

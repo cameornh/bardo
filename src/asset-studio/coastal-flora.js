@@ -150,6 +150,7 @@ export function installCoastalMaterials(library,live=false) {
  }
 }
 
+export {makeSegment,mountOnCapsule,addRibbon,addDab,axisVec,worldDirToLocal};
 function makeSegment(id, name, start, direction, length, radius, parentId, materialId, stiffness, damping, breakForce) {
  const r = Math.max(0.025, radius);
  const L = Math.max(0.052, length);

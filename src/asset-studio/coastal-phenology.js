@@ -1,7 +1,8 @@
 // Shared by dune growth and the food web, including headless simulations.
 export const nectarGuilds={
  'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
- 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub',frostweed:'scrub'
+ 'beach-evening-primrose':'pioneer','sea-rocket':'pioneer','gulf-lupine':'foredune','beach-croton':'pioneer','seaside-spurge':'pioneer',blanketflower:'foredune','coastal-groundcherry':'pioneer','seaside-goldenrod':'foredune','gopher-apple':'foredune','dune-blueberry':'scrub','woody-goldenrod':'scrub',frostweed:'scrub',
+ 'coastalplain-honeycombhead':'scrub'
 };
 // Anthers that shed through small pores reward flower vibration.
 export const poreFlowers=new Set(['dune-blueberry']);
@@ -11,6 +12,8 @@ const plants={
  'beach-evening-primrose':[91,305,352,'capsule'],
  blanketflower:[72,281,352,'seed'],
  'seaside-goldenrod':[214,311,369,'seed',.011],
+ 'coastalplain-honeycombhead':[209,313,380,'seed'],
+ 'adams-needle':[121,194],
  frostweed:[222,305,357,'seed',.012],
  'woody-goldenrod':[250,339,387,'seed',.013],
  'dune-sandspur':[169,259,331,'grain'], 'seabeach-amaranth':[164,247,320,'seed'],
@@ -54,7 +57,7 @@ const plants={
 const ripening={'chapman-oak':251,'dune-blueberry':142,'yaupon-holly':282,'sand-holly':233,'red-bay':249,sparkleberry:268,'saw-palmetto':244,'dwarf-palmetto':245,'needle-palm':238,'cabbage-palm':280};
 const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
  fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
-const foliageWindows={frostweed:[72,342],'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
+const foliageWindows={'coastalplain-honeycombhead':[49,333],frostweed:[72,342],'chapman-oak':[80,400],'sand-holly':[70,320],'dune-sandspur':[88,335],'seabeach-amaranth':[95,325]};
 function organFor(id){
  if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
  if(id.startsWith('fruit-'))return 'fruit';
@@ -68,6 +71,13 @@ export function plantWindow(species,id){
  const p=plants[species],organ=organFor(id);
  if(!p||!organ)return 0;
  const [start,end,finish]=p;
+ if(organ==='fruit'&&!finish)return 0;
+ // The rays drop before the disk dries. The spent disk persists into
+ // winter, independently of whether any of its seeds were fertilized.
+ if(species==='coastalplain-honeycombhead'){
+  if(id.startsWith('ray-'))return start*512+end-13-start;
+  if(organ==='fruit')return (end-10)*512+finish-end+10;
+ }
  const ripe=ripening[species];
  if(ripe&&id.startsWith('fruit-green-'))return end*512+ripe+10-end;
  if(ripe&&id.startsWith('fruit-ripe-'))return ripe*512+finish-ripe;
@@ -126,7 +136,7 @@ export function seasonalMarks(species,part){
  const plan=plants[species],marks=part.marks;
  if(!plan||!marks.length)return marks;
  // Explicit fruit geometry can share the terminal flower attachment.
- if(ripening[species]||species==='sand-cordgrass'||species==='dune-sandspur'||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
+ if(ripening[species]||species==='adams-needle'||species==='coastalplain-honeycombhead'||species==='sand-cordgrass'||species==='dune-sandspur'||species==='seabeach-amaranth'||species==='beach-evening-primrose'||species==='blanketflower'||species==='southern-cattail')return marks;
  const form=plan[3],grass=form==='grain';
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');

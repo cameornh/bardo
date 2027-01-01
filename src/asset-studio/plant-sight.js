@@ -1,6 +1,6 @@
 import {Vector3,Ray,Line3} from 'three';
 import {crownTransform,reedPartMatrix} from './reed-stand.js';
-import {plantWindow,growthOnDay} from './coastal-phenology.js';
+import {nectarGuilds,plantWindow,growthOnDay} from './coastal-phenology.js';
 import {crownScale} from './coastal-succession.js';
 import {markProfile,ribbonWidth} from './gaussian-marks.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
@@ -117,6 +117,7 @@ export function nearestRoot(ctx,a,radius,species,eligible){
 // the authored rest frame and cut tree from sight. An insect can remember
 // the location between scans, but recheck the flower on contact.
 export function flowerPoint(ctx,p,day,along=0){
+ if(!nectarGuilds[p.speciesId])return null;
  const asset=ctx.plantAssets?.[p.variant];
  if(!asset)return null;
  const season=plantWindow(p.speciesId,'bloom-');

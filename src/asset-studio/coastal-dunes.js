@@ -34,6 +34,7 @@ export function annualGrassShare(p){
 export function bankGrassShare(p){
  return .10*bankSoil(sandCordgrass,p.seedMoisture??0,p.seedSalt??0)*sandCordgrass.rates.emerges(p.burial??0);
 }
+const honeycomb=plantWindow('coastalplain-honeycombhead','bloom-');
 const frostweed=plantWindow('frostweed','bloom-');
 const chrysoma=plantWindow('woody-goldenrod','bloom-');
 const blueberry=plantWindow('dune-blueberry','bloom-');
@@ -73,8 +74,9 @@ export function flowering(day,barrier=false,hour){
  // Moist clearings carry a second, earlier peak. These fractions
  // partition flowering area within the existing scrub carbon budget.
  const moistMargin=barrier?.13*growthOnDay(frostweed,day):0;
- return {pioneer,foredune,scrub,margin,moistMargin,lowPioneer,lowForedune,vine,selfing,
-  bloom:sat((pioneer+foredune+scrub+margin+moistMargin)/flowers.length)};
+ const sandGap=barrier?.12*growthOnDay(honeycomb,day):0;
+ return {pioneer,foredune,scrub,margin,moistMargin,sandGap,lowPioneer,lowForedune,vine,selfing,
+  bloom:sat((pioneer+foredune+scrub+margin+moistMargin+sandGap)/flowers.length)};
 }
 export const bloomAt=(day,barrier=false,hour)=>flowering(day,barrier,hour).bloom;
 export function initialDunes(day){
@@ -452,7 +454,11 @@ export function scrubFlowering(open,p){
  const shrub=p.scrub??0;
  const gaps=sat((1-p.pioneer-p.foredune-shrub)/openSand);
  const fresh=sat(((p.seedMoisture??0)-.13)/.23)*sat((.38-(p.seedSalt??0))/.23);
- return (open.scrub+(open.margin+(open.moistMargin??0)*fresh)*gaps)*Math.min(1.6,shrub/initialCover.scrub);
+ // Dry sand can support the annuals, but nectar secretion still
+ // needs water. Saturation, salinity and fresh burial limit the stand.
+ const drained=sat((.98-(p.seedMoisture??0))/.49)*sat((.44-(p.burial??0))/.31);
+ const herbs=fresh*((open.moistMargin??0)+(open.sandGap??0)*drained);
+ return (open.scrub+(open.margin+herbs)*gaps)*Math.min(1.6,shrub/initialCover.scrub);
 }
 function localFlowers(open,p){
  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);

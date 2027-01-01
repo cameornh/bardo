@@ -516,6 +516,24 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "adams-needle",
+  "name": "Adam’s needle",
+  "latin": "Yucca filamentosa",
+  "note": "Look for evergreen rosettes of pointed, blue-green leaves with pale threads curling from the edges. A tall stalk bears nodding ivory bells in early summer. Smaller rosettes can grow from an older plant’s underground stem."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "coastalplain-honeycombhead",
+  "name": "Coastalplain honeycombhead",
+  "latin": "Balduina angustifolia",
+  "note": "Look in sunny gaps on dry sand. Narrow leaves climb branching stems tipped with golden flower heads. Bees and butterflies visit in late summer and fall. After the rays drop, the round heads dry into a honeycomb of little cups."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -2328,28 +2346,6 @@ const inventory=[
   "name": "Snowy egret",
   "latin": "Egretta thula",
   "note": "Follow the yellow from the eye to the base of the black bill. In the shallows, long yellow toes gather as the foot lifts and spread as it lands. The S-shaped neck straightens to strike at grass shrimp. In flight it folds under the chin, the long white wing feathers fan out and the black legs trail behind. Look for fine spring plumes on the crown, breast and back. A startled egret can take flight. After dark it roosts on the bank and seeks higher ground if the tide covers its usual spot. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Adam’s needle",
-  "latin": "",
-  "note": "Stagger the nectar supply across scrub openings.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Coastalplain honeycombhead",
-  "latin": "",
-  "note": "Stagger the nectar supply across scrub openings.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",

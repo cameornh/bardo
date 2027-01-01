@@ -42,11 +42,11 @@ export function sampleWrackEdges(land,start,end,center,rand,fit,limit){
 export const litterLabels = Object.fromEntries(Object.values(litter).map(spec => [spec.id, spec.label]));
 
 const sourceForms = new Map([
- ...['dune-sandspur','sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail','maidencane','sand-cordgrass'].map(id=>[id,'grass']),
- ...['sand-live-oak','myrtle-oak','chapman-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seabeach-amaranth','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','woody-goldenrod','frostweed','yaupon-holly','sand-holly','red-bay','sparkleberry'].map(id=>[id,'leaf']),
+ ...['adams-needle','dune-sandspur','sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush','southern-cattail','maidencane','sand-cordgrass'].map(id=>[id,'grass']),
+ ...['sand-live-oak','myrtle-oak','chapman-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster','beach-bean','beach-croton','seabeach-amaranth','seaside-spurge','beach-evening-primrose','blanketflower','coastal-groundcherry','seaside-goldenrod','gopher-apple','dune-blueberry','woody-goldenrod','frostweed','coastalplain-honeycombhead','yaupon-holly','sand-holly','red-bay','sparkleberry'].map(id=>[id,'leaf']),
  ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
 ]);
-const leafMaterials = {frostweed:'elder-leaf','woody-goldenrod':'woolly-leaf','dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','red-bay':'myrtle-leaf',sparkleberry:'myrtle-leaf','sand-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','beach-evening-primrose':'woolly-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seabeach-amaranth':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
+const leafMaterials = {'adams-needle':'glaucous-blade','coastalplain-honeycombhead':'woolly-leaf',frostweed:'elder-leaf','woody-goldenrod':'woolly-leaf','dune-blueberry':'myrtle-leaf','yaupon-holly':'myrtle-leaf','red-bay':'myrtle-leaf',sparkleberry:'myrtle-leaf','sand-holly':'myrtle-leaf','beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','beach-evening-primrose':'woolly-leaf',blanketflower:'woolly-leaf','beach-croton':'woolly-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf','beach-bean':'succulent-leaf','seabeach-amaranth':'succulent-leaf','seaside-spurge':'succulent-leaf','coastal-groundcherry':'elder-leaf','seaside-goldenrod':'succulent-leaf'};
 
 // Each stroke has a lifted middle and ends sampled on the local bed. Long
 // ribbons curve in plan, and fallen leaves turn up at one end.

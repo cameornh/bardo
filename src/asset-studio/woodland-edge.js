@@ -141,6 +141,7 @@ export function recruitWoodland(land,tx,tz,tile,out,variants,species=yaupon){
   p.variant=variants[!p.adult?2:pollen>0?0:1];
   if(p.variant!=null)out.push(p);
  }
+ if(bay)return lightAt;
 }
 
 // A small sample of the windfall below each crown. The canopy supplies

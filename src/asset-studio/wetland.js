@@ -1,10 +1,11 @@
 import {fillSurface,moundGLSL,surveyHash as hash} from './island-shore/mound-survey.js';
+import {crownScale} from './coastal-succession.js';
 import {leafHabitat} from './coastal-leaf-life.js';
 import {varyCrowns} from './individual-traits.js';
 import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
-import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,woodyGoldenrod,frostweed,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
+import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,woodyGoldenrod,frostweed,adamsNeedle,honeycombhead,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
 import {yaupon,sandHolly,redBay,sparkleberry,recruitWoodland} from './woodland-edge.js';
 import {myrtleOak,recruitScrub,chapmanOak,recruitChapman} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
@@ -679,7 +680,7 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,chapman,chrysoma,verbesina,drift,perennial,autumn,apple,holly,dryHolly,berries,bays,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
+  let marsh,swale,scrub,chapman,chrysoma,verbesina,yucca,balduina,drift,perennial,autumn,apple,holly,dryHolly,berries,bays,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
@@ -698,6 +699,8 @@ export class Wetland {
      slots[stage]=variant;
      continue;
     }
+    if(a.speciesId===adamsNeedle.id){(yucca??=[])[a.id.endsWith('-young')?1:0]=variant;continue;}
+    if(a.speciesId===honeycombhead.id){balduina=variant;continue;}
     if(a.speciesId===frostweed.id){verbesina=variant;continue;}
     if(a.speciesId===woodyGoldenrod.id){chrysoma=variant;continue;}
     if(a.speciesId===duneBlueberry.id){blueberry=variant;continue;}
@@ -996,8 +999,10 @@ export class Wetland {
   if(chapman)recruitChapman(this,tx,tz,REED_TILE,out,chapman);
   if(chrysoma!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,chrysoma,randomSequence(salt^0x57c1b9a3),woodyGoldenrod);
   if(berries)recruitWoodland(this,tx,tz,REED_TILE,out,berries,sparkleberry);
-  if(bays)recruitWoodland(this,tx,tz,REED_TILE,out,bays,redBay);
+  const lightAt=bays&&recruitWoodland(this,tx,tz,REED_TILE,out,bays,redBay);
   if(verbesina!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,verbesina,randomSequence(salt^0x62dc853b),frostweed);
+  if(yucca)recruitStolons(this,tx,tz,REED_TILE,out,yucca,randomSequence(salt^0x7af194dc),adamsNeedle,lightAt);
+  if(balduina!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,balduina,randomSequence(salt^0x2857e415),honeycombhead,lightAt);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }
@@ -1006,7 +1011,7 @@ export class Wetland {
  palmView(assets, origin, species='cabbage-palm', placed=[]) {
   return this.crownView(assets,origin,species,placed);
  }
- crownView(assets,origin,species,placed=[]){
+ crownView(assets,origin,species,placed=[],succession){
   const tx = Math.floor(origin[0]/REED_TILE), tz = Math.floor(origin[2]/REED_TILE);
   let best, distance = Infinity;
   const tall=species==='cabbage-palm';
@@ -1017,7 +1022,14 @@ export class Wetland {
      if(p.speciesId!==species||(tall?assets[p.variant]?.ecology?.palmRole:assets[p.variant]?.palm?.maturity<.63))continue;
      if(placed.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<=1.1))continue;
      const d=Math.hypot(p.x-origin[0],p.z-origin[2]);
-     if(d<distance){best=p;distance=d;}
+     if(d>=distance)continue;
+     // The live stand and flower contact queries use the same canopy scale.
+     const a=assets[p.variant];
+     const guild=a?.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(species)?.guild??a?.ecology?.guild;
+     const scale=crownScale(succession,guild,p.x,p.z);
+     if(scale<=0)continue;
+     best={...p,size:p.size*scale};
+     distance=d;
     }
    }
   }
@@ -1026,7 +1038,10 @@ export class Wetland {
   if(!tall){
    // Low fan palms grow underneath other crowns. Approach through the
    // widest gap in the understory rather than through the host tree.
-   const nearby=[...placed],reach=3.1*size;
+   // Keep tall flower stalks in frame when looking through the gap.
+   const stalk=assets[best.variant]?.ecology?.flowerHeight??0;
+   const nearby=[...placed],reach=Math.max(3.1,1.47*stalk)*size;
+   const clearance=succession?Math.min(1.7,Math.max(.12,.64*reach)):1.7;
    for(let i=Math.floor((x-5)/REED_TILE);i<=Math.floor((x+5)/REED_TILE);i++)
     for(let j=Math.floor((z-5)/REED_TILE);j<=Math.floor((z+5)/REED_TILE);j++)
      for(const p of this.crowns(i,j,assets))if(p.id!==best.id&&Math.hypot(p.x-x,p.z-z)<5)nearby.push(p);
@@ -1042,9 +1057,9 @@ export class Wetland {
     if(penalty>=least)continue;
     least=penalty;
     const px=x+dx*reach,pz=z+dz*reach;
-    position=[px,Math.max(y+2.45*size,this.height(px,pz)+1.7),pz];
+    position=[px,Math.max(y+2.45*size,this.height(px,pz)+clearance),pz];
    }
-   return {target:[x,y+.67*size,z],position};
+   return {target:[x,y+Math.max(.67,.5*stalk)*size,z],position};
   }
   const reach=14.5*size;
   const eyeX=x-INLAND_DIR_X*reach, eyeZ=z-INLAND_DIR_Z*reach;

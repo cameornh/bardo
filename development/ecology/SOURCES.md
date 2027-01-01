@@ -808,3 +808,12 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Northern Gulf tidal marsh guide, Cyathura polita](https://repository.library.noaa.gov/view/noaa/13648/noaa_13648_DS1.pdf#page=36) · Chat · Northwestern Florida records, slender form, short antennae, grasping front legs and brackish sediment habitat.
 - [Natural History Museum isopod library, Cyathura](https://isopods.nhm.org/pdfs/2161/2161-001.pdf#page=117) · Chat · Unlined burrows in mud and muddy sand.
 - [Bain, Meixler and Eckerlin, Cyathura polita](https://hudsonriverpark.org/app/uploads/2021/01/Bain-M.B.-Meixler-M.S.-and-Eckerlin-G.E.-2006.pdf#page=148) · Chat · Detritus and algae in the diet. The simulation resolves the litter pathway.
+
+### Dune scrub flowers
+
+- [UF/IFAS, Adam’s needle](https://ask.ifas.ufl.edu/publication/fp615) · Chat · Slow evergreen growth, leaf shape and marginal threads, light tolerance and summer flowers.
+- [Lady Bird Johnson Wildflower Center, Yucca filamentosa](https://www.wildflower.org/plants/result.php?id_plant=YUFI) · Chat · Dry sites, offsets and the tall spray of hanging white bells.
+- [Floral Genome Project, Yucca filamentosa](https://www.floralgenome.org/taxa/taxa_action_view_org_id_657/) · Chat · Coastal occurrence, six tepals and dependence on specialist moths for pollination.
+- [Agavaceae pollination survey](https://www.oikos.unam.mx/macroecologia/ArticulosArita/Aliso2006.pdf#page=3) · Chat · Limited or absent nectar rewards in yuccas. The model assigns no generalist nectar to Adam’s needle.
+- [Florida Wildflower Foundation, Coastalplain honeycombhead](https://www.flawildflowers.org/flower-friday-balduina-angustifolia/) · Chat · Sandy openings, annual or biennial growth, yellow rays around a disk, flower visitors and the pitted head that persists after flowering.
+- [UF/IFAS, Coastalplain honeycombhead](https://ask.ifas.ufl.edu/publication/sg163) · Chat · Gulf dune habitat, branching form, flower height, pollinator use and chambers in the mature dry head.

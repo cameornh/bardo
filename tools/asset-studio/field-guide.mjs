@@ -26,7 +26,9 @@ async function capture(base,port,micro,requested){
   function command(method,params){
    const id=++next;
    return new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error('Timeout waiting for '+method)),60000);
+    // A cold island survey can block evaluation for several minutes
+    // while the regional history and vegetation buffers initialise.
+    const timeout=setTimeout(()=>reject(Error('Timeout waiting for '+method)),method==='Runtime.evaluate'?300000:60000);
     ws.onmessage=({data})=>{
      const message=JSON.parse(data);
      if(message.id!==id)return;
@@ -53,6 +55,11 @@ async function capture(base,port,micro,requested){
   assert.deepEqual([...order].sort(),ids.filter(id=>closeups.includes(id)===micro),'Reconcile the capture list with field-inventory.mjs');
   for(const id of order){
    if(!requested.includes(id))continue;
+   if(id==='coastalplain-honeycombhead'){
+    const spent=await evaluate('field.take("coastalplain-honeycombhead",null,{dayOfYear:345,direction:[-.3,1.24,1]})');
+    assert.ok(spent.data.startsWith('data:image/webp;base64,'));
+    await writeFile(new URL('../../../development/ecology/honeycombhead-winter.webp',dir),Buffer.from(spent.data.split(',')[1],'base64'));
+   }
    if(id==='dune-blueberry'){
     const spring=await evaluate('field.take("dune-blueberry",null,{spring:true,solarHour:12.2})');
     assert.ok(spring.data.startsWith('data:image/webp;base64,'));
