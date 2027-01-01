@@ -30,7 +30,7 @@ export function subjectHeight(a,p,physical,bed){
  if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
  const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;
  if(a.hermit?.home)return floor+.5*a.hermit.home.len;
- if(a.browse||a.urchin)return p.y+floor-a.bedY;
+ if(a.pumping!=null||a.browse||a.urchin)return p.y+floor-a.bedY;
  if(a.bedAnimal&&!a.worm)return floor+.5*a.height*scale;
  if(a.decomposer&&a.sessile)return floor+.5*a.height*a.nightGrowth;
  if(a.speciesId==='coquina-clam')return floor+.22*a.len*scale-(a.burrowDepth??0);
@@ -50,7 +50,7 @@ export function followWildlife(view,shot){
  const pose=a=>a.motor?wavePose(a,view.sea):a;
  const bias=shot.subject&&!shot.grounded?aim.clone().sub(pose(shot.subject)):null;
  const delta=aim.clone();
- return function follow(){
+ function follow(){
   if(view.firstPerson||view.garden!==garden||sim!==garden.fauna.sim||
    eye.distanceToSquared(camera.position)>1e-14||aim.distanceToSquared(controls.target)>1e-14)return false;
   const a=read();
@@ -69,5 +69,7 @@ export function followWildlife(view,shot){
   controls.update();
   eye.copy(camera.position);
   return true;
- };
+ }
+ follow.subject=shot.subject;
+ return follow;
 }

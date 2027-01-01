@@ -1471,6 +1471,9 @@ export class CoastalFaunaSim {
   const secKey = `${band}:${sectorIdx}`;
   if (this.loadedSectors.has(secKey)) return false;
   this.loadedSectors.add(secKey);
+  // Standalone sector surveys also need the same oxygen and sediment
+  // forcing as worker ticks before the first galleries deepen.
+  if(this.articulatedWorms&&this.habitatTravel)bindReef(this.ecology,land);
 
   const seaLevel = land.climate?.seaLevelOffset ?? 0;
   const salt = band === 'bay' ? 911 : gulfSalt;
@@ -5794,7 +5797,7 @@ export class CoastalFaunaView {
  }
 
  pickGrab(ray,nearest,limit){
-  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics,this.view.sea,this.groundContact);
+  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics,this.view.sea,this.groundContact,this.view.followAnimal?.subject);
  }
 
  beginGrab(point,radius,aimed){

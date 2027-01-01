@@ -74,6 +74,14 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   if(id==='parchment-tube-worm'||id==='burrowing-mud-shrimp'){
+    const shot=await evaluate('field.take('+JSON.stringify(id)+',null,{exterior:true})');
+    await writeFile(new URL('../../../development/ecology/'+id+'-entrances.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+   }
+   if(id==='parchment-tube-worm'){
+    const shot=await evaluate('field.take("parchment-tube-worm",null,{detail:true})');
+    await writeFile(new URL('../../../development/ecology/parchment-tube-worm-fans.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+   }
    if(id==='southern-live-oak'||id==='southern-magnolia'){
     const nameRoot=id.slice('southern-'.length);
     const views=id==='southern-magnolia'?{

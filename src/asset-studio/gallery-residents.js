@@ -4,7 +4,8 @@ import {stepAxial} from './axial-motion.js';
 import {surveyMeals} from './coastal-bed-meals.js';
 import {notice} from './animal-attention.js';
 import {power} from './wildlife-defence.js';
-import {activity,bedScour,engagement,findGallery,gallery,galleryHeight,galleryRates,respire,suitableBottom,sustainable,throughput} from './bed-gallery.js';
+import {section,apron,localBed} from './gallery-section.js';
+import {activity,bedScour,engagement,findGallery,gallery,galleryRates,respire,suitableBottom,sustainable,throughput} from './bed-gallery.js';
 
 const {cos,sin,hypot,atan2,min,max,PI}=Math;
 const supported=a=>a.worm?a.contacts:a.stride.contacts>0;
@@ -25,7 +26,7 @@ function orient(p,a){
  const dist=hypot(dx,dz);
  if(dist>.39*p.length)return {heading:atan2(dz,dx),speed:1};
  const forward=(dx*cos(angle)+dz*sin(angle))/p.length;
- const cross=(dz*cos(angle)-dx*sin(angle))/p.r;
+ const cross=atan2(dz*cos(angle)-dx*sin(angle),.48*p.length);
  const speed=min(1,max(-.55,forward*5));
  return {heading:angle+min(.61,max(-.61,cross))*(speed<0?-1:1),speed};
 }
@@ -36,9 +37,14 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
  const list=ctx.sectors?.get(a.sectorKey)?.galleries;
  const air=activity(e.foodAt('marineOxygen',key));
  const current=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
- const p=findGallery(list,a);
+ const near=findGallery(list,a);
+ const q=near&&section(near);
+ // A closed roof supports an animal arriving from above. An open
+ // trench remains accessible while its occupant works down through it.
+ const inside=near&&(q.depth<=2*q.r||a.y<bed+near.length*(2*q.r-q.depth));
+ const p=inside?near:null;
  const viable=air>0&&e.foodAt('sedimentFood',key)>.02&&water>bed+.25*L&&
-  (p||suitableBottom(s,land,a.x,a.z,bed))&&
+  (p||(!near&&suitableBottom(s,land,a.x,a.z,bed,L)))&&
   sustainable(s.duct,p?.scour??bedScour(land,a.x,a.z),e,key,p?.bed??bed);
  let heading=a.yaw,speed=0;
  const at=p&&viable;
@@ -58,19 +64,19 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
    notice(a,'intake','food',intake.x-current.x*drift,intake.bed+p.r,intake.z-current.z*drift,.72,time,.5);
   }
  }
- const local=p?{...ctx,footingSurface:{height(x,z){
-  const h=galleryHeight(p,x,z);
-  return h>0?p.bed+h:-Infinity;
- }}}:ctx;
+ const local=near?{...ctx,footingSurface:localBed(near,inside?q:{...q,...apron(near,q)},land,inside)}:ctx;
  const drive={heading,speed:speed*s.speed,escaping:escape!=null};
  if(a.worm){
   stepAxial(a,dt,local,drive);
   a.falling=!a.contacts&&a.y>a.bedY+L*.083;
  }else{
   stepStride(a,dt,local,drive,mudFrame(a));
-  a.speed=hypot(a.vx,a.vz);a.bedY=a.bed;
+  a.speed=hypot(a.vx,a.vz);
   a.falling=!a.stride.contacts&&a.y>a.bed+.18*L;
  }
+ // Keep the outer bed datum separate from the floor under the legs
+ // and bristles. Rendering corrects only the terrain sampling offset.
+ a.bedY=land.height(a.x,a.z);
  const contact=supported(a)&&!a.falling;
  a.ashore=a.y>=water;
  const tending=escape==null&&viable&&contact&&!a.ashore;
@@ -87,13 +93,13 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
   ration=v.ration;
  }else if(tending&&list&&!p){
   // Work can start on any patch of wet, fine sediment under the animal.
-  const q=gallery(a,land);
+  const q=gallery(a.worm?{...a,yaw:a.spine.course}:a,land);
   q.work=air*power(a);
-  list.push(q);
+  if(q.cut>2*q.r/q.length)list.push(q);
  }
  a.gait+=dt*2*PI*s.duct.hz*a.pumping;
  a.state=a.stateLabel=a.falling?(a.ashore?'falling':'sinking'):escape!=null?'escaping':
-  !viable?'seeking water':ration>.1?'filtering':tending?'working sediment':'searching';
+  !viable?'seeking water':ration>.1?'filtering':tending?(p&&q.depth<2*q.r?'excavating':'working sediment'):'searching';
  if(a.ashore)a.energy=max(0,a.energy-.002*dt);
  return ration;
 }
@@ -105,13 +111,53 @@ export function settleGallery(a,s,rec,land,ecology,key,seaLevel){
  const p=gallery(a,land);
  const air=activity(ecology.foodAt('marineOxygen',key));
  p.bound=galleryRates(p,ecology,key,undefined,air).limit;
- if(!p.bound)return;
+ if(!p.bound||p.cut<=2*p.r/p.length)return;
  rec.galleries.push(p);
+ a.bed=p.bed;
+ shiftFloor(a,-section(p).depth*p.length);
  const ctx={land,ecology,seaLevel,sectors:new Map([[key,rec]])};
  let ration=0;
- for(let i=0;i<12;i++){
-  ctx.time=(i-11)/30;
+ // Resolve loading of the feet or bristles over two full strokes,
+ // including the slower return stroke of a soft body.
+ const ticks=Math.ceil(60/(s.duct.hz*air));
+ for(let i=0;i<ticks;i++){
+  ctx.time=(i+1-ticks)/30;
   ration=workGallery(a,1/30,ctx,s,seaLevel,null,true);
  }
  surveyMeals(a,ctx,()=>ration,2*PI*s.duct.hz*a.pumping);
+}
+
+// Initial settlement and coarse travel both resolve a resting rig on
+// the local floor. During live excavation only the contact solver moves
+// the animal. A released or unsupported body gets no travel adjustment.
+function shiftFloor(a,dy){
+ a.y+=dy;a.bed+=dy;
+ if(a.worm){
+  const spine=a.spine;
+  delete spine.previous;
+  for(const [i,n] of spine.body.nodes.entries()){
+   n.y+=dy;spine.elevations[i]=n.y;
+  }
+ }else{
+  const s=a.stride;
+  delete s.previous;
+  s.y+=dy;
+  for(const f of s.feet){
+   f.y+=dy;
+   if(f.ky!=null){f.ky+=dy;f.hy+=dy;}
+  }
+  for(const n of s.tail.nodes)n.y+=dy;
+ }
+}
+
+export function resumeGallery(a,list,land){
+ const p=findGallery(list,a);
+ if(!p||a.falling||!(a.bed<a.bedY)||!engagement(p,a))return;
+ // Eviction releases the many free links. A rebuilt chain starts
+ // supported by the uncut surface, with the archived bearing.
+ if(a.worm)a.bed=land.height(a.x,a.z);
+ else if(!supported(a))return;
+ const floor=localBed(p,section(p),land,true).floor(a.x,a.z);
+ shiftFloor(a,floor-a.bed);
+ a.bedY=land.height(a.x,a.z);
 }

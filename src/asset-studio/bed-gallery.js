@@ -1,6 +1,6 @@
-// Two exposed ends of a shallow feeding gallery. Below the height-field
-// resolution the water path is a single circuit, with no net water source.
-// Binding and scour exchange loose and consolidated fractions of one bed.
+// Below the regional terrain grid, a single water circuit connects the
+// two mouths. Binding supports the excavated fraction against collapse.
+import {section,reach,looseDepth,apron,bank,capacity} from './gallery-section.js';
 import {consolidate,pocketRates} from './sediment-pocket.js';
 import {meadowSite,meadowSalt} from './submerged-cover.js';
 import {changeFood} from './coastal-food.js';
@@ -12,18 +12,20 @@ export function gallery(a,land){
  const {duct}=bedById.get(a.speciesId);
  const {x,z,yaw}=a,length=a.len*a.sizeScale,r=duct.opening*length;
  const ports=[-1,1].map(sign=>{
-  const u=sign*.777*length,bx=x+cos(yaw)*u,bz=z+sin(yaw)*u;
+  const u=sign*reach*length,bx=x+cos(yaw)*u,bz=z+sin(yaw)*u;
   return {x:bx,z:bz,bed:land.height(bx,bz)};
  });
- return {x,z,bed:land.height(x,z),yaw,length,r,ports,lining:duct.lining,bound:0,
+ const bed=land.height(x,z);
+ const soft=min(...[{x,z,bed},...ports].map(b=>looseDepth(land,b.x,b.z,b.bed,length)));
+ return {x,z,bed,yaw,length,r,ports,lining:duct.lining,bound:0,flare:duct.flare,soft:soft/length,cut:min(duct.depth,soft/length),
   scour:bedScour(land,x,z)};
 }
 
 // Mean depth and estuarine salinity govern establishment. Momentary
 // flooding at each opening governs exchange once a gallery exists.
-export function suitableBottom(s,land,x,z,bed){
+export function suitableBottom(s,land,x,z,bed,L=s.span){
  const depth=(land.climate?.seaLevelOffset??0)-bed;
- if(depth>s.maxDepth||depth<.09||land.slope?.(x,z,bed)>.29)return false;
+ if(looseDepth(land,x,z,bed,L)<2*s.duct.opening*L||depth>s.maxDepth||depth<.09||land.slope?.(x,z,bed)>.29)return false;
  return !land.coastProfile||meadowSalt(land,x,z,bed,land.shoreDistance(x,z))>=s.minSalt;
 }
 
@@ -50,23 +52,13 @@ export function galleryRates(p,eco,key,flow=still,effort=0){
  return pocketRates(cover,{x:hypot(flow.x,.45*p.scour)/cohesion,z:flow.z/cohesion},effort*fines/(.19+fines));
 }
 
-// Smoothly varying shallow banks between the two round lips. The
-// animal and renderer sample the same cross-section in body lengths.
-export function bankProfile(p,u,side){
- const t=u/p.length;
- return {
-  offset:side*p.r*(1.28+.145*sin(p.x+11*t+side)+.085*cos(25*t+p.z)),
-  rise:p.r*p.bound*(.26+.19*p.lining)*(.91+.38*cos(15*t+p.z+side)+.21*sin(31*t+p.x)),
- };
-}
-
+// Height above the sediment, excluding the hollow of each port.
 export function galleryHeight(p,x,z){
- const dx=x-p.x,dz=z-p.z;
+ const q=section(p),dx=(x-p.x)/p.length,dz=(z-p.z)/p.length;
  const u=dx*cos(p.yaw)+dz*sin(p.yaw),v=dz*cos(p.yaw)-dx*sin(p.yaw);
- const R=p.r,{offset,rise}=bankProfile(p,u,v<0?-1:1);
- const side=clamp(1-((v-offset)/(.51*R))**2)*clamp((.76*p.length-abs(u))/R);
- const ring=clamp(1-((hypot(abs(u)-.777*p.length,v)-R)/(.31*R))**2);
- return max(rise*side,p.bound*R*(.75+.66*p.lining)*ring);
+ const d=hypot(abs(u)-reach,v);
+ const lip=.66*q.r*p.bound*p.lining*clamp(1-abs(d-q.r)/(.17*q.r));
+ return p.length*(bank({...q,...apron(p,q)},u,v)+lip);
 }
 
 // A bridge needs two submerged mouths. Deposits narrow the radius of
@@ -74,8 +66,12 @@ export function galleryHeight(p,x,z){
 // The pump's slip resistance sets free discharge at the measured stroke.
 // This is a cycle average. The solid bed takes the pressure reaction.
 export function vent(p,land,water,pump,ambient,demand){
- const R=p.r,V=PI*R*R*p.length*1.6;
- let resistance=1;
+ const R=p.r,q=section(p);
+ // An open trench leaks the whole stroke to ambient water. A roof
+ // confines the flow. Only the through path contributes resistance.
+ if(q.depth<=2*q.r)return {flow:0,oxygen:0};
+ const V=capacity(q)*p.length**3;
+ let resistance=1+.13*q.path*(q.r/(q.r+q.flare*.5))**4;
  for(const b of p.ports){
   const floor=land.height(b.x,b.z),top=b.bed+R*p.bound*(.75+.66*p.lining);
   const aperture=clamp((min(water,top)-max(b.bed,floor))/R);

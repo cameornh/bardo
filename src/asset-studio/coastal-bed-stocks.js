@@ -38,11 +38,11 @@ export const ventilators=[
  {id:'burrowing-mud-shrimp',name:'Burrowing mud shrimp',scientific:'Upogebia affinis',
   form:'Fanning water through a mud burrow',span:.064,width:.213,height:.172,speed:.021,
   pool:'ghostShrimp',bed:true,animal:true,food:'phytoplankton',yield:.36,flux:'burrowFiltering',
-  duct:{fans:4,hz:3.8,radius:.067,stroke:.091,lining:0,opening:.13},minSalt:.22,maxDepth:1.94},
+  duct:{fans:4,hz:3.8,radius:.067,stroke:.091,lining:0,opening:.13,depth:.55,flare:.174},minSalt:.22,maxDepth:1.94},
  {id:'parchment-tube-worm',name:'Parchment tube worm',scientific:'Chaetopterus spp.',
   form:'Straining plankton through a mucus net',span:.114,width:.197,height:.095,speed:.035,
   pool:'bedWorms',bed:true,animal:true,food:'phytoplankton',yield:.36,flux:'tubeFiltering',
-  duct:{fans:3,hz:1.65,radius:.081,stroke:.102,lining:1,opening:.115},minSalt:.55,maxDepth:2.85}
+  duct:{fans:3,hz:1.65,radius:.081,stroke:.102,lining:1,opening:.115,depth:.433,flare:0},minSalt:.55,maxDepth:2.85}
 ];
 // The existing grassIsopods column accounts for crustaceans browsing
 // epiphytes. Resolve two more consumers against that finite inventory.

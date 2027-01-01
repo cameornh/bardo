@@ -834,6 +834,8 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 
 ### Burrow ventilation
 
+- [Frey and Howard, Upogebia affinis burrow casts, figure 3](https://2dgf.dk/xpdf/bull24-03-04-283-297.pdf#page=4) · Chat · Constricted entrances, widened turning chambers and blind branches. One side branch represents the extra space in the simulation. The geometry and depth are estimates.
+
 - [Smithsonian Environmental Research Center, Upogebia affinis](https://invasions.si.edu/nemesis/species_summary/98209) · Chat · Estuarine range, body shape, broad tail and fringed front claws.
 - [Dworschak, feeding in burrowing shrimp](https://decapoda.nhm.org/pdfs/15618/15618.pdf#page=6) · Chat · A related Upogebia species uses a filtering basket in a ventilated passage. The simulation borrows this mechanism without assuming identical rates.
 - [UF/IFAS Extension, parchment tube worm](https://blogs.ifas.ufl.edu/escambiaco/2024/02/28/weekly-what-is-it-parchment-tube-worm/) · Chat · Panhandle observations and tube construction.

@@ -16,6 +16,7 @@ import {settleUrchin} from './urchins.js';
 import {urchinHabitat} from './urchin-bed.js';
 import {settleBrowser} from './meadow-grazers.js';
 import {canSettle} from './coastal-bed-animals.js';
+import {resumeGallery} from './gallery-residents.js';
 import {galleryRates,engagement,activity} from './bed-gallery.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -309,6 +310,8 @@ function restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,migration){
   }
  }
  if(a.worm&&!pose.spine)sim._initAgentRig(a,sim.land);
+ if(s.duct&&pose.pumping!=null&&(awaySeconds>0||a.worm&&!pose.spine))
+  resumeGallery(a,rec.galleries,sim.land);
  if(a.walk&&elapsed>0){
   if(a.softHours)a.softHours=Math.max(0,a.softHours-elapsed);
   if(a.lifeStage!=='adult'&&sim.ecology)advanceMolt(a,sim.ecology,elapsed);

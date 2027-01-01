@@ -16,7 +16,7 @@ export const gold=goldIn(1),wetGold=goldIn(1.333);
 // surface. A cut through an opening sees the actual back of the cavity.
 export const tissueFormsGLSL=/* glsl */`
  bool tissueForm(float kind){
-  return kind== -15. || kind== -18. || kind== -20.;
+  return kind== -15. || kind== -18. || kind== -20. || kind== -21.;
  }
 `;
 
@@ -112,6 +112,12 @@ export const seaSurfaceGLSL=/* glsl */`
  float seaField(vec3 p,vec4 tag,vec4 frame,vec4 aux,out vec3 pattern){
   pattern=vec3(0.);
   #ifdef THIN_TISSUE
+  if(tag.w== -21.){
+   // A soft membrane with a shallow cup and an unconstrained rim.
+   float y=p.y/tag.y;
+   p.z-=frame.x*(y*y-.24);
+   return seaOval(p,vec3(1.,tag.y,1.));
+  }
   if(tag.w== -20.)return hareField(p,tag,frame,pattern);
   if(tag.w== -15.)return duskField(p,tag.y,pattern);
   return bellField(p,frame,tag.y,pattern);
@@ -270,7 +276,7 @@ export const seaSurfaceGLSL=/* glsl */`
    color=mix(color,vec3(.78,.452,.621),smoothstep(.68,.955,f.x+.035*f.y));
    color=mix(color,vec3(.33,.093,.287),.46*(1.-smoothstep(-.019,.009,f.z))*bloom);
 
-  }else{
+  }else if(tag.w== -18.){
    // The canals fork towards the hem. Filter the finer cross fibres
    // before they become smaller than a pixel.
    float radius=length(p.yz);

@@ -16,7 +16,7 @@ export function bedRevision(land,x,z,r=0){
 
 export function digging(a){
  if(a.carried)return false;
- return (a.stride&&a.burrowDepth>0)||a.state==='burrowing'||a.state==='burrowed'||a.state==='buried-resting'||a.state==='excavating'||
+ return (a.pumping!=null&&a.bed<a.bedY)||(a.stride&&a.burrowDepth>0)||a.state==='burrowing'||a.state==='burrowed'||a.state==='buried-resting'||a.state==='excavating'||
   (a.speciesId==='mole-crab'&&a.state==='filter-feeding')||
   (a.speciesId==='coquina-clam'&&a.state==='resting'&&a.burrowDepth>0);
 }
@@ -45,6 +45,7 @@ export function displayBedOffset(floor,physicalHeight,gap,radius){
 // Map soft-bottom residents as whole bodies, leaving rock contacts alone. The pointer applies the inverse
 // translation for occlusion and the hand. Burial stays physical.
 export function shellBedOffset(a,physical,bed){
+ if(a.pumping!=null&&!a.carried&&!a.falling&&bed&&physical)return bed.height(a.x,a.z)-a.bedY;
  if(!(a.sandShell||a.byssus&&!a.hostShell||a.reefMobile&&!a.tile)||a.carried||!physical||!bed||physical===bed)return 0;
  const y=physical.height(a.x,a.z);
  return displayBedOffset(bed.height(a.x,a.z),y,a.y-y,.5*a.len);

@@ -1,3 +1,5 @@
+import {findGallery} from '../bed-gallery.js';
+import {galleryProbe} from '../gallery-section.js';
 import {dorsalRig} from '../lined-seahorse.js';
 import {Vector3} from 'three';
 import {holdSwimmer,wavePose} from '../raft-motion.js';
@@ -10,7 +12,7 @@ import {sampleStride} from '../ground-stride.js';
 import {sampleSpine} from '../serpentine.js';
 import {envelope,nearestPoint,rayDistance} from '../wildlife-envelope.js';
 import {ShelterGeometry,shelterChanges} from '../shelter-geometry.js';
-import {clear} from '../shelter-clearance.js';
+import {clear,clearBed} from '../shelter-clearance.js';
 import {bindBarriers} from '../wildlife-barriers.js';
 export {available,groups} from '../wildlife-presence.js';
 export {bodyLength,animalMass} from '../wildlife-anatomy.js';
@@ -44,7 +46,25 @@ function containingMouth(parts,a){
  }
 }
 
-function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed){
+function waterPath(sim,a,key,inspect,eye){
+ if(a.pumping==null)return;
+ const tunnel=findGallery(sim.sectorRecords?.get(key)?.galleries,a);
+ if(tunnel)return galleryProbe(tunnel,a===inspect&&eye);
+}
+
+// A broad ground hit comes from the regional height field. Check
+// the remaining ray through the resolved section before letting that
+// coarser hit replace a closer view of a resident.
+export function openToResident(fauna,ray,ground,hit){
+ const {animal:a,point}=hit,{sim,groundContact:bed}=fauna;
+ const passage=waterPath(sim,a,a.sectorKey,fauna.view.followAnimal?.subject,ray.origin);
+ if(!passage)return false;
+ const shift=bed?.land?shellBedOffset(a,sim.land,bed):0;
+ const physical=v=>({x:v.x,y:v.y-shift,z:v.z});
+ return clearBed(sim.land,physical(ground),physical(point),0,passage);
+}
+
+function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed,inspect){
  let geo;
  const land=sim.land;
  forEachAnimal(sim,(a,key)=>{
@@ -79,6 +99,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed){
   const mouth=containingMouth(parts,a);
   let hit,dist=ray?limit:radius+1e-9;
   const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,a.stride.biped?poseLag(a,sim.poseLag):sim.poseLag):a.bipedRig?.motion?sampleBird(a,poseLag(a,sim.poseLag)):current;
+  const passage=waterPath(sim,a,key,inspect,ray?.origin);
   for(const e of envelope(pose,size,land,mouth)){
    if(shift)e.center.y+=shift;
    let q,d;
@@ -93,7 +114,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed){
    }
    if(geo){
     const physical=v=>shift?{x:v.x,y:v.y-shift,z:v.z}:v;
-    if(!clear(geo,physical(p),physical(q),0,parts,mouth))continue;
+    if(!clear(geo,physical(p),physical(q),0,parts,mouth,passage))continue;
    }
    hit=q;dist=d;
    if(!ray)break;
@@ -108,10 +129,10 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample,sea,displayBed){
  });
 }
 
-export function pickAnimal(sim,ray,nearest,limit,physics,sea,displayBed){
+export function pickAnimal(sim,ray,nearest,limit,physics,sea,displayBed,inspect){
  query(sim,ray.origin,0,physics,ray,Math.min(limit,nearest?.distance??Infinity),(animal,key,size,point,distance)=>{
   nearest={animal,point,distance};
- },null,sea,displayBed);
+ },null,sea,displayBed,inspect);
  return nearest;
 }
 

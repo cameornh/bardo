@@ -40,10 +40,10 @@ export function recordBedAbsence(saved,land,level,now){
  for(const row of saved.rows){
   if(!row[24]||!bedById.get(row[0])?.bed)continue;
   const {x,z,y}=row[24];
-  // Keep the position and bearing inside a maintained passage. Free
-  // the soft links here and rebuild them on the returning substrate.
+  // Preserve position and bearing in a passage. The returning survey
+  // resolves the floor left by intervening work and erosion.
   if(bedById.get(row[0]).duct&&saved.galleries?.some(p=>
-    Math.hypot(x-p.x,z-p.z,y-p.bed)<.38*p.length)){
+    Math.hypot(x-p.x,z-p.z)<.38*p.length&&y<=p.bed+.25*p.length)){
    delete row[24].spine;
    continue;
   }

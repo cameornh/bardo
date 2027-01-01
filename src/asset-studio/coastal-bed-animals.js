@@ -45,7 +45,8 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
   }
  }
  for(const s of survey){
-  const preferred=s.urchin?urchinPlots(s,land,sand):null;
+  const preferred=s.urchin?urchinPlots(s,land,sand):s.duct?
+   bedPlots(s,sand.filter(p=>suitableBottom(s,land,p.x,p.z,p.bed)),level):null;
   // Keep a vacant survey point even if this whole sector is covered
   // or bare. A later cut or deposit can make it habitable in place.
   const plots=preferred?(preferred.length?preferred:sand):

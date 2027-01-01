@@ -57,7 +57,7 @@ function clipsWood(shape,x,y,z,u,v,w,r){
  return true;
 }
 
-export function clear(geo,a,b,r,parts,mouth){
+export function clear(geo,a,b,r,parts,mouth,passage){
  if(mouth&&!fitsMouth(mouth,a,b,r))return false;
  if(blocked(geo.field,a.x,a.y,a.z,b.x,b.y,b.z,r))return false;
  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
@@ -69,11 +69,18 @@ export function clear(geo,a,b,r,parts,mouth){
    if(clipsHull(p.planes,x,y,z,dx,dy,dz,r))return false;
   }else if(clipsWood(p.shape.shape,x,y,z,dx,dy,dz,r))return false;
  }
- // Only terrain needs sampling. A vertical sweep has one ground column.
- const n=Math.min(100,Math.max(1,Math.ceil(Math.hypot(dx,dz)/Math.max(.004,r))));
+ return clearBed(geo.land,a,b,r,passage);
+}
+
+// The ordinary bed has one height per column. A tunnel can put
+// intervening sediment between two different heights in one column.
+export function clearBed(land,a,b,r,passage){
+ const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+ const n=Math.min(100,Math.max(1,Math.ceil(Math.hypot(dx,passage?dy:0,dz)/Math.max(.004,r))));
  for(let i=0;i<=n;i++){
   const f=i/n;
-  if(floorBelow(geo.land,a.x+dx*f,a.z+dz*f,-Infinity)>a.y+dy*f-r+.001)return false;
+  const x=a.x+dx*f,z=a.z+dz*f,y=a.y+dy*f-r,h=floorBelow(land,x,z,-Infinity);
+  if(h>y+.001&&!passage?.(x,y,z,h))return false;
  }
  return true;
 }

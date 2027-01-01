@@ -327,6 +327,7 @@ export function stepAxial(a,dt,ctx,drive){
   }
   for(let i=0;i<n.length;i++){
    const q=n[i],normal=q.normal;
+   space.perch?.confine?.(q,h,floors[i].y);
    q.iy-=normal*q.m;
    q.vx=(q.x-q.ox)/h;q.vy=(q.y-q.oy)/h;q.vz=(q.z-q.oz)/h;
    if(plan)wormResistance(body,plan,q,n[max(0,i-1)],n[min(last,i+1)],h,normal);

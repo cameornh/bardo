@@ -1,4 +1,5 @@
 import {projectionGLSL,rayShiftGLSL} from './vertex-wobble.js';
+import {openToResident} from './island-shore/animal-contact.js';
 import {handReach} from './grab-gesture.js';
 import {fireLamps} from './fire-light.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -550,7 +551,8 @@ export class StudioView{
  }
  const oceanOnly=this.sea&&!this.sand&&!this.activePhysics?.sandTerrain;
  const ground=ignoreFluids&&oceanOnly?null:this.waterHit(ray);
- if(ground&&(!nearest||ground.distanceTo(ray.origin)<nearest.distance))nearest={point:ground,normal:new THREE.Vector3(0,1,0),distance:ground.distanceTo(ray.origin),ground:true};
+ if(ground&&(!nearest||ground.distanceTo(ray.origin)<nearest.distance)&&
+  !(this.islandShore&&nearest?.animal&&openToResident(this.garden.fauna,ray,ground,nearest)))nearest={point:ground,normal:new THREE.Vector3(0,1,0),distance:ground.distanceTo(ray.origin),ground:true};
  if(identify&&this.garden&&nearest?.instanceId){
   const link=this.garden.fauna.sim.placedLinks.find(a=>a.id===nearest.instanceId);
   if(link)nearest={...nearest,animal:link,propLabel:[this.library.assets.find(a=>a.id===link.assetId)?.name??link.speciesId,link.stateLabel||link.state].filter(Boolean).join(' · ')};

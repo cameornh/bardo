@@ -1,3 +1,4 @@
+import {galleryShader,galleryUniforms,surveyGalleries} from './gallery-view.js';
 import {frondMaterial,setFrondDensity} from './pelagic-drift.js';
 import {projectionGLSL} from './vertex-wobble.js';
 import {leafHabitat} from './coastal-leaf-life.js';
@@ -615,6 +616,7 @@ export class WetlandView{
     patch.defaultAttributeValues.gridStep=[1,1];
     caster.needsUpdate=patch.needsUpdate=true;
    }
+   Object.assign(this.uniforms,galleryUniforms());
    mat.uniforms.shorePatch={value:false};
    mat.vertexShader=projectionGLSL(this.uniforms)+wetlandGLSL+coastalFieldsGLSL+habitat+packedBed+islandGroundVertex;
    mat.fragmentShader='uniform bool shorePatch;uniform vec2 bedHeading;\n'+mat.fragmentShader
@@ -627,6 +629,7 @@ export class WetlandView{
      'float lift=0.;gl_FragDepth=shorePatch&&!localEdited(p.xz,0)?min(1.,gl_FragCoord.z+.0006*(1.-gl_FragCoord.z)):gl_FragCoord.z;')
     .replace('float farMix=smoothstep(72.,','float farMix=shorePatch?0.:smoothstep(72.,')
     .replace(/#ifdef SAND_PATCH([\s\S]*?)#endif/,'if(shorePatch){$1}');
+   mat.fragmentShader=galleryShader(mat.fragmentShader);
    this.sandPatchTerrain=new T.ShaderMaterial({uniforms:{...mat.uniforms,shorePatch:{value:true}},
     vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,defines:{...mat.defines},
     polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
@@ -880,6 +883,8 @@ export class WetlandView{
   if(!paused&&!view.activePhysics?.islandClock)this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
   this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics,w,paused);
   this.fauna.animatePlaced(view,this.land,view.sea,wind);
+  if(this.uniforms.burrowCount)surveyGalleries(this.uniforms,this.fauna.sim,view.camera.position,
+   this.sectionSubject??view.followAnimal?.subject);
   this.weatherView?.update(w,view.camera,this.land,view.sea?.seaLevel??this.land.climate?.seaLevelOffset??0,view.oceanView?.uniforms?.submerged?.value??0);
  }
 
