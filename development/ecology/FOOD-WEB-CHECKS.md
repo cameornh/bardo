@@ -1662,3 +1662,30 @@ All 20 winter observations retained terns elsewhere on the flyway (0.03970 ± 0.
 Replaying all 96 adjacent pairs with [the checkpoint comparison](../../tools/asset-studio/dune-years.mjs) gave a largest absolute difference of 4.23 × 10⁻¹⁰ or less. In a first survey of Gulf sectors −7 through 7, seed 2187 at noon on day 11 had three skimmers and no least terns. On day 175 it had four skimmers and three least terns. Restoring a pre-existing coast fills missing populations from its dated history while preserving its other birds and baitfish.
 
 The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) ran twice with an extended measurement window on a Radeon Pro 560X at 200% detail, 85% resolution, seed 2187, 2,088 initial residents and 300 extra fish. Both runs hit the 10 second wildlife worker timeout and continued locally (65 and 63 steps). They took 86.31 and 89.38 seconds for 7.075 and 7.1 simulated seconds, or 0.082× and 0.079× real time at 0.28 and 0.26 FPS. Both reported zero WebGL errors. The preceding run at `90f64bf` kept the worker and reached 0.091× real time. Earlier runs with the same timeout also took about 89 seconds. These measurements cannot isolate the two birds’ cost. All 15 isolated [decision](../../tests/studio-wildlife-decisions.test.js) and [worker](../../tests/studio-wildlife-worker.test.js) checks passed. The crowded scene still runs well below real time.
+
+## Burrowing clams
+
+[Atlantic surfclam](../../tests/results/shell-island-field-guide/atlantic-surfclam.webp) · [Atlantic jackknife clam](../../tests/results/shell-island-field-guide/atlantic-jackknife-clam.webp) · [Checks](../../tests/studio-burrowing-valves.test.js) · [Sources](SOURCES.md#burrowing-clams)
+
+The [sand survey](../../src/asset-studio/sand-mollusks.js) splits the existing clam arrivals among southern quahogs, the smaller southern form of Atlantic surfclam and Atlantic jackknife clams. The two new species together take up to 61% of that flux in intact marine sand, declining with salinity and stripping of the sand layer. The share and the adult length ranges (55–103 and 78–151 mm) are model choices. The bed exchanges adults with its surroundings over 72–144 ecological hours. Residency measures time in the exposed patch. Larvae, individual growth and a closed local breeding population remain outside this survey.
+
+The [foot and valves](../../src/asset-studio/burrowing-valves.js) run on the CPU. The foot extends into soft sediment. When it expands and grips, shortening pulls the shell down. Reversing the timing pushes the shell up. Valve contraction temporarily reduces drag. The model samples at least 16 intervals per cycle. At equal length a narrow shell has less tissue, displaces fewer grains and can get deeper while keeping the siphons clear. Valve rotation sets the size of the opening available to a whelk.
+
+- Each body has one vertical degree of freedom during digging at a fixed inclination. The bed takes the reaction in the overdamped limit. Displaced volume from the submerged ellipsoid raises the local cover in an annulus of area π × length × thickness. Withdrawing the body fills the hole. The terrain grid does not resolve individual grains or pore water. Force, drag and work conversion (1 MJ per stock unit) are estimates.
+- The [regional food budget](../../src/asset-studio/ivory-barnacle.js) divides local phytoplankton among exposed feeders. A mixed bed over 220 ecological hours conserved plankton, sediment food, tissue and waste after net migration, leaving the adjacent water supply unchanged. Only the initial survey treats food and oxygen as fixed boundary conditions.
+- At 30 Hz the two shells were 65.7% and 88.9% buried after 100 seconds. With half-hour ecological steps the same trials reached 66.5% and 89.1%. Covering the animals with a layer 57% of shell height stopped intake. In loose sediment both regained contact with water. Fully scoured substrate prevented recovery. Removing oxygen stopped digging. Removing food alone stopped feeding while animals still had reserves to dig.
+
+The first survey replays 360 ecological hours at half-hour intervals. Controls integrate 720 hours at quarter-hour intervals to the same tidal phase. These are 64 paired, fully marine plots at 0.85 m bed depth with seed 2417. Counts are mean ± population standard deviation per plot. Ages and cover refer to living residents.
+
+| Species and run | Count | Hours present | Buried fraction | Covariance of length (m) with fraction |
+| --- | ---: | ---: | ---: | ---: |
+| Surfclam, first visit | 1.391 ± 1.258 | 54.58 | 0.650 | 0.0000260 |
+| Surfclam, control | 1.359 ± 1.291 | 56.22 | 0.650 | 0.0000127 |
+| Jackknife, first visit | 1.250 ± 1.146 | 53.78 | 0.889 | −0.0000059 |
+| Jackknife, control | 1.234 ± 1.182 | 53.53 | 0.889 | −0.0000089 |
+
+At relative salinity 0.69, 128 paired plots averaged 0.555 surfclams and 0.492 jackknives on first visit. Controls averaged 0.555 surfclams and 0.438 jackknives. Jackknives had been present for 50.4 hours on average at first visit and 45.2 in the controls. Neither established in freshwater or on completely stripped beds. These comparisons test a finite history under the same boundary assumptions. They do not measure densities in the field.
+
+In seed 2187 both species could be picked by a siphon in Gulf sector 3. Each closed and sank after release over sector 2, survived a checkpoint during descent, reopened and dug in. Leaving the area and returning preserved both residents. The guide shows each animal partway through reburial with the nearby grass hidden for visibility.
+
+The [crowded beach check](../../tools/asset-studio/bench-beach.mjs) used the same extended measurement window as [the preceding runs](#fishing-in-flight) on the Radeon Pro 560X with 2,088 residents and 300 added fish. At 200% detail and 85% resolution, 7.1 simulated seconds took 87.85 seconds (0.081× real time and 0.262 FPS). The wildlife decision worker again timed out and all 63 updates ran locally. The previous two runs at `3d72fc1` reached 0.082× and 0.079×. The new run had no WebGL errors. This leaves the existing performance issue open.

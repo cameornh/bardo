@@ -24,7 +24,7 @@ export const idOf=a=>a.kind??a.speciesId;
 export function travelMode(a){
  const id=idOf(a);
  if(a.jet||a.oars||bedById.get(id)?.swimmer)return 'swim';
- if(a.subtidal||a.bedAnimal||bottom.has(id))return 'bottom';
+ if(a.subtidal||a.bedAnimal||a.sandShell||bottom.has(id))return 'bottom';
  if(flies.has(id)||shorebirdForms[id]&&!a.downy&&!a.natalSite&&!a.dependent||a.airborne)return 'air';
  if(swash.has(id)||bedById.get(id)?.intertidal)return 'shore';
  if(drifting.has(id))return 'drift';
@@ -33,13 +33,15 @@ export function travelMode(a){
 }
 
 export function travelSpeed(a,mode){
+ if(a.siphons)return 0;
  return a.pace??pace[idOf(a)]??bedById.get(idOf(a))?.pace??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
 }
 
 // Additional effectors with no joint rig. These describe motor patterns.
 // Flight and swimming can be available together, as can walking and diving.
+const burrowingFilter={dig:true,withdraw:true,valves:true,run:0};
 const effectors={
- 'southern-quahog':{dig:true,withdraw:true,valves:true,run:0},'lightning-whelk':{withdraw:true},
+ 'southern-quahog':burrowingFilter,'lightning-whelk':{withdraw:true},
  'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
  'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'bay-hermit-crab':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
  'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},'arrow-shrimp':{tail:true,jet:true},'pink-shrimp':{tail:true,jet:true},
@@ -51,7 +53,7 @@ export const flightless=a=>!!(a.downy||a.dependent||a.targetAge!=null&&
  a.plumageAge<(a.natalSite?.plan?.flight??a.natalSite?.plan?.young)-.05);
 
 export function locomotion(a){
- const id=idOf(a),form=effectors[id]??{},sketch=shoreSketchById.get(id);
+ const id=idOf(a),form=a.siphons?burrowingFilter:effectors[id]??{},sketch=shoreSketchById.get(id);
  const bed=bedById.get(id),mode=travelMode(a);
  const bird=!!(shorebirdForms[id]||a.bipedRig);
  const length=bodyLength(a)*(a.sizeScale??1),stride=Math.sqrt(9.81*length);

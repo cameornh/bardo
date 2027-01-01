@@ -1,3 +1,4 @@
+import {fitValves,incomingFilter,pumpSand} from './burrowing-valves.js';
 import {randomSequence} from './family.js';
 import {coastalDatum,gulfTideState} from './coastal-climate.js';
 import {browseInterval,shelfTides,surveyDay,encounter} from './shelf-tides.js';
@@ -30,8 +31,7 @@ export function sandResident(site,seed,filter,x,z,bedY){
 
 // A shell lag resists excavation. The supporting sand beneath an overwash
 // sheet is accessible only in the uncut portion of the bed.
-function yieldingDepth(land,x,z){
- const f=land.sedimentAt?.(x,z);
+function yieldingDepth(f){
  return f?(f.sheet??0)+(1-(f.cut??0))*((f.shoal??0)+.32):.32;
 }
 
@@ -50,7 +50,10 @@ function recruit(bed,list,land,water,surface,h,cuts,day,history){
   if(rng()>saline*clamp(1-(env?.slope??0)*3))continue;
   const filter=rng()<.79;
   const a=sandResident(site,mark,filter,x,z,y);
-  const soft=filter?yieldingDepth(land,x,z):0;
+  const facies=filter&&land.sedimentAt?.(x,z);
+  const soft=filter?yieldingDepth(facies):0;
+  const shape=filter&&incomingFilter(facies,saline,rng());
+  if(shape)fitValves(a,shape);
   if(filter&&(!water.algae||soft<a.height*.33))continue;
   if(list.some(p=>p.sandShell&&hypot(x-p.x,z-p.z)<.49*(a.len+p.len)))continue;
   history?.set(a,{soft,marine:saline});
@@ -88,7 +91,8 @@ function digAndFilter(a,land,level,water,h,dt,habitat){
  const waterline=grounded?a.bedY:a.y-.5*a.height;
  const wet=clamp((level-waterline)/a.height)*marine;
  const active=grounded?wet*filtrationCapacity(water.oxygen)*clamp(1-3*a.alarm):0;
- const soft=habitat?.soft??(grounded&&a.bedY<=land.height(a.x,a.z)+1e-6?yieldingDepth(land,a.x,a.z):0);
+ const soft=habitat?.soft??(grounded&&a.bedY<=land.height(a.x,a.z)+1e-6?yieldingDepth(land.sedimentAt?.(a.x,a.z)):0);
+ if(a.infauna)return pumpSand(a,soft,wet,water,level,dt,h);
  const goal=min(soft,a.height*(.48+.42*a.rank));
  const stroke=max(0,goal-a.burial)*-Math.expm1(-active*h*.8);
  a.burial+=stroke;
@@ -107,6 +111,7 @@ function remains(a){
  a.state='empty';a.stateLabel='empty shell';
  a.massStock=0;a.extend=a.contact=0;
  a.attention=null;
+ if(a.infauna)Object.assign(a.infauna,{foot:0,anchor:0,squeeze:0,fluid:0});
  a.openness=a.siphons?1:0;
 }
 

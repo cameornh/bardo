@@ -1,4 +1,5 @@
 import {Vector3 as V} from 'three';
+import {sandFilters,ventHeight,hingeHeight,valveAngle} from './burrowing-valves.js';
 import {whelkHead,valveEdge,shellPoint,canalTip} from './whelk-forage.js';
 
 const {sin,cos,abs}=Math;
@@ -24,6 +25,43 @@ export function sandShellParts(a,detail=true){
   oval(p.clone().lerp(q,.5),.5*l+.38*r,r,r,color,material,axis,y);
  }
  const seed=6.283*a.rank;
+ if(a.infauna){
+  const {tilt,span,offset,foot:extension,anchor}=a.infauna;
+  const {profile}=sandFilters.get(a.speciesId);
+  const axis=f.clone().multiplyScalar(cos(tilt)).addScaledVector(up,sin(tilt));
+  const dorsal=side.clone().cross(axis);
+  const hinge=origin.clone().addScaledVector(dorsal,hingeHeight(a));
+  const thick=a.width/L,H=span/L;
+  const coat=profile===2?[.76,.568,.303]:[.39,.246,.116];
+  for(const k of [-1,1]){
+   const angle=-k*valveAngle(a);
+   const pivot=v=>v.applyAxisAngle(axis,angle);
+   const p=pivot(at(0,0,k*.238*thick).sub(hinge)).add(hinge);
+   const shell=oval(p,.53,.53*H,.259*thick,coat,chalk,axis,pivot(dorsal.clone()));
+   shell.valve=[-profile-.1-.75*a.rank,seed,k,-11.5];
+  }
+  if(a.emptyShell)return parts;
+  const lip=[.527,.315,.177];
+  oval(origin,.418,.326*H,.075*thick,lip,hide,axis,dorsal);
+  const edge=new V().copy(valveEdge(a)),port=ventHeight(a);
+  for(const k of [-1,1]){
+   const r=thick*(k<0?.096:.08);
+   const start=edge.clone().addScaledVector(f,k*.104*a.width).addScaledVector(up,-1.7*r*L);
+   const end=start.clone().addScaledVector(f,k*.024*a.width*a.extend);
+   end.y=port;
+   const stem=end.clone().sub(start),l=stem.length()/L;
+   const neck=oval(start.clone().lerp(end,.5),.5*l,r,r,lip,hide,stem.normalize(),side);
+   if(detail&&a.extend>.04)neck.relief=[k,seed,4,-11.25];
+  }
+  if(extension>.0001){
+   const start=at(-offset/L,-.5*a.height/L+.095*H);
+   const end=at(-offset/L,-(.5*a.height+extension)/L);
+   const r=sandFilters.get(a.speciesId).radius;
+   link(start,end,r*.58,lip);
+   oval(end,r*(.58+.5*anchor),r*(.91-.3*anchor),r*(.58+.5*anchor),lip,hide);
+  }
+  return parts;
+ }
  if(a.siphons){
   const hinge=at(-.24,.32),axis=f.clone().multiplyScalar(.8).addScaledVector(up,.6);
   for(const k of [-1,1]){

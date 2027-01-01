@@ -90,7 +90,7 @@ export function clearance(a,dt,h,water,wet){
  a.wet=wet;
  a.alarm=a.carried?1:a.alarm*exp(-dt*1.6);
  const air=filtrationCapacity(water.oxygen);
- const target=wet*clamp(air*4)*clamp(1-3*a.alarm);
+ const target=wet*clamp(air*4)*clamp(1-3*a.alarm)*(1-(a.infauna?.squeeze??0));
  a.openness+=(target-a.openness)*-Math.expm1(-dt*(target<a.openness?24:.94));
  // The previous contact load resists closure until the next force
  // solve. A wedged but alarmed valve cannot pump at its forced gape.
@@ -101,14 +101,14 @@ export function clearance(a,dt,h,water,wet){
  }
  a.state=a.openness<.08?'closed':wet&&pumping&&water.algae?'filtering':'closing';
  a.stateLabel=a.state==='closed'?'closed valves':a.state==='filtering'?'filtering phytoplankton':'drawing in the mantle';
- return h*3.4e-5*a.len**2*wet*pumping*air*water.algae/(water.algae+.31);
+ return h*3.4e-5*(a.tissueLength??a.len)**2*wet*pumping*air*water.algae/(water.algae+.31);
 }
 
 export function assimilate(a,h,meal,buried,work=0){
- const old=a.massStock,limit=tissue(a.len);
+ const old=a.massStock,limit=tissue(a.tissueLength??a.len);
  a.age+=h;
  const upkeep=limit*h*(buried?.006:.00018+.00026*a.wet);
- const mass=min(tissue(a.capacity)*1.12,old+.42*meal-upkeep-work);
+ const mass=min(tissue(a.tissueLength??a.capacity)*1.12,old+.42*meal-upkeep-work);
  a.alive=mass>0&&a.age<a.life;
  a.massStock=a.alive?mass:0;
  const size=min(a.capacity,Math.cbrt(a.massStock/.055));

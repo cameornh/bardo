@@ -1,3 +1,4 @@
+import {sandFilters} from './burrowing-valves.js';
 import {doubleCrab,marshMudCrab} from './reef-traits.js';
 import {dorsalRig} from './lined-seahorse.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -161,24 +162,25 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   return {sample:true,subject,target:[x,y,z],position:[x+3*u+5*v,y+5*size,z+3*v-5*u]};
  }
  const mussel=key==='ribbed-mussel'||key==='hooked-mussel';
- const sand=key==='southern-quahog'||key==='lightning-whelk';
+ const sand=sandFilters.has(key)||key==='southern-quahog'||key==='lightning-whelk';
  const mobile=sand||key==='dwarf-sea-hare'||key==='flatback-mud-crab'||key===marshMudCrab.id||key===doubleCrab.id||key==='naked-goby'||key==='atlantic-oyster-drill'||key==='green-porcelain-crab';
  if(mobile||key==='ivory-barnacle'||key==='eastern-oyster'||key==='crested-oyster'||mussel||key==='snakes'||key==='raccoon'){
   const fixed=key!=='snakes'&&key!=='raccoon';
   let subject,score=Infinity;
   for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:key==='raccoon'?rec.raccoons:rec.duneSites)??[]){
-   if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y+(sand?.45*a.height:0)<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
+   if(fixed?(a.speciesId!==key||!a.alive||a.carried||(!mobile&&!a.cement)||a.y+(a.infauna?.5*a.height:sand?.45*a.height:0)<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
    const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(sand?32*a.burial/a.height:0)+(mobile&&a.refuge?.gap!=null?12:0)+(fixed?40*(1-a.ny)+12*(1-a.len/(key==='eastern-oyster'||key==='crested-oyster'||mussel?.096:.024)):0);
    if(cost<score){subject=a;score=cost;}
   }
   if(!subject)return null;
   const {x,y,z,yaw,size,len}=subject;
   if(sand){
-   const u=Math.cos(yaw)*len,v=Math.sin(yaw)*len;
+   const span=subject.infauna?Math.max(subject.infauna.span,len-.89*subject.burial):len;
+   const u=Math.cos(yaw)*span,v=Math.sin(yaw)*span;
    const ex=x+.78*u-1.37*v,ez=z+.78*v+1.37*u;
    const bed=cameraBed(land,displayBed,ex,ez);
    const cy=subjectHeight(subject,subject,land,bed);
-   const eye=Math.max(cy+1.44*len,bed.height(ex,ez)+.034);
+   const eye=Math.max(cy+1.44*span,bed.height(ex,ez)+.034);
    return {sample:true,subject,grounded:true,target:[x,cy,z],position:[ex,eye,ez]};
   }
   if(key==='naked-goby'||key==='dwarf-sea-hare'){

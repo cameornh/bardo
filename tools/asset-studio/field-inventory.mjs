@@ -86,6 +86,10 @@ add('Beach','Animals','Marsh & swale',marshMudCrab.id,marshMudCrab.name,marshMud
  'A broad plum or brown shell covers four pairs of walking legs. Look for pale stripes along the claws and white fingertips. When water covers the mud, the smaller claw picks up tiny prey around clusters of ribbed mussels.');
 add('Beach','Animals','Marsh & swale','ribbed-mussel','Ribbed mussel','Geukensia granosissima',
  'Look for clusters of brown shells at the base of cordgrass and black needlerush. Fine ridges fan out from each narrow hinge. The valves part on the flood tide to filter phytoplankton. A tug closes the shell and a stronger pull can break its anchoring threads.');
+add('Beach','Animals','Shallows','atlantic-surfclam','Atlantic surfclam','Spisula solidissima similis',
+ 'Look for a pale, broad shell with fine growth lines curving away from its beak. On the Gulf side a muscular foot draws the shell into sand. Two short siphons above the surface filter passing phytoplankton.');
+add('Beach','Animals','Shallows','atlantic-jackknife-clam','Atlantic jackknife clam','Ensis leei',
+ 'A narrow pair of amber valves stands almost upright. The foot extends and anchors below the shell. Watch the valves squeeze as the foot pulls. Often only the blunt end and two siphons show above the sand.');
 add('Beach','Animals','Shallows','southern-quahog','Southern quahog','Mercenaria campechiensis',
  'Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply.');
 add('Beach','Animals','Seagrass & seabed','lightning-whelk','Lightning whelk','Sinistrofulgur sinistrum',

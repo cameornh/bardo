@@ -1,3 +1,4 @@
+import {ventEdge,ventGap,sedimentRim} from './burrowing-valves.js';
 import {filtrationCapacity} from './coastal-mollusks.js';
 import {solidBelow} from './intertidal-settlement.js';
 
@@ -8,6 +9,7 @@ export const whelkStock=L=>.033*L**3;
 // The posterior margin of an upright clam or the distal lip of a
 // reclining valve. Approach the free edge, never the hinge or the centre.
 export function valveEdge(p){
+ if(p.infauna)return ventEdge(p);
  const d=p.siphons?.32:.42;
  return {x:p.x+d*p.len*cos(p.yaw),z:p.z+d*p.len*sin(p.yaw),
   y:p.y+(p.siphons?.30*p.len:.08*p.height)};
@@ -32,7 +34,7 @@ function sense(a,prey){
   if(!p.alive||p.carried||p.falling||!p.wet||p.massStock<=0)continue;
   const q=valveEdge(p);
   const d=hypot(a.x-q.x,a.z-q.z,a.y-q.y)/a.len;
-  if(d>6||q.y<p.bedY)continue;
+  if(d>6||q.y<p.bedY+(p.infauna?sedimentRim(p):0))continue;
   const cue=(.15+p.openness)*p.massStock**.67/(.35+d*d);
   if(cue>best){goal={...q,body:p};best=cue;}
  }
@@ -72,15 +74,16 @@ function pry(a,q,h,effort){
  const pressure=effort*clamp((.145-gapTo(lip))/.094);
  if(gapTo(head)>.19)return 0;
  if(!pressure)return 0;
- const gap=.063*p.len*p.openness;
+ const gap=p.infauna?ventGap(p):.063*p.len*p.openness;
  if(gap<.007*L)return 0;
- const spread=clamp(.52*pressure*(L/p.len)**2-.35);
+ const spread=clamp(.52*pressure*(L/(p.tissueLength??p.len))**2-.35);
  p.alarm=1;
  a.state='prying';
  if(spread<=0)return 0;
  p.wedge=max(p.wedge??0,spread);
  p.openness=max(p.openness,spread);
- const access=clamp((.063*p.len*spread/L-.017)/.013);
+ const room=p.infauna?ventGap(p,spread):.063*p.len*spread;
+ const access=clamp((room/L-.017)/.013);
  const take=min(p.massStock,h*.00032*L*L*access*effort);
  p.massStock-=take;
  if(take>0)a.state='feeding';

@@ -63,6 +63,28 @@ export const oysterGLSL=/* glsl */`
   float a=tag.y;
   vec2 q=p.xy;
   if(tag.x<0.){
+   // The two sand profiles use the same hollow valve and closing
+   // plane. Growth proceeds from a low umbo, or along a curved hinge.
+   if(tag.x< -2.){
+    bool narrow=tag.x< -3.;
+    float z=sign(tag.z)*p.z;
+    float rim,phase;
+    if(narrow){
+     q.y+=.23*q.x*q.x-.085;
+     vec2 t=abs(q);
+     rim=pow(pow(t.x,7.)+pow(t.y,3.),1./3.);
+     phase=50.*q.x+7.*q.y+6.*q.y*q.y+.48*sin(11.*q.x+a);
+    }else{
+     q.x+=.095*q.y;
+     q.x/=max(.47,1.-.34*q.y-.17*q.y*q.y);
+     rim=length(q);
+     phase=length(vec2(q.x+.16,q.y-1.07))*(76.+3.*a);
+    }
+    float rib=pow(.5+.5*cos(phase+.62*sin(.18*phase+a)),4.)*fine;
+    float body=length(vec2(rim,.51*(z+.92-.019*rib)))-.94;
+    float cavity=length(vec2(rim,.55*(z+1.09)))-.849;
+    return vec4(max(max(body,-cavity),-z-.92),rim,phase,rib);
+   }
    // Quahog. Each growth front expands away from the offset beak.
    // The two inner planes meet on closure, independent of relief.
    q.x+=.105*q.y;
@@ -156,6 +178,28 @@ export const oysterGLSL=/* glsl */`
   float mark=coastalMark(uv*.17)+.21*grain.x;
   float band=sin(sampleAt.z+.64*mark)+.36*sin(sampleAt.z*2.31);
   if(tag.x<0.){
+   if(tag.x< -2.){
+    bool narrow=tag.x< -3.;
+    float layer=sampleAt.z;
+    float fronts=sin(.17*layer+.45*mark)+.5*sin(.43*layer+tag.y);
+    float edge=smoothstep(.74,.94,sampleAt.y);
+    vec3 coat;
+    if(narrow){
+     float rays=smoothstep(-.6,.84,sin(8.*p.y+.93*p.x+mark));
+     float tip=smoothstep(.61,.96,abs(p.x)+.036*mark);
+     coat=mix(vec3(.16,.071,.031),vec3(.614,.423,.175),
+       clamp(.29+.46*rays+.13*fronts+.16*mark,0.,1.));
+     coat=mix(coat,vec3(.79,.633,.446),.72*tip+.19*edge);
+    }else{
+     float growth=.51+.115*fronts+.17*mark-.43*edge;
+     coat=mix(vec3(.537,.264,.086),vec3(.91,.803,.601),clamp(growth,0.,1.));
+    }
+    coat=mix(coat,vec3(.786,.698,.545),smoothstep(-.12,.20,-n.z*sign(tag.z)));
+    color*=coat*(1.+fine*(.056*band+.089*grain.y))/
+      (narrow?vec3(.39,.246,.116):vec3(.76,.568,.303));
+    normal=normalize(axes*((n+fine*grain*.032)/size));
+    return;
+   }
    float line=sampleAt.z;
    float edge=smoothstep(.61,.95,sampleAt.y+.05*mark);
    vec3 coat=mix(vec3(.832,.751,.614),vec3(.414,.259,.128),

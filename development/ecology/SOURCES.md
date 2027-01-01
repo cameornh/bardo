@@ -871,3 +871,11 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Florida Fish and Wildlife Conservation Commission, Black skimmer](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/black-skimmer/) · Chat · Florida presence including Bay County, beach habitat and feeding flights.
 - [Audubon, Black skimmer](https://www.audubon.org/field-guide/bird/black-skimmer?nid=15336&site=fl) · Chat · Tactile feeding at night with the elongated lower bill.
 - [Cornell Lab of Ornithology, Black skimmer identification](https://www.allaboutbirds.org/guide/Black_Skimmer/id) · Chat · Adult dimensions, wing shape and the two colours on the bill.
+
+### Burrowing clams
+
+- [Mid-Atlantic Fishery Management Council, Surfclam distribution](https://www.mafmc.org/newsfeed/2018/rfp-surfclam-distribution-us-northwest-atlantic) · Chat · Smaller southern surfclam in shallow Gulf water. The northern fishery covers a different range.
+- [MarLIN, Atlantic surf clam](https://www.marlin.ac.uk/species/detail/2006) · Chat · Sand habitat, outline, colour and curved growth lines of Spisula solidissima.
+- [SeaLifeBase, Ensis leei](https://sealifebase.org/summary/Ensis-leei) · Chat · Atlantic jackknife clam records extending to Florida and the Gulf.
+- [Jacksonville Shell Club, Atlantic jackknife clam foot](https://www.jaxshells.org/ensislive1.htm) · Chat · Live animal from packed Florida beach sand and the projecting foot.
+- [Winter, Deits and Hosoi, Localized fluidization burrowing mechanics of Ensis directus](https://pubmed.ncbi.nlm.nih.gov/22623195/) · Chat · Valve contraction and local reduction in sediment drag. Applying the same mechanism to the broader shell is a model assumption.
