@@ -1,5 +1,5 @@
 import {marshPlants,swalePlants} from '../../src/asset-studio/salt-marsh.js';
-import {yaupon,sandHolly,redBay} from '../../src/asset-studio/woodland-edge.js';
+import {yaupon,sandHolly,redBay,sparkleberry} from '../../src/asset-studio/woodland-edge.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,beachPrimrose,duneBlueberry,woodyGoldenrod,frostweed} from '../../src/asset-studio/drift-seed.js';
 import {arrowShrimp} from '../../src/asset-studio/arrow-shrimp.js';
 import {myrtleOak,chapmanOak} from '../../src/asset-studio/dune-scrub.js';
@@ -44,6 +44,7 @@ for(const s of [beachBean,groundcherry,beachCroton,seasideSpurge,seabeachAmarant
 for(const s of [goldenrod,blanketflower,beachPrimrose,duneSandspur])add('Beach','Plants & algae','Foredune',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Woodland',yaupon.id,yaupon.name,yaupon.scientificName,yaupon.note);
 add('Beach','Plants & algae','Woodland',redBay.id,redBay.name,redBay.scientificName,redBay.note);
+add('Beach','Plants & algae','Woodland',sparkleberry.id,sparkleberry.name,sparkleberry.scientificName,sparkleberry.note);
 add('Beach','Plants & algae','Dune scrub',sandHolly.id,sandHolly.name,sandHolly.scientificName,sandHolly.note);
 for(const s of [myrtleOak,chapmanOak,gopherApple,duneBlueberry,woodyGoldenrod,frostweed])add('Beach','Plants & algae','Dune scrub',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -236,6 +237,7 @@ const bedNotes={
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
 
+add('Beach','Animals','Woodland','yellow-rumped-warbler','Yellow-rumped warbler','Setophaga coronata','Watch the scrub edge in fall and winter. A yellow rump flashes between brownish wings with two pale bars. Look for a white throat and small yellow patches on the sides. These visitors share fallen berries and small insects with mockingbirds.');
 add('Beach','Animals','Woodland','northern-mockingbird','Northern mockingbird','Mimus polyglottos','Look for two white bars formed by pale feather tips on each folded wing. When the bird takes off, watch for white patches on the open wings and white outer feathers on its long dark tail. Watch for short runs and pauses as a visitor searches open ground for crickets and grasshoppers. Fallen holly fruit draws the bird under shrubs in autumn and winter.');
 add('Beach','Animals','Marsh & swale','gulf-marsh-fiddler','Gulf marsh fiddler crab','Minuca longisignalis','Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males plant their feet and wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches.');
 add('Beach','Animals','Marsh & swale','blue-winged-teal','Blue-winged teal','Spatula discors','Check shallow ponds from autumn through spring. A spring drake has a white crescent ahead of each eye. Look for a dark eye stripe on the mottled brown birds. Both show powder-blue patches when they spread their wings. Watch them dip their flat bills to sift larvae from the bottom.');

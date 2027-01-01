@@ -124,9 +124,9 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const side=subject.climbAngle>1?-1:1;
   return {sample:true,subject,target:[x,y,z],position:[x+side*d*Math.cos(yaw),y+.74*d,z+side*d*Math.sin(yaw)]};
  }
- if(key==='pink-shrimp'||key==='lesser-scaup'||key==='blue-winged-teal'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='mining-bee'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='rove-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
+ if(key==='pink-shrimp'||key==='lesser-scaup'||key==='blue-winged-teal'||key==='yellow-rumped-warbler'||key==='northern-mockingbird'||key==='green-anole'||key==='green-treefrog'||key==='backswimmer'||key==='water-strider'||key==='eastern-pondhawk'||key==='mining-bee'||key==='southeastern-blueberry-bee'||key==='american-sand-wasp'||key==='american-bird-grasshopper'||key==='beach-darkling-beetle'||key==='beach-earwig'||key==='rove-beetle'||key==='wrack-isopod'||key==='sweat-bee'||key==='common-buckeye'){
   let subject,distance=Infinity;
-  for(const rec of sim.sectorRecords.values())for(const a of (key==='pink-shrimp'?rec.pinks:key==='lesser-scaup'?rec.scaup:key==='blue-winged-teal'?rec.teal:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='backswimmer'?rec.backswimmers:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='mining-bee'?rec.miningBees:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:key==='rove-beetle'?rec.roveBeetles:key==='beach-earwig'?rec.earwigs:key==='wrack-isopod'?rec.isopods:key==='american-bird-grasshopper'?rec.grasshoppers:rec.darklings)??[]){
+  for(const rec of sim.sectorRecords.values())for(const a of (key==='pink-shrimp'?rec.pinks:key==='lesser-scaup'?rec.scaup:key==='blue-winged-teal'?rec.teal:key==='yellow-rumped-warbler'?rec.warblers:key==='northern-mockingbird'?rec.mockingbirds:key==='green-anole'?rec.anoles:key==='green-treefrog'?rec.treefrogs:key==='backswimmer'?rec.backswimmers:key==='water-strider'?rec.striders:key==='eastern-pondhawk'?rec.pondhawks:key==='mining-bee'?rec.miningBees:key==='southeastern-blueberry-bee'?rec.blueberryBees:key==='american-sand-wasp'?rec.sandWasps:key==='sweat-bee'?rec.sweatBees:key==='common-buckeye'?rec.buckeyes:key==='rove-beetle'?rec.roveBeetles:key==='beach-earwig'?rec.earwigs:key==='wrack-isopod'?rec.isopods:key==='american-bird-grasshopper'?rec.grasshoppers:rec.darklings)??[]){
    if(key==='american-bird-grasshopper'&&a.kind!==key)continue;
    if(!a.present||a.alive===false||a.carried)continue;
    const d=Math.hypot(a.x-origin.x,a.z-origin.z);
@@ -136,7 +136,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   const {x,y,z,yaw,size}=subject,u=size*Math.cos(yaw),v=size*Math.sin(yaw);
   if(key==='pink-shrimp')return {sample:true,subject,target:[x,y,z],position:[x+u+2.6*v,y+.73*size,z+v-2.6*u]};
   if(key==='lesser-scaup'||key==='blue-winged-teal')return {sample:true,subject,target:[x,y+.052*size,z],position:[x+.65*u+1.72*v,y+.51*size,z+.65*v-1.72*u]};
-  if(key==='northern-mockingbird')return {sample:true,subject,target:[x-.14*u,y+.04*size,z-.14*v],position:[x+.5*u+1.7*v,y+.48*size,z+.5*v-1.7*u]};
+  if(key==='northern-mockingbird'||key==='yellow-rumped-warbler')return {sample:true,subject,target:[x-.14*u,y+.04*size,z-.14*v],position:[x+.5*u+1.7*v,y+.48*size,z+.5*v-1.7*u]};
   // Leave the nearest wing and antennae beyond the 30 mm near plane.
   if(key==='backswimmer')return {sample:true,subject,target:[x,y,z],position:[x+2.5*u+3.15*v,Math.max(subject.bed+.008,y-2*size),z+2.5*v-3.15*u]};
   if(key==='mining-bee')return {sample:true,subject,target:[x-.11*u,y,z-.11*v],position:[x+1.81*u+3.22*v,y+2.53*size,z+1.81*v-3.22*u]};

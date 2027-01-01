@@ -12,7 +12,7 @@ import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,respondToCue,exert,power} from './wildlife-defence.js';
 import {gulfSector,surveySite} from './wildlife-presence.js';
 import {checkReturnStep} from './wildlife-travel.js';
-import {scrubAccess,smallPrey,catchInsect} from './scrub-foraging.js';
+import {scrubAccess,smallPrey,catchInsect,warblerPassage} from './scrub-foraging.js';
 import {scrubPlot,perchSurface,stemFooting} from './scrub-perch.js';
 import {windfallSource,exposeFruit,scrubFruit} from './woodland-edge.js';
 
@@ -58,6 +58,25 @@ export function woodlandSites(ctx,atShore,mid,key,rng){
  return visits;
 }
 
+// The winter flyway samples the same fruiting edges as resident birds.
+// Keep the survey through summer and apply passage when a visit starts.
+export function warblerSites(ctx,atShore,mid,key,rng){
+ const {land,sector}=ctx,visits=[];
+ function visit(x,z){
+  const plot=scrubPlot(ctx,x,z,key);
+  if(!plot||visits.some(p=>hypot(p.homeX-x,p.homeZ-z)<.6))return;
+  visits.push({kind:'yellow-rumped-warbler',commonName:'Yellow-rumped warbler',scientific:'Setophaga coronata',
+   site:key+'/warbler/'+visits.length,seed:rng()*4294967296>>>0,offset:rng(),interval:.64+.82*rng(),...plot,present:false});
+ }
+ for(const tree of sector.windfalls??[]){
+  if(visits.length>=2)break;
+  const t=2*PI*rng(),r=.4+.6*tree.size;
+  visit(tree.x+r*cos(t),tree.z+r*sin(t));
+ }
+ for(let i=0;i<6&&visits.length<3;i++)visit(...atShore(land,65+14*i,mid+36*(rng()-.5)));
+ return visits;
+}
+
 export function standSongbird(a,land){
  const rig=createBipedRig(a,land);
  a.y=a.bedY+(rig.legH+.38*a.height)*(a.sizeScale??1);
@@ -69,15 +88,20 @@ function arrival(slot,ctx,cycle){
  const {homeX:x,homeZ:z}=p,bed=ctx.land.height(x,z);
  const a={...p,cycle,id:p.site+'/'+cycle,x,y:bed,z,bed,bedY:bed};
  const access=scrubAccess(ctx.ecology,gulfSector(a));
- if(bed<=ctx.seaLevel||rng()>=.71*Math.sqrt(access))return a;
- const len=.218+.046*rng();
+ const migrant=p.kind==='yellow-rumped-warbler';
+ const presence=migrant?.68*warblerPassage(ctx.land.climate.dayOfYear):.71;
+ if(bed<=ctx.seaLevel||rng()>=presence*Math.sqrt(access))return a;
+ const len=migrant?.125+.026*rng():.218+.046*rng();
  Object.assign(a,{speciesId:p.kind,adult:true,lifeStage:'adult',present:true,alive:true,emerged:true,
-  len,size:len,width:.205*len,height:.214*len,wingSpan:1.42*len,visibility:1,stamina:1,
+  len,size:len,width:(migrant?.236:.205)*len,height:(migrant?.236:.214)*len,wingSpan:(migrant?1.62:1.42)*len,visibility:1,stamina:1,
   yaw:rng()*2*PI,phase:rng()*2*PI,tint:rng(),scan:2*PI*rng(),state:'watching'});
  const perch=perchSurface(ctx,p.branch);
- const perched=perch&&perch.radius>.075*len&&rng()<.42;
+ const perched=perch&&perch.radius>.075*len&&rng()<(migrant?.65:.42);
  if(perched){
   Object.assign(a,perch.point(.28+.37*rng()));
+  // A survey locates the patch. The bird searches from its landing
+  // place, which can be many body lengths from the survey point.
+  a.landing={x:a.x,z:a.z};
   a.bedY=a.bed=perch.height(a.x,a.z);
   a.yaw=perch.yaw+PI*(rng()<.5);
  }
@@ -128,7 +152,8 @@ function move(a,dt,ctx,history=false){
  a.rest=max(0,(a.rest??0)-dt);
  const prey=!a.rest&&!a.releaseAlarm&&ctx.light>.09&&seek(a,ctx,history);
  const speed=power(a);
- const dx=a.homeX-a.x,dz=a.homeZ-a.z;
+ const landing=a.branch&&a.landing;
+ const dx=(landing?.x??a.homeX)-a.x,dz=(landing?.z??a.homeZ)-a.z;
  const order={heading:a.yaw,speed:0,flight:false,headYaw:.5*sin(time*2.4+a.phase)};
  a.state=a.rest?'swallowing':ctx.light<=.09?'resting':a.airborne?'landing':elevated?'perched':'watching';
  if(a.releaseAlarm){
@@ -199,7 +224,7 @@ function replay(jobs,ctx){
  }
 }
 
-export function stepMockingbirds(sites,dt,field){
+export function stepSongbirds(residents,dt,field,visitors=[]){
  const c=field.land.climate;
  const light=solarGeometry(c,field.weather).globalWm2/820;
  const ctx={...field,fruit:[],light,ripe:scrubFruit(c.dayOfYear)};
@@ -212,7 +237,7 @@ export function stepMockingbirds(sites,dt,field){
   }
  }
  const jobs=[],live=[];
- for(let i=0;i<sites.length;i++){
+ for(const sites of [residents,visitors])for(let i=0;i<sites.length;i++){
   const a=sites[i];
   if(a.carried)continue;
   if(a.handMemory?.until<=ctx.time)delete a.handMemory;
@@ -244,3 +269,4 @@ export function stepMockingbirds(sites,dt,field){
  if(jobs.length)replay(jobs,ctx);
  for(const a of live)move(a,dt,ctx);
 }
+export {stepSongbirds as stepMockingbirds};

@@ -773,3 +773,10 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [Florida Fish and Wildlife Conservation Commission, Shrimp questions](https://myfwc.com/research/saltwater/crustaceans/shrimp/faq/) · Chat · Night feeding, daytime burial, tail escape and movement out of the nursery.
 - [Cornell Lab, Lesser Scaup identification](https://www.allaboutbirds.org/guide/Lesser_Scaup/id/) · Chat · Crown shape, markings of males and females, flocks and winter habitat.
 - [Cornell Lab, Lesser Scaup life history](https://www.allaboutbirds.org/guide/Lesser_Scaup/lifehistory) · Chat · Diving for aquatic invertebrates and use of sheltered waters. The two animals sharing one local amphipod pool is a simulation hypothesis.
+
+### Sparkleberry and yellow-rumped warblers
+
+- [UF/IFAS Gardening Solutions, Sparkleberry](https://gardeningsolutions.ifas.ufl.edu/plants/trees-and-shrubs/trees/sparkleberry/) · Chat · Florida habitat, dry sand, twisting trunks, spring bells and fall fruit eaten by birds.
+- [NC State Extension, Vaccinium arboreum](https://plants.ces.ncsu.edu/plants/vaccinium-arboreum/) · Chat · Leaf form, flowers and persistence of dark berries into winter.
+- [Cornell Lab, Yellow-rumped Warbler identification](https://www.allaboutbirds.org/guide/Yellow-rumped_warbler/id) · Chat · Size, white throat of the eastern form, subdued winter plumage and yellow rump and flanks.
+- [Cornell Lab, Yellow-rumped Warbler life history](https://www.allaboutbirds.org/guide/Yellow-rumped_Warbler/lifehistory) · Chat · Insects, seasonal use of fruit and open woodland edges. Sharing local sparkleberry windfalls is a simulation hypothesis.

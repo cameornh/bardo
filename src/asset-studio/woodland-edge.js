@@ -16,14 +16,20 @@ export const redBay={
  id:'red-bay',name:'Red bay',scientificName:'Persea borbonia',
  note:'Look for a broad evergreen crown on sheltered, well-drained ground behind the dunes. Reddish trunks fork low beneath pointed leaves. Pale spring flowers give way to dark blue fruit in early fall. Watch the litter beneath a fruiting tree for mockingbirds.'
 };
+export const sparkleberry={
+ id:'sparkleberry',name:'Sparkleberry',scientificName:'Vaccinium arboreum',
+ note:'Look beneath the taller trees for twisting cinnamon stems and small oval leaves. Clusters of white bells in spring give way to nearly black berries that can last into winter. More fruit falls beneath well-lit crowns with flowering neighbours.'
+};
 const ripe=plantWindow(yaupon.id,'fruit-ripe-0');
 const early=plantWindow(sandHolly.id,'fruit-ripe-0');
 export const berrySeason=(day,x,z)=>growthOnDay(ripe,day,x,z);
 
 const autumn=plantWindow(redBay.id,'fruit-ripe-0');
+const late=plantWindow(sparkleberry.id,'fruit-ripe-0');
 // Partition a fixed fruiting area between the sheltered evergreen
 // canopy and the dry ridge. Abundance shares are survey assumptions.
-export const scrubFruit=day=>.6*berrySeason(day)+.15*growthOnDay(autumn,day)+.25*growthOnDay(early,day);
+export const scrubFruit=day=>.45*berrySeason(day)+.15*growthOnDay(late,day)
+ +.15*growthOnDay(autumn,day)+.25*growthOnDay(early,day);
 
 // Annual seed arrival and loss hazards in a patch of stable sand.
 // Occasional wetting is tolerable. Standing salt water excludes roots.
@@ -48,28 +54,48 @@ export function bayRates(e){
  return {arrival:.071*fit,loss:.026+.25*(1-fit)};
 }
 
+// Sandy understory on stable ridges. Occasional wetting is possible,
+// but persistent saturation, spray or moving sand exclude seedlings.
+export function sparkleberryRates(e){
+ const drained=sat((e.depthToWater-.2)/.52)*sat((.58-e.moisture)/.28);
+ const sheltered=sat((.31-e.salinity)/.21)*sat((.46-e.saltSpray)/.34);
+ const stable=sat((.36-e.sandMobility)/.25)*sat((.52-e.slope)/.34);
+ const ridge=sat((e.shoreDistance-55)/30)*sat((184-e.shoreDistance)/30);
+ const fit=drained*sheltered*stable*ridge*e.duneCover*(1-e.rosemaryInhibition);
+ return {arrival:.078*fit*(.64+.36*e.organicMatter),loss:.044+.22*(1-fit)};
+}
+
+// Parentage of pollen, time to first bloom and mature size vary.
+// The root process and the pollen and shade kernels are shared.
+const woodland={
+ [yaupon.id]:{pitch:5.4,salt:0x5a9d3bb1,prefix:'holly',maturity:3,growth:5,pollen:'male',rates:hollyRates},
+ [sandHolly.id]:{pitch:6.2,salt:0x79fa2dd5,maturity:3,growth:5,pollen:'male',rates:hollyRates},
+ [sparkleberry.id]:{pitch:6.4,salt:0x2c318fcb,maturity:5,growth:8,pollen:'neighbour',rates:sparkleberryRates},
+ [redBay.id]:{pitch:8,salt:0x16e82aac,maturity:7,growth:12,pollen:'own',rates:bayRates}
+};
+
 // One potential root per jittered cell, including the halo needed by
 // pollen and light. Consult the same roots on either side of a tile.
 // Constant local hazards give occupancy b/(b+d) and Exp(d) survivor ages.
 export {recruitWoodland as recruitHolly};
 export function recruitWoodland(land,tx,tz,tile,out,variants,species=yaupon){
- const dry=species===sandHolly,bay=species===redBay,pitch=bay?8:dry?6.2:5.4;
- const prefix=bay?'red-bay/':dry?'sand-holly/':'holly/',salt=bay?0x16e82aac:dry?0x79fa2dd5:0x5a9d3bb1;
+ const {pitch,salt,prefix=species.id,maturity,growth,pollen:mode,rates}=woodland[species.id];
+ const bay=species===redBay;
  const d=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
  if(d<22||d>193)return;
  const memo=new Map();
  function root(i,j){
-  const id=prefix+i+'/'+j;
+  const id=prefix+'/'+i+'/'+j;
   if(memo.has(id))return memo.get(id);
   const rng=randomSequence(land.seed^Math.imul(i,0x4b1dcdad)^Math.imul(j,0x1876d417)^salt);
   const x=(i+.17+.66*rng())*pitch,z=(j+.17+.66*rng())*pitch;
-  const e=land.environment(x,z),{arrival,loss}=bay?bayRates(e):hollyRates(e,species);
+  const e=land.environment(x,z),{arrival,loss}=rates(e,species);
   let p;
   if(rng()<arrival/(arrival+loss)){
-   const age=-log(1-rng())/loss,adult=age>=(bay?7:3);
-   const size=(.2+.8*(1-exp(-age/(bay?12:5))))*(.84+.34*rng())*(1-.36*e.saltSpray);
+   const age=-log(1-rng())/loss,adult=age>=maturity;
+   const size=(.2+.8*(1-exp(-age/growth)))*(.84+.34*rng())*(1-.36*e.saltSpray);
    p={id,speciesId:species.id,x,z,y:e.elevation,terrainY:e.elevation,slopeX:e.slopeX,slopeZ:e.slopeZ,
-    age,adult,sex:bay?'both':rng()<.5?'M':'F',size,vitality:arrival/(arrival+loss),yaw:2*PI*rng(),subVariant:rng()<.5?0:1,
+    age,adult,sex:mode!=='male'?'both':rng()<.5?'M':'F',size,vitality:arrival/(arrival+loss),yaw:2*PI*rng(),subVariant:rng()<.5?0:1,
     leanX:e.windDirX*.11*e.windExposure,leanZ:e.windDirZ*.11*e.windExposure,hueShift:(rng()-.5)*.085,
     origin:'dispersed seed'};
   }
@@ -81,7 +107,7 @@ export function recruitWoodland(land,tx,tz,tile,out,variants,species=yaupon){
  // partial shade. The same canopy also covers the lower hollies.
  function lightAt(p){
   const i=floor(p.x/pitch),j=floor(p.z/pitch);
-  const scale=p.speciesId===redBay.id?1:.5;
+  const scale=p.speciesId===redBay.id?1:p.speciesId===sparkleberry.id?.66:.5;
   let shade=0;
   for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
    const q=root(u,v);
@@ -93,20 +119,20 @@ export function recruitWoodland(land,tx,tz,tile,out,variants,species=yaupon){
   return exp(-shade);
  }
  if(bay)for(const p of out){
-  if(p.speciesId===yaupon.id||p.speciesId===sandHolly.id)p.light=lightAt(p);
+  if(p.speciesId===yaupon.id||p.speciesId===sandHolly.id||p.speciesId===sparkleberry.id)p.light=lightAt(p);
  }
  for(let i=floor(tx*tile/pitch);i<(tx+1)*tile/pitch;i++)for(let j=floor(tz*tile/pitch);j<(tz+1)*tile/pitch;j++){
   const p=root(i,j);
   if(!p||floor(p.x/tile)!==tx||floor(p.z/tile)!==tz)continue;
   let pollen=0;
-  if(bay){
-   p.light=lightAt(p);
+  if(bay)p.light=lightAt(p);
+  if(mode==='own'){
    // Mixed flowers, with local pollen supply proportional to crown area.
    pollen=p.adult?p.size**2:0;
-  }else if(p.adult&&p.sex==='F'){
+  }else if(p.adult&&p.sex!=='M'){
    for(let u=i-3;u<=i+3;u++)for(let v=j-3;v<=j+3;v++){
     const q=root(u,v);
-    if(!q?.adult||q.sex!=='M')continue;
+    if(!q?.adult||q===p||q.sex==='F')continue;
     const distance=Math.hypot(q.x-p.x,q.z-p.z);
     pollen+=q.size**2*sat(1-distance/15)**2;
    }
@@ -131,7 +157,7 @@ export function exposeFruit(plot,ctx){
  const phase=ctx.bioHours/interval+offset,cycle=floor(phase);
  if(cycle!==plot.cycle){
   const rng=randomSequence(seed^Math.imul(cycle,0x5bd1e995));
-  const angle=2*PI*rng(),scale=plot.speciesId===redBay.id?2.1:1,r=size*scale*(.41+.92*rng());
+  const angle=2*PI*rng(),scale=plot.speciesId===redBay.id?2.1:plot.speciesId===sparkleberry.id?1.35:1,r=size*scale*(.41+.92*rng());
   const hour=(cycle-offset)*interval;
   // Sample ripeness at abscission, including a winter crop across New Year.
   const date=(ctx.land.climate.dayOfYear??155)-(ctx.bioHours-hour)/24;

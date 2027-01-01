@@ -10,7 +10,7 @@ const lining=contour(33,.014,.0055,.067);
 const tracts={
  breast:contour(1080,.016,.0069,.185),crop:contour(335,.012,.0052,.187),
  throat:contour(1050,.0105,.0044,.161),crown:contour(440,.0068,.0032,.141),
- thigh:contour(86,.008,.00345,.155),tail:contour(120,.014,.0042,.045),
+ rump:lining,thigh:contour(86,.008,.00345,.155),tail:contour(120,.014,.0042,.045),
  mantleBack:contour(265,.014,.005,.12),nape:contour(188,.009,.004,.13),
  bibFront:contour(149,.010,.004,.15),cheek:contour(72,.007,.003,.12),
  fold:contour(482,.020,.008,.133),covert:contour(37,.015,.0053,.117),
@@ -133,11 +133,12 @@ export class FeatherCoat {
    row.g=e.g*(e.proceduralPigment?tint.g:1);
    row.b=e.b*(e.proceduralPigment?tint.b:1);
    const pattern=e.bird.tag[1];
-   if(pattern===-3||pattern===-4){
-    // Match the cap and vane pigment at the root on the tapered
+   if(pattern===-3||pattern===-4||pattern===-5){
+    // Match the cap, flank and vane pigment at the root on the tapered
     // surface. Each tuft carries its own pigment as it grows out.
     const r=sqrt((1-x*x)*(1-.78*x)),y=r*c;
     const amount=pattern===-3?ramp(.5+min(.49-x,y-.12-.34*x,Math.abs(r*s)-.28-.52*x)/.138):
+     pattern===-5?ramp((Math.abs(r*s)-.28)/.35)*(1-ramp((Math.hypot((x+.684)*3.38,(y+.036)*1.95)-.56)/.66)):
      1-ramp((x+.22*Math.abs(y)+.55)/.78);
     const color=e.bird.frame;
     row.r+=(color[0]*tint.r-row.r)*amount;

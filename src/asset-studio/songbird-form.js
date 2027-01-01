@@ -16,7 +16,9 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function model(a,out,segment,oval,alpha,detail,fine){
  const s=sin(a.yaw),c=cos(a.yaw),scale=a.sizeScale??1,L=scale*a.len;
  const rig=a.bipedRig,p=birdAnatomy(a.speciesId),spread=rig.spread;
- const back=blend(ash,[.284,.236,.192],a.tint*.63);
+ const warbler=a.kind==='yellow-rumped-warbler';
+ const lemon=warbler&&blend([.94,.58,.012],[.86,.67,.04],a.tint);
+ const back=warbler?blend([.174,.137,.096],[.268,.241,.199],a.tint):blend(ash,[.284,.236,.192],a.tint*.63);
  const at=(x,y,z=0)=>[a.x+L*(x*c-z*s),a.y+L*(y-x*(a.pitch||0)),a.z+L*(x*s+z*c)];
  const lateral=[-s,0,c],tracts={};
  // The two wide axes of a vane are its shaft and the tangent to its
@@ -40,8 +42,9 @@ function model(a,out,segment,oval,alpha,detail,fine){
   const ordinal=tracts[name]??0;
   tracts[name]=ordinal+1;
   if(fine)row.down={L,ordinal,rank:a.tint};
+  return row;
  }
- function leg(u,v,r,pad=.1){
+ function leg(u,v,r,pad=warbler?.035:.1){
   const row=segment(out,...blend(u,v,-pad),...blend(v,u,-pad),L*r,...feet,alpha,.035,0,1,.35,0,0,.002);
   if(row){row.materialId=mat.leg;row.micro=true;}
  }
@@ -57,7 +60,7 @@ function model(a,out,segment,oval,alpha,detail,fine){
  const pairs=detail?6:3;
  for(let j=.5-pairs;j<pairs;j++){
   const t=j/(pairs-.5),edge=Math.abs(t),outer=edge>.78;
-  const tint=outer?blend(white,ash,.052+1.64*(1-edge)):blend(wing,slate,.24+.26*sin(j*2.4));
+  const tint=outer&&(!warbler||edge>.94)?blend(white,ash,.052+1.64*(1-edge)):blend(wing,slate,.24+.26*sin(j*2.4));
   const w=tailVaneWidth(p,spread)*(detail?1:2);
   const points=tail.map((q,i)=>{
    const dx=L*t*tailHalfSpan(p,spread,i/n);
@@ -72,19 +75,36 @@ function model(a,out,segment,oval,alpha,detail,fine){
  }
  // A tapered mantle overlaps the breast, nape and rump. The small
  // mantle feathers and crown barbs use the same tracts as the waders.
- section('breast',at(.218,.006),at(-.267,-.008),.114,.108,pale);
- section('crop',at(.229,.11),at(.045,-.089),.081,.089,blend(pale,white,.22));
+ const breast=section('breast',at(.218,.006),at(-.267,-.008),warbler?.123:.114,p.keel,pale);
+ if(warbler&&breast){
+  breast.bird.tag[1]=-5;
+  breast.bird.frame=[...lemon,0];
+ }
+ section('crop',at(.229,.11),at(.045,-.089),.081,.089,warbler?[.51,.414,.306]:blend(pale,white,.22));
  section('mantleBack',at(.158,.126-.04*rig.neckPitch),at(-.302,.033),.081,.097,back);
+ if(warbler){
+  // Broad upper tail coverts, visible between the folded wings.
+  for(let j=-2;j<=2;j++){
+   const z=.023*j;
+   section('rump',at(-.156,.093-.006*j*j,z),at(-.32,.058-.004*j*j,z*.79),
+    .034,.016,blend(lemon,back,.038*j*j),lateral);
+  }
+ }
  const {headPoint:head,hfx,hfz,tilt}=faceFrame(a,p,L,at,rig.neckPitch);
  section('nape',head(-.024,-.026,0),at(-.048,.053),.068,.07,back);
- section('bibFront',at(.103,-.007),head(.074,.003,0),.066,.063,blend(pale,white,.37));
- section('crown',head(-.122,-.009,0),head(.087,.003,0),.078,.074,back,up,0,12);
- section('cheek',head(-.067,-.047,0),head(.079,-.024,0),.043,.069,blend(pale,back,.25));
+ section('bibFront',at(.103,-.007),head(.074,.003,0),.066,.063,warbler?white:blend(pale,white,.37));
+ section('crown',head(-.122,-.009,0),head(.087,.003,0),warbler?.085:.078,warbler?.081:.074,back,up,0,12);
+ if(!warbler)section('cheek',head(-.067,-.047,0),head(.079,-.024,0),.043,.069,blend(pale,back,.25));
  const tip=t=>head(.9*p.head+p.bill*t,-.011+p.bill*tilt*t,0);
- section('bill',tip(-.26),tip(1.04),.013,.013,jet,up,0,11,mat.bill);
+ const thickness=warbler?.010:.013;
+ section('bill',tip(-.26),tip(1.04),thickness,thickness,jet,up,0,11,mat.bill);
  for(const side of [-1,1]){
   const face=(x,y,z)=>head(x,y,z*side);
-  if(detail){
+  if(warbler&&detail){
+   section('eyering',face(.03,-.007,.079),face(-.002,-.011,.08),.005,.004,white);
+   eye(face(.014,.006,.081),.016,.006,[.035,.021,.012]);
+   eye(face(.014+.003*side*(a.gazeYaw||0),.006+.002*(a.gazePitch||0),.086),.011,.004,jet);
+  }else if(detail){
    eye(face(.014,.006,.070),.015,.006,jet);
    eye(face(.014,.006,.073),.012,.005,[.57,.408,.111]);
    eye(face(.015+.002*side*(a.gazeYaw||0),.006+.002*(a.gazePitch||0),.077),.007,.004,jet);
@@ -150,8 +170,8 @@ function model(a,out,segment,oval,alpha,detail,fine){
    const origin=fold(folded(base,theta,.073,.049),arm(t,-.051,.007+.008*rank));
    const end=fold(folded(reach,theta-.045,.082+.005*rank,.064+.006*rank),
     arm(t,.127-.046*rank+.029*sin(PI*t),.019+.008*rank));
-   const col=blend(slate,back,.29+.28*rank+.12*sin(j*4.));
-   section('covert',origin,end,(.025+.032*spread)*(detail?1:2.12),.0055,col,tangent(theta,origin,end),.735-.041*rank+.035*cos(j*3.6));
+   const col=warbler?blend(wing,back,.24+.2*rank+.11*sin(j*4.)):blend(slate,back,.29+.28*rank+.12*sin(j*4.));
+   section('covert',origin,end,(.025+.032*spread)*(detail?1:2.12),.0055,col,tangent(theta,origin,end),(warbler?.838:.735)-.041*rank+.035*cos(j*3.6));
   }
  }
  for(const b of rig.legs){
@@ -173,11 +193,11 @@ export function drawSongbirds(rec,camera,limit,out,segment,oval,record,outside,f
   const q=p.fruit;
   if(!q?.exposed||q.eaten||distance(q)>min(limit,7))continue;
   const r=q.radius;
-  const skin=p.speciesId==='red-bay'?[.019,.031,.077]:[.54,.022,.009];
+  const skin=p.speciesId==='sparkleberry'?[.021,.014,.036]:p.speciesId==='red-bay'?[.019,.031,.077]:[.54,.022,.009];
   const row=oval(out,q.x,q.y,q.z,r,0,0,0,0,r,.97,...skin,1,.04,0,.39,0,0,0);
   if(row)row.materialId='berry-pulp';
  }
- for(const raw of rec.mockingbirds){
+ for(const group of [rec.mockingbirds,rec.warblers])for(const raw of group??[]){
   if(!raw.present||raw.alive===false||!raw.bipedRig||outside?.(raw))continue;
   const d=distance(raw),range=min(limit,37);
   if(d>=range)continue;

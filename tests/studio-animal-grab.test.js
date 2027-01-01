@@ -156,6 +156,10 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  bayVisitors.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  bayVisitors.ecology.reset(winter.seed,winter.climate);
  bayVisitors.spawnSector(1,winter,'bay');
+ bayVisitors.spawnSector(0,winter,'gulf');
+ const warbler=bayVisitors.sectorRecords.get('gulf:0').warblers.find(a=>a.present);
+ assert.ok(warbler);
+ forms.set(warbler.kind,{a:warbler,group:'warblers'});
  for(const group of ['scaup','pinks']){
   const a=bayVisitors.sectorRecords.get('bay:1')[group].find(a=>a.present);
   assert.ok(a,group);
@@ -384,7 +388,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(group==='mockingbirds'||group==='teal'||group==='scaup'){
+  if(group==='mockingbirds'||group==='warblers'||group==='teal'||group==='scaup'){
    const step=group==='teal'?stepTeal:group==='scaup'?stepBottomSites:stepMockingbirds;
    assert.ok(a.releaseAlarm&&a.handMemory.until===35&&a.bipedRig.motion.feet.every(f=>!f.plant),id);
    const start=a.x;

@@ -343,6 +343,16 @@ export const beachBirdGLSL=/* glsl */`
    }else if(data.y==-4.){
     // Pigment at the base of a vane fades along the barbs.
     color=mix(frame.rgb,color,smoothstep(-.55,.23,p.x+.22*abs(p.y)));
+   }else if(data.y==-5.){
+    // The yellow patch follows the taper of the breast. Break its
+    // edge along the barbs and keep the median underside pale.
+    float grain=barbNoise(p.xy*vec2(19.,32.));
+    vec2 q=(p.xy+vec2(.684,.036))*vec2(3.38,1.95);
+    float flank=smoothstep(.28,.63,abs(p.z));
+    float patchWeight=1.-smoothstep(.56,1.22,length(q)+.12*grain);
+    float streak=sin(19.*p.y+8.*p.x+.48*grain);
+    color=mix(color,vec3(.198,.142,.088),.54*flank*smoothstep(.41,.99,streak)*(1.-smoothstep(.8,1.45,length(.69*q))));
+    color=mix(color,frame.rgb,patchWeight*flank);
    }
    // The sign of the boundary selects a pale tip or a pale base.
    if(data.y==-2.&&data.z!=0.){

@@ -28,7 +28,7 @@ register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
 register('wedge belfry crook hollow-cheek','shore',14,3,2);
 register('shroud-worm black-worm coal-grub forktail cowl-slug','shore',1.7,.45,1);
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
-register('laughing-gull royal-tern sanderling willet ruddy-turnstone great-blue-heron blue-winged-teal lesser-scaup northern-mockingbird','air',10,2.7,2.4);
+register('laughing-gull royal-tern sanderling willet ruddy-turnstone great-blue-heron blue-winged-teal lesser-scaup northern-mockingbird yellow-rumped-warbler','air',10,2.7,2.4);
 register('raccoon','air',10,3,2);
 register('green-treefrog green-anole racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab gulf-marsh-fiddler purple-marsh-crab marsh-tree-crab eyed-crab hermit-crab bead-hermit bay-hermit-crab','shore',2.8,.85,1.2);

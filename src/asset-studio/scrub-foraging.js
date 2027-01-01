@@ -6,6 +6,10 @@ import {scrubFruit} from './woodland-edge.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
 
+// Short woodland visits from an open flyway. Taper both ends of the
+// winter season in the same way for the local and regional surveys.
+export const warblerPassage=day=>sat((124-day)/38)+sat((day-266)/49);
+
 // Approximate the temperature of a small basking animal. Sun warms the
 // body above air temperature, with a smaller gain in a strong breeze.
 export function baskingTemperature(air,light,wind){
@@ -45,11 +49,16 @@ export function searchScrub(eco,kind,key,hours,share,f,exposure,young,adults){
  const effort=huntingWindow(body,light)*accessible;
  // Small birds can handle larger prey and forage on cooler days.
  // Their insect encounters fall as alternative fruit ripens.
- const birds=sat((light-.09)/.24)*accessible*(1-.69*scrubFruit(f.season?.day??155));
+ const day=f.season?.day??155;
+ const birds=sat((light-.09)/.24)*accessible*(1-.69*scrubFruit(day));
  // Exposure to a passing hunter is shared by successive cohorts at
  // this edge. Observed strikes replace the hazard for this stage only.
  const lizard=-Math.expm1(-.009*effort*hours/24);
- const bird=-Math.expm1(-.004*birds*hours/24);
+ // Add winter effort only on prey small enough for the second
+ // bill. Both rates act on the same survivors and share meal credit.
+ const pressure=.004*birds*hours/24;
+ const bird=-Math.expm1(-pressure);
+ const mixed=-Math.expm1(-pressure*(1+.46*warblerPassage(day)));
  function take(stage,stock,canSwallow){
   const units=insectMass[stage];
   const loss=(hunter,demand)=>{
@@ -59,7 +68,8 @@ export function searchScrub(eco,kind,key,hours,share,f,exposure,young,adults){
   };
   const first=canSwallow?loss('anole',stock*lizard):0;
   const size={kind,adult:stage==='adults',voice:1};
-  return first+(smallPrey(size,.242)?loss('songbird',(stock-first)*bird):0);
+  const hazard=smallPrey(size,.141)?mixed:bird;
+  return first+(smallPrey(size,.242)?loss('songbird',(stock-first)*hazard):0);
  }
  return {young:take('nymphs',young,smallPrey({kind,adult:false,voice:1})),adults:take('adults',adults,smallPrey({kind,adult:true,voice:1}))};
 }

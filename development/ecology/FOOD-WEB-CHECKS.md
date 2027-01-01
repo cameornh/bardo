@@ -1465,3 +1465,20 @@ The [CPU checks](../../tests/studio-shallows-visitors.test.js) found the followi
 Scaup start afloat at the draft that balances their weight, with both feet clear of the bed. The shallow dive also reached prey at 30 and 60 steps per second.
 
 The [regional histories](../../tools/asset-studio/build-coastal-history.mjs) now include both feeding pathways. Each of four coastlines ran for 15 years before the sampling year. [Replaying all 96 intervals](../../tools/asset-studio/dune-years.mjs) on the CPU reproduced the saved states with a maximum absolute difference of 4.66 × 10⁻¹⁰ or less. Both guide portraits were recaptured in the live renderer.
+
+## Sparkleberry and yellow-rumped warblers
+
+[Sparkleberry](../../tests/results/shell-island-field-guide/sparkleberry.webp) uses the [woodland root survey](../../src/asset-studio/woodland-edge.js). One potential site occupies each 6.4 m square. Occupancy and age follow the limiting distribution of seed arrival and tree loss at fixed soil conditions. Waterlogging, salt, mobile sand and exposure reduce establishment. A five-year-old tree can flower in spring. Fruit set depends on other mature crowns within 15 m, including across tile boundaries. Overhead red bay limits light. A severed stem can no longer supply new windfalls.
+
+[Yellow-rumped warblers](../../tests/results/shell-island-field-guide/yellow-rumped-warbler.webp) visit from an open flyway. The winter form uses the eastern white throat and a 125–151 mm body length. The local survey and [regional insect budget](../../src/asset-studio/scrub-foraging.js) share the same seasonal window. A bird searches from its landing place. Warblers and mockingbirds can see the same windfall, and the first bill to reach it takes the berry. An insect catch debits its local life stage and counts toward background predation. Elapsed visits replay at 24 Hz in order of exposure to fallen fruit. Earlier insect losses belong to regional history.
+
+The [CPU checks](../../tests/studio-sparkleberry-warblers.test.js) compare the following cases.
+
+- On 10,000 sheltered sites, 6,048 initial trees averaged 22.59 years with a standard deviation of 22.20. A 400-year control starting empty had 5,964 trees averaging 22.57 years with a standard deviation of 22.41. Under stronger spray the counts fell to 1,337 and 1,433. Mature trees made up 41% of both exposed samples. Submerged sites stayed empty.
+- A single 144 m square and sixty-four 18 m tiles gave identical roots, shade and pollen. An isolated mature plant flowered without producing berries. Darkness, cover and oversized prey prevented a strike.
+- After 26 seconds on a level patch, the direct and continuous winter surveys had the same 40 birds in 56 plots. Mean displacement was 0.182 m with a standard deviation of 0.099 m. Speed averaged 0.048 m/s with a standard deviation of 0.078 m/s. Summer and absent cover each prevented arrivals.
+- An intact perch supported the bird while a cut released both feet. Changing view distance preserved the pose. Local and worker decisions agreed. A transfer between sectors and a save during escape preserved one bird and its state.
+
+The site pitch, flowering age, pollen range, 15% share of regional fruiting area and 46% extra winter effort on small insects are model assumptions. Leaf sprays represent groups of leaves. Windfalls sample a small area of litter. Fruit eaten there leaves with the visitor. Breeding and travel outside Shell Island, and individual seeds growing into the next generation, are outside this survey. The [source notes](SOURCES.md#sparkleberry-and-yellow-rumped-warblers) distinguish field observations from the proposed local feeding link.
+
+The [regional histories](../../tools/asset-studio/build-coastal-history.mjs) now include the fruit partition and winter hunting effort. Each of four coastlines ran for 15 years before the sampling year. The [CPU replay](../../tools/asset-studio/dune-years.mjs) reproduced 96 consecutive checkpoint intervals with a maximum absolute difference of 3.16 × 10⁻¹⁰ or less. This checks the handoff between dates. It does not establish an invariant distribution for the entire island.

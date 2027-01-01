@@ -3273,3 +3273,61 @@ export function growRedBay(spec,seed,young){
  }
  return asset;
 }
+
+// Several low, crooked trunks with ascending forks. Each tuft stands
+// for a leafy spray, each pendant cluster shares a node through ripening.
+export function growSparkleberry(spec,seed,stage){
+ const rng=randomSequence(seed),turn=TAU*rng();
+ const asset={id:'example-'+spec.id+['','-flowering','-young'][stage],speciesId:spec.id,
+  name:spec.name+['',' · flowers only',' · young'][stage],spacing:.05,duration:3,parts:[],
+  ecology:{guild:'woodland',scientificName:spec.scientificName,maxRenderDist:288,conform:.041,canopyTint:[.083,.155,.049]}};
+ const vector=(phi,y)=>new Vector3(Math.cos(phi),y,Math.sin(phi));
+ function spray(s,lo){
+  const wood=s.section;
+  for(let i=0;i<11;i++){
+   const t=lo+(1-lo)*(i+.75)/11,phi=turn+i*GOLDEN+.4*centered(rng);
+   const node=mountOnCapsule(wood,t*s.length,phi),axis=vector(phi,.26+.59*t);
+   const len=(.42+.16*rng())*(1-.41*t*t);
+   addRibbon(wood,'wood-'+i,node,axis,UP,len*.88,.049,.12,.17,'scrub-bark');
+   wood.marks.at(-1).color='#995c3a';
+   for(let j=0;j<5;j++){
+    const angle=phi+(j-2)*.45;
+    const leaf=vector(angle,.20+.38*t+.72*centered(rng));
+    const base=mountOnCapsule(wood,t*s.length+.017*(j-2),angle);
+    addRibbon(wood,'leaf-'+i+'-'+j,base,leaf,UP,len*(.58+.37*rng()),.266+.105*rng(),
+     -.18+.27*centered(rng),.32,'myrtle-leaf',1.56,.17,1.24*centered(rng));
+    wood.marks.at(-1).color=t+.51*rng()>1.29?'#99a249':rng()>.54?'#506e37':'#40592b';
+   }
+   // Leave the basal node vegetative. Even the fullest branch has
+   // 66 leaf and wood marks plus at most 60 flower and fruit marks.
+   if(rng()>.53||stage===2||i===0)continue;
+   for(let k=0;k<2;k++){
+    const a=phi+.42*k,hanging=vector(a,-.78-.63*k),base=mountOnCapsule(wood,t*s.length-.041*k,a);
+    addDab(wood,'bloom-'+i+'-'+k,base,hanging,UP,.079,.39,.14,.29,'herb-stem');
+    wood.marks.at(-1).color='#f6efd9';
+    if(stage===0)for(const [phase,col] of [['green','#96a44a'],['ripe','#32314a']]){
+     addDab(wood,'fruit-'+phase+'-'+i+'-'+k,base,hanging,UP,.084,.56,0,.18,'berry-pulp');
+     wood.marks.at(-1).color=col;
+    }
+   }
+  }
+ }
+ for(let i=0;i<3;i++){
+  const yaw=turn+TAU*i/3,origin=vector(yaw,0).multiplyScalar(.083);
+  const stem=makeSegment('stem-'+i,'Sparkleberry trunk',origin,axisVec(yaw,.34+.35*rng()),1.19+.61*rng(),.066,
+   'ground','scrub-bark',4450,419,12800);
+  const fork=makeSegment('fork-'+i,'Crooked leader',stem.tip,axisVec(yaw+1.96,.22+.31*rng()),1.42+.84*rng(),.046,
+   stem.section.id,'scrub-bark',1860,175,4890);
+  asset.parts.push(stem.section,fork.section);
+  spray(fork,.14);
+  for(let j=0;j<2;j++){
+   const parent=j?fork:stem;
+   const from=parent.tip.clone().addScaledVector(parent.dir,-parent.length*(.19+.31*rng()));
+   const arm=makeSegment('arm-'+i+'-'+j,'Fruiting bough',from,axisVec(yaw+(j?.83:-.63),1.79-.79*j),1.09+.54*rng(),.031,
+    parent.section.id,'scrub-bark',524,60,1860);
+   asset.parts.push(arm.section);
+   spray(arm,.04);
+  }
+ }
+ return asset;
+}

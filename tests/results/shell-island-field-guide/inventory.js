@@ -445,6 +445,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Plants & algae",
+  "habitat": "Woodland",
+  "id": "sparkleberry",
+  "name": "Sparkleberry",
+  "latin": "Vaccinium arboreum",
+  "note": "Look beneath the taller trees for twisting cinnamon stems and small oval leaves. Clusters of white bells in spring give way to nearly black berries that can last into winter. More fruit falls beneath well-lit crowns with flowering neighbours."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "sand-holly",
   "name": "Sand holly",
@@ -2106,6 +2115,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Woodland",
+  "id": "yellow-rumped-warbler",
+  "name": "Yellow-rumped warbler",
+  "latin": "Setophaga coronata",
+  "note": "Watch the scrub edge in fall and winter. A yellow rump flashes between brownish wings with two pale bars. Look for a white throat and small yellow patches on the sides. These visitors share fallen berries and small insects with mockingbirds."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Woodland",
   "id": "northern-mockingbird",
   "name": "Northern mockingbird",
   "latin": "Mimus polyglottos",
@@ -2296,17 +2314,6 @@ const inventory=[
   "habitat": "Woodland",
   "id": null,
   "name": "Southern magnolia",
-  "latin": "",
-  "note": "Canopy gaps alter understory light, berries and litter.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Sparkleberry",
   "latin": "",
   "note": "Canopy gaps alter understory light, berries and litter.",
   "item": 18,
@@ -3310,17 +3317,6 @@ const inventory=[
   "name": "Gopher tortoise",
   "latin": "",
   "note": "Test basking, plant cover, prey encounters and dry refuges.",
-  "item": 19,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Woodland",
-  "id": null,
-  "name": "Yellow-rumped warbler",
-  "latin": "",
-  "note": "Couple cover, seasonal prey and fruit to foraging visits.",
   "item": 19,
   "category": "Vertebrates"
  },

@@ -5,7 +5,7 @@ import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tid
 import {inundation,marshById,swaleById,swalePlants,swaleBank,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,woodyGoldenrod,frostweed,beachPrimrose,recruitDrift,recruitStolons} from './drift-seed.js';
-import {yaupon,sandHolly,redBay,recruitWoodland} from './woodland-edge.js';
+import {yaupon,sandHolly,redBay,sparkleberry,recruitWoodland} from './woodland-edge.js';
 import {myrtleOak,recruitScrub,chapmanOak,recruitChapman} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -679,7 +679,7 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh,swale,scrub,chapman,chrysoma,verbesina,drift,perennial,autumn,apple,holly,dryHolly,bays,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
+  let marsh,swale,scrub,chapman,chrysoma,verbesina,drift,perennial,autumn,apple,holly,dryHolly,berries,bays,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     // A missing asset leaves its slot empty. Never turn it into a reed.
@@ -692,9 +692,9 @@ export class Wetland {
      (bays??=[])[a.id.endsWith('-young')?2:0]=variant;
      continue;
     }
-    if(a.speciesId===yaupon.id||a.speciesId===sandHolly.id){
+    if(a.speciesId===yaupon.id||a.speciesId===sandHolly.id||a.speciesId===sparkleberry.id){
      const stage=a.id.endsWith('-young')?2:a.id.endsWith('-flowering')?1:0;
-     const slots=a.speciesId===sandHolly.id?(dryHolly??=[]):(holly??=[]);
+     const slots=a.speciesId===sparkleberry.id?(berries??=[]):a.speciesId===sandHolly.id?(dryHolly??=[]):(holly??=[]);
      slots[stage]=variant;
      continue;
     }
@@ -733,7 +733,7 @@ export class Wetland {
    if (count === 1) speciesPool.push({variant: 0, spec: COASTAL_SPECIES[0]});
    else for (let v = 0; v < Math.min(count, COASTAL_SPECIES.length); v++) speciesPool.push({variant: v, spec: COASTAL_SPECIES[v]});
   }
-  if(!speciesPool.length&&!marsh&&!swale&&!bays&&autumn===undefined&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
+  if(!speciesPool.length&&!marsh&&!swale&&!bays&&!berries&&autumn===undefined&&perennial===undefined&&drift===undefined&&scrub===undefined)return [];
 
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
@@ -995,6 +995,7 @@ export class Wetland {
   if(dryHolly)recruitWoodland(this,tx,tz,REED_TILE,out,dryHolly,sandHolly);
   if(chapman)recruitChapman(this,tx,tz,REED_TILE,out,chapman);
   if(chrysoma!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,chrysoma,randomSequence(salt^0x57c1b9a3),woodyGoldenrod);
+  if(berries)recruitWoodland(this,tx,tz,REED_TILE,out,berries,sparkleberry);
   if(bays)recruitWoodland(this,tx,tz,REED_TILE,out,bays,redBay);
   if(verbesina!==undefined)recruitStolons(this,tx,tz,REED_TILE,out,verbesina,randomSequence(salt^0x62dc853b),frostweed);
   if(this.varyPlantTraits)varyCrowns(this.seed,out);

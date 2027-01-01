@@ -1,6 +1,6 @@
 import {marshPlants,swalePlants} from './salt-marsh.js';
 import {beachBean,groundcherry,goldenrod,gopherApple,beachCroton,seasideSpurge,seabeachAmaranth,duneSandspur,blanketflower,duneBlueberry,woodyGoldenrod,frostweed,beachPrimrose} from './drift-seed.js';
-import {yaupon,sandHolly,redBay} from './woodland-edge.js';
+import {yaupon,sandHolly,redBay,sparkleberry} from './woodland-edge.js';
 import {myrtleOak,chapmanOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
@@ -11,7 +11,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growChapmanOak, growHolly, growRedBay, growGopherApple, growDuneBlueberry, growWoodyGoldenrod, growFrostweed, growBeachBean, growGroundcherry, growGoldenrod, growCroton, growSpurge, growAmaranth, growSandspur, growBlanketflower, growBeachPrimrose,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak, growChapmanOak, growHolly, growRedBay, growSparkleberry, growGopherApple, growDuneBlueberry, growWoodyGoldenrod, growFrostweed, growBeachBean, growGroundcherry, growGoldenrod, growCroton, growSpurge, growAmaranth, growSandspur, growBlanketflower, growBeachPrimrose,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -96,6 +96,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   const bean=growBeachBean(beachBean,seed^0x54ba9cd);
   const apple=growGopherApple(gopherApple,seed^0x1977c43);
   const chapmans=[false,true].map(young=>growChapmanOak(chapmanOak,seed^0x7183e57,young));
+  const berries=[0,1,2].map(stage=>growSparkleberry(sparkleberry,seed^0x4d3138b,stage));
   const bays=[false,true].map(young=>growRedBay(redBay,seed^0x14fced3,young));
   const sandHollies=[0,1,2].map(stage=>growHolly(sandHolly,seed^0x7c5acba,stage));
   const hollies=[0,1,2].map(stage=>growHolly(yaupon,seed^0x5c2b17d,stage));
@@ -116,9 +117,9 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   const amaranth=growAmaranth(seabeachAmaranth,seed^0x276c1b4);
   const sandspur=growSandspur(duneSandspur,seed^0x451bdfa);
   const primrose=growBeachPrimrose(beachPrimrose,seed^0x24abe27);
-  library.assets.push(...herbs,...hollies,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur,...sandHollies,...chapmans,chrysoma,verbesina,...bays);
+  library.assets.push(...herbs,...hollies,croton,blanket,blueberry,spurge,primrose,amaranth,sandspur,...sandHollies,...chapmans,chrysoma,verbesina,...bays,...berries);
   herbs.push(blanket,primrose);
-  library.families.push({id:'example-woodland',name:'Woodland edge',members:[...hollies,...sandHollies,...chapmans,chrysoma,verbesina,...bays].map(a=>({assetId:a.id,weight:1}))});
+  library.families.push({id:'example-woodland',name:'Woodland edge',members:[...hollies,...sandHollies,...chapmans,chrysoma,verbesina,...bays,...berries].map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-dune-herbs',name:'Dune herbs',members:herbs.map(a=>({assetId:a.id,weight:1}))});
   library.families.push({id:'example-swale',name:'Freshwater swale',members:swale});
   library.families.push({id:'example-strand',name:'Open strand',members:[{assetId:bean.id,weight:1},{assetId:croton.id,weight:1},{assetId:spurge.id,weight:1},{assetId:amaranth.id,weight:1},{assetId:sandspur.id,weight:1}]});
