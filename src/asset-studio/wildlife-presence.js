@@ -5,8 +5,13 @@ import {gulfPassages,schoolShare} from './gulf-cohorts.js';
 
 // Sectors own these slots. They must never be duplicated in the resident
 // roster. Archived censuses have no position and are not contact candidates.
-export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal','treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds'];
+export const groups=['callSites','duneSites','visitors','mackerel','squid','grasshoppers','darklings','isopods','earwigs','roveBeetles','croakers','spots','gulfFlounders','bluefish','raccoons','mullet','menhaden','sweatBees','buckeyes','sandWasps','blueberryBees','miningBees','teal','scaup','pinks','treefrogs','pondhawks','striders','backswimmers','anoles','mockingbirds'];
 export const gulfSector=v=>'gulf:'+Math.floor((ALONG_DIR_X*v.x+ALONG_DIR_Z*v.z)/FAUNA_SECTOR_M);
+
+export function shoreSector(land,a){
+ const gulf=gulfSector(a);
+ return land?.shoreDistance?.(a.x,a.z)>=175?'bay:'+gulf.slice(5):gulf;
+}
 
 export function passageSupply(eco,v,key){
  const c=eco?.migration?.[v.speciesId],passage=gulfPassages[v.speciesId];
@@ -64,7 +69,7 @@ export function surveySite({kind,commonName,scientific,site,seed,offset,interval
  return {kind,commonName,scientific,site,seed,offset,interval,homeX,homeZ,...(branch?{branch}:{}),...(forage?{forage}:{}),present:false};
 }
 
-export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','teal','treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
+export const visitorGroups=['isopods','earwigs','roveBeetles','striders','backswimmers','anoles','mockingbirds','teal','scaup','pinks','treefrogs','pondhawks','sandWasps','blueberryBees','miningBees'];
 
 // Open surveys sample a staggered sequence of visits. Transfer the
 // individual, never the source of future arrivals, between sites.
@@ -86,8 +91,7 @@ export function transferVisitors(sim){
   for(let i=sites.length-1;i>=0;i--){
    const a=sites[i];
    if(!a.present||a.carried||a.alive===false)continue;
-   const gulf=gulfSector(a);
-   const next=sim.land?.shoreDistance?.(a.x,a.z)>=175?'bay:'+gulf.slice(5):gulf;
+   const next=shoreSector(sim.land,a);
    if(key===next)continue;
    const target=sim.sectorRecords.get(next);
    if(!target)continue;

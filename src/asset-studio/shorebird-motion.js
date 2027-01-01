@@ -1,7 +1,7 @@
 import {trailingChain,resizeChain,advanceChain} from './passive-chain.js';
 import {contactForces,solveLimb} from './ground-stride.js';
 import {contactSpace,footing,reaction,resolveTrunk} from './animal-support.js';
-import {localWater} from './limb-water.js';
+import {localWater,floatingCenter} from './limb-water.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {billLandmarks} from './beach-birds.js';
 import {birdAnatomy,liveBirdForms} from './shorebird-form.js';
@@ -13,6 +13,7 @@ const bound=(x,r)=>min(r,max(-r,x));
 // Reference length (m), mass (kg), fraction of length squared swept
 // by one extended foot. A growing animal has the same bulk density.
 const build={
+ 'lesser-scaup':[.433,.79,.034],
  'blue-winged-teal':[.39,.365,.016],
  'northern-mockingbird':[.242,.048,.0008],
  'american-oystercatcher':[.43,.55,.002],
@@ -53,7 +54,7 @@ function frameOf(a){
   reach:R*.91,stride:stanceTravel?.89*travel:.79*R,stanceTravel,legExposed:R>H,
   clearance:max(.28*R,1.13*toes),stepTime:(.145+.56*toes/L)*sqrt(L),sole:.006*L,
   contactTolerance:R*.20,variableCadence:true,maxTurn:7,inertia:.038*L*L,
-  webArea:web*L*L,planArea:.105*L*L,frontalArea:.048*L*L,depth:.29*L,density:370};
+  webArea:web*L*L,planArea:.105*L*L,frontalArea:.048*L*L,depth:.29*L,density:p.immersedDensity??370};
 }
 
 function joints(a,s,frame){
@@ -105,6 +106,17 @@ export function initBird(a,frame=frameOf(a)){
  }
  joints(a,s,frame);
  return s;
+}
+
+export function floatBird(a,surface){
+ const frame=frameOf(a);
+ a.y=floatingCenter(surface,frame);
+ const s=initBird(a,frame);
+ for(const foot of s.feet){
+  foot.y=a.y-.103*frame.length;
+  foot.plant=false;
+ }
+ joints(a,s,frame);
 }
 
 const bodyKeys=['x','y','z','yaw','vx','vy','vz','airborne','headYaw','pitch','roll','bedY','bed','speed'];

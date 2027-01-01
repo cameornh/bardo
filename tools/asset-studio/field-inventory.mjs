@@ -246,6 +246,8 @@ add('Beach','Animals','Shallows','great-blue-heron','Great blue heron','Ardea he
 add('Beach','Animals','Marsh & swale','marsh-tree-crab','Marsh tree crab','Aratus pisonii','Look for a small olive-brown crab with long legs and orange pincers on the bay side. At low water it grazes at the foot of smooth cordgrass. As the water rises, watch alternate feet take hold higher up the stem.');
 add('Beach','Animals','Marsh & swale','purple-marsh-crab','Purple marsh crab','Sesarma reticulatum','Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass.');
 add('Beach','Animals','Shallows','bluefish','Bluefish','Pomatomus saltatrix','A blue-green back, forked tail and black mark at the base of the side fin distinguish this fast hunter. Watch a school split up to chase small fish.');
+add('Beach','Animals','Shallows','pink-shrimp','Pink shrimp','Farfantepenaeus duorarum','Look for a dark spot midway down the pink abdomen. Small shrimp shelter in bay grass. Larger ones rake the sandy Gulf bottom after dark.');
+add('Beach','Animals','Shallows','lesser-scaup','Lesser scaup','Aythya affinis','Check sheltered bays for small winter flocks. A peaked crown, yellow eye and blue-grey bill stand out on a drake. Females show white at the bill base. Watch the feet paddle down to the bottom for amphipods.');
 add('Beach','Animals','Shallows','gulf-flounder','Gulf flounder','Paralichthys albigutta','Three ringed spots break up the mottled camouflage. This stylized flounder has matching fin fringes and two eyes set evenly across the centerline. From the side, look for a small, fan-shaped pectoral fin rising between the front rings. The tail drives a sudden strike at passing fish.');
 add('Beach','Animals','Shallows','ruddy-turnstone','Ruddy turnstone','Arenaria interpres','Look along the Gulf wash and stranded wrack, especially in the cooler months. Orange legs and a short, stout bill distinguish this visitor. The dark bib and brown back give way to bolder black, white and chestnut markings in spring. Watch it step toward a beach hopper and dip its bill before the hopper jumps or burrows.');
 add('Beach','Animals','Shallows','willet','Willet','Tringa semipalmata','Look for a straight dark bill, slate legs and a grey-brown back. A broad white stripe shows across each dark wing in flight. On the bay flats watch a willet turn toward an exposed fiddler crab, step within reach and lower its bill. A crab inside its burrow is out of reach.');
@@ -280,7 +282,7 @@ const handling=[
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','bead-hermit','bay-hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
- [['blue-winged-teal'],'Watch the wings open on release and the feet start paddling on landing.'],
+ [['blue-winged-teal','lesser-scaup'],'Watch the wings open on release and the feet start paddling on landing.'],
  [['green-treefrog'],'Lift a frog clear of its perch and let go. Watch the hind feet push off sand or kick against the water.'],
  [['backswimmer'],'Try lifting it out of the pond by a hind leg. Release it over deep water and watch it dive, coast and return for air.'],
  [['water-strider'],'You can lift it by an outstretched leg. Watch the feet regain purchase on the water after release.'],
@@ -297,7 +299,7 @@ const handling=[
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
- [['grass-shrimp','arrow-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
+ [['grass-shrimp','arrow-shrimp','pink-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
  [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six muted tan stripes along the adult’s back as it bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],

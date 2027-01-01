@@ -150,6 +150,7 @@ import {treefrogSites,stepTreefrogs} from './green-treefrog.js';
 import {holdFrog} from './treefrog-body.js';
 import {drawTreefrogs} from './treefrog-form.js';
 import {drawAnoles} from './anole-form.js';
+import {bottomSites,stepBottomSites} from './shallow-visitors.js';
 import {tealSites,stepTeal} from './blue-winged-teal.js';
 import {woodlandSites,stepMockingbirds} from './mockingbird.js';
 import {anoleSites,stepAnoles} from './green-anole.js';
@@ -1507,22 +1508,32 @@ export class CoastalFaunaSim {
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,addResident);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
-   if(band==='bay'&&this.habitatTravel&&this.smallBedWildlife&&land.barrierRunup&&
-      this.ecology?.origins&&this.ecology.barrierWildlife){
-    const survey=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62177));
-    const sites=seaLevel===0?meadow:findSectorSeagrass(land,aStart,aEnd,226,286,0);
-    // Preserve an active save's exact roster. Start any missing meadow
-    // surveys on the next visit, including available shells and blades.
-    const census=this.archive.get(secKey);
-    const returningToShore=!census||census.awaySince!=null;
-    if(returningToShore||census.arrowSurvey)
-     surveyArrows(land,sites,this.ecology,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62893)),
-      (spec,seed)=>pushAgent(spec,false,makeRng(seed)));
-    if(returningToShore||census.hermitSpecies?.includes(bayHermit.id))
-     seedBayHermits(sites,this.ecology,secKey,survey,spec=>{
-      const traits=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62179+Math.floor(spec.rank*65536)));
-      pushAgent(spec,false,traits);
-     });
+   if(this.habitatTravel&&this.smallBedWildlife&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
+    const rec=this.sectorRecords.get(secKey),saved=this.archive.get(secKey);
+    const flats=band==='bay'?(seaLevel===0?meadow:findSectorSeagrass(land,aStart,aEnd,226,286,0)):[];
+    const field=edgeField(this,land);
+    let survey;
+    for(const group of ['pinks','scaup']){
+     if(saved&&!saved[group]&&saved.awaySince==null)continue;
+     const sites=returnSites(this,land,secKey,saved,group,field.seaLevel);
+     if(!sites)survey??=bottomSites(secKey,flats,land,worldAtShore,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+61751)));
+     rec[group]=sites??survey[group];
+     stepBottomSites(rec[group],0,field);
+    }
+    if(band==='bay'){
+     const survey=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62177));
+     // Preserve an active save's exact roster. Start any missing meadow
+     // surveys on the next visit, including available shells and blades.
+     const returningToShore=!saved||saved.awaySince!=null;
+     if(returningToShore||saved.arrowSurvey)
+      surveyArrows(land,flats,this.ecology,secKey,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62893)),
+       (spec,seed)=>pushAgent(spec,false,makeRng(seed)));
+     if(returningToShore||saved.hermitSpecies?.includes(bayHermit.id))
+      seedBayHermits(flats,this.ecology,secKey,survey,spec=>{
+       const traits=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+62179+Math.floor(spec.rank*65536)));
+       pushAgent(spec,false,traits);
+      });
+    }
    }
    if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)
     seedNight(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+56413)),pushAgent,band==='bay',this.ecology,secKey);
@@ -2878,6 +2889,15 @@ export class CoastalFaunaSim {
     }
     if(sector.sandWasps?.length)stepSandWasps(sector.sandWasps,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
+    if(sector.pinks?.length||sector.scaup?.length){
+     const field={...insectCtx,sea,seaLevel:swaleWater(this),waterHeightAtFn:sea?.height?waterHeightAt:undefined,
+      exchange:water.exchange,shellField,predatorsSea:this._flat.predatorsSea};
+     if(sector.pinks){
+      for(const a of sector.pinks)if(a.present&&a.alive!==false&&!a.carried)pushBucket('shrimp',key,a);
+      stepBottomSites(sector.pinks,dt,field);
+     }
+     if(sector.scaup)stepBottomSites(sector.scaup,dt,field);
+    }
     if(sector.teal?.length)stepTeal(sector.teal,dt,{...insectCtx,sea,seaLevel:swaleWater(this),exchange:water.exchange});
     if(sector.treefrogs?.length)stepTreefrogs(sector.treefrogs,dt,{...insectCtx,sea,seaLevel:swaleWater(this),
      elapsedHours,exchange:water.exchange,prey:this._flat.dunePrey});
@@ -3561,7 +3581,15 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
-  if(rec.teal)drawTeal(rec.teal,cameraPos,maxDist,out,birdPrimitives,record,outside,focalPixels,sim.poseLag,joinBodySkin);
+  for(const a of rec.pinks??[]){
+   if(!a.present||a.alive===false||outside?.(a))continue;
+   const d=cameraPos?Math.hypot(cameraPos.x-a.x,cameraPos.y-a.y,cameraPos.z-a.z):0;
+   if(d>=maxDist||d&&focalPixels&&focalPixels*a.len/d<1)continue;
+   const begin=out.length;
+   drawArrow(a,out,Math.min(1,5*(1-d/maxDist)),d<2,pushSegment,pushEllipsoid);
+   record?.(a,begin,out.length);
+  }
+  for(const ducks of [rec.teal,rec.scaup])if(ducks)drawTeal(ducks,cameraPos,maxDist,out,birdPrimitives,record,outside,focalPixels,sim.poseLag,joinBodySkin);
   if(rec.mockingbirds)drawSongbirds(rec,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   if(rec.anoles)drawAnoles(rec.anoles,cameraPos,maxDist,out,pushSegment,pushEllipsoid,record,outside,focalPixels,sim.poseLag,displayBed,sim.land);
   for(const bees of [rec.blueberryBees,rec.miningBees])if(bees)drawFlowerBees(bees,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,outside,focalPixels);
@@ -5712,7 +5740,7 @@ export class CoastalFaunaView {
     liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
     continue;
    }
-   if(animal.arrow||animal.shellBody||animal.skate||animal.oars||animal.frog||animal.kind==='blue-winged-teal'){
+   if(animal.arrow||animal.shellBody||animal.skate||animal.oars||animal.frog||animal.kind==='blue-winged-teal'||animal.kind==='lesser-scaup'){
     if(animal.frog)holdFrog(animal,0);
     if(animal.skate||animal.oars)delete animal.initialY;
     animal.vx=velocity?.x??0;animal.vy=velocity?.y??0;animal.vz=velocity?.z??0;
@@ -5769,11 +5797,11 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.earwigs,sector.roveBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.grasshoppers,sector.darklings,sector.isopods,sector.earwigs,sector.roveBeetles,sector.sweatBees,sector.buckeyes,sector.blueberryBees,sector.miningBees,sector.sandWasps,sector.pondhawks,sector.teal,sector.pinks,sector.scaup,sector.treefrogs,sector.striders,sector.backswimmers,sector.anoles,sector.mockingbirds,sector.duneSites])for(const a of residents??[]){
    if(!a.present||a.alive===false)continue;
    if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
    const bed=this.groundContact?.land?this.groundContact:this.sim.land;
-   const y=a.bipedRig||a.skate||a.oars||a.frog||a.lookout||a.stride?.reptile||a.stride?.hopper&&a.hop?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+   const y=a.bipedRig||a.arrow||a.skate||a.oars||a.frog||a.lookout||a.stride?.reptile||a.stride?.hopper&&a.hop?a.y:residents!==sector.duneSites?insectDisplayY(a,this.groundContact?.land?bed:null)
     :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
    p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;
@@ -5781,7 +5809,7 @@ export class CoastalFaunaView {
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:a.bipedRig?'bird-plumage':this.sim.materialByGuild?.[a.guild]??(a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin'),propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.bodyMaterial??(a.bipedRig?'bird-plumage':this.sim.materialByGuild?.[a.guild]??(a.kind==='sweat-bee'?greenShell:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin')),propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?(a.lifeStage??'nymph')+' · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;

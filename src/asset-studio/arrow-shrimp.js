@@ -135,17 +135,25 @@ export function arrowFrame(a){
 const rest=[-.19,-.13,.73,-.08,-.18,-.09];
 const lengths=[.061,.061,.071,.061,.088,.091];
 const radii=[.041,.041,.040,.043,.032,.025,.017];
+// A ground forager has a longer abdomen, without the sharp bend
+// needed to lie against a blade. The solver and the skin share the links.
+const sifterRest=[-.113,-.065,.095,.164,.092,-.055];
+const sifterLengths=[.082,.086,.088,.086,.088,.091];
+const sifterRadii=[.066,.063,.06,.052,.042,.032,.019];
+const carapace=[[.066,.005,.042],[.156,.008,.024],[.376,.013,.009],[.5,.034,.002]];
+const sifterHead=[[.066,.005,.063],[.156,.008,.041],[.241,.026,.012],[.322,.049,.002]];
 export function shrimpSpine(a,point=arrowFrame(a)){
- const nodes=[];
+ const nodes=[],sift=a.arrow.sifter;
+ const radiiHere=sift?sifterRadii:radii,links=sift?sifterLengths:lengths;
  let x=-.067,y=0,theta=0;
- nodes.push({...point(x,y),r:radii[0]});
+ nodes.push({...point(x,y),r:radiiHere[0]});
  for(const [i,q] of a.arrow.tail.entries()){
   theta+=q.angle;
-  x-=lengths[i]*cos(theta);y-=lengths[i]*sin(theta);
-  nodes.push({...point(x,y),r:radii[i+1]});
+  x-=links[i]*cos(theta);y-=links[i]*sin(theta);
+  nodes.push({...point(x,y),r:radiiHere[i+1]});
  }
  nodes.reverse();
- for(const [x,y,r] of [[.066,.005,.042],[.156,.008,.024],[.376,.013,.009],[.5,.034,.002]])
+ for(const [x,y,r] of sift?sifterHead:carapace)
   nodes.push({...point(x,y),r});
  return nodes;
 }
@@ -155,17 +163,18 @@ export function shrimpSpine(a,point=arrowFrame(a)){
 // the smaller passive load of the abdominal segments.
 function flex(r,h,L,normal,along,wet){
  let theta=0,turn=0,drive=0,lift=0,dx=0,dy=0;
+ const neutral=r.sifter?sifterRest:rest,links=r.sifter?sifterLengths:lengths;
  const curl=clamp(r.flick/.052,0,1);
  r.flick=max(0,r.flick-h);
  for(const [i,q] of r.tail.entries()){
-  const target=rest[i]+curl*(i===2?.23:.355);
+  const target=neutral[i]+curl*(i===2?.23:.355);
   const drag=clamp((normal+dy)*cos(theta)-(along+dx)*sin(theta),-.55,.55);
   q.rate+=h*(1450*(target-q.angle)-52*q.rate+wet*1.12*drag/L);
   const next=q.angle+h*q.rate;
-  q.angle=clamp(next,rest[i]-.33,rest[i]+.5);
+  q.angle=clamp(next,neutral[i]-.33,neutral[i]+.5);
   if(q.angle!==next)q.rate=0;
   theta+=q.angle;turn+=q.rate;
-  dx+=turn*L*lengths[i]*sin(theta);dy-=turn*L*lengths[i]*cos(theta);
+  dx+=turn*L*links[i]*sin(theta);dy-=turn*L*links[i]*cos(theta);
   const area=i===5?(turn>0?1:.09):.026;
   drive-=wet*area*dx*abs(dx)/L;
   lift-=wet*area*dy*abs(dy)/L;
@@ -236,8 +245,9 @@ function perch(b,L){
 export function startArrow(a,land,seaLevel,ecology,time,opening){
  if(a.arrow)return;
  const phase=a.phase??0;
- const r=a.arrow={blade:a.blade,turn:0,dip:0,beat:phase,cool:0,flick:0,scan:0,
-  grip:0,effort:0,tail:rest.map(angle=>({angle,rate:0})),
+ const sifter=!!a.siftsBed;
+ const r=a.arrow={sifter,blade:a.blade,turn:0,dip:0,beat:phase,cool:0,flick:0,scan:0,
+  grip:0,effort:0,tail:(sifter?sifterRest:rest).map(angle=>({angle,rate:0})),
   eyes:[{pan:1,tilt:0},{pan:1,tilt:0}]};
  a.pitch=0;
  const ctx={land,ecology,seaLevel,time};
@@ -255,6 +265,22 @@ export function startArrow(a,land,seaLevel,ecology,time,opening){
   swimArrow(a,.025,ctx);
   advanceGaze(a,.025,ctx.time);
  }
+}
+
+// Sample a reachable patch of the actual bed. The feet use a local
+// tangent over less than a third of a body length. Release the old
+// contacts before rowing to fresh sediment. Inactive animals brace.
+function bedTarget(a,land,r,L,active){
+ if(!r.blade||r.scan<=0){
+  const yaw=a.yaw+.87*sin(r.beat*.37+a.phase);
+  const step=r.blade&&active?L*(.61+.23*cos(r.beat)):0;
+  r.blade={x:a.x+step*cos(yaw),z:a.z+step*sin(yaw),yaw:step?yaw:a.yaw,id:'sediment'};
+  r.scan=active?.8+.46*sin(r.beat):1.4;
+ }
+ const {x,z,yaw}=r.blade,dx=cos(yaw),dz=sin(yaw);
+ const y=land.height(x,z),up=land.height(x+.17*L*dx,z+.17*L*dz)-y;
+ const pitch=-atan2(up,.17*L);
+ return {x,y,z,yaw,pitch,fx:dx*cos(pitch),fy:-sin(pitch),fz:dz*cos(pitch),half:.26*L,w:.071*L};
 }
 
 export function swimArrow(a,dt,ctx,graze){
@@ -275,13 +301,13 @@ export function swimArrow(a,dt,ctx,graze){
   if(wet&&r.cool<=0){r.flick=.11;r.cool=.69;}
   if(a.releaseAlarm)advanceAlarm(a,dt,1);
  }
- if(!danger&&canopy>.15&&!r.blade&&r.scan<=0){
+ if(!r.sifter&&!danger&&canopy>.15&&!r.blade&&r.scan<=0){
   r.blade=seekBlade(land,a.x,a.y,a.z,ctx);
   r.scan=.67+.26*cos(a.phase);
  }
- const b=poseBlade(r.blade,ctx,canopy);
+ const b=r.sifter?(!danger&&bedTarget(a,land,r,L,ctx.foraging)):poseBlade(r.blade,ctx,canopy);
  const dist=b?hypot(b.x-a.x,b.y-a.y,b.z-a.z):Infinity;
- if(!b||dist>.43||b.y>water||b.half<.075*L)r.blade=null;
+ if(!b||!r.sifter&&dist>.43||b.y>water||b.half<.075*L)r.blade=null;
  r.support=r.blade&&b;
  const target=r.support?perch(b,L):null;
  const dx=target?target.x-a.x:0,dz=target?target.z-a.z:0;
@@ -358,8 +384,13 @@ export function swimArrow(a,dt,ctx,graze){
  if(lift>0){a.y+=lift;a.vy=max(0,a.vy);}
  a.speed=hypot(a.vx,a.vz);
  aim(a,dt,time);
- const meal=wet&&r.grip&&bite&&b.y<water&&ecology?.foodAt?.('epiphytes',key)>.02;
+ const meal=wet&&r.grip&&bite&&b.y<water&&(r.sifter?ctx.foraging:ecology?.foodAt?.('epiphytes',key)>.02);
  if(meal&&graze)graze(a,ctx,dt*.032*grip*bite,dt);
+ if(r.sifter){
+  a.state=danger?'tail-flipping':meal?'sifting':r.grip?'resting':'swimming';
+  a.stateLabel=danger?'flexing tail to escape':meal?'raking sand for amphipods':r.grip?'braced on the bed':'rowing over the bottom';
+  return;
+ }
  a.state=danger?'tail-flipping':meal?'grazing':r.grip?'resting':'swimming';
  a.stateLabel=danger?'flexing tail to escape':meal?'picking algae from a blade':r.grip?'holding a seagrass blade':'swimming between shoots';
 }

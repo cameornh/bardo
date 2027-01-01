@@ -22,6 +22,7 @@ import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
+import {stepBottomSites} from '../src/asset-studio/shallow-visitors.js';
 import {stepTeal} from '../src/asset-studio/blue-winged-teal.js';
 import {stepMockingbirds} from '../src/asset-studio/mockingbird.js';
 import {stepTreefrogs} from '../src/asset-studio/green-treefrog.js';
@@ -149,6 +150,17 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  early.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  early.ecology.reset(spring.seed,spring.climate);
  early.spawnSector(0,spring,'gulf');
+ const winter=new Wetland(2187,{...land.climate,dayOfYear:21,solarHour:1},null,1,initialRunup);
+ const bayVisitors=new CoastalFaunaSim(2187);
+ bayVisitors.smallBedWildlife=bayVisitors.habitatTravel=bayVisitors.articulatedBirds=true;
+ bayVisitors.ecology=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
+ bayVisitors.ecology.reset(winter.seed,winter.climate);
+ bayVisitors.spawnSector(1,winter,'bay');
+ for(const group of ['scaup','pinks']){
+  const a=bayVisitors.sectorRecords.get('bay:1')[group].find(a=>a.present);
+  assert.ok(a,group);
+  forms.set(a.kind,{a,group});
+ }
  const teal=early.sectorRecords.get('gulf:0').teal.find(a=>a.present);
  assert.ok(teal);
  forms.set(teal.kind,{a:teal,group:'teal'});
@@ -372,8 +384,8 @@ test('live hand carries the entire articulated pose and releases each mobile sho
    assert.ok(!a.cement&&a.alarm>0&&a.falling,id);
    continue;
   }
-  if(group==='mockingbirds'||group==='teal'){
-   const step=group==='teal'?stepTeal:stepMockingbirds;
+  if(group==='mockingbirds'||group==='teal'||group==='scaup'){
+   const step=group==='teal'?stepTeal:group==='scaup'?stepBottomSites:stepMockingbirds;
    assert.ok(a.releaseAlarm&&a.handMemory.until===35&&a.bipedRig.motion.feet.every(f=>!f.plant),id);
    const start=a.x;
    for(let i=1;i<=65;i++)step([a],1/60,{land:world.land,ecology:coastal.ecology,bioHours:0,time:i/60,

@@ -764,3 +764,12 @@ For the buckeye, see the [UF/IFAS account](https://ask.ifas.ufl.edu/publication/
 - [US Forest Service, Persea](https://www.fs.usda.gov/nsl/Wpsm/Persea.pdf#page=1) · Chat · Blue to purple fruit and September to October ripening of red bay.
 - [PLOS ONE, Aratus pisonii in salt marsh](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0211638) · Chat · Use of cordgrass as the tide rises in salt marsh. This is a habitat analogue for the simulated bay, with no local abundance estimate.
 - [Tampa Bay Watch Discovery Center, Aratus pisonii](https://www.tbwdiscoverycenter.org/the-bay-blog/aratus-pisonii-mangrove-manager) · Chat · Small square carapace, mottled colouring and feeding on plant material.
+
+## 2027-01-01
+
+### Pink shrimp and lesser scaup
+
+- [Florida Fish and Wildlife Conservation Commission, Pink shrimp](https://myfwc.com/wildlifehabitats/profiles/invertebrates/pink-shrimp/) · Chat · Abdominal spot, colour variation, estuarine nursery cover and offshore sediment.
+- [Florida Fish and Wildlife Conservation Commission, Shrimp questions](https://myfwc.com/research/saltwater/crustaceans/shrimp/faq/) · Chat · Night feeding, daytime burial, tail escape and movement out of the nursery.
+- [Cornell Lab, Lesser Scaup identification](https://www.allaboutbirds.org/guide/Lesser_Scaup/id/) · Chat · Crown shape, markings of males and females, flocks and winter habitat.
+- [Cornell Lab, Lesser Scaup life history](https://www.allaboutbirds.org/guide/Lesser_Scaup/lifehistory) · Chat · Diving for aquatic invertebrates and use of sheltered waters. The two animals sharing one local amphipod pool is a simulation hypothesis.

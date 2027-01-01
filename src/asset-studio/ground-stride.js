@@ -175,7 +175,7 @@ export function contactForces(a,s,frame,space,order,h,dt,alpha){
  const yaw=clamp(10*(order.facing==null?error:turn(order.facing-a.yaw)),frame.maxTurn);
  const ux=walk*cos(a.yaw)-side*sin(a.yaw),uz=walk*sin(a.yaw)+side*cos(a.yaw);
  const base=frame.base??0;
- if(frame.webArea)s.dive=order.depthGoal==null?0:clamp((a.y-order.depthGoal)/frame.length,1);
+ if(frame.webArea)s.dive=order.depthGoal==null?0:clamp((a.y-order.depthGoal)/(order.brakingDistance??frame.length),1);
  const lift=frame.webArea||frame.wade?immerse(a,s,frame,space.water,h,walk,yaw):0;
  const contacts=[];
  if(frame.pedal)pedalContacts(a,s,frame,space,walk,yaw,h,contacts);

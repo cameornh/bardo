@@ -14,7 +14,7 @@ const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
 const bottom=new Set(['southern-quahog','lightning-whelk','dwarf-sea-hare','flatback-mud-crab','marsh-mud-crab','double-crab','green-porcelain-crab','atlantic-oyster-drill','southern-flounder','gulf-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
 const pace={
  'southern-quahog':0,'lightning-whelk':.006,'dwarf-sea-hare':.0013,'naked-goby':.14,'flatback-mud-crab':.036,'marsh-mud-crab':.047,'green-porcelain-crab':.038,'atlantic-oyster-drill':.0004,'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
- 'grass-shrimp':.1,'arrow-shrimp':.09,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
+ 'grass-shrimp':.1,'arrow-shrimp':.09,'pink-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
  'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
  'rove-beetle':.021,'beach-earwig':.054,'wrack-isopod':.031,'beach-darkling-beetle':.022,'seaside-grasshopper':.075,'american-bird-grasshopper':.102,'marsh-conehead':.04,
  mice:.35,spiders:.055,snakes:.22
@@ -41,7 +41,7 @@ const effectors={
  'southern-quahog':{dig:true,withdraw:true,valves:true,run:0},'lightning-whelk':{withdraw:true},
  'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
  'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'bay-hermit-crab':{withdraw:true},'marsh-periwinkle':{withdraw:true},'atlantic-oyster-drill':{withdraw:true},
- 'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},'arrow-shrimp':{tail:true,jet:true},
+ 'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},'arrow-shrimp':{tail:true,jet:true},'pink-shrimp':{tail:true,jet:true},
  'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
  'diamondback-terrapin':{amphibious:true},'green-treefrog':{amphibious:true,leap:true},
  'moon-jelly':{bell:true},'sea-nettle':{bell:true}

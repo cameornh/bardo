@@ -2198,6 +2198,24 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Shallows",
+  "id": "pink-shrimp",
+  "name": "Pink shrimp",
+  "latin": "Farfantepenaeus duorarum",
+  "note": "Look for a dark spot midway down the pink abdomen. Small shrimp shelter in bay grass. Larger ones rake the sandy Gulf bottom after dark. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "lesser-scaup",
+  "name": "Lesser scaup",
+  "latin": "Aythya affinis",
+  "note": "Check sheltered bays for small winter flocks. A peaked crown, yellow eye and blue-grey bill stand out on a drake. Females show white at the bill base. Watch the feet paddle down to the bottom for amphipods. Watch the wings open on release and the feet start paddling on landing. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. The body occupies only a small part of the space between the wings."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
   "id": "gulf-flounder",
   "name": "Gulf flounder",
   "latin": "Paralichthys albigutta",
@@ -2577,17 +2595,6 @@ const inventory=[
   "name": "Transverse ark",
   "latin": "",
   "note": "Match burial, filtration or symbiosis to sediment and oxygen.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Pink shrimp",
-  "latin": "",
-  "note": "Test nursery cover, molting, migration and prey size.",
   "item": 16,
   "category": "Invertebrates"
  },
@@ -3369,17 +3376,6 @@ const inventory=[
   "name": "Redhead duck",
   "latin": "",
   "note": "Model winter rafts, diving for shoal grass rhizomes and trips to fresh water.",
-  "item": 21,
-  "category": "Vertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Lesser scaup",
-  "latin": "",
-  "note": "Winter diving flocks feed on shallow benthic invertebrates in sheltered bays.",
   "item": 21,
   "category": "Vertebrates"
  },

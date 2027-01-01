@@ -4,6 +4,11 @@ import {fluidImpulse,pressure} from './animal-water.js';
 // SI units. Immersion uses a column through the centre of the body.
 const {min,max,cos,sin,hypot,abs}=Math;
 const fraction=x=>max(0,min(1,x));
+const density=1003; // brackish water, kg/m³
+// Invert the same immersion law for an undisturbed swimmer at entry.
+export function floatingCenter(surface,frame){
+ return surface+frame.depth*(.5-fraction(frame.density/density));
+}
 export function localWater(ctx,a,frame){
  if(!frame.webArea&&!frame.wade)return;
  const surface=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,a.x,a.z)??ctx.seaLevel??-Infinity;
@@ -23,8 +28,6 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  if(!weight||a.carried)return 0;
  const {flow,cell}=medium;
  const x=(cell?.u??flow.x)-a.vx,z=(cell?.w??flow.z)-a.vz,y=(cell?.v??flow.y??0)-a.vy;
- // Brackish water and effective bulk density, both in kg/m³.
- const density=1003;
  const k=.5*density*weight*h/s.mass;
  const drag=k*frame.frontalArea*hypot(x,z);
  const vertical=k*frame.planArea*abs(y);
