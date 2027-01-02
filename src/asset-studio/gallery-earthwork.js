@@ -1,5 +1,5 @@
 import {bore,reach,sweepSection} from './gallery-section.js';
-import {NX,NY,NZ,level,step,east,north,column,refine,take,put,advanceGround,parcel,width} from './sediment-volume.js';
+import {flood,NX,NY,NZ,level,step,east,north,column,refine,take,put,advanceGround,parcel,width} from './sediment-volume.js';
 
 const {floor,min,max,abs,cos,sin,hypot,PI}=Math;
 const bed=(1<<level)-1;
@@ -139,24 +139,6 @@ export function circuit(p){
 
 function atMouth(p,i){
  return hypot(abs(east(i))-reach,north(i))<=p.r/p.length+step*.5;
-}
-
-function flood(s,connected,stack){
- while(stack.length){
-  const i=stack.pop();
-  const open=~s.cells[i]&bed;
-  let fill=connected[i],prev;
-  do{
-   prev=fill;
-   fill=(fill|(fill<<1)|(fill>>>1))&open;
-  }while(fill!==prev);
-  connected[i]=fill;
-  for(const j of [i-NX,i+NX,i%NX?i-1:-1,(i+1)%NX?i+1:-1]){
-   if(j<0||j>=connected.length)continue;
-   const extra=fill&~s.cells[j]&~connected[j];
-   if(extra){connected[j]|=extra;stack.push(j);}
-  }
- }
 }
 
 // Trace a discharge route back from the submerged end of the stroke.

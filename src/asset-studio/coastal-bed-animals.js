@@ -4,6 +4,8 @@ import {browseMeadow,settleBrowser,grazerExposure} from './meadow-grazers.js';
 import {bedScour,suitableBottom,sustainable} from './bed-gallery.js';
 import {settleGallery,workGallery} from './gallery-residents.js';
 import {workAmphipod,settleAmphipod} from './amphipod.js';
+import {buildSlot,rakeBed} from './animal-earthwork.js';
+import {relief,patchAt} from './sediment-work.js';
 import {occupiedPocket,nearestPocket,pocketCover} from './sediment-pocket.js';
 import {swimPipefish} from './gulf-pipefish.js';
 import {surveyBrood,spawningIntent} from './horseshoe-life.js';
@@ -93,7 +95,11 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
     const p=occupiedPocket(animal,ecology,key);
     if(p.bound>0){
      rec.pockets.push(p);
-     settleAmphipod(animal,s,p,land,ecology,key,level);
+     if(gallerySurvey){
+      rec.earth??=[];
+      if(!patchAt(rec,p.x,p.z))buildSlot(rec,p,land,Infinity);
+     }
+     settleAmphipod(animal,s,p,land,ecology,key,level,rec);
     }
    }
   }
@@ -219,7 +225,8 @@ export function stepBedAnimal(a,dt,ctx){
    if(s.walker&&max(p.width,p.height)*(p.sizeScale??1)>.132*a.len*a.sizeScale)continue;
    if(spawning&&!underShield(a,eye,p))continue;
    const exposure=p.browse?grazerExposure(p,ctx):bedById.get(p.speciesId)?.meadow?bedExposure(ecology?.canopyAt?.(p.foodSector,p.bedY)??0):1;
-   const hidden=pocketCover(nearestPocket(ctx.sectors?.get(p.sectorKey)?.pockets,p),p);
+   const rec=ctx.sectors?.get(p.sectorKey);
+   const hidden=pocketCover(nearestPocket(rec?.pockets,p,rec),p,rec);
    const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y)/(preference*exposure*(1-hidden));
    if(d<range&&(!a.worm||!obscured(land,eye,p.x,p.y,p.z))){prey=p;range=d;}
   }
@@ -259,9 +266,19 @@ export function stepBedAnimal(a,dt,ctx){
   ration=a.satiation<=.72?air*handlingTime(s,grass,film):0;
   search=air-ration;
  }
+ // Sand sorters rake with the loaded limbs while processing each
+ // mouthful. The work site follows the body, including a turned head.
+ const rec=s.rake&&ctx.sectors?.get(a.sectorKey);
+ const digging=rec?.earth&&a.feedTimer>1.4&&!startled&&!a.ashore;
+ if(digging)rakeBed(a,rec,land,s.rake,dt);
  const speed=s.speed*pace*(s.walker?a.sizeScale**.8:1)*(alarm?power(a):1)*(a.ashore?.24:1)*search;
  a.gait+=dt*(.65+speed/a.len*6);
- if(a.worm)stepAxial(a,dt,ctx,{heading,speed});
+ if(a.worm){
+  const medium=rec?.earth?{...ctx,footingSurface:{
+   floor:(x,z)=>floorBelow(land,x,z,a.y)+relief(rec,x,z),height:()=>-Infinity
+  }}:ctx;
+  stepAxial(a,dt,medium,{heading,speed});
+ }
  else if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow,horseshoe,true,
   a.lifeStage==='adult'&&ctx.shieldSteps?{steps:ctx.shieldSteps}:null);
  else{
@@ -276,6 +293,11 @@ export function stepBedAnimal(a,dt,ctx){
    a.bearing=a.yaw+Math.PI;a.stateTimer=1.2;
   }
   a.y=a.bedY+clearance;
+  if(rec?.earth){
+   const h=relief(rec,a.x,a.z);
+   a.y+=h;
+   a.burrowDepth=max(0,-h);
+  }
  }
  a.state=a.stateLabel=spawning?spawning.state:startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
  if((!spawning||prey)&&!startled&&!a.ashore&&(!a.worm||sensory.normal>0||prey)&&a.feedTimer<=0&&a.satiation<=.72){

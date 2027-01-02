@@ -557,7 +557,7 @@ const inventory=[
   "id": "mole-crab",
   "name": "Atlantic Mole Crab",
   "latin": "Emerita talpoida",
-  "note": "Sand Flea / Anomura. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
+  "note": "Sand Flea / Anomura. Watch where the animal digs. The depression stays in the sand when you lift it out. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -566,7 +566,7 @@ const inventory=[
   "id": "beach-hopper",
   "name": "Atlantic Beach Hopper",
   "latin": "Americorchestia megalophthalma",
-  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach. Repeated struggles shorten its next leap. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Sand Flea / Amphipod. Watch where the animal digs. The depression stays in the sand when you lift it out. Leaps away after release or a nearby grab and stays alert for the next approach. Repeated struggles shorten its next leap. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -575,7 +575,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "Hungry crabs can take exposed eggs and small downy chicks. At eye-stalk height, a few stems between crab and nest can interrupt the search. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Hungry crabs can take exposed eggs and small downy chicks. At eye-stalk height, a few stems between crab and nest can interrupt the search. Watch them retreat toward cover when a parent swoops. Look for a fan of loose grains beside the entrance. If sand blocks the opening, the crab has to clear room for its shell before it can hide. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -584,7 +584,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Intertidal Swale Crab. Look for a fan of loose grains beside the entrance. If sand blocks the opening, the crab has to clear room for its shell before it can hide. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -744,7 +744,7 @@ const inventory=[
   "id": "atlantic-stingray",
   "name": "Atlantic Stingray",
   "latin": "Hypanus sabinus",
-  "note": "Look for a lone ray settling into sand. It fans the bottom for worms and bivalves and takes swimming crabs and shrimp near the grass. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
+  "note": "Look for a lone ray settling into sand. It fans the bottom for worms and bivalves and takes swimming crabs and shrimp near the grass. A resting ray can push a shallow hollow into soft sand. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",
@@ -762,7 +762,7 @@ const inventory=[
   "id": "coquina-clam",
   "name": "Variable Coquina Clam",
   "latin": "Donax variabilis",
-  "note": "The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
+  "note": "The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain. Watch where the animal digs. The depression stays in the sand when you lift it out. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -861,7 +861,7 @@ const inventory=[
   "id": "atlantic-surfclam",
   "name": "Atlantic surfclam",
   "latin": "Spisula solidissima similis",
-  "note": "Look for a pale, broad shell with fine growth lines curving away from its beak. On the Gulf side a muscular foot draws the shell into sand. Two short siphons above the surface filter passing phytoplankton."
+  "note": "Look for a pale, broad shell with fine growth lines curving away from its beak. On the Gulf side a muscular foot draws the shell into sand. Two short siphons above the surface filter passing phytoplankton. Lift one from soft sand to see how deep it worked. Loose grains can slip back into the hollow."
  },
  {
   "status": "Beach",
@@ -870,7 +870,7 @@ const inventory=[
   "id": "atlantic-jackknife-clam",
   "name": "Atlantic jackknife clam",
   "latin": "Ensis leei",
-  "note": "A narrow pair of amber valves stands almost upright. The foot extends and anchors below the shell. Watch the valves squeeze as the foot pulls. Often only the blunt end and two siphons show above the sand."
+  "note": "A narrow pair of amber valves stands almost upright. The foot extends and anchors below the shell. Watch the valves squeeze as the foot pulls. Often only the blunt end and two siphons show above the sand. Lift one from soft sand to see how deep it worked. Loose grains can slip back into the hollow."
  },
  {
   "status": "Beach",
@@ -879,7 +879,7 @@ const inventory=[
   "id": "southern-quahog",
   "name": "Southern quahog",
   "latin": "Mercenaria campechiensis",
-  "note": "Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply."
+  "note": "Look for two short siphons above a thick cream shell with concentric ridges. A clam draws them in when lifted. After it settles, watch it work down into soft sand and resume filtering phytoplankton. A deep covering of sediment can cut off its water supply. Lift one from soft sand to see how deep it worked. Loose grains can slip back into the hollow."
  },
  {
   "status": "Beach",
@@ -1391,7 +1391,7 @@ const inventory=[
   "id": "southeastern-blueberry-bee",
   "name": "Southeastern blueberry bee",
   "latin": "Habropoda laboriosa",
-  "note": "In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a blueberry flower and vibrates her flight muscles to shake pollen through tiny pores. Mining bees collect exposed pollen without this buzz. She carries the load on her hind legs to a nest in well-drained sand. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
+  "note": "In spring, look for a black bee with a shaggy golden back among flowering blueberry bushes. A female grips a blueberry flower and vibrates her flight muscles to shake pollen through tiny pores. Mining bees collect exposed pollen without this buzz. She carries the load on her hind legs to a nest in well-drained sand. Follow a returning adult to a tiny opening in the sand. Watch it work at the entrance if the opening fills. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
  },
  {
   "status": "Beach",
@@ -1400,7 +1400,7 @@ const inventory=[
   "id": "mining-bee",
   "name": "Mining bee",
   "latin": "Andrena spp.",
-  "note": "On warm spring mornings, watch the open sand for a small bee with a rusty back and bands of fine pale hairs. Females brush pollen onto the hind legs and carry it underground. Look for them on different kinds of flowers, including evening primroses still open after sunrise. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
+  "note": "On warm spring mornings, watch the open sand for a small bee with a rusty back and bands of fine pale hairs. Females brush pollen onto the hind legs and carry it underground. Look for them on different kinds of flowers, including evening primroses still open after sunrise. Follow a returning adult to a tiny opening in the sand. Watch it work at the entrance if the opening fills. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. Watch the wings fold as the feet take hold of a blossom."
  },
  {
   "status": "Beach",
@@ -1409,7 +1409,7 @@ const inventory=[
   "id": "american-sand-wasp",
   "name": "American sand wasp",
   "latin": "Bembix americana",
-  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close while the flower is open. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
+  "note": "Look for green eyes, pale legs and five broken ivory bands on a black abdomen. Females search for flies over the wrack line and carry them under the body to a nest in open sand. When looking for nectar, a wasp can spot a broad flower farther away. A smaller one can draw it in up close while the flower is open. Follow a returning adult to a tiny opening in the sand. Watch it work at the entrance if the opening fills. Beats its wings when held and flies away from a nearby hand after release. A long struggle reduces the speed of its next flight. A heavy fly makes the wings work harder on the return trip."
  },
  {
   "status": "Beach",
@@ -1445,7 +1445,7 @@ const inventory=[
   "id": "sweat-bee",
   "name": "Sweat bee",
   "latin": "Agapostemon sp.",
-  "note": "Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and spring mining bees. They nest in sand. Floods and deep burial can destroy the brood. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
+  "note": "Watch the green shell flash teal as the bee turns over a dune flower. Look for dark, curved eyes and pale pollen brushes on the hind legs. These bees share nectar with leafcutters and spring mining bees. They nest in sand. Floods and deep burial can destroy the brood. Follow a returning adult to a tiny opening in the sand. Watch it work at the entrance if the opening fills. Beats its wings in the hand and flies away on release. A long struggle reduces the speed of its next flight. Follow a short flight from the sand to a blossom on a warm day."
  },
  {
   "status": "Beach",
@@ -1463,7 +1463,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. Its nose tracks movement before its body turns. Look for planted paws and the tail trailing the turn. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. At dawn and dusk a hunting coachwhip can turn from a racerunner toward a mouse. Burrows in dry, rooted sand give the mouse a better chance of escape. A mouse can retreat only if the entrance is still open. Sand tipped into the hollow can block its return. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -1731,7 +1731,7 @@ const inventory=[
   "id": "burrowing-mud-shrimp",
   "name": "Burrowing mud shrimp",
   "latin": "Upogebia affinis",
-  "note": "Look for loose sediment beyond two openings on a sheltered bottom. The shrimp rakes out a turning chamber and a blind side passage. Four pairs of paddles pump water through the run. Lift away part of the roof to see where the remaining mud holds. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Look for loose sediment beyond two openings on a sheltered bottom. The shrimp rakes out a turning chamber and a blind side passage. Four pairs of paddles pump water through the run. Lift away part of the roof to see where the remaining mud holds. Try cutting a side passage into the tunnel. An opening through the roof can divert water from the feeding current. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1740,7 +1740,7 @@ const inventory=[
   "id": "parchment-tube-worm",
   "name": "Parchment tube worm",
   "latin": "Chaetopterus spp.",
-  "note": "Two papery cuffs mark the ends of a U-shaped tunnel. The worm braces against the walls while translucent wings hold a feeding net and three fans pump water through it. Loose sediment can block the current. Follow the worm to see the passage beneath the roof. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Two papery cuffs mark the ends of a U-shaped tunnel. The worm braces against the walls while translucent wings hold a feeding net and three fans pump water through it. Loose sediment can block the current. Follow the worm to see the passage beneath the roof. Try cutting a side passage into the tunnel. An opening through the roof can divert water from the feeding current. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1758,7 +1758,7 @@ const inventory=[
   "id": "heart-urchin",
   "name": "Heart urchin",
   "latin": "Moira atropos",
-  "note": "Look for a small ochre heart with a velvety coat of short spines. Follow the groove down the front to where it gathers organic particles. In loose sediment the lower half sinks out of sight. Watch the banks of nearby burrows loosen as it passes. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Look for a small ochre heart with a velvety coat of short spines. Follow the groove down the front to where it gathers organic particles. In loose sediment the lower half sinks out of sight. Watch the banks of nearby burrows loosen as it passes. Lift one from soft sand to see how deep it worked. Loose grains can slip back into the hollow. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1785,7 +1785,7 @@ const inventory=[
   "id": "tube-amphipod",
   "name": "Tube-building amphipod",
   "latin": "Ampelisca abdita",
-  "note": "Look for a curved amber body and two pairs of eyes at the mouth of a sediment pocket. The front limbs fan water over the mouth to catch phytoplankton. Lift the animal and the rim stays in the sand. An untended rim breaks down faster in a strong current. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for a curved amber body and two pairs of eyes at the mouth of a sediment pocket. The front limbs fan water over the mouth to catch phytoplankton. Lift the animal and the rim stays in the sand. An untended rim breaks down faster in a strong current. Look beside the narrow slot for displaced grains. The banks take the force of the current while the animal shelters between them. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -2210,7 +2210,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them at close range. Passing cownose rays also feed on these patches. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them at close range. Passing cownose rays also feed on these patches. Look under Microhabitats in the transect menu. Look for shallow cuts where the animal works the bottom between meals. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -2246,7 +2246,7 @@ const inventory=[
   "id": "ghost-shrimp",
   "name": "Burrowing ghost shrimp",
   "latin": "Callichirus major",
-  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. It sorts organic particles from sand near its burrow. Watch for horseshoe crabs probing busy patches. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. It sorts organic particles from sand near its burrow. Watch for horseshoe crabs probing busy patches. Look under Microhabitats in the transect menu. Look for shallow cuts where the animal works the bottom between meals. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -2255,7 +2255,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face. Worms feed in organic sediment, where horseshoe crabs can find them. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Paired bristled paddles press against the bottom and fan through the water. Each travelling stroke stirs a thin layer of water just above the sand. The paddles can also find purchase on a steep wet face. Worms feed in organic sediment, where horseshoe crabs can find them. Look under Microhabitats in the transect menu. Look for shallow cuts where the animal works the bottom between meals. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -2318,7 +2318,7 @@ const inventory=[
   "id": "gulf-marsh-fiddler",
   "name": "Gulf marsh fiddler crab",
   "latin": "Minuca longisignalis",
-  "note": "Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males plant their feet and wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Look for dark crabs on damp, sheltered bay banks as the tide falls. Adult males plant their feet and wave one large, pale claw. Watch a feeding crab sidestep toward its burrow as the water rises or a blue crab approaches. Look for a fan of loose grains beside the entrance. If sand blocks the opening, the crab has to clear room for its shell before it can hide. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -2383,7 +2383,7 @@ const inventory=[
   "id": "saltmarsh-isopod",
   "name": "Saltmarsh isopod",
   "latin": "Cyathura polita",
-  "note": "Pale markings branch across the head and fade along seven narrow shields. Three pairs of legs reach forward, with a stout hooked pair beside the head. Four pairs sweep back toward a flared tail fan. Watch it forage in quiet shallows and retreat into the mud on the ebb. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
+  "note": "Pale markings branch across the head and fade along seven narrow shields. Three pairs of legs reach forward, with a stout hooked pair beside the head. Four pairs sweep back toward a flared tail fan. Watch it forage in quiet shallows and retreat into the mud on the ebb. Look beside the narrow slot for displaced grains. The banks take the force of the current while the animal shelters between them. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",
@@ -2401,7 +2401,7 @@ const inventory=[
   "id": "purple-marsh-crab",
   "name": "Purple marsh crab",
   "latin": "Sesarma reticulatum",
-  "note": "Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Look for a square violet shell and two stout claws. At low tide it leaves a bank burrow to graze the nearest smooth cordgrass. Look for a fan of loose grains beside the entrance. If sand blocks the opening, the crab has to clear room for its shell before it can hide. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",

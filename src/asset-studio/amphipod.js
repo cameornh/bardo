@@ -21,12 +21,16 @@ export function startAmphipod(a,land){
 // above the surrounding leaves differs from that at the sheltered legs.
 export function workAmphipod(a,dt,ctx,s,water,escape){
  const frame=amphipodFrame(a),L=frame.length,key=a.foodSector??a.sectorKey;
- const p=nearestPocket(ctx.sectors?.get(a.sectorKey)?.pockets,a);
+ const rec=ctx.sectors?.get(a.sectorKey);
+ const p=nearestPocket(rec?.pockets,a,rec);
  const {cover,work}=conditions(ctx.ecology,key,{bed:a.bedY},ctx.alongWorldFn?.(ctx.land,a.x,a.z));
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
- const exposure=bedExposure(cover)*(1-pocketCover(p,a));
+ const exposure=bedExposure(cover)*(1-pocketCover(p,a,rec));
  const medium={...ctx,flow:{x:flow.x*exposure,z:flow.z*exposure,y:flow.y??0}};
- if(p)medium.footingSurface={height:(x,z)=>p.bed+rimHeight(p,x,z)};
+ if(rec?.earth)medium.footingSurface={
+  floor:(x,z)=>ctx.land.height(x,z)+rimHeight(p,x,z,rec),height:()=>-Infinity
+ };
+ else if(p)medium.footingSurface={height:(x,z)=>p.bed+rimHeight(p,x,z)};
  const speed=hypot(flow.x,flow.z);
  const bearing=speed>.002?atan2(-flow.z,-flow.x):p?.yaw??a.yaw;
  let heading=bearing,pace=0;
@@ -36,7 +40,9 @@ export function workAmphipod(a,dt,ctx,s,water,escape){
   const dist=hypot(a.x-p.x,a.z-p.z);
   if(dist>.14*L){
    heading=atan2(p.z-a.z,p.x-a.x);
-   pace=min(s.speed,(dist-.14*L)*7);
+   // Aim one foot placement inside the feeding reach. Approaching
+   // the exact threshold asymptotically causes repeated restarts.
+   pace=min(s.speed,(dist-(rec?.earth ? .10 : .14)*L)*7);
    notice(a,'rim','shelter',p.x,p.bed,p.z,.67,ctx.time,.42);
   }else{
    notice(a,'suspension','food',a.x+cos(bearing)*L,a.y+.17*L,a.z+sin(bearing)*L,.71,ctx.time,.5);
@@ -51,7 +57,7 @@ export function workAmphipod(a,dt,ctx,s,water,escape){
  }
  stepStride(a,dt,medium,{speed:pace,heading,escaping:escape!=null},frame);
  a.speed=hypot(a.vx,a.vz);
- a.bedY=a.bed;
+ a.bedY=rec?.earth?ctx.land.height(a.x,a.z):a.bed;
  a.falling=a.y>a.bed+frame.base+.09*L&&!a.stride.contacts;
  const [,y]=amphipodPose(a).mouth;
  const wet=y<water;
@@ -68,8 +74,8 @@ export function workAmphipod(a,dt,ctx,s,water,escape){
 // Start an occupied census with feet already supporting the animal on
 // the banks. Resolve one second of the local stance at the survey phase.
 // Regional history has already paid for feeding in this interval.
-export function settleAmphipod(a,s,p,land,ecology,key,seaLevel){
- const ctx={land,ecology,seaLevel,sectors:new Map([[key,{pockets:[p]}]]),alongWorldFn:()=>a.homeAlong};
+export function settleAmphipod(a,s,p,land,ecology,key,seaLevel,rec){
+ const ctx={land,ecology,seaLevel,sectors:new Map([[key,rec??{pockets:[p]}]]),alongWorldFn:()=>a.homeAlong};
  let ration;
  for(let i=0;i<20;i++){
   ctx.time=(i-19)*.05;

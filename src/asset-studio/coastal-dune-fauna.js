@@ -1,3 +1,4 @@
+import {enterGround} from './animal-earthwork.js';
 import {axialBody,stepAxial} from './axial-motion.js';
 import {crawl,fitSpine,links,rememberSpine,sampleSpine,spineLength,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
@@ -165,9 +166,11 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?activity.mice>0:snake?activity.snakes>0:true;
   a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
  }
+ const sector=ctx.sectors?.get(key);
+ const open=(a,step)=>!sector?.earth||enterGround(a,sector,land,step,.26*a.size)>=.26*a.size;
  // Resolve hidden residents before a predator can acquire a target.
  for(const a of sites)if(!a.carried&&a.kind==='mice'&&a.hidden>0){
-  if(!accessible(a,land,seaLevel)){
+  if(!accessible(a,land,seaLevel)||!open(a,0)){
    a.hidden=0;a.retreat=0;a.state='displaced';
    a.bed=a.y=land.height(a.x,a.z);
    if(a.bed<=seaLevel)a.present=false;
@@ -216,8 +219,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const returning=a.retreat>0&&a.refuge?.gap==null&&!a.coverRun&&accessible(a,land,seaLevel)&&(!threat||
    (a.burrow.x-a.x)*(threat.x-a.x)+(a.burrow.z-a.z)*(threat.z-a.z)<=.35*((threat.x-a.x)**2+(threat.z-a.z)**2));
   if(returning)a.coverGoal=null;
-  if(returning&&dt>0&&Math.hypot(a.burrow.x-a.x,a.burrow.z-a.z)<.05){
+  if(returning&&dt>0&&Math.hypot(a.burrow.x-a.x,a.burrow.z-a.z)<.05&&open(a,dt)){
    a.x=a.burrow.x;a.z=a.burrow.z;a.y=a.bed=land.height(a.x,a.z);
+   if(sector?.earth)a.y-=enterGround(a,sector,land,0,0);
    if(walking)delete a.stride;
    a.retreat=0;a.hidden=2;a.rest=0;a.present=false;a.state='sheltering';
    continue;

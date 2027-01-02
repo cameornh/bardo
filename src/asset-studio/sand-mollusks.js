@@ -1,3 +1,4 @@
+import {shellStroke} from './animal-earthwork.js';
 import {yieldingDepth} from './sediment-column.js';
 import {fitValves,incomingFilter,pumpSand} from './burrowing-valves.js';
 import {randomSequence} from './family.js';
@@ -59,7 +60,7 @@ function recruit(bed,list,land,water,surface,h,cuts,day,history){
 
 function settle(a,land,level,dt,cuts){
  if(a.carried||a.falling){
-  a.burial=0;
+  a.burial=0;delete a.spoil;
   sinkOnShelf(a,dt,land,a.y<level,cuts,{nx:0,ny:1,nz:0,tile:null});
   return;
  }
@@ -129,6 +130,7 @@ export function prepareSand(rec,land,water,surface,h,dt,cuts,day,history){
   if(a.emptyShell){a.age+=h;a.wet=clamp((level-a.y)/a.height+.5);continue;}
   if(!a.siphons){hunters.push({a,level});continue;}
   const v=digAndFilter(a,land,level,water,h,dt,history?.get(a));
+  if(!history)shellStroke(a,rec,land,dt);
   filters.push(v);demand+=v.demand;
  }
  list.length=n;

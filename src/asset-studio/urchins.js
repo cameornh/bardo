@@ -1,3 +1,5 @@
+import {shoulder,relief} from './sediment-work.js';
+import {bodyStroke,siteFor} from './animal-earthwork.js';
 import {notice} from './animal-attention.js';
 import {stepStride} from './ground-stride.js';
 import {urchinFrame} from './urchin-frame.js';
@@ -83,15 +85,17 @@ export function walkUrchin(a,dt,ctx,s,water,escape){
  if(a.carried||a.y>h+frame.base+.09*L)a.burrowDepth=0;
  // The depressed surface bears the tube feet. Rigid supports are
  // still resolved independently by the contact solver.
+ a.burrowDepth=bodyStroke(a,ctx,a.burrowDepth,dt,goal,frame.reach);
+ const rec=siteFor(a,ctx);
  const contact=a.burrowDepth?{...ctx,footingSurface:{
-  floor:(u,v)=>floorBelow(land,u,v,a.y)-a.burrowDepth,
+  floor:(u,v)=>floorBelow(land,u,v,a.y)+(rec?.earth?relief(rec,u,v):-a.burrowDepth),
   height:()=>-Infinity
  }}:ctx;
  r.scan-=dt;
  if(alert)r.bearing=escape;
  else if(r.scan<=0&&loaded)probe(a,s,ctx,water);
  const facing=s.urchin.oral?r.bearing:a.yaw;
- const shelter=coverHeight(a,a.burrowDepth);
+ const shelter=rec?.earth?a.burrowDepth+shoulder(rec,a,.75*a.width*a.sizeScale):coverHeight(a,a.burrowDepth);
  const pace=(wet?scope:.25)*(alert?2.6*power(a):1);
  // Steering and forward travel draw on the same foot strokes.
  // Drag and external impulses remain active even with no drive.

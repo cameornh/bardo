@@ -1,3 +1,4 @@
+import {buildSlot} from './animal-earthwork.js';
 import {gulfTideState} from './coastal-climate.js';
 import {tideAt} from './swale-surface.js';
 import {randomSequence} from './family.js';
@@ -151,7 +152,7 @@ function advance(a,seconds,field,history){
  const snail=a.kind===bean,frame=bankFrame(a),L=frame.length;
  const p=ctx.bankPockets?.find(q=>q.site===a.site);
  const frontal=frame.frontalArea,factor=tideAt({land:ctx.land,seaLevel:1},a.x,a.z);
- if(p)ctx.footingSurface={height:(x,z)=>ctx.land.height(x,z)+rimHeight(p,x,z)};
+ if(p)ctx.footingSurface={height:(x,z)=>ctx.land.height(x,z)+rimHeight(p,x,z,history?null:ctx.rec)};
  for(let i=1;i<=steps;i++){
   ctx.time=field.time-(steps-i)*dt;
   const level=ctx.seaLevel=factor*(history?ctx.prior(seconds-i*dt):field.seaLevel);
@@ -160,7 +161,7 @@ function advance(a,seconds,field,history){
   if(a.releaseAlarm)advanceAlarm(a,dt);
   else if(a.stamina<1)exert(a,0,dt);
   const flow=field.flow??ctx.sea?.flow?.(a.x,a.z)??still;
-  const cover=pocketCover(p,a);
+  const cover=pocketCover(p,a,history?null:ctx.rec);
   // A rim reduces the area exposed to current. Neighbouring animals
   // still experience the same water velocity in the shared fluid cell.
   frame.frontalArea=frontal*(1-cover);
@@ -215,7 +216,7 @@ function priorPocket(p,site,ctx,seconds,work,cover,flow,factor){
 
 export function stepBank(rec,dt,ctx,away=0){
  const {coffeeSnails,marshIsopods,bankPockets}=rec;
- const field={...ctx,bankPockets};
+ const field={...ctx,bankPockets,rec};
  let levels;
  field.prior=age=>(levels??=priorLevel(ctx))(age);
  for(const p of bankPockets??[]){
@@ -240,6 +241,7 @@ export function stepBank(rec,dt,ctx,away=0){
    const tending=site?.present&&site.alive&&!site.carried&&!site.releaseAlarm&&site.stride.contacts&&
     hypot(site.x-p.x,site.z-p.z)<.32*p.length&&abs(site.y-bed)<.24*p.length;
    consolidate(p,pocketRates(cover,ctx.seaLevel*factor>bed?flow:still,tending?work:0),dt);
+   if(tending)buildSlot(rec,p,ctx.land,dt);
   }
  }
  for(const sites of [coffeeSnails,marshIsopods])if(sites?.length)

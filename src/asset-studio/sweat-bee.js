@@ -1,3 +1,4 @@
+import {openNest} from './animal-earthwork.js';
 import {Color} from 'three';
 import {birdMaterials,greenShell,greenShellBase,greenShellFinish} from './organism-materials.js';
 import {finishIndex} from './spectral-optics.js';
@@ -158,6 +159,7 @@ export function stepSweatBees(sites,dt,ctx,firstSurvey=false){
   const steps=Math.ceil(dt*60);
   let touching=false;
   for(let j=1;j<=steps;j++)touching=forage(a,dt/steps,ctx,time-dt+j*dt/steps,alarm);
+  if(a.state==='resting'&&beePose(a).legs.some(leg=>leg.foot[1]<=a.bed)&&!openNest(a,ctx,dt))a.state='digging';
   if(touching){
    const p=a.flowers.find(p=>p.id===a.blossom.id);
    if(!p||!flowerPoint(ctx,p,day)){a.blossom=null;continue;}

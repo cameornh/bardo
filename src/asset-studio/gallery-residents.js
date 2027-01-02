@@ -1,4 +1,5 @@
 import {establishedBed} from './gallery-earthwork.js';
+import {moveSediment,patchAt,relief} from './sediment-work.js';
 import {overlaps,volumes} from './sediment-volume.js';
 import {stepStride} from './ground-stride.js';
 import {mudFrame} from './hopper-frame.js';
@@ -46,7 +47,7 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
  const inside=near&&(q.depth<=2*q.r||a.y<bed+near.length*(2*q.r-q.depth));
  const p=inside?near:null;
  const viable=air>0&&e.foodAt('sedimentFood',key)>.02&&water>bed+.25*L&&
-  (p||(!near&&suitableBottom(s,land,a.x,a.z,bed,L)))&&
+  (p||((!near||rec?.earth)&&suitableBottom(s,land,a.x,a.z,bed,L)))&&
   sustainable(s.duct,p?.scour??bedScour(land,a.x,a.z),e,key,p?.bed??bed);
  let heading=a.yaw,speed=0;
  const at=p&&viable;
@@ -66,7 +67,10 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
    notice(a,'intake','food',intake.x-current.x*drift,intake.bed+p.r,intake.z-current.z*drift,.72,time,.5);
   }
  }
- const local=near?{...ctx,footingSurface:localBed(near,q,land,inside)}:ctx;
+ const site=rec?.earth&&patchAt(rec,a.x,a.z);
+ const local=p?{...ctx,footingSurface:localBed(p,q,land,inside)}:site?{...ctx,footingSurface:{
+  floor:(x,z)=>land.height(x,z)+relief(rec,x,z,a.y-bed),height:()=>-Infinity
+ }}:near?{...ctx,footingSurface:localBed(near,q,land,inside)}:ctx;
  const drive={heading,speed:speed*s.speed,escaping:escape!=null};
  if(a.worm){
   stepAxial(a,dt,local,drive);
@@ -90,6 +94,15 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
   a.pumping=effort;
   if(!opening){
    p.work=max(p.work??0,effort);
+   // When the working end turns into a wall, the share of the stroke
+   // outside the pumping run excavates along the live body axis.
+   const yaw=a.spine?.course??a.yaw;
+   const lateral=(a.z-p.z)*cos(p.yaw)-(a.x-p.x)*sin(p.yaw);
+   if(rec.earth&&a.y<bed&&Math.abs(lateral+.65*L*sin(yaw-p.yaw))>p.r){
+    const reach=gallery({...a,yaw},land);
+    reach.work=max(0,air*power(a)-effort);
+    extendRun(rec,land,reach,a,dt);
+   }
    respire(e,key,v.used,dt);
   }
   ration=v.ration;
@@ -97,13 +110,27 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
   // Work can start on any patch of wet, fine sediment under the animal.
   const q=gallery(a.worm?{...a,yaw:a.spine.course}:a,land);
   q.work=air*power(a);
-  if(q.cut>2*q.r/q.length&&availablePatch(q,rec))list.push(q);
+  if(q.cut>2*q.r/q.length){
+   if(availablePatch(q,rec))list.push(q);
+   else if(rec.earth)extendRun(rec,land,q,a,dt);
+  }
  }
  a.gait+=dt*2*PI*s.duct.hz*a.pumping;
  a.state=a.stateLabel=a.falling?(a.ashore?'falling':'sinking'):escape!=null?'escaping':
   !viable?'seeking water':ration>.1?'filtering':tending?(p&&q.depth<2*q.r?'excavating':'working sediment'):'searching';
  if(a.ashore)a.energy=max(0,a.energy-.002*dt);
  return ration;
+}
+
+// A feeding station has two pumping ports. They do not constrain
+// the geology. On reaching worked ground, sweep from the live body
+// into the exposed face, including when crossing a different station.
+export function extendRun(rec,land,q,a,dt){
+ const {x,z,yaw,length:L,r}=q;
+ const depth=q.cut*L;
+ const start=min(depth,max(2*r,land.height(x,z)-a.y+r));
+ return moveSediment(rec,land,{x,z,yaw,across:r,along:r,run:.65*L,
+  start,depth,thickness:2*r},PI*r*r*L*q.sweep*q.work*dt);
 }
 
 function availablePatch(p,rec){
@@ -118,7 +145,11 @@ export function settleGallery(a,s,rec,land,ecology,key,seaLevel){
  const p=gallery(a,land);
  const air=activity(ecology.foodAt('marineOxygen',key));
  p.bound=galleryRates(p,ecology,key,undefined,air).limit;
- if(!p.bound||p.cut<=2*p.r/p.length||!availablePatch(p,rec))return;
+ if(!p.bound||p.cut<=2*p.r/p.length)return;
+ if(!availablePatch(p,rec)){
+  if(rec.earth)extendRun(rec,land,{...p,work:air},a,Infinity);
+  return;
+ }
  establishedBed(p,land,max(0,ecology.foodAt('sedimentFood',key)-.02));
  rec.galleries.push(p);
  a.bed=p.bed;

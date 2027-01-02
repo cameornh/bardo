@@ -2,6 +2,7 @@ import {Camera,DataTexture,DataUtils,HalfFloatType,LinearFilter,Mesh,NoBlending,
  PlaneGeometry,RGBAFormat,ShaderMaterial,WebGLRenderTarget} from 'three';
 import {wetlandGLSL} from '../wetland.js';
 import {LEVELS,PITCH,RADIUS,gridOriginGLSL} from './terrain-grid.js';
+import {NX,NZ} from '../sediment-volume.js';
 import {COUNT} from './aeolian.js';
 
 // One sampler for every consumer, including the foliage and animal shaders.
@@ -9,13 +10,13 @@ import {COUNT} from './aeolian.js';
 // and gradients. Each level has a halo for the parent interpolation taps.
 export const side=3*COUNT;
 const halfWidth=RADIUS+3,block=halfWidth*2,cols=Math.floor(side/block);
-const height=side+Math.ceil(LEVELS/cols)*block;
-// The last row of survey tiles has two vacant slots. Store columns
-// there so the final terrain pass stays within 16 fragment samplers.
-// Only the small survey pass needs a second input texture.
-export const sedimentStart=side*(height-block)+(LEVELS%cols)*block;
-export const sedimentStride=side-(LEVELS%cols)*block;
-export const sedimentRoom=sedimentStride*block;
+const terrainHeight=side+Math.ceil(LEVELS/cols)*block;
+// A row-aligned strip shares the terrain sampler. Its capacity limits
+// simultaneous close-up drawing only, never a dig or an occupied site.
+export const sedimentPages=12;
+export const sedimentStart=side*terrainHeight,sedimentStride=side;
+export const sedimentRoom=sedimentPages*NX*NZ;
+const height=terrainHeight+Math.ceil(sedimentRoom/side);
 export const atlasSize=`vec2(${side}.,${height}.)`;
 export const surveyGLSL=`
  vec3 islandNode(vec2 p,float s){
@@ -88,7 +89,7 @@ export class TerrainSurvey{
   if(this.renderer){
    const r=this.renderer,previous=r.getRenderTarget(),auto=r.autoClear;
    try{
-    const y=changed?0:moved?side:height-block;
+    const y=changed?0:moved?side:terrainHeight;
     this.target.scissor.set(0,y,side,(moved||edited?height:side)-y);
     this.target.scissorTest=true;
     r.autoClear=false;r.setRenderTarget(this.target);r.render(this.mesh,this.camera);

@@ -82,7 +82,7 @@ async function capture(base,port,micro,requested){
     const shot=await evaluate('field.take("longnose-spider-crab",null,{detail:true})');
     await writeFile(new URL('../../../development/ecology/longnose-profile.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
    }
-   if(id==='parchment-tube-worm'||id==='burrowing-mud-shrimp'){
+   if(['parchment-tube-worm','burrowing-mud-shrimp','ghost-crab','fiddler-crab'].includes(id)){
     const shot=await evaluate('field.take('+JSON.stringify(id)+',null,{exterior:true})');
     await writeFile(new URL('../../../development/ecology/'+id+'-entrances.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
    }

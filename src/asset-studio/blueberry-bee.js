@@ -1,3 +1,4 @@
+import {openNest} from './animal-earthwork.js';
 import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
 import {nectarGuilds,poreFlowers} from './coastal-phenology.js';
@@ -195,7 +196,7 @@ function advance(a,seconds,ctx,history){
   a.energy=max(0,a.energy-dt*(.041*b.amplitude**2+.018*b.vibration**2));
   a.state=alarm?'evading':!a.airborne?'resting':q?'foraging':a.provision?'provisioning':'returning';
   if(touch)gather(a,q,ctx,day,t,dt,history);
-  else if(planted&&!q&&a.provision&&nestFit(ctx.land.environment(a.homeX,a.homeZ),levelAt(ctx,a.homeX,a.homeZ))>0){
+  else if(planted&&!q&&a.provision&&nestFit(ctx.land.environment(a.homeX,a.homeZ),levelAt(ctx,a.homeX,a.homeZ))>0&&(history||openNest(a,ctx,dt))){
    a.deliveredKg=(a.deliveredKg??0)+a.provision.mass;
    delete a.provision;
   }

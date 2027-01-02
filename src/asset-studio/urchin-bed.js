@@ -34,7 +34,7 @@ export function urchinPlots(s,land,plots){
 }
 
 // Strokes deepen the depression in the remaining loose column.
-// Collapse and scour refill it in proportion to its current depth.
+// Wash reduces the working depth. Actual infill needs loose material.
 // The equilibrium is also the prior for an undisturbed resident.
 export function workingDepth(a,s,layer,scope,flow){
  const H=a.height*a.sizeScale;

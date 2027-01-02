@@ -1,3 +1,4 @@
+import {openNest} from './animal-earthwork.js';
 import {randomSequence} from './family.js';
 import {animalMass,dimensions} from './wildlife-anatomy.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
@@ -121,7 +122,7 @@ function steer(a,ctx,t,dt,flight,prey,q,day,history,elapsed){
  if(alarm)return;
  if(history&&prey&&range<.8*L&&a.airborne&&basketContact(a,prey)&&collect(a,prey,ctx,true))return true;
  if(!landing||!b.feet.some(Boolean))return;
- if(a.provision&&nestingSand(ctx.land.environment(a.homeX,a.homeZ),levelAt(ctx,a.homeX,a.homeZ))>0){
+ if(a.provision&&nestingSand(ctx.land.environment(a.homeX,a.homeZ),levelAt(ctx,a.homeX,a.homeZ))>0&&(history||openNest(a,ctx,dt))){
   a.deliveredKg=(a.deliveredKg??0)+a.provision.mass;
   delete a.provision;
  }else if(q){

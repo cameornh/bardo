@@ -1,3 +1,4 @@
+import {bodyStroke} from '../animal-earthwork.js';
 import {feetExposed,stanceGrip,stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 import {articulatedStride,driveWalker} from '../ground-stride.js';
 import {sketchById} from '../sketch-fauna/residents.js';
@@ -173,6 +174,7 @@ export function stepEscape(a,dt,ctx){
   state='flushing';label='flying away';
  }else if(digging){
   a.burrowDepth=Math.min(height*1.4,Math.max(0,floor-a.y)+dt*effort*m.run);
+  a.burrowDepth=bodyStroke(a,ctx,a.burrowDepth,dt);
   y-=a.burrowDepth;state='burrowing';label='digging into the sand';
  }else if(retreat){
   state='shell-retracted';label='withdrawn into shell';

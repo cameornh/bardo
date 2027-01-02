@@ -1,4 +1,5 @@
-import {indexAt,solid,volumes,width} from '../sediment-volume.js';
+import {indexAt,solid,width} from '../sediment-volume.js';
+import {patchAt} from '../sediment-work.js';
 import {galleryProbe} from '../gallery-section.js';
 import {dorsalRig} from '../lined-seahorse.js';
 import {Vector3} from 'three';
@@ -48,14 +49,18 @@ function containingMouth(parts,a){
 
 function waterPath(sim,a,key,inspect,eye){
  const rec=sim.sectorRecords?.get(key);
- if(!rec?.galleries?.length&&!rec?.sediment?.length)return;
- for(const p of volumes(rec)){
-  if(Math.abs(a.x-p.x)>2*p.length||Math.abs(a.z-p.z)>2*p.length||indexAt(p,a.x,a.z)<0)continue;
-  if(p.dig)return galleryProbe(p,a.pumping!=null&&a===inspect&&eye);
-  const free=(x,y,z,h)=>!solid(p,indexAt(p,x,z),y-h);
-  free.spacing=.5*width(p);
-  return free;
- }
+ if(!rec?.galleries?.length&&!rec?.sediment?.length&&!rec?.earth?.length)return;
+ const p=patchAt(rec,a.x,a.z);
+ if(!p)return;
+ const inspectCut=p.dig&&a.pumping!=null&&a===inspect&&eye&&galleryProbe(p,eye);
+ const free=(x,y,z,h)=>{
+  const i=indexAt(p,x,z);
+  if(i>=0)return inspectCut?inspectCut(x,y,z,h):!solid(p,i,y-h);
+  const next=patchAt(rec,x,z);
+  return next?!solid(next,indexAt(next,x,z),y-h):y>=h;
+ };
+ free.spacing=.5*width(p);
+ return free;
 }
 
 // A broad ground hit comes from the regional height field. Check

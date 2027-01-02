@@ -39,6 +39,7 @@ import {grazerShape} from './meadow-forms.js';
 import {galleryShape,drawGalleries} from './gallery-forms.js';
 import {stepGalleries} from './bed-gallery.js';
 import {startMudShrimp} from './gallery-residents.js';
+import {surveyEarth} from './animal-earthwork.js';
 import {stepPockets,drawPockets} from './sediment-pocket.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
@@ -1492,6 +1493,7 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=(flats,meadow)=>{
+   const surveyed=(this.archive.get(secKey)??this.shellArchive.get(secKey))?.earth!=null;
    if(this.habitatTravel&&this.smallBedWildlife){
     const old=this.archive.get(secKey)??this.shellArchive.get(secKey);
     this.shellArchive.delete(secKey);
@@ -1509,6 +1511,7 @@ export class CoastalFaunaSim {
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel,gulfOysterMix));
     if(!this.archive.has(secKey)){
      if(old?.sediment?.length)bed.sediment=old.sediment;
+     if(old?.earth?.length)bed.earth=old.earth;
      if(old?.galleries?.length)bed.galleries=old.galleries;
     }
     if(old?.sandBed)bed.sandBed=old.sandBed;
@@ -1530,7 +1533,7 @@ export class CoastalFaunaSim {
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,
     fresh&&!knownFlat,band==='gulf'&&this.articulatedWorms,tidal,!this.archive.get(secKey)?.pockets,
-    this.articulatedWorms&&this.habitatTravel,!this.archive.get(secKey)?.galleries,
+    this.articulatedWorms&&this.habitatTravel,this.archive.has(secKey)?!this.archive.get(secKey).galleries:!surveyed,
     !this.archive.get(secKey)?.browserSurvey,this._bladeCuts,!this.archive.get(secKey)?.urchinSurvey);
    if(tidal&&fresh&&!knownFlat){
     const {at,low}=recentTide(land,this.ecology);
@@ -1620,6 +1623,7 @@ export class CoastalFaunaSim {
    const bedRandom=this.smallBedWildlife&&(!fresh||knownFlat)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
+   if(this.articulatedWorms&&this.habitatTravel&&this.smallBedWildlife)surveyEarth(this,secKey,land,surveyed);
    if(fresh&&this.smallBedWildlife)for(const a of this.agents){
     if(a.sectorKey===secKey&&(a.crabStage>0||a.hermit?.stage>0))surveyCast(a,this.ecology?.crabCuticle,land);
    }
@@ -3654,11 +3658,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.bankPockets?.length)drawPockets(rec.bankPockets,cameraPos,displayBed,out,pushSegment);
+  if(!rec.earth&&rec.bankPockets?.length)drawPockets(rec.bankPockets,cameraPos,displayBed,out,pushSegment);
   for(const group of bankGroups)if(rec[group]?.length)
    drawBank(rec[group],cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside,sim.poseLag);
   if(rec.galleries?.length)drawGalleries(rec.galleries,cameraPos,displayBed,sim.land,out,pushSegment);
-  if(rec.pockets?.length)drawPockets(rec.pockets,cameraPos,displayBed,out,pushSegment);
+  if(!rec.earth&&rec.pockets?.length)drawPockets(rec.pockets,cameraPos,displayBed,out,pushSegment);
   if(rec.shellBed?.length)drawShellBed(rec.shellBed,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0);
   if(rec.encrusters?.length)drawEncrusters(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside,drawOyster,drawDrill,sim.land,displayBed);
   if(rec.raccoons?.length)drawRaccoons(rec.raccoons,cameraPos,maxDist,out,pushEllipsoid,record,focalPixels,outside,sim.poseLag,displayBed,sim.land);
@@ -3750,7 +3754,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const culled=outside?.(rawA);
   if(culled&&rawA.burrowX===undefined)continue;
   const vis = rawA.visibility ?? 1;
-  // Still emit burrows for burrowed crabs within range!
+  // Snapshot scenes draw the entrance with the resident.
   const dx = cameraPos ? rawA.x - cameraPos.x : 0;
   const dy = cameraPos ? rawA.y - cameraPos.y : 0;
   const dz = cameraPos ? rawA.z - cameraPos.z : 0;
@@ -3760,8 +3764,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const dist = Math.sqrt(dist2);
   const fade = clamp((reach-dist)/(reach*.28),0,1);
 
-  // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs (slope-aligned, flush, non-shadow-casting)
-  if ((rawA.speciesId === 'ghost-crab' || crabForms[rawA.speciesId]?.largeClaw || crabForms[rawA.speciesId]?.burrower) && rawA.burrowX !== undefined) {
+  // On the island the terrain pass owns the entrance, even when vacant.
+  if (!sim.sectorRecords?.get(rawA.sectorKey)?.earth && (rawA.speciesId === 'ghost-crab' || crabForms[rawA.speciesId]?.largeClaw || crabForms[rawA.speciesId]?.burrower) && rawA.burrowX !== undefined) {
    const bdx = cameraPos ? rawA.burrowX - cameraPos.x : 0;
    const bdz = cameraPos ? rawA.burrowZ - cameraPos.z : 0;
    if (!cameraPos || (bdx * bdx + bdz * bdz) < (maxDist * 0.85) ** 2) {

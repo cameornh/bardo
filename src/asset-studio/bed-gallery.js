@@ -1,5 +1,5 @@
 import {circuit,establishedBed,excavate} from './gallery-earthwork.js';
-import {advanceGround,indexAt,surface,width} from './sediment-volume.js';
+import {advanceGround,indexAt,surface,width,volumes} from './sediment-volume.js';
 import {section,reach,looseDepth,apron,bank,capacity} from './gallery-section.js';
 import {consolidate,pocketRates} from './sediment-pocket.js';
 import {meadowSite,meadowSalt} from './submerged-cover.js';
@@ -162,7 +162,7 @@ export function workBed(p,land,eco,key,dt,effort,flow){
 }
 
 export function stepGalleries(rec,key,ctx,dt){
- for(const p of rec.sediment??[])advanceGround(p,ctx.land);
+ for(const p of volumes(rec))if(!p.dig)advanceGround(p,ctx.land);
  const list=rec.galleries;
  if(!list)return;
  for(let j=list.length-1;j>=0;j--){

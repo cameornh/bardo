@@ -193,14 +193,35 @@ export function overlaps(a,b){
  for(const p of [a,b]){
   const other=p===a?b:a;
   const u=abs(dx*cos(p.yaw)+dz*sin(p.yaw)),v=abs(dz*cos(p.yaw)-dx*sin(p.yaw));
-  if(2*u>=width(p)*NX+width(other)*(c*NX+s*NZ)||
-     2*v>=width(p)*NZ+width(other)*(s*NX+c*NZ))return false;
+  if(2*u+1e-9>=width(p)*NX+width(other)*(c*NX+s*NZ)||
+     2*v+1e-9>=width(p)*NZ+width(other)*(s*NX+c*NZ))return false;
  }
  return true;
 }
+// Transport air or water through face-connected voids. Restrict the
+// mask to subsurface cells for a hydraulic circuit between two ports.
+export function flood(s,connected,stack,mask=initial){
+ while(stack.length){
+  const i=stack.pop();
+  const open=~s.cells[i]&mask;
+  let fill=connected[i],prev;
+  do{
+   prev=fill;
+   fill=(fill|(fill<<1)|(fill>>>1))&open;
+  }while(fill!==prev);
+  connected[i]=fill;
+  for(const j of [i-NX,i+NX,i%NX?i-1:-1,(i+1)%NX?i+1:-1]){
+   if(j<0||j>=connected.length)continue;
+   const extra=fill&~s.cells[j]&~connected[j];
+   if(extra){connected[j]|=extra;stack.push(j);}
+  }
+ }
+}
+
 export function* volumes(rec){
  for(const p of rec.galleries??[])if(p.soil)yield p;
  yield* rec.sediment??[];
+ for(const block of rec.earth??[])yield expand(block);
 }
 
 export function advanceGround(p,land){
@@ -215,4 +236,58 @@ export function advanceGround(p,land){
   relax(p,bond);
   s.span=span;s.settled=s.revision;
  }
+ const block=owners.get(p);
+ if(block&&block.revision!==s.revision)publish(p,block);
+}
+
+// Many small retreats can share a sector. Publish only the columns that
+// differ from the parent bed. The worker, checkpoint and local fallback
+// use the same plain data. Views may decode it without changing the world.
+const decoded=new WeakMap(),owners=new WeakMap();
+function publish(p,block){
+ const {cells,loose,...soil}=p.soil;
+ const columns=[];
+ for(let i=0;i<size;i++)if(cells[i]!==initial||loose[i])columns.push(i,cells[i],loose[i]);
+ Object.assign(block,{x:p.x,z:p.z,bed:p.bed,yaw:p.yaw,length:p.length,soft:p.soft,
+  revision:soil.revision,soil,columns:JSON.stringify(columns)});
+}
+export function keepVolume(rec,p){
+ const block={};
+ publish(p,block);
+ (rec.earth??=[]).push(block);
+ decoded.set(block,p);owners.set(p,block);
+}
+function expand(block){
+ let p=decoded.get(block);
+ if(p&&p.soil.revision===block.revision)return p;
+ const {columns,soil,revision,...site}=block;
+ const cells=Array(size).fill(initial),loose=Array(size).fill(0);
+ const data=JSON.parse(columns);
+ for(let j=0;j<data.length;j+=3){
+  cells[data[j]]=data[j+1];
+  loose[data[j]]=data[j+2];
+ }
+ p={...site,soil:{...soil,cells,loose}};
+ decoded.set(block,p);owners.set(p,block);
+ return p;
+}
+
+// Allocate adjacent pages on the same lattice. The number of cuts,
+// changes of direction and junctions within the soil is unrestricted.
+export function continueBed(p,x,z,r,land,others,add){
+ const c=cos(p.yaw),s=sin(p.yaw),w=width(p);
+ const u=c*(x-p.x)+s*(z-p.z),v=c*(z-p.z)-s*(x-p.x);
+ const dx=w*NX,dz=w*NZ;
+ for(let i=floor((u-r)/dx+.5);i<=floor((u+r)/dx+.5);i++)
+  for(let j=floor((v-r)/dz+.5);j<=floor((v+r)/dz+.5);j++){
+   if(!i&&!j)continue;
+   if(max(0,abs(u-i*dx)-dx/2)**2+max(0,abs(v-j*dz)-dz/2)**2>=r*r)continue;
+   const a=p.x+c*i*dx-s*j*dz,b=p.z+s*i*dx+c*j*dz;
+   const page={x:a,z:b,length:p.length,yaw:p.yaw,bed:land.height(a,b)};
+   if(others.some(q=>overlaps(page,q)))continue;
+   // Copy the grid, never the geology. The caller samples material
+   // and available depth at the new site before publishing it.
+   others.push(page);
+   add(page);
+  }
 }

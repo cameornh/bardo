@@ -372,7 +372,20 @@ const ecologyNotes={
  snakes:'After a local loss, adults can move in from nearby dunes before the next clutch hatches.',
  baitfish:'A predator passing on the deep side can drive the school into shallower water. A pass through the middle can split it. Watch for silver backs breaking the surface when a hunter comes from below. A close escape can carry a fish clear of the water.'
 };
+const digging=[
+ [['ghost-crab','fiddler-crab','gulf-marsh-fiddler','purple-marsh-crab'],'Look for a fan of loose grains beside the entrance. If sand blocks the opening, the crab has to clear room for its shell before it can hide.'],
+ [['mice'],'A mouse can retreat only if the entrance is still open. Sand tipped into the hollow can block its return.'],
+ [['mole-crab','coquina-clam','beach-hopper'],'Watch where the animal digs. The depression stays in the sand when you lift it out.'],
+ [['sand-amphipod','ghost-shrimp','clam-worm'],'Look for shallow cuts where the animal works the bottom between meals.'],
+ [['atlantic-stingray'],'A resting ray can push a shallow hollow into soft sand.'],
+ [['heart-urchin','southern-quahog','atlantic-surfclam','atlantic-jackknife-clam'],'Lift one from soft sand to see how deep it worked. Loose grains can slip back into the hollow.'],
+ [['saltmarsh-isopod','tube-amphipod'],'Look beside the narrow slot for displaced grains. The banks take the force of the current while the animal shelters between them.'],
+ [['sweat-bee','mining-bee','southeastern-blueberry-bee','american-sand-wasp'],'Follow a returning adult to a tiny opening in the sand. Watch it work at the entrance if the opening fills.'],
+ [['burrowing-mud-shrimp','parchment-tube-worm'],'Try cutting a side passage into the tunnel. An opening through the roof can divert water from the feeding current.']
+];
 for(const r of records){
+ const excavation=digging.find(([ids])=>ids.includes(r.id))?.[1];
+ if(excavation)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+excavation;
  if(ecologyNotes[r.id])r.note=(r.note?r.note+' ':'')+ecologyNotes[r.id];
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
  if(r.id==='blue-winged-teal'||r.id==='green-treefrog'||r.id==='water-strider'||r.id==='backswimmer'||r.id==='diving-beetle'||r.id==='giant-water-bug'||r.id==='eastern-pondhawk'||swalePlants.some(s=>s.id===r.id))r.group='Freshwater swale';

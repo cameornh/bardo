@@ -1,15 +1,13 @@
 import {DataTexture,DataUtils,HalfFloatType,RGBAFormat} from 'three';
-import {side,sedimentRoom,sedimentStart,sedimentStride} from './island-shore/terrain-survey.js';
+import {side,sedimentPages as limit,sedimentStart,sedimentStride} from './island-shore/terrain-survey.js';
 import {reach,section} from './gallery-section.js';
 import {NX,NZ,NY,level,step,volumes} from './sediment-volume.js';
 import {findGallery} from './bed-gallery.js';
 
 // The texture is a view of occupied parcels. Camera movement changes
 // which pages are visible but never steps or allocates any terrain.
-const limit=4;
 export function galleryUniforms(){
  const rows=()=>({value:new Float32Array(4*limit)});
- if(NX*NZ*limit>sedimentRoom)throw new RangeError('Sediment exceeds the free terrain tiles');
  const texture=new DataTexture(new Uint16Array(4*NX*NZ*limit),NX,NZ*limit,RGBAFormat,HalfFloatType);
  texture.needsUpdate=true;
  return {burrowCount:{value:0},burrowSite:rows(),burrowShape:rows(),burrowBed:rows(),burrowLips:rows(),

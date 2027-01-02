@@ -61,11 +61,10 @@ export function ventGap(a,opening=a.openness){
  return 2*max(0,hingeHeight(a)-v)*Math.tan(valveAngle(a,opening));
 }
 
-// Displaced grains occupy a local annulus of area pi*length*width.
-// Return them to the hole on withdrawal. The terrain grid cannot resolve
-// an individual hole. Only the local overburden sees this rim.
+// Isolated column experiments lack a resolved bed. On the island
+// take the measured overburden even when the banks have washed away.
 export function sedimentRim(a){
- return displacedRim(a.len,a.width,a.infauna.span,a.height,a.burial);
+ return a.spoil??displacedRim(a.len,a.width,a.infauna.span,a.height,a.burial);
 }
 
 // A single vertical degree of freedom against saturated grains. Alternate

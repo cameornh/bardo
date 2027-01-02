@@ -22,8 +22,8 @@ export function sweepSection(p,depth){
  const run=2*(reach-bend),rise=max(0,depth-r-bend);
  const path=run+PI*bend+2*rise;
  // The turning bay widens over the central run, tapering to each neck.
- // One blind side excavation descends from the widened wall. It stores
- // water but contributes no second outlet to the hydraulic circuit.
+ // The lateral paddle has a finite reach on this stroke. Subsequent
+ // turns and crossing strokes can extend or intersect the cut.
  const clearance=max(0,(p.soft??Infinity)-depth);
  const fork=flare>0?min(1,flare/.174,(clearance+.15*r)/.126)*max(0,min(1,(depth-2*r)/.16)):0;
  return {r,flare,depth,path,fork};

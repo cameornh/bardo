@@ -1,6 +1,7 @@
-// A bed cell tracks the fraction of its loose surface grains bound into
-// a rim. Loose and bound grains share one sediment inventory. At this
-// scale the buried shaft is unresolved in the terrain height field.
+import {buildSlot} from './animal-earthwork.js';
+import {relief,shoulder} from './sediment-work.js';
+// Binding measures construction effort. On a resolved bed the actual
+// excavated columns determine the footing and exposure to flow.
 import {randomSequence} from './family.js';
 import {bedExposure} from './coastal-bed-life.js';
 const {cos,sin,hypot,min,max}=Math;
@@ -32,19 +33,21 @@ export function pocketWork(oxygen,deposit,cover){
 
 // The open mouth is a slot between banks. At the bed scale the soft
 // relief bears feet. The lower walls shield less of a tall visitor.
-export function rimHeight(p,x,z){
+export function rimHeight(p,x,z,rec){
+ if(rec?.earth)return relief(rec,x,z);
  const dx=x-p.x,dz=z-p.z;
  const u=dx*cos(p.yaw)+dz*sin(p.yaw),v=dz*cos(p.yaw)-dx*sin(p.yaw);
  const edge=hypot(max(0,Math.abs(u)-.33*p.length),v)-.5*p.width;
  return rim(p)*max(0,1-(edge/(.24*p.width))**2);
 }
-export function pocketCover(p,a){
+export function pocketCover(p,a,rec){
  if(!p||a.carried||a.falling)return 0;
  const dx=a.x-p.x,dz=a.z-p.z;
  const u=dx*cos(p.yaw)+dz*sin(p.yaw),v=dz*cos(p.yaw)-dx*sin(p.yaw);
  const gap=.5*(p.width-a.width*a.sizeScale);
  if(gap<=0)return 0;
- const depth=rim(p)-max(0,a.y-.5*a.height*a.sizeScale-p.bed);
+ const bottom=a.y-.5*a.height*a.sizeScale-p.bed;
+ const depth=rec?.earth?shoulder(rec,p,.78*p.width)-max(bottom,relief(rec,a.x,a.z)):rim(p)-max(0,bottom);
  return clamp(depth/(a.height*a.sizeScale))*clamp(1-hypot(max(0,Math.abs(u)-.33*p.length),v)/gap);
 }
 
@@ -60,10 +63,15 @@ export function occupiedPocket(a,eco,key){
  p.bound=pocketRates(cover,still,work).limit;
  return p;
 }
-export function nearestPocket(pockets,a){
+export function nearestPocket(pockets,a,rec){
  let nearest,dist=a.len*a.sizeScale*5;
  for(const p of pockets??[]){
-  const d=hypot(a.x-p.x,a.z-p.z,a.y-p.bed);
+  // Approach the nearest point along the lip. A builder can find
+  // the near end before the centre comes within sensing distance.
+  const dx=a.x-p.x,dz=a.z-p.z,c=cos(p.yaw),s=sin(p.yaw);
+  const along=rec?.earth?min(.33*p.length,max(-.33*p.length,dx*c+dz*s)):0;
+  const radial=hypot(dx-along*c,dz-along*s);
+  const d=hypot(rec?.earth?max(0,radial-.5*p.width):radial,a.y-p.bed);
   if(d<dist){nearest=p;dist=d;}
  }
  return nearest;
@@ -77,7 +85,7 @@ export function stepPockets(sectors,residents,ctx,dt){
   const rec=sectors.get(a.sectorKey);
   if(!rec)continue;
   const pockets=rec.pockets??=[];
-  let p=nearestPocket(pockets,a);
+  let p=nearestPocket(pockets,a,rec);
   if(!p){
    p=pocketBed(a);
    const {work}=conditions(ctx.ecology,a.sectorKey,p,ctx.alongWorldFn(ctx.land,p.x,p.z));
@@ -96,6 +104,7 @@ export function stepPockets(sectors,residents,ctx,dt){
    const flow=ctx.sea?.flow?.(p.x,p.z)??still;
    const rate=pocketRates(cover,flow,p.tended&&floor<ctx.seaLevel?work:0);
    consolidate(p,rate,dt);
+   if(p.tended)buildSlot(rec,p,ctx.land,dt);
    p.tended=false;
    if(p.bound<.001&&rate.limit===0||Math.abs(floor-p.bed)>p.width)list.splice(i,1);
   }

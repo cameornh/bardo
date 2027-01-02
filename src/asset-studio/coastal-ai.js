@@ -1,3 +1,4 @@
+import {bodyStroke,retreatDepth,siteFor} from './animal-earthwork.js';
 import {hasChelae,strikeRadius} from './crab-form.js';
 import {basketContact} from './pondhawk-body.js';
 import {billLandmarks} from './beach-birds.js';
@@ -1236,8 +1237,9 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
  const targetD = isPlaced ? land.shoreDistance(a.anchorX ?? a.x, a.anchorZ ?? a.z) + waveSurge * 0.35 : (seaShift + (a.dOffset || 0) * 0.55 + waveSurge);
  const homeAlong = a.homeAlong ?? alongWorldFn(land, a.x, a.z);
  const [tx, tz] = worldAtShoreFn(land, targetD, homeAlong + Math.sin(time * 0.22 + idNum) * 0.7);
- const nextX = lerp(a.x, tx, Math.min(1, dt * 1.8));
- const nextZ = lerp(a.z, tz, Math.min(1, dt * 1.8));
+ const planted=siteFor(a,ctx)?.earth&&a.burrowDepth>0&&Math.abs(waveSurge)<=1.05;
+ const nextX = planted?a.x:lerp(a.x, tx, Math.min(1, dt * 1.8));
+ const nextZ = planted?a.z:lerp(a.z, tz, Math.min(1, dt * 1.8));
  a.vx = (nextX - a.x) / Math.max(1e-3, dt);
  a.vz = (nextZ - a.z) / Math.max(1e-3, dt);
  a.x = nextX;
@@ -1264,6 +1266,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
   a.burrowDepth = lerp(a.burrowDepth || 0, (a.height || 0.015) * 0.40, Math.min(1, dt * 3.0));
   if (inWash) grazeDiet(a, ctx, dt * 0.045,dt);
  }
+ a.burrowDepth=bodyStroke(a,ctx,a.burrowDepth,dt,(a.height||.015)*(a.state==='burrowing'?.92:.40));
  const burFrac = clamp((a.burrowDepth || 0) / Math.max(0.004, a.height || 0.015), 0, 1);
  const tgtPitch = a.state === 'burrowing' ? 0.58 : a.state === 'filter-feeding' ? 0.28 : -0.06;
  a.pitch = lerp(a.pitch || 0, tgtPitch, Math.min(1, dt * 6));
@@ -1271,7 +1274,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
  if(a.state==='swash-riding'){
   const radius=.5*scale*Math.max(a.len||.02,a.width||.02);
   a.y=cachedGroundSupport(a,land,radius,.0005)+.5*Math.hypot(height*Math.cos(a.pitch),scale*(a.len||.02)*Math.sin(a.pitch));
- }else a.y=bed+height*(.48-.42*burFrac);
+ }else a.y=bed+height*.48-(siteFor(a,ctx)?.earth?a.burrowDepth:height*.42*burFrac);
  a.yaw = Math.atan2(-INLAND_DIR_Z, -INLAND_DIR_X) + Math.sin(a.phase * 0.2) * 0.2;
  a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
@@ -1295,10 +1298,15 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
    const remaining=a.coverTime>0?a.coverTime-dt:1.2+2.4*(a.rank??.5);
    a.bedY=s.bedRaw;
    a.alertTimer=0;
-   shelterHopper(a,depth,Math.max(0,remaining));
+   const cut=bodyStroke(a,ctx,depth,dt,1.3*height+.004+.015*(a.rank??.5));
+   shelterHopper(a,cut,Math.max(0,remaining));
+   if(siteFor(a,ctx)?.earth&&cut<height){
+    a.state='burrowing';a.stateLabel='digging beneath wrack';
+    a.visibility=1-cut/height;
+   }
    return;
   }
-  if(a.state==='burrowed')a.visibility=1;
+  if(a.state==='burrowed'||a.state==='burrowing')a.visibility=1;
   a.burrowDepth=0; a.coverTime=0;
   if (airborne) {
    a.vx += localW.wx * 0.28 * dt;
@@ -1615,10 +1623,12 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
   }
 
   a.x += a.vx * dt; a.z += a.vz * dt;
+  const soil=siteFor(a,ctx)?.earth;
+  if(soil)a.burrowDepth=!isPlaced&&a.alertStage===3?retreatDepth(a,ctx,dt):0;
   if(!isPlaced && a.alertStage===3){a.x=bx;a.z=bz;}
   a.speed = Math.hypot(a.vx, a.vz);
   const targetBurrow = isPlaced ? 0 : (a.alertStage === 3 ? (a.height || 0.025) * (a.sizeScale??1) * 1.35 : 0);
-  a.burrowDepth = (!isPlaced && a.alertStage === 3) ? lerp(a.burrowDepth || 0, targetBurrow, Math.min(1, dt * 6)) : 0;
+  if(!soil)a.burrowDepth = (!isPlaced && a.alertStage === 3) ? lerp(a.burrowDepth || 0, targetBurrow, Math.min(1, dt * 6)) : 0;
   const supGh = cachedGroundSupport(a, land, (a.width || 0.04) * (a.sizeScale ?? 1) * 1.25);
   const rawGh = a._gRaw ?? land.height(a.x, a.z);
   a.bedY = (!isPlaced && a.alertStage === 3) ? rawGh : supGh;
@@ -1720,7 +1730,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   } else if (a.alertStage === 2) {
    const dx = bx - a.x, dz = bz - a.z, dB = Math.hypot(dx, dz);
    if (dB <= entry && !isPlaced) {
-    a.x=bx; a.z=bz; a.state='burrowed'; a.stateLabel='sheltered in swale burrow';
+    a.state='burrowed'; a.stateLabel='sheltered in swale burrow';
     a.alertStage = 3; a.vx = 0; a.vz = 0;
     a.alertTimer = 1.6 + detHash(idNum * 41) * 1.6;
    } else if (dB > (isPlaced ? .12 : entry)) {
@@ -1790,7 +1800,9 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   else { a.vx = 0; a.vz = 0; }
   a.speed = Math.hypot(a.vx, a.vz);
   stepCyberneticLoop(a, dt, {threat: a.fear, satiation: clamp(a.satiation ?? a.energy, 0, 1), fatigue: a.fatigue, foodAvail: a.patchRichness}, {wSafe: 2.5, hysteresis: 0.14});
-  a.burrowDepth = !isPlaced && a.alertStage === 3 ? (a.height || 0.014) * (a.sizeScale ?? 1) * 1.3 : 0;
+  a.burrowDepth = !isPlaced && a.alertStage === 3 ?
+   (siteFor(a,ctx)?.earth?retreatDepth(a,ctx,dt):(a.height || 0.014) * (a.sizeScale ?? 1) * 1.3) : 0;
+  if(!isPlaced&&a.alertStage===3){a.x=bx;a.z=bz;}
   const supGh = cachedGroundSupport(a, land, (a.width || 0.024) * (a.sizeScale ?? 1) * 1.25,traction?0:.012);
   const rawGh = a._gRaw ?? cachedLandHeight(a, land);
   a.bedY = (!isPlaced && a.alertStage === 3) ? rawGh : supGh;
@@ -3603,6 +3615,10 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
   const prior = a.bedY==null ? rest : a.y-a.bedY;
   a.bedY = bed;
   a.y = bed + clamp(lerp(prior,rest+lift*height,-Math.expm1(-6*dt)),rest,Math.max(rest,depth-.06));
+  // The lower half of the disc sweeps farther than the resting body
+  // sinks. The same sweep exposes prey on a feeding stop.
+  if(siteFor(a,ctx)?.earth&&(a.state==='buried-resting'||a.state==='excavating')&&a.y<=bed+rest+.01*height)
+   a.y-=bodyStroke(a,ctx,.19*height,dt,.5*height);
   stepRayUndulation(a, dt, a.speed, land);
 }
 
@@ -3715,14 +3731,14 @@ function aiCoquinaClam(a, dt, ctx, isPlaced, s) {
    a.vx = (nextX - a.x) / Math.max(1e-3, dt);
    a.vz = (nextZ - a.z) / Math.max(1e-3, dt);
    a.x = nextX; a.z = nextZ;
-   a.burrowDepth = lerp(a.burrowDepth || 0, 0, Math.min(1, dt * 4.5));
+   a.burrowDepth = bodyStroke(a,ctx,lerp(a.burrowDepth || 0, 0, Math.min(1, dt * 4.5)),0);
    a.state = 'swash-emerging';
    a.stateLabel = 'tumbling cleanly in thin swash';
    a.pitch = lerp(a.pitch || 0, 0.15, Math.min(1, dt * 5));
   } else {
    a.vx = 0; a.vz = 0;
    const targetBurrow = (a.fear > 0.25 || waterDepth <= 0.015) ? 0.022 : 0.006;
-   a.burrowDepth = lerp(a.burrowDepth || 0, targetBurrow, Math.min(1, dt * 4.8));
+   a.burrowDepth=bodyStroke(a,ctx,lerp(a.burrowDepth || 0,targetBurrow,Math.min(1,dt*4.8)),dt,targetBurrow);
    a.state = a.burrowDepth > 0.010 ? 'burrowing' : filtering ? 'filter-feeding' : 'resting';
    a.stateLabel = a.burrowDepth > 0.010 ? 'burrowing rapidly foot-first in wet sand' : filtering ? 'filtering while anchored in foreshore sand' : 'anchored in foreshore sand';
    a.pitch = lerp(a.pitch || 0, a.burrowDepth > 0.010 ? 0.72 : 0.18, Math.min(1, dt * 5));

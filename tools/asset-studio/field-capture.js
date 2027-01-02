@@ -54,6 +54,7 @@ import {StudioView} from '../../src/asset-studio/view.js';
 import {lantern,vacant,vaultKinds,stepLantern} from '../../src/asset-studio/lantern-hermit.js';
 import {gulfSector} from '../../src/asset-studio/wildlife-presence.js';
 import {giantClam,giantPearl} from '../../src/asset-studio/giant-clam.js';
+import {surveyEarth} from '../../src/asset-studio/animal-earthwork.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,resolveEffectiveLand,findVault,shellBedAt,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
 import {trackMinerals,observeSettlement} from '../../src/asset-studio/island-shore/succession.js';
 import {findShoot} from '../../src/asset-studio/island-shore/rhizomes.js';
@@ -987,7 +988,7 @@ export async function openField(){
      notice(a,'bank','prey',x+.25,y+.034,z+.083,.75,0,1);
      for(let i=1;i<=24;i++)driveReptile(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60});
     }
-    if(young.has(id)){
+    if(young.has(id)&&!exposure.exterior){
      const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
      const lizard=id==='racerunner',bead=id==='bead-hermit';
      const x1=x+(lizard?-.20*a.len:(bead?1.33:a.hermit||a.clubbed?.82:.45)*w);
@@ -1093,6 +1094,17 @@ export async function openField(){
     }
    }
    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
+   if(exposure.exterior&&a.burrowRadius>0){
+    // Stage the adult beside its home, then let the island survey
+    // excavate in this sand with the same body dimensions.
+    const w=a.width*a.sizeScale;
+    a.burrowX=x-1.38*w;a.burrowZ=z+2.77*w;
+    const rec={};
+    wildlife.sectorRecords.set(a.sectorKey,rec);
+    surveyEarth(wildlife,a.sectorKey,land,false);
+    if(!rec.earth.length)throw Error('No excavation for '+id);
+    box.expandByPoint(new Vector3(a.burrowX-1.87*w,bed,a.burrowZ+1.79*w));
+   }
    const rows=collectFaunaEllipsoids(wildlife,{x,y,z},68,[],props.contact);
    for(const e of rows){
     if(id==='marsh-conehead'&&Math.hypot(e.ax,e.ay,e.az)>.04)continue;
@@ -1332,6 +1344,7 @@ export async function openField(){
   const range=subject?.urchin?2.17*height:fisher?3.35*height:browsers.has(id)?(exposure.detail?2.75:1.71)*height:burrowers.has(id)?(exposure.exterior?2.97:exposure.detail?1.94:2.74)*subject.len*subject.sizeScale:id==='southern-live-oak'&&!exposure.understory?1.20*height:woodlandTree?1.24*height:id==='scaled-sardine'?4.1*subject.size:id==='shore-fly'?.114:id==='pink-shrimp'?2.25*subject.len:id==='arrow-shrimp'?.215:id==='bay-hermit-crab'?Math.max(.062,5*subject.len*subject.sizeScale):id==='marsh-mud-crab'?3.45*subject.len:id==='mining-bee'?.054:id==='beach-evening-primrose'?.70:id==='tube-amphipod'?.066:id==='dune-sandspur'?.673:id==='seabeach-amaranth'?.57:id==='seaside-spurge'?.51:id==='blue-winged-teal'?1.75*subject.len:id==='marsh-tree-crab'?4.15*subject.width:id==='purple-marsh-crab'?3.48*subject.width:id==='bluefish'?1.4*subject.size:id==='gulf-marsh-fiddler'?3.82*subject.width:id==='crested-oyster'?2.52*subject.len:id==='lined-seahorse'?1.86*subject.len:id==='hooked-mussel'?2.44*subject.len:id==='dwarf-sea-hare'?1.66*subject.len:id==='sea-lettuce'?1.36*height:id==='yellow-rumped-warbler'?1.66*subject.len:id==='northern-mockingbird'?.417:id==='green-anole'?.29:id==='dune-blueberry'?1.05:id==='southeastern-blueberry-bee'?3.04*subject.size:id==='gopher-apple'?.71:id==='blanketflower'?1.42:id==='american-sand-wasp'?1.96*subject.size:id==='eastern-pondhawk'?.158:id==='green-treefrog'?Math.max(.108,3.88*subject.len):id==='southern-cattail'?2.22:id==='duck-potato'?2.18:id==='gulf-coast-spikerush'?1.04:id==='diving-beetle'||id==='giant-water-bug'?3.79*subject.size:subject?.oars?.059:id==='maidencane'?2.6:subject?.skate?.066:subject?.reefMobile?.092:record?.shellBed?height*.90:id==='wrack-springtail'?.041:id==='carrion-beetle'?.064:id==='rove-beetle'?.051:id==='beach-earwig'?.075:id==='coffee-bean-snail'?.059:id==='saltmarsh-isopod'?4.05*subject.size*subject.sizeScale:id==='wrack-isopod'?.06:id==='beach-darkling-beetle'?.048:id==='saltmarsh-moth'||id==='gulf-fritillary'?.131:id==='common-buckeye'?.136:id==='sweat-bee'?.12:ray?height*1.1:id==='green-porcelain-crab'?.057:id==='atlantic-oyster-drill'?.097:id==='ribbed-mussel'?.37:id==='eastern-oyster'?.19:nocturnal?.subtidal?height*(mask?1.28:nocturnal.hip?.99:1.27):portrait?new Vector3(...portrait.position).distanceTo(center):id===barnacle?.093:id==='checker-curl'?height*2.6:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    greenAlgae.has(id)?.142:id==='star-grass'?.084:id==='widgeon-grass'?.223:id==='benthic-algae'?Math.max(.33,1.19*height):grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
+  if(exposure.exterior&&worm?.burrowRadius)dir.set(1,1.19,.51);
   if(exposure.direction)dir.fromArray(exposure.direction);
   const cameraRange=exposure.range??range;
   camera.position.copy(center).addScaledVector(dir.normalize(),cameraRange);
