@@ -1,5 +1,6 @@
 import {transportGLSL} from '../volume-transport.js';
 import {hareSurfaceGLSL} from '../sea-hare-surface.js';
+import {plateGLSL} from '../isopod-surface.js';
 import {shieldGLSL} from '../longnose-surface.js';
 import {seahorseGLSL} from '../seahorse-surface.js';
 import {maskGLSL} from './mask-surface.js';
@@ -17,7 +18,7 @@ export const gold=goldIn(1),wetGold=goldIn(1.333);
 // surface. A cut through an opening sees the actual back of the cavity.
 export const tissueFormsGLSL=/* glsl */`
  bool tissueForm(float kind){
-  return kind== -15. || kind== -18. || kind== -20. || kind== -21.;
+  return kind== -15. || kind== -18. || kind== -20. || kind== -21. || kind== -26.;
  }
 `;
 
@@ -110,14 +111,23 @@ export const seaSurfaceGLSL=/* glsl */`
   return max(max(hull,-wall-hull),hem-p.x);
  }
  ${hareSurfaceGLSL}
+ ${plateGLSL}
  #endif
  float seaField(vec3 p,vec4 tag,vec4 frame,vec4 aux,out vec3 pattern){
   pattern=vec3(0.);
   #ifdef THIN_TISSUE
+  if(tag.w== -26.)return plateField(p,tag,frame,pattern);
   if(tag.w== -21.){
    // A soft membrane with a shallow cup and an unconstrained rim.
    float y=p.y/tag.y;
    p.z-=frame.x*(y*y-.24);
+   if(frame.w!=0.){
+    // Rounded articles retain their cross section right up to a joint.
+    float radius=1.-.5*(abs(frame.w)+frame.w*clamp(p.x,-1.,1.));
+    p.x*=abs(p.x);
+    p.yz/=radius;
+    return seaOval(p,vec3(1.,tag.y,1.))*.75;
+   }
    return seaOval(p,vec3(1.,tag.y,1.));
   }
   if(tag.w== -20.)return hareField(p,tag,frame,pattern);
@@ -249,6 +259,7 @@ export const seaSurfaceGLSL=/* glsl */`
   // Do not exhaust the ray budget skimming one fold before the next.
   // Match the volumetric step and interpolate back to the entrance.
   float stride=tag.w== -20.?.004/length(dir):0.;
+  if(tag.w== -26.)tol=.00029;
   if(tag.w== -25.){
    march=.69/length(dir);
    stride=.0015/length(dir);
@@ -276,12 +287,20 @@ export const seaSurfaceGLSL=/* glsl */`
         +e.xxx*seaRelief(p+e.xxx,tag,frame,aux);
 
   #ifdef THIN_TISSUE
-  if(tag.w== -21. && frame.z>0.){
+  if(tag.w== -26.){
+   color=platePigment(f,frame,color,pixel);
+  }else if(tag.w== -21. && frame.z>0.){
    // A faint band of pigment at each articulation. No second wall
    // across the segment, so the optical path is counted only once.
    float band=smoothstep(.45,.96,abs(p.x));
    float fleck=seaCloud(vec3(p.x,p.y/tag.y,p.z)*6.)-.5;
    color*=1.+frame.z*(fleck-band);
+  }else if(tag.w== -21. && frame.z<0.){
+   vec3 q=vec3(p.x,p.y/tag.y,p.z);
+   float cloud=seaCloud(4.3*q)+.62*(seaCloud(19.*q)-.5);
+   float rim=smoothstep(.71,1.06,abs(q.y)+.22*q.x*q.x+.17*(cloud-.5));
+   float stain=smoothstep(.045,.73,cloud+.29*abs(p.x));
+   color=mix(vec3(.947,.835,.666),color,-frame.z*stain*(1.-rim));
   }else if(tag.w== -20.){
    color=harePigment(p,f,tag,frame,pixel,color,g);
   }else if(tag.w== -15.){

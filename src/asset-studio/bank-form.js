@@ -26,12 +26,12 @@ export function bankPose(a,dy=0){
   const f=u*cos(pitch)-h*sin(pitch);
   return [a.x+L*(f*c-w*s),a.y+dy+L*(u*sin(pitch)+h*cos(pitch)),a.z+L*(f*s+w*c)];
  };
- const snail=a.kind===bean,turn=(a.gazeYaw??0)*(a.gazeWeight??0)*(snail?.55:.32);
- const lift=(a.gazePitch??0)*(a.gazeWeight??0)*.24;
+ const snail=a.kind===bean,turn=(a.gazeYaw??0)*(a.gazeWeight??0)*(snail?.55:.14);
+ const lift=(a.gazePitch??0)*(a.gazeWeight??0)*(snail?.24:.12);
  const head=(u,h,w=0)=>point((snail?.265:.328)+u*cos(turn)-w*sin(turn),
   (snail?-.179:0)+h+u*lift,u*sin(turn)+w*cos(turn));
  const jaw=snail?head(.192,-.093):head(.154,-.064);
- return {point,head,jaw,turn};
+ return {point,head,jaw,turn,lift,pitch};
 }
 
 export function bankShape(a,out,span,dy=0,fine=true){

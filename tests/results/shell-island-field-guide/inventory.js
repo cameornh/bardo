@@ -2383,7 +2383,7 @@ const inventory=[
   "id": "saltmarsh-isopod",
   "name": "Saltmarsh isopod",
   "latin": "Cyathura polita",
-  "note": "Look for seven mottled plates between the short feelers and the rounded tail fan. The first pair of legs has curved grasping tips. This slender isopod feeds in quiet shallows and retreats into the sediment as the tide falls. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
+  "note": "Pale markings branch across the head and fade along seven narrow shields. Three pairs of legs reach forward, with a stout hooked pair beside the head. Four pairs sweep back toward a flared tail fan. Watch it forage in quiet shallows and retreat into the mud on the ebb. Its seven pairs of legs reach for the bottom after release. The shelter stays behind. It can push harder with a foothold. Struggling tires it and slows its retreat."
  },
  {
   "status": "Beach",

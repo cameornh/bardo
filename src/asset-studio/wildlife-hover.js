@@ -2,6 +2,7 @@ import {Vector3} from 'three';
 import {singingInsects} from './coastal-insects.js';
 import {horseDepth,isHorseSurface} from './seahorse-surface.js';
 import {shieldDepth,shieldTag} from './longnose-surface.js';
+import {plateTag,plateDepth} from './isopod-surface.js';
 import {tissueDepth} from './tissue-ellipsoid.js';
 import {hareDepth,hareTag} from './sea-hare-form.js';
 import {wingDepth} from './buckeye-wing.js';
@@ -84,7 +85,7 @@ export class WildlifeHover {
    // The thin and opaque passes both have a -21 form.
    const tissue=kind===-21&&form.optics,horse=!tissue&&isHorseSurface(kind);
    const shield=kind===shieldTag||kind===-19&&form.frame[1]>0;
-   const field=e.bird||e.scaleWing||horse||hare||shield||tissue;
+   const field=kind===plateTag||e.bird||e.scaleWing||horse||hare||shield||tissue;
    const shaped=this.surfacePicking&&(field||e.soft<.42&&!carriesSurface(e));
    if(t<.03||!shaped&&t>=distance)continue;
    const x=p.dot(u),y=p.dot(v);
@@ -113,7 +114,7 @@ export class WildlifeHover {
     if(!area2)continue;
     front.normalize();
     o.copy(rowU).multiplyScalar((y*xy-x*vv)/area2).addScaledVector(rowV,(x*xy-y*uu)/area2);
-    const depth=tissue?tissueDepth(form,o,front):
+    const depth=kind===plateTag?plateDepth(form,o,front):tissue?tissueDepth(form,o,front):
      shield?shieldDepth(form,o,front,a.length(),b.length(),c.length()):
      horse?horseDepth(form,o,front,a.length(),b.length(),c.length()):
      hare?hareDepth(e.seaForm,o,front):e.scaleWing?wingDepth(e.scaleWing,o,front):

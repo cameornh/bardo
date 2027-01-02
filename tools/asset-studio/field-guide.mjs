@@ -74,6 +74,10 @@ async function capture(base,port,micro,requested){
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+   if(id==='saltmarsh-isopod'){
+    const shot=await evaluate('field.take("saltmarsh-isopod",null,{detail:true})');
+    await writeFile(new URL('../../../development/ecology/saltmarsh-isopod-profile.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
+   }
    if(id==='longnose-spider-crab'){
     const shot=await evaluate('field.take("longnose-spider-crab",null,{detail:true})');
     await writeFile(new URL('../../../development/ecology/longnose-profile.webp',dir),Buffer.from(shot.data.split(',')[1],'base64'));
