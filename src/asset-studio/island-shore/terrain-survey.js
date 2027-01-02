@@ -10,6 +10,12 @@ import {COUNT} from './aeolian.js';
 export const side=3*COUNT;
 const halfWidth=RADIUS+3,block=halfWidth*2,cols=Math.floor(side/block);
 const height=side+Math.ceil(LEVELS/cols)*block;
+// The last row of survey tiles has two vacant slots. Store columns
+// there so the final terrain pass stays within 16 fragment samplers.
+// Only the small survey pass needs a second input texture.
+export const sedimentStart=side*(height-block)+(LEVELS%cols)*block;
+export const sedimentStride=side-(LEVELS%cols)*block;
+export const sedimentRoom=sedimentStride*block;
 export const atlasSize=`vec2(${side}.,${height}.)`;
 export const surveyGLSL=`
  vec3 islandNode(vec2 p,float s){
@@ -21,11 +27,19 @@ export const surveyGLSL=`
  }
 `;
 const shader=wetlandGLSL+gridOriginGLSL+`
- uniform sampler2D transport;
+ uniform highp sampler2D transport,columns;
  void main(){
   ivec2 cell=ivec2(gl_FragCoord.xy);
   if(cell.y<${side}){
    gl_FragColor=texelFetch(transport,cell,0);
+   return;
+  }
+  ivec2 at=cell-ivec2(${sedimentStart%side},${Math.floor(sedimentStart/side)});
+  if(at.x>=0&&at.y>=0){
+   int i=at.x+at.y*${sedimentStride};
+   ivec2 size=textureSize(columns,0);
+   if(i>=size.x*size.y)discard;
+   gl_FragColor=texelFetch(columns,ivec2(i%size.x,i/size.x),0);
    return;
   }
   cell.y-=${side};
@@ -43,6 +57,7 @@ const shader=wetlandGLSL+gridOriginGLSL+`
 export class TerrainSurvey{
  constructor(renderer,u,transport){
   this.transport=transport;
+  this.columns=u.sedimentGrid;
   this.cell=new Int32Array(2);
   u.landCell={value:this.cell};
   if(renderer?.extensions?.has('EXT_color_buffer_float')||renderer?.extensions?.has('EXT_color_buffer_half_float')){
@@ -50,7 +65,7 @@ export class TerrainSurvey{
    this.camera=new Camera();
    this.mesh=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
     depthTest:false,depthWrite:false,blending:NoBlending,uniforms:{
-     landCell:u.landCell,survey:u.survey,barrierRunup:u.barrierRunup,coastProfile:u.coastProfile,transport:{value:transport}
+     landCell:u.landCell,survey:u.survey,barrierRunup:u.barrierRunup,coastProfile:u.coastProfile,transport:{value:transport},columns:this.columns??{value:null}
     },vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:shader
    }));
    this.mesh.frustumCulled=false;
@@ -67,22 +82,31 @@ export class TerrainSurvey{
   const x=this.cell[0]>>1,z=this.cell[1]>>1;
   const moved=this.land!==land||this.revision!==land.barrierRevision||this.x!==x||this.z!==z;
   const changed=this.version!==this.transport.version;
-  if(!moved&&!changed)return;
+  const columns=this.columns?.value;
+  const edited=columns&&columns.version!==this.columnsVersion;
+  if(!moved&&!changed&&!edited)return;
   if(this.renderer){
    const r=this.renderer,previous=r.getRenderTarget(),auto=r.autoClear;
    try{
-    const y=changed?0:side;
-    this.target.scissor.set(0,y,side,(moved?height:side)-y);
+    const y=changed?0:moved?side:height-block;
+    this.target.scissor.set(0,y,side,(moved||edited?height:side)-y);
     this.target.scissorTest=true;
     r.autoClear=false;r.setRenderTarget(this.target);r.render(this.mesh,this.camera);
    }finally{r.setRenderTarget(previous);r.autoClear=auto;}
   }else{
    if(changed)this.texture.image.data.set(this.transport.image.data);
    if(moved)this.fill(land,x,z);
+   if(edited){
+    const data=columns.image.data;
+    for(let i=0;i<data.length;i+=4*sedimentStride){
+     const row=i/(4*sedimentStride);
+     this.texture.image.data.set(data.subarray(i,i+4*sedimentStride),4*(sedimentStart+row*side));
+    }
+   }
    this.texture.needsUpdate=true;
   }
   this.x=x;this.z=z;this.land=land;this.revision=land.barrierRevision;
-  this.version=this.transport.version;
+  this.version=this.transport.version;this.columnsVersion=columns?.version;
  }
  fill(land,x,z){
   const out=this.texture.image.data,half=DataUtils.toHalfFloat;

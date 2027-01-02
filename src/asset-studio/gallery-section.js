@@ -1,6 +1,6 @@
-// A swept passage in the sediment column. Dimensions below are in body
-// lengths. A shallow cut is an open trench. Once the crown is below the
-// local surface the two bends are the only remaining routes to open water.
+// Working envelope in body lengths. The stroke can reach into a
+// sediment face. Only parcel occupancy determines whether it is open.
+import {indexAt,level,step,surface,solid,width} from './sediment-volume.js';
 import {bottomLayer} from './urchin-bed.js';
 
 const {min,max,abs,sqrt,cos,sin,PI,hypot}=Math;
@@ -10,12 +10,15 @@ export function looseDepth(land,x,z,h,L){
 }
 
 export function section(p){
- const {length:L,lining}=p,r=p.r/L;
- // Older surveys only stored aperture and binding. Infer the swept
- // width from the working appendages, preserving both original lips.
- const flare=p.flare??.174*(1-lining);
- const cut=p.cut??(.55-.117*lining);
- const depth=p.bound*cut;
+ const depth=p.soil?max(0,-surface(p,indexAt(p,p.x,p.z),level-p.dig.depth+1)/p.length):
+  p.bound*(p.cut??(.55-.117*p.lining));
+ const q=sweepSection(p,depth);
+ if(p.soil)q.fork=p.dig.fork;
+ return q;
+}
+
+export function sweepSection(p,depth){
+ const r=p.r/p.length,flare=p.flare??.174*(1-p.lining);
  const run=2*(reach-bend),rise=max(0,depth-r-bend);
  const path=run+PI*bend+2*rise;
  // The turning bay widens over the central run, tapering to each neck.
@@ -48,7 +51,35 @@ export function invert(q,u,v){
  return bottom;
 }
 
+// A solved foot or bristle rests on solid material below the working
+// axis. The first intact layer overhead is a roof, not a foothold.
+function volumeBed(p,q,land,inside){
+ const cell=width(p),k=level-p.dig.depth+Math.max(1,Math.round(q.r/step));
+ return {
+  floor(x,z){
+   const i=indexAt(p,x,z),h=land.height(x,z);
+   return h+surface(p,i,inside?k:undefined);
+  },
+  confine:inside?(node,h)=>{
+   const y=node.y-land.height(node.x,node.z);
+   if(y>node.r)return;
+   const c=cos(p.yaw),s=sin(p.yaw);
+   for(const dir of [-1,1]){
+    const dx=-s*dir,dz=c*dir;
+    for(let t=.5*cell;t<node.r;t+=cell){
+     if(!solid(p,indexAt(p,node.x+dx*t,node.z+dz*t),y))continue;
+     const push=min(h*p.length*1.8,node.r-t);
+     node.x-=dx*push;node.z-=dz*push;
+     break;
+    }
+   }
+  }:null,
+  height:()=>-Infinity
+ };
+}
+
 export function localBed(p,q,land,inside){
+ if(p.soil)return volumeBed(p,q,land,inside);
  const L=p.length,c=cos(p.yaw)/L,s=sin(p.yaw)/L;
  return {
   floor(x,z){
@@ -111,6 +142,7 @@ export function capacity(q){
  return volume+strip+PI*(.85*r*fork)**2*.36*fork;
 }
 
+// Analytical integration reference for unvoxelized sections only.
 // Each exit receives half the spoil. Integrate 2πρ h(ρ) dρ outward
 // from the bore for the quadratic apron. A cohesive tube's rim is
 // secreted above the sediment and is not part of this grain budget.
@@ -153,13 +185,14 @@ export function bore(q,u,y,v){
 // probe must enter via a neck or already be within the passage.
 export function galleryProbe(p,eye){
  const q=section(p),L=p.length,c=cos(p.yaw)/L,s=sin(p.yaw)/L;
- return (x,y,z,h)=>{
+ const open=(x,y,z,h)=>{
   const dx=x-p.x,dz=z-p.z,u=c*dx+s*dz,v=c*dz-s*dx;
   const d=(y-h)/L;
   if(eye&&d>=.025*q.r-q.depth){
    const back=(eye.z-p.z)*c-(eye.x-p.x)*s>0?-v:v;
    if(back<=.31*q.r+halfBay(q,u)&&hypot(max(0,abs(u)-reach),v)<q.r+q.flare+.075+max(0,d+q.depth)*1.9)return true;
   }
+  if(p.soil)return !solid(p,indexAt(p,x,z),y-h);
   const port=p.ports[u<0?0:1];
   const deposit=max(0,h-port.bed);
   if(deposit&&d>-.14&&hypot(abs(u)-reach,v)<q.r+.02){
@@ -168,4 +201,6 @@ export function galleryProbe(p,eye){
   }
   return bore(q,u,d,v)<0;
  };
+ if(p.soil)open.spacing=.5*width(p);
+ return open;
 }

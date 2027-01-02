@@ -60,6 +60,7 @@ import {exportAsset,importAsset,importFamily,familyKind} from './asset-package.j
 import {anchorRetention} from './attachment-material.js';
 import {structureBody} from './fracture.js';
 import {disturbDeposit} from './deposit-tools.js';
+import {nearVolume} from './sediment-hand.js';
 import {liftGround,moveChunk,releaseChunk,strikeGround} from './ground-interaction.js';
 import {AuthoredWaveContacts} from './authored-wave-contacts.js';
 import {looseKind} from './loose-matter.js';
@@ -1540,7 +1541,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      }
      if(sea.grabDrops(point,radius))grabbed++;
     }
-    if(!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
+    if(!hit.bedMaterial&&(!view.sea||view.garden)&&(Math.abs(point.y-bed)<radius||nearVolume(physics,point,radius))&&liftGround(physics,point,radius))grabbed++;
    }
    if(grabbed&&aimPoint){
     const grip=physics.sphereGrip,garden=view.garden;

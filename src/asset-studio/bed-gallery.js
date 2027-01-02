@@ -1,5 +1,5 @@
-// Below the regional terrain grid, a single water circuit connects the
-// two mouths. Binding supports the excavated fraction against collapse.
+import {circuit,establishedBed,excavate} from './gallery-earthwork.js';
+import {advanceGround,indexAt,surface,width} from './sediment-volume.js';
 import {section,reach,looseDepth,apron,bank,capacity} from './gallery-section.js';
 import {consolidate,pocketRates} from './sediment-pocket.js';
 import {meadowSite,meadowSalt} from './submerged-cover.js';
@@ -17,7 +17,7 @@ export function gallery(a,land){
  });
  const bed=land.height(x,z);
  const soft=min(...[{x,z,bed},...ports].map(b=>looseDepth(land,b.x,b.z,b.bed,length)));
- return {x,z,bed,yaw,length,r,ports,lining:duct.lining,bound:0,flare:duct.flare,soft:soft/length,cut:min(duct.depth,soft/length),
+ return {x,z,bed,yaw,length,r,ports,sweep:duct.stroke*duct.fans*duct.hz,lining:duct.lining,bound:0,flare:duct.flare,soft:soft/length,cut:min(duct.depth,soft/length),
   scour:bedScour(land,x,z)};
 }
 
@@ -54,6 +54,7 @@ export function galleryRates(p,eco,key,flow=still,effort=0){
 
 // Height above the sediment, excluding the hollow of each port.
 export function galleryHeight(p,x,z){
+ if(p.soil)return surface(p,indexAt(p,x,z));
  const q=section(p),dx=(x-p.x)/p.length,dz=(z-p.z)/p.length;
  const u=dx*cos(p.yaw)+dz*sin(p.yaw),v=dz*cos(p.yaw)-dx*sin(p.yaw);
  const d=hypot(abs(u)-reach,v);
@@ -69,12 +70,19 @@ export function vent(p,land,water,pump,ambient,demand){
  const R=p.r,q=section(p);
  // An open trench leaks the whole stroke to ambient water. A roof
  // confines the flow. Only the through path contributes resistance.
- if(q.depth<=2*q.r)return {flow:0,oxygen:0};
- const V=capacity(q)*p.length**3;
+ if(!p.soil&&q.depth<=2*q.r)return {flow:0,oxygen:0};
+ const channel=p.soil&&circuit(p);
+ const V=channel?channel.volume:capacity(q)*p.length**3;
  let resistance=1+.13*q.path*(q.r/(q.r+q.flare*.5))**4;
- for(const b of p.ports){
+ const area=PI*(R/width(p))**2;
+ if(channel){
+  if(channel.leak>=area)return {flow:0,oxygen:0};
+  resistance+=channel.leak/area;
+ }
+ for(const [i,b] of p.ports.entries()){
   const floor=land.height(b.x,b.z),top=b.bed+R*p.bound*(.75+.66*p.lining);
-  const aperture=clamp((min(water,top)-max(b.bed,floor))/R);
+  const aperture=channel?Math.sqrt(min(1,channel.ends[i]/area))*clamp((min(water,b.bed+R)-max(b.bed,floor))/R):
+   clamp((min(water,top)-max(b.bed,floor))/R);
   if(aperture<=0)return {flow:0,oxygen:0};
   resistance+=.15/aperture**4;
  }
@@ -137,16 +145,36 @@ export function respire(e,key,used,dt){
  e.marineBudget.recycling+=n;
 }
 
+export function restoreGround(p,land,eco,key){
+ if(p.soil)return;
+ // Older saves lack parcels. Use their original reach for this one
+ // reconstruction. All subsequent edits and restores retain the cells.
+ p.sweep??=.6;
+ p.cut??=.55-.117*p.lining;
+ establishedBed(p,land,max(0,eco.foodAt('sedimentFood',key)-.02),p.cut*p.bound);
+}
+
+export function workBed(p,land,eco,key,dt,effort,flow){
+ const rate=galleryRates(p,eco,key,flow,effort);
+ consolidate(p,rate,dt);
+ const fines=max(0,eco.foodAt('sedimentFood',key)-.02);
+ excavate(p,land,dt,effort,fines);
+}
+
 export function stepGalleries(rec,key,ctx,dt){
+ for(const p of rec.sediment??[])advanceGround(p,ctx.land);
  const list=rec.galleries;
  if(!list)return;
  for(let j=list.length-1;j>=0;j--){
   const p=list[j],flow=ctx.sea?.flow?.(p.x,p.z)??still;
-  const rate=galleryRates(p,ctx.ecology,key,flow,p.work);
-  consolidate(p,rate,dt);
+  const stripped=ctx.land.height(p.x,p.z)<p.bed-p.length*p.cut+p.r;
+  workBed(p,ctx.land,ctx.ecology,key,dt,p.work??0,flow);
   p.work=0;
-  // A drop of the supporting bed below the bore removes the wall.
-  if(p.bound<.001&&!rate.limit||p.ports.some(b=>ctx.land.height(b.x,b.z)<b.bed-p.r)||
-    abs(ctx.land.height(p.x,p.z)-p.bed)>2*p.r)list.splice(j,1);
+  // Losing the bearing layer ends a work site. Keep the physical edits
+  // with the ground, even if no resident ever returns.
+  if(stripped){
+   list.splice(j,1);
+   (rec.sediment??=[]).push({x:p.x,z:p.z,bed:p.bed,yaw:p.yaw,length:p.length,soft:p.soft,soil:p.soil});
+  }
  }
 }

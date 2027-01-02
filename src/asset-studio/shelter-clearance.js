@@ -76,11 +76,12 @@ export function clear(geo,a,b,r,parts,mouth,passage){
 // intervening sediment between two different heights in one column.
 export function clearBed(land,a,b,r,passage){
  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
- const n=Math.min(100,Math.max(1,Math.ceil(Math.hypot(dx,passage?dy:0,dz)/Math.max(.004,r))));
+ const spacing=passage?.spacing??Math.max(.004,r);
+ const n=Math.min(passage?.spacing?1024:100,Math.max(1,Math.ceil(Math.hypot(dx,passage?dy:0,dz)/spacing)));
  for(let i=0;i<=n;i++){
   const f=i/n;
   const x=a.x+dx*f,z=a.z+dz*f,y=a.y+dy*f-r,h=floorBelow(land,x,z,-Infinity);
-  if(h>y+.001&&!passage?.(x,y,z,h))return false;
+  if(passage?.spacing?!passage(x,y,z,h):h>y+.001&&!passage?.(x,y,z,h))return false;
  }
  return true;
 }

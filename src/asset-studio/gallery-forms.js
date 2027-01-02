@@ -1,6 +1,6 @@
 import {tissueEllipsoid as membrane} from './tissue-ellipsoid.js';
 import {randomSequence} from './family.js';
-import {section,apron} from './gallery-section.js';
+import {indexAt,solid} from './sediment-volume.js';
 import {bedById} from './coastal-bed-stocks.js';
 
 const {cos,sin,hypot,max,min,PI}=Math;
@@ -166,22 +166,23 @@ function parchment(a,line,L,d,dy,fine){
 export function drawGalleries(list,eye,ground,land,out,span){
  for(const p of list){
   const {x,z,length:L,r:R,lining,bound}=p;
-  if(!lining||bound<.01||eye&&hypot(x-eye.x,p.bed-eye.y,z-eye.z)>42*L)continue;
-  const random=randomSequence((x*1e6)^(z*1e7)),q=section(p);
-  const sand=apron(p,q).height*L;
+  if(!p.soil||!lining||bound<.01||eye&&hypot(x-eye.x,p.bed-eye.y,z-eye.z)>42*L)continue;
+  const random=randomSequence((x*1e6)^(z*1e7));
   for(const b of p.ports){
    const h=land.height(b.x,b.z),bed=ground.height(b.x,b.z)+b.bed-h;
    const exposed=R*bound*.66*lining;
-   if(h-b.bed>sand+exposed)continue;
+   if(h-b.bed>exposed||h<b.bed-R*.49)continue;
    const phase=random()*2*PI;
    const count=42;
    for(let i=0;i<count;i++){
     const a=2*PI*i/count,dx=cos(a),dz=sin(a);
     const fold=.054*sin(3*a+phase)+.027*cos(9*a-phase);
-    const height=sand+exposed*(1+.19*sin(2*a+phase)+.092*sin(5*a)+.084*random());
+    const height=exposed*(1+.19*sin(2*a+phase)+.092*sin(5*a)+.084*random());
     const radius=R*(1.075+fold);
     const cx=b.x+dx*radius,cz=b.z+dz*radius;
     const tone=.91+.14*random();
+    // Paper needs an actual rim to adhere to. A scoop can leave a gap.
+    if(!solid(p,indexAt(p,cx+dx*.24*R,cz+dz*.24*R),b.bed-h-.4*R))continue;
     const e=span(out,cx-dx*.078*R,bed-R*.49,cz-dz*.078*R,
      cx+dx*.063*R,bed+height,cz+dz*.063*R,.264*R,
      .64*tone,.424*tone,.192*tone,1,.022,1,.15,.68,0,.24);

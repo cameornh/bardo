@@ -1731,7 +1731,7 @@ const inventory=[
   "id": "burrowing-mud-shrimp",
   "name": "Burrowing mud shrimp",
   "latin": "Upogebia affinis",
-  "note": "Look for two low fans of spoil on a sheltered bottom. Narrow shafts widen into a turning chamber with a blind side branch. The shrimp rakes with fringed claws and pumps with four pairs of tail paddles. Lift it away and the unlined passage gradually caves in. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Look for loose sediment beyond two openings on a sheltered bottom. The shrimp rakes out a turning chamber and a blind side passage. Four pairs of paddles pump water through the run. Lift away part of the roof to see where the remaining mud holds. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1740,7 +1740,7 @@ const inventory=[
   "id": "parchment-tube-worm",
   "name": "Parchment tube worm",
   "latin": "Chaetopterus spp.",
-  "note": "Two papery cuffs mark the bends of one U-shaped tube. The pale worm braces against its walls. Paired translucent wings hold a feeding net and three thin fans pump water through it. Bury either opening and the current stops. The lining resists scour longer than bare mud. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Two papery cuffs mark the ends of a U-shaped tunnel. The worm braces against the walls while translucent wings hold a feeding net and three fans pump water through it. Loose sediment can block the current. Follow the worm to see the passage beneath the roof. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",

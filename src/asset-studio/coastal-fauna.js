@@ -1507,6 +1507,10 @@ export class CoastalFaunaSim {
     const bed=this.sectorRecords.get(secKey);
     if(band==='gulf'||old?.bases)Object.assign(bed,
      seedEncrusters(land,sectorIdx,worldAtShore,old,this.ecology,this.habitatTravel,gulfOysterMix));
+    if(!this.archive.has(secKey)){
+     if(old?.sediment?.length)bed.sediment=old.sediment;
+     if(old?.galleries?.length)bed.galleries=old.galleries;
+    }
     if(old?.sandBed)bed.sandBed=old.sandBed;
     if(band==='gulf'&&land.barrierRunup&&this.ecology?.origins&&this.ecology.barrierWildlife){
      seedHares(bed,land,this.ecology,secKey);

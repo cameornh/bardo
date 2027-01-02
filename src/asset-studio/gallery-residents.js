@@ -1,10 +1,12 @@
+import {establishedBed} from './gallery-earthwork.js';
+import {overlaps,volumes} from './sediment-volume.js';
 import {stepStride} from './ground-stride.js';
 import {mudFrame} from './hopper-frame.js';
 import {stepAxial} from './axial-motion.js';
 import {surveyMeals} from './coastal-bed-meals.js';
 import {notice} from './animal-attention.js';
 import {power} from './wildlife-defence.js';
-import {section,apron,localBed} from './gallery-section.js';
+import {section,localBed} from './gallery-section.js';
 import {activity,bedScour,engagement,findGallery,gallery,galleryRates,respire,suitableBottom,sustainable,throughput} from './bed-gallery.js';
 
 const {cos,sin,hypot,atan2,min,max,PI}=Math;
@@ -34,7 +36,7 @@ function orient(p,a){
 export function workGallery(a,dt,ctx,s,water,escape,opening=false){
  const {land,ecology:e,time}=ctx,key=a.foodSector??a.sectorKey;
  const L=a.len*a.sizeScale,bed=land.height(a.x,a.z);
- const list=ctx.sectors?.get(a.sectorKey)?.galleries;
+ const rec=ctx.sectors?.get(a.sectorKey),list=rec?.galleries;
  const air=activity(e.foodAt('marineOxygen',key));
  const current=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
  const near=findGallery(list,a);
@@ -64,7 +66,7 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
    notice(a,'intake','food',intake.x-current.x*drift,intake.bed+p.r,intake.z-current.z*drift,.72,time,.5);
   }
  }
- const local=near?{...ctx,footingSurface:localBed(near,inside?q:{...q,...apron(near,q)},land,inside)}:ctx;
+ const local=near?{...ctx,footingSurface:localBed(near,q,land,inside)}:ctx;
  const drive={heading,speed:speed*s.speed,escaping:escape!=null};
  if(a.worm){
   stepAxial(a,dt,local,drive);
@@ -95,13 +97,18 @@ export function workGallery(a,dt,ctx,s,water,escape,opening=false){
   // Work can start on any patch of wet, fine sediment under the animal.
   const q=gallery(a.worm?{...a,yaw:a.spine.course}:a,land);
   q.work=air*power(a);
-  if(q.cut>2*q.r/q.length)list.push(q);
+  if(q.cut>2*q.r/q.length&&availablePatch(q,rec))list.push(q);
  }
  a.gait+=dt*2*PI*s.duct.hz*a.pumping;
  a.state=a.stateLabel=a.falling?(a.ashore?'falling':'sinking'):escape!=null?'escaping':
   !viable?'seeking water':ration>.1?'filtering':tending?(p&&q.depth<2*q.r?'excavating':'working sediment'):'searching';
  if(a.ashore)a.energy=max(0,a.energy-.002*dt);
  return ration;
+}
+
+function availablePatch(p,rec){
+ for(const site of volumes(rec))if(overlaps(p,site))return false;
+ return true;
 }
 
 // Occupied channels under background flow have the equilibrium bound
@@ -111,7 +118,8 @@ export function settleGallery(a,s,rec,land,ecology,key,seaLevel){
  const p=gallery(a,land);
  const air=activity(ecology.foodAt('marineOxygen',key));
  p.bound=galleryRates(p,ecology,key,undefined,air).limit;
- if(!p.bound||p.cut<=2*p.r/p.length)return;
+ if(!p.bound||p.cut<=2*p.r/p.length||!availablePatch(p,rec))return;
+ establishedBed(p,land,max(0,ecology.foodAt('sedimentFood',key)-.02));
  rec.galleries.push(p);
  a.bed=p.bed;
  shiftFloor(a,-section(p).depth*p.length);

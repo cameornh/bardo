@@ -605,6 +605,7 @@ export class WetlandView{
   if(sharedPatch){
    const mat=this.terrain;
    this.sandSurface=deposit=>beachSandSurface(mat,deposit);
+   Object.assign(this.uniforms,galleryUniforms());
    this.aeolian=new AeolianView(this.uniforms,sharedPatch.cpu?null:view.renderer);
    const packedBed=displacementGLSL+packedHeightGLSL;
    if(view.shadows){
@@ -616,7 +617,6 @@ export class WetlandView{
     patch.defaultAttributeValues.gridStep=[1,1];
     caster.needsUpdate=patch.needsUpdate=true;
    }
-   Object.assign(this.uniforms,galleryUniforms());
    mat.uniforms.shorePatch={value:false};
    mat.vertexShader=projectionGLSL(this.uniforms)+wetlandGLSL+coastalFieldsGLSL+habitat+packedBed+islandGroundVertex;
    mat.fragmentShader='uniform bool shorePatch;uniform vec2 bedHeading;\n'+mat.fragmentShader
@@ -885,6 +885,9 @@ export class WetlandView{
   this.fauna.animatePlaced(view,this.land,view.sea,wind);
   if(this.uniforms.burrowCount)surveyGalleries(this.uniforms,this.fauna.sim,view.camera.position,
    this.sectionSubject??view.followAnimal?.subject);
+  // A stroke since the terrain survey only invalidates the packed columns.
+  if(this.aeolian?.survey.columnsVersion!==this.uniforms.sedimentGrid?.value.version)
+   this.aeolian?.survey.update(this.land,view.camera.position);
   this.weatherView?.update(w,view.camera,this.land,view.sea?.seaLevel??this.land.climate?.seaLevelOffset??0,view.oceanView?.uniforms?.submerged?.value??0);
  }
 
@@ -900,6 +903,7 @@ export class WetlandView{
   this.aeolian?.dispose();
   this._fallbackSlopeTex?.dispose();
   this.geometry.dispose();
+  this.uniforms.sedimentGrid?.value.dispose();
   this.terrain.dispose();
   this.sandPatch.removeFromParent();
   this.sandPatch.geometry.dispose();

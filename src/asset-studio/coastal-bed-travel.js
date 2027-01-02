@@ -44,7 +44,14 @@ export function recordBedAbsence(saved,land,level,now){
   // resolves the floor left by intervening work and erosion.
   if(bedById.get(row[0]).duct&&saved.galleries?.some(p=>
     Math.hypot(x-p.x,z-p.z)<.38*p.length&&y<=p.bed+.25*p.length)){
-   delete row[24].spine;
+   // Archive the site on the regional bed separately from the
+   // resident's stance. Depth can change while a sector is away.
+   const pose=row[24];
+   if(Number.isFinite(pose.bed)&&Number.isFinite(pose.bedY)&&pose.bed<pose.bedY&&!pose.falling){
+    pose.floorClearance=y-pose.bed;
+    pose.y=pose.bedY;
+   }
+   delete pose.spine;
    continue;
   }
   if(row[24].stride?.walker==='amphipod'&&saved.pockets?.some(p=>

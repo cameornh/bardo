@@ -40,7 +40,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key,fresh,liveSwal
     survey.push(...ventilators,...meadowGrazers,...urchins);
     rec.urchinSurvey=true;
     rec.browserSurvey=true;
-    rec.galleries=[];
+    rec.galleries??=[];
    }
   }
  }

@@ -2,6 +2,7 @@
 // downwards so excavating sand cannot create extra water in the same pickup.
 import {BED_CELL} from './material-bed.js';
 import {disturbDeposit} from './deposit-tools.js';
+import {nearVolume} from './sediment-hand.js';
 import {liftGround} from './ground-interaction.js';
 
 export function grabBulkMaterials(sim,sea,point,radius){
@@ -26,6 +27,6 @@ export function grabBulkMaterials(sim,sea,point,radius){
   const support=bed.liquid?ground:base;
   if(disturbDeposit(sim,bed,point,null,radius,(i,j)=>support(i*BED_CELL,j*BED_CELL)))grabbed=true;
  }
- if(!sim.sea&&point.y+radius>base(point.x,point.z)&&liftGround(sim,point,radius,base))grabbed=true;
+ if(!sim.sea&&(point.y+radius>base(point.x,point.z)||nearVolume(sim,point,radius))&&liftGround(sim,point,radius,base))grabbed=true;
  return grabbed;
 }

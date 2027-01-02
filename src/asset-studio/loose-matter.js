@@ -1,3 +1,4 @@
+import {depositVolume} from './sediment-hand.js';
 import {kinematic,viscousImpulse} from './flow-stress.js';
 import {gripAcceleration} from './physical-hand.js';
 import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
@@ -282,7 +283,8 @@ export class LooseMatter{
     }
     if(floorContact&&joinsGround){
      if(p.pores)sim.shore.pools.bury(pos.x,pos.z,p.pores.water,p.pores.excessHeat);
-     sim.sandTerrain.deposit(pos.x,pos.z,p.volume);
+     const rest=depositVolume(sim,pos.x,pos.z,p.volume);
+     if(rest>0)sim.sandTerrain.deposit(pos.x,pos.z,rest);
      if(cacheFloor)this.floorRevision=++revision;
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }

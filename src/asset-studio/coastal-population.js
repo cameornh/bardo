@@ -17,7 +17,7 @@ import {urchinHabitat} from './urchin-bed.js';
 import {settleBrowser} from './meadow-grazers.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {resumeGallery} from './gallery-residents.js';
-import {galleryRates,engagement,activity} from './bed-gallery.js';
+import {restoreGround,workBed,engagement,activity} from './bed-gallery.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {setCrabStage,growCrab,crabMolts} from './crab-development.js';
@@ -207,7 +207,7 @@ export function rememberSector(sim, key, away=false) {
   coffeeSnails:rec.coffeeSnails,marshIsopods:rec.marshIsopods,bankPockets:rec.bankPockets,
   marshSlots:rec.marshSlots,pendingVisits:rec.pendingVisits,teal:rec.teal,scaup:rec.scaup,pinks:rec.pinks,sardines:rec.sardines,redheads:rec.redheads,isopods:rec.isopods,earwigs:rec.earwigs,roveBeetles:rec.roveBeetles,
   springtails:rec.springtails,carrionBeetles:rec.carrionBeetles,
-  arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,browserSurvey:rec.browserSurvey,urchinSurvey:rec.urchinSurvey,galleries:rec.galleries?.map(p=>({...p})),pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondHunters:rec.pondHunters, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,duneWings:rec.duneWings,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, warblers:rec.warblers, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, bluefish:rec.bluefish, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+  arrowSurvey:rec.habitat?.has(arrowShrimp.id)||undefined,egretSurvey:sim.articulatedBirds&&!!sim.ecology?.seabirdBudgets?.snowyEgrets||undefined,tidalSurvey:sim.sketchWildlife&&sim.smallBedWildlife||undefined,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?(sim.subtidalLife?(sim.pelagicNight?waterCohort:marineCohort):nightCohort):undefined,pipeSurvey:rec.pipeSurvey,horseSurvey:rec.horseSurvey,browserSurvey:rec.browserSurvey,urchinSurvey:rec.urchinSurvey,galleries:structuredClone(rec.galleries),sediment:structuredClone(rec.sediment),pockets:rec.pockets?.map(p=>({...p})),bedResidents:sim.articulatedWorms?4:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, darklings:rec.darklings, menhaden:rec.menhaden,mullet:sim.sectorRecords.get(key).mullet, sweatBees:rec.sweatBees, buckeyes:rec.buckeyes, striders:rec.striders, backswimmers:rec.backswimmers, pondHunters:rec.pondHunters, pondhawks:rec.pondhawks,treefrogs:rec.treefrogs,sandWasps:rec.sandWasps,duneWings:rec.duneWings,blueberryBees:rec.blueberryBees,miningBees:rec.miningBees, anoles:rec.anoles, mockingbirds:rec.mockingbirds, warblers:rec.warblers, windfalls:rec.windfalls, raccoons:sim.sectorRecords.get(key).raccoons, grasshoppers:sim.sectorRecords.get(key).grasshoppers, croakers:sim.sectorRecords.get(key).croakers, gulfFlounders:rec.gulfFlounders, bluefish:rec.bluefish, spots:sim.sectorRecords.get(key).spots, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -269,9 +269,14 @@ export function archiveSector(sim,key) {
   // may now belong to a reef far from the culm where it settled.
   // Keep each reef's resident bodies and partially spent arrival clocks together.
   const shore=old.sandBed||old.marshBed||old.bases?.some(b=>b.openReef||b.grazers)||old.encrusters?.some(a=>a.byssus||a.reefMobile||a.speciesId==='dwarf-sea-hare');
-  if(old.shellBed||shore){
+  // The mobile census is bounded. A hand edit is terrain and has to
+  // outlive that census, just like the rest of the persistent seabed.
+  const galleries=old.galleries?.filter(p=>p.soil?.edited);
+  const sediment=old.sediment?.filter(p=>p.soil?.edited);
+  const earth=galleries?.length||sediment?.length?{galleries,sediment}:null;
+  if(old.shellBed||shore||earth){
    const {shellTime,shellBed,marshBed,bases,encrusters,biodeposits}=old;
-   sim.shellArchive.set(oldest,{shellTime,shellBed,...(shore?{marshBed,bases,encrusters,biodeposits,sandBed:old.sandBed}:null)});
+   sim.shellArchive.set(oldest,{shellTime,shellBed,...earth,...(shore?{marshBed,bases,encrusters,biodeposits,sandBed:old.sandBed}:null)});
   }
   if(old.tidalFlat)sim.tidalFlats.set(oldest,{
    hour:old.hour,bedAwaySince:old.bedAwaySince,bedHatches:old.bedHatches,
@@ -294,6 +299,12 @@ function restoreBed(sim,rec,row,elapsed,awaySeconds,bedRandom,migration){
  const pose=local?structuredClone(row[24]):returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
   swaleWater(sim),.5*height*sizeScale,Math.max(0,awaySeconds-tideHours/.08),bedRandom);
  if(!pose)return;
+ if(pose.floorClearance!=null){
+  // Reconstitute the old stance before resumeGallery shifts every
+  // joint together to the surviving floor. Older poses store world y.
+  pose.y=pose.bed+pose.floorClearance;
+  delete pose.floorClearance;
+ }
  const a=rec.create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
   skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
   ...(s.walker?{sex,...row[17]}:{}),...pose},true);
@@ -436,9 +447,12 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    consolidate(p,pocketRates(cover,{x:0,z:0},owner?work:0),awaySeconds);
   }
  }
+ if(saved.sediment)rec.sediment=structuredClone(saved.sediment);
  if(saved.galleries){
   rec.galleries=structuredClone(saved.galleries);
-  if(awaySeconds>0)for(const p of rec.galleries){
+  for(const p of rec.galleries){
+   restoreGround(p,sim.land,sim.ecology,key);
+   if(awaySeconds<=0)continue;
    let effort=0;
    for(const row of saved.rows){
     const pose=row[24];
@@ -446,7 +460,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
     const fit=engagement(p,{...pose,len:row[8],sizeScale:row[14]});
     effort=Math.max(effort,fit*activity(sim.ecology.foodAt('marineOxygen',key)));
    }
-   consolidate(p,galleryRates(p,sim.ecology,key,undefined,effort),awaySeconds);
+   workBed(p,sim.land,sim.ecology,key,awaySeconds,effort);
   }
  }
  const cohort=Number(saved.bedResidents??0);

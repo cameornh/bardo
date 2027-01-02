@@ -1,4 +1,4 @@
-import {findGallery} from '../bed-gallery.js';
+import {indexAt,solid,volumes,width} from '../sediment-volume.js';
 import {galleryProbe} from '../gallery-section.js';
 import {dorsalRig} from '../lined-seahorse.js';
 import {Vector3} from 'three';
@@ -47,9 +47,15 @@ function containingMouth(parts,a){
 }
 
 function waterPath(sim,a,key,inspect,eye){
- if(a.pumping==null)return;
- const tunnel=findGallery(sim.sectorRecords?.get(key)?.galleries,a);
- if(tunnel)return galleryProbe(tunnel,a===inspect&&eye);
+ const rec=sim.sectorRecords?.get(key);
+ if(!rec?.galleries?.length&&!rec?.sediment?.length)return;
+ for(const p of volumes(rec)){
+  if(Math.abs(a.x-p.x)>2*p.length||Math.abs(a.z-p.z)>2*p.length||indexAt(p,a.x,a.z)<0)continue;
+  if(p.dig)return galleryProbe(p,a.pumping!=null&&a===inspect&&eye);
+  const free=(x,y,z,h)=>!solid(p,indexAt(p,x,z),y-h);
+  free.spacing=.5*width(p);
+  return free;
+ }
 }
 
 // A broad ground hit comes from the regional height field. Check
